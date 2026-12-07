@@ -1,0 +1,8 @@
+# Chromium checkout and build output live outside the repo, but just in case:
+/elvind-build/
+/out/
+*.log
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store

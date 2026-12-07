@@ -1,0 +1,85 @@
+# Elvind Browser
+
+**A light, fast web browser where motion is a first-class feature.**
+
+Elvind is a Chromium-based browser focused on smooth, purposeful animations
+without giving up speed. It is built the way Brave is built: our own code lives
+in this repository, and Chromium is changed only through a small set of
+well-documented patches.
+
+> Status: **phase 1, foundations.** There is nothing to download yet.
+
+## The name
+
+**Elvind** joins two words:
+
+- **El-**, from *elio* / *helium*, the lightest gas after hydrogen: lightness;
+- **vind**, from Old Norse *vindr*, "wind", a word still alive in Swedish,
+  Danish and Norwegian.
+
+Together: **"a wind as light as helium"**. That is the idea of the browser:
+it moves fast and fluidly, without weight, and its animations are how it
+breathes. It is pronounced **EL-vind**, with the stress on the first syllable.
+
+*In italiano:* Elvind unisce *elio* (leggerezza) e il norreno *vindr*
+(vento): "un vento leggero come l'elio".
+
+## Goals
+
+- **Motion as a feature.** Tabs, address bar, panels and page transitions
+  animate on Chromium's GPU compositor, at 60 fps or more, and respect the
+  system "reduce motion" setting.
+- **Speed first.** Animations must never slow browsing down: every animation
+  has a performance budget that is checked automatically.
+- **Private by default.** Built-in ad and tracker blocking, no unnecessary
+  network requests.
+- **Everywhere, step by step.** Windows first, then Android, then Linux and
+  macOS. iOS will be a separate app on WebKit, because Apple requires it.
+
+## Roadmap
+
+1. **Foundations** — repository, license, scripts that fetch Chromium at a
+   pinned version. Goal: unmodified Chromium builds on a Windows PC.
+2. **Our own Chromium** — name, icons, privacy patches, Windows installer.
+3. **Speed** — built-in ad and tracker blocking, benchmarks against other
+   Chromium browsers.
+4. **Motion** — motion tokens and the first choreographies (tabs, address bar,
+   panels), with automated dropped-frame tests.
+5. **Updates and public beta.**
+6. **Android.**
+
+## Repository layout
+
+```
+CHROMIUM_VERSION   exact Chromium version we build on
+browser/           our browser code, mounted into chromium/src/elvind
+components/motion/ motion tokens, choreographies, gestures
+patches/           minimal changes to Chromium files, one patch per file
+branding/          name, icons, logo
+scripts/           fetch Chromium, apply patches, build
+docs/adr/          architecture decisions, one per file
+```
+
+Chromium itself is **not** stored here: the scripts download it (tens of GB)
+with Google's official tools.
+
+## Building (Windows)
+
+Requirements, from the
+[Chromium Windows build instructions](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/windows_build_instructions.md):
+Windows 10 or newer, at least 100 GB free on an NTFS SSD, 16 GB of RAM or more
+recommended, Visual Studio 2026 with "Desktop development with C++" and
+"MFC/ATL support", and the Windows 11 SDK listed in those instructions.
+
+```powershell
+# From a PowerShell window, in a folder with enough free space:
+.\scripts\fetch-chromium.ps1   # downloads depot_tools and Chromium (hours)
+.\scripts\build.ps1            # builds Chromium (hours the first time)
+```
+
+The first fetch and build take several hours.
+
+## License
+
+Elvind's own code is licensed under the [Mozilla Public License 2.0](LICENSE).
+Chromium and the third-party code it includes keep their own licenses.

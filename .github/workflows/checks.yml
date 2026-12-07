@@ -1,0 +1,31 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Check scripts and pinned version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check CHROMIUM_VERSION format
+        shell: pwsh
+        run: |
+          $v = (Get-Content -Raw CHROMIUM_VERSION).Trim()
+          if ($v -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Invalid CHROMIUM_VERSION: '$v'" }
+          Write-Host "Chromium version: $v"
+
+      - name: Lint PowerShell scripts
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error,Warning
+          $issues | Format-Table -AutoSize
+          if ($issues | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer found errors.' }
