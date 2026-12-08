@@ -45,7 +45,9 @@ namespace elvind {
 
 namespace {
 
-inline constexpr sql::Database::Tag kDatabaseTag{"ElvindChromiumImporter"};
+// Database tags must be listed in Chromium's sql/histograms.xml; reusing the
+// importer's tag avoids a patch to that file.
+inline constexpr sql::Database::Tag kDatabaseTag{"FirefoxImporter"};
 
 bool CanImportURL(const GURL& url) {
   return url.is_valid() && (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile() ||
