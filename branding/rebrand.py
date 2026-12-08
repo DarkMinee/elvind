@@ -4,9 +4,10 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Renames the product in Chromium's string files: "Chromium" -> "Elvind".
 
-Usage: rebrand.py <chromium/src>
+Usage: rebrand.py <chromium/src> [<list of changed files to write>]
 
 Chromium's user-visible product name lives in chrome/app/chromium_strings.grd
+and components/components_chromium_strings.grd
 (English, with the .grdp parts it includes) and in one .xtb file per language. A plain search-and-replace is not
 enough: each translation is matched to its English message by an id computed
 from the English text, so changing the text changes the id and every
@@ -20,12 +21,14 @@ Run it on an unmodified checkout: scripts/apply-patches.ps1 restores the files
 before running it.
 """
 
-import glob
 import os
 import re
 import sys
 
-GRDS = ['chrome/app/chromium_strings.grd']
+GRDS = [
+    'chrome/app/chromium_strings.grd',
+    'components/components_chromium_strings.grd',
+]
 
 NEW_NAME = 'Elvind'
 # Whole word "Chromium", but not "Chromium OS", "ChromiumOS",
@@ -71,17 +74,17 @@ def rebrand_grd(src, grd_rel):
       count += n
   if count == 0:
     print(f'{grd_rel}: nothing to rename (already done?)')
-    return 0
+    return []
   new_ids = message_ids(grd)
   if len(old_ids) != len(new_ids):
     raise SystemExit(f'{grd_rel}: message count changed, aborting')
   id_map = {o: n for o, n in zip(old_ids, new_ids) if o != n}
   print(f'{grd_rel}: {count} names, {len(id_map)} message ids changed')
 
-  xtb_glob = os.path.join(
-      os.path.dirname(grd), 'resources',
-      os.path.splitext(os.path.basename(grd))[0] + '_*.xtb')
-  xtbs = sorted(glob.glob(xtb_glob))
+  xtbs = [
+      os.path.join(os.path.dirname(grd), p)
+      for p in re.findall(r'<file path="([^"]+\.xtb)"', read(grd))
+  ]
   id_re = re.compile(r'<translation id="(\d+)"')
   for xtb in xtbs:
     text = read(xtb)
@@ -91,16 +94,21 @@ def rebrand_grd(src, grd_rel):
     text = PATTERN.sub(NEW_NAME, text)
     write(xtb, text)
   print(f'{grd_rel}: {len(xtbs)} translation files updated')
-  return count
+  return files + xtbs
 
 
 def main():
-  if len(sys.argv) != 2:
+  if len(sys.argv) not in (2, 3):
     raise SystemExit(__doc__)
   src = os.path.abspath(sys.argv[1])
   sys.path.insert(0, os.path.join(src, 'tools', 'grit'))
+  changed = []
   for grd in GRDS:
-    rebrand_grd(src, grd)
+    changed += rebrand_grd(src, grd)
+  if len(sys.argv) == 3:
+    with open(sys.argv[2], 'w', encoding='utf-8') as f:
+      for path in changed:
+        f.write(os.path.relpath(path, src).replace(os.sep, '/') + '\n')
 
 
 if __name__ == '__main__':

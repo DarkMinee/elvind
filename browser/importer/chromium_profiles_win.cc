@@ -105,11 +105,11 @@ void DetectChromiumProfiles(
     for (const auto& [dir, profile_name] : found) {
       user_data_importer::SourceProfile profile;
       profile.importer_name = browser.name;
-      // Name the profile only when there is more than one to choose from.
-      if (found.size() > 1 && !profile_name.empty()) {
-        profile.importer_name += u" - " + profile_name;
+      // The import dialog shows "<browser> - <profile>". Name the profile
+      // only when there is more than one to choose from.
+      if (found.size() > 1) {
+        profile.profile = profile_name;
       }
-      profile.profile = profile_name;
       profile.importer_type = user_data_importer::TYPE_CHROMIUM;
       profile.source_path = dir;
       profile.services_supported =

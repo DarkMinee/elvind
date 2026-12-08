@@ -115,16 +115,20 @@ foreach ($line in $copies) {
 Write-Host "Copied $($copies.Count) icon files"
 
 # 4. Product name in the string files.
-$stringFiles = @(
-    'chrome/app/chromium_strings.grd',
-    'chrome/app/settings_chromium_strings.grdp'
-) + @(Get-ChildItem (Join-Path $src 'chrome\app\resources\chromium_strings_*.xtb') |
-        ForEach-Object { "chrome/app/resources/$($_.Name)" })
-$touched.AddRange([string[]]$stringFiles)
-Set-Content -Path $stateFile -Value $touched -Encoding UTF8
+$listFile = Join-Path ([IO.Path]::GetTempPath()) 'elvind-rebrand.txt'
 $env:PYTHONDONTWRITEBYTECODE = '1'
-& (Join-Path $depotTools 'python3.bat') (Join-Path $brandingDir 'rebrand.py') $src
-if ($LASTEXITCODE -ne 0) { throw "rebrand.py failed ($LASTEXITCODE)" }
+& (Join-Path $depotTools 'python3.bat') (Join-Path $brandingDir 'rebrand.py') $src $listFile
+$rebrandExit = $LASTEXITCODE
+if ($rebrandExit -eq 0) {
+    $touched.AddRange([string[]]@(Get-Content $listFile | Where-Object { $_ }))
+}
+else {
+    # Record whatever it changed, so the next run restores it.
+    $touched.AddRange([string[]]@(git -C $src diff --name-only -- chrome/app components))
+}
+Remove-Item $listFile -ErrorAction SilentlyContinue
+Set-Content -Path $stateFile -Value ($touched | Select-Object -Unique) -Encoding UTF8
+if ($rebrandExit -ne 0) { throw "rebrand.py failed ($rebrandExit)" }
 
 Write-Host ''
 Write-Host "Elvind changes applied to $($touched.Count) Chromium files."
