@@ -1,0 +1,14 @@
+# Elvind icon files copied over Chromium's by scripts/apply-patches.ps1.
+# <file in branding/>  <file in chromium/src>
+icon/elvind.ico         chrome/app/theme/chromium/win/chromium.ico
+icon/elvind-icon.svg    chrome/app/theme/chromium/product_logo.svg
+icon/png/elvind-16.png  chrome/app/theme/chromium/product_logo_16.png
+icon/png/elvind-24.png  chrome/app/theme/chromium/product_logo_24.png
+icon/png/elvind-48.png  chrome/app/theme/chromium/product_logo_48.png
+icon/png/elvind-64.png  chrome/app/theme/chromium/product_logo_64.png
+icon/png/elvind-128.png chrome/app/theme/chromium/product_logo_128.png
+icon/png/elvind-256.png chrome/app/theme/chromium/product_logo_256.png
+icon/png/elvind-16.png  chrome/app/theme/default_100_percent/chromium/product_logo_16.png
+icon/png/elvind-32.png  chrome/app/theme/default_100_percent/chromium/product_logo_32.png
+icon/png/elvind-32.png  chrome/app/theme/default_200_percent/chromium/product_logo_16.png
+icon/png/elvind-64.png  chrome/app/theme/default_200_percent/chromium/product_logo_32.png

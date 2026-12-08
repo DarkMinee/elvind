@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""Renames the product in Chromium's string files: "Chromium" -> "Elvind".
+
+Usage: rebrand.py <chromium/src>
+
+Chromium's user-visible product name lives in chrome/app/chromium_strings.grd
+(English, with the .grdp parts it includes) and in one .xtb file per language. A plain search-and-replace is not
+enough: each translation is matched to its English message by an id computed
+from the English text, so changing the text changes the id and every
+translation would be lost. This script changes the text, computes the old and
+new ids with Chromium's own grit tool, and rewrites the ids in the .xtb files.
+
+Kept as they are: "Chromium OS" / "ChromiumOS" (another product) and
+"The Chromium Authors" (copyright holder).
+
+Run it on an unmodified checkout: scripts/apply-patches.ps1 restores the files
+before running it.
+"""
+
+import glob
+import os
+import re
+import sys
+
+GRDS = ['chrome/app/chromium_strings.grd']
+
+NEW_NAME = 'Elvind'
+# Whole word "Chromium", but not "Chromium OS", "ChromiumOS",
+# "Chromium Authors", nor inside identifiers or paths.
+PATTERN = re.compile(r'(?<![\w/.-])Chromium(?![\w/-]| OS\b| Authors\b)')
+
+
+def message_ids(grd_path):
+  from grit import grd_reader
+  from grit.node import message, misc
+  # We read every message, whatever its <if> condition, so the build
+  # variables those conditions use are not needed.
+  misc.GritNode.ValidateUniqueIds = lambda self: None
+  root = grd_reader.Parse(grd_path, dir=os.path.dirname(grd_path))
+  return [
+      node.GetCliques()[0].GetMessage().GetId()
+      for node in root.Preorder()
+      if isinstance(node, message.MessageNode)
+  ]
+
+
+def read(path):
+  with open(path, encoding='utf-8', newline='') as f:
+    return f.read()
+
+
+def write(path, text):
+  with open(path, 'w', encoding='utf-8', newline='') as f:
+    f.write(text)
+
+
+def rebrand_grd(src, grd_rel):
+  grd = os.path.join(src, grd_rel)
+  old_ids = message_ids(grd)
+  # The .grd and the .grdp parts it includes.
+  parts = re.findall(r'<part file="([^"]+)"', read(grd))
+  files = [grd] + [os.path.join(os.path.dirname(grd), p) for p in parts]
+  count = 0
+  for path in files:
+    new_text, n = PATTERN.subn(NEW_NAME, read(path))
+    if n:
+      write(path, new_text)
+      count += n
+  if count == 0:
+    print(f'{grd_rel}: nothing to rename (already done?)')
+    return 0
+  new_ids = message_ids(grd)
+  if len(old_ids) != len(new_ids):
+    raise SystemExit(f'{grd_rel}: message count changed, aborting')
+  id_map = {o: n for o, n in zip(old_ids, new_ids) if o != n}
+  print(f'{grd_rel}: {count} names, {len(id_map)} message ids changed')
+
+  xtb_glob = os.path.join(
+      os.path.dirname(grd), 'resources',
+      os.path.splitext(os.path.basename(grd))[0] + '_*.xtb')
+  xtbs = sorted(glob.glob(xtb_glob))
+  id_re = re.compile(r'<translation id="(\d+)"')
+  for xtb in xtbs:
+    text = read(xtb)
+    text = id_re.sub(
+        lambda m: f'<translation id="{id_map.get(m.group(1), m.group(1))}"',
+        text)
+    text = PATTERN.sub(NEW_NAME, text)
+    write(xtb, text)
+  print(f'{grd_rel}: {len(xtbs)} translation files updated')
+  return count
+
+
+def main():
+  if len(sys.argv) != 2:
+    raise SystemExit(__doc__)
+  src = os.path.abspath(sys.argv[1])
+  sys.path.insert(0, os.path.join(src, 'tools', 'grit'))
+  for grd in GRDS:
+    rebrand_grd(src, grd)
+
+
+if __name__ == '__main__':
+  main()

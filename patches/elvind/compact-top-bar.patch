@@ -1,0 +1,89 @@
+Elvind: compact top bar, step 1. Lower tab strip, toolbar buttons and
+address bar (34 -> 28 px) with less padding, about 20 px saved in total.
+Touch mode keeps Chromium's sizes. Step 2 (tabs and toolbar on one row) will
+need its own patches.
+
+diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -34,7 +34,8 @@ int GetLayoutConstant(LayoutConstant constant) {
+              bookmark_bar_attached_vertical_margin;
+     }
+     case LayoutConstant::kBookmarkBarButtonHeight:
+-      return touch_ui ? 36 : 28;
++      // Elvind: compact top bar.
++      return touch_ui ? 36 : 24;
+     case LayoutConstant::kBookmarkBarButtonPadding:
+       return GetLayoutConstant(LayoutConstant::kToolbarElementPadding);
+     case LayoutConstant::kBookmarkBarButtonImageLabelPadding:
+@@ -84,7 +85,8 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarTrailingDecorationInnerPadding:
+       return touch_ui ? 3 : 8;
+     case LayoutConstant::kLocationBarHeight:
+-      return touch_ui ? 36 : 34;
++      // Elvind: compact top bar.
++      return touch_ui ? 36 : 28;
+     // LINT.IfChange(LocationBarIconSize)
+     case LayoutConstant::kLocationBarIconSize:
+       return touch_ui ? 20 : 16;
+@@ -110,12 +112,14 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kTabCloseButtonSize:
+       return touch_ui ? 24 : (features::IsRoundedIconsEnabled() ? 14 : 16);
+     case LayoutConstant::kTabHeight:
+-      return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++      // Elvind: compact top bar.
++      return 28 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+     case LayoutConstant::kTabStripHeight:
+       return GetLayoutConstant(LayoutConstant::kTabHeight) +
+              GetLayoutConstant(LayoutConstant::kTabStripPadding);
+     case LayoutConstant::kTabStripPadding:
+-      return 6;
++      // Elvind: compact top bar.
++      return 4;
+     case LayoutConstant::kTabSeparatorHeight:
+       return touch_ui ? 24 : 20;
+     case LayoutConstant::kTabPreTitlePadding:
+@@ -129,7 +133,8 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kTabstripToolbarOverlap:
+       return 1;
+     case LayoutConstant::kToolbarButtonHeight:
+-      return touch_ui ? 48 : 34;
++      // Elvind: compact top bar.
++      return touch_ui ? 48 : 28;
+     case LayoutConstant::kToolbarButtonIconSize:
+       return touch_ui ? kDefaultTouchableIconSize
+                       : kDefaultIconSizeChromeRefresh;
+@@ -223,13 +228,15 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+     }
+ 
+     case TOOLBAR_BUTTON:
+-      return gfx::Insets(touch_ui ? 12 : 7);
++      // Elvind: compact top bar.
++      return gfx::Insets(touch_ui ? 12 : 4);
+ 
+     case BROWSER_APP_MENU_CHIP_PADDING:
+       if (touch_ui) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+-        return gfx::Insets::TLBR(7, 4, 7, 6);
++        // Elvind: compact top bar.
++        return gfx::Insets::TLBR(4, 4, 4, 6);
+       }
+ 
+     case WEB_APP_APP_MENU_CHIP_PADDING:
+@@ -242,11 +249,13 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+       if (touch_ui) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+-        return gfx::Insets::TLBR(7, 10, 7, 4);
++        // Elvind: compact top bar.
++        return gfx::Insets::TLBR(4, 10, 4, 4);
+       }
+ 
+     case TOOLBAR_INTERIOR_MARGIN:
+-      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);
++      // Elvind: compact top bar.
++      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(3, 6);
+ 
+     case WEBUI_TAB_STRIP_TOOLBAR_INTERIOR_MARGIN:
+       return gfx::Insets::VH(4, 0);

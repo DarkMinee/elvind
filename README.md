@@ -85,10 +85,16 @@ on any drive: `scripts\toolchain.ps1` finds them and tells the build where they 
 ```powershell
 # From a PowerShell window, in a folder with enough free space:
 .\scripts\fetch-chromium.ps1   # downloads depot_tools and Chromium (hours)
-.\scripts\build.ps1            # builds Chromium (hours the first time)
+.\scripts\apply-patches.ps1    # turns Chromium into Elvind: patches, icons, name
+.\scripts\build.ps1            # builds Elvind (hours the first time)
 ```
 
-The first fetch and build take several hours.
+The first fetch and build take several hours. After changing `patches/` or
+`branding/`, run `apply-patches.ps1` and `build.ps1` again: only what changed
+is rebuilt. `apply-patches.ps1 -Revert` gives back an unmodified Chromium.
+
+The browser keeps its profile in `%LOCALAPPDATA%\Elvind\User Data`, separate
+from Chromium's.
 
 ## License
 

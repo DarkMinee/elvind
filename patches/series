@@ -1,0 +1,5 @@
+# Elvind patches, applied in this order by scripts/apply-patches.ps1.
+# One patch per Chromium file; each patch starts with the reason it exists.
+elvind/branding-product-name.patch
+elvind/install-modes-own-identity.patch
+elvind/compact-top-bar.patch

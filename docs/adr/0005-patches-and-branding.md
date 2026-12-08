@@ -1,0 +1,48 @@
+# 5. How Elvind changes Chromium: patches and branding
+
+Date: 2026-12-08. Status: accepted.
+
+## Context
+
+Elvind is Chromium plus our changes. Chromium releases a new version about
+every four weeks, so every change has to be easy to re-apply and easy to
+review. Phase 2 needs the first changes: the name, the icon, a profile folder
+of its own, and a more compact top bar.
+
+## Decision
+
+`scripts/apply-patches.ps1` turns an unmodified Chromium checkout into Elvind
+in three steps, and can undo them (`-Revert`):
+
+1. **Patches** (`patches/`), applied in the order of `patches/series`. One
+   patch per Chromium file, each starting with the reason it exists.
+2. **Icons**, copied over Chromium's as listed in
+   `branding/chromium-files.txt`. Binary files are copied, not patched.
+3. **The product name in the string files**, by `branding/rebrand.py`.
+   About 950 "Chromium" in the English strings and many more in 81
+   languages: a patch would be huge and break at every update. The script
+   also recomputes the translation ids with Chromium's own tool (grit),
+   because each translation is matched to the English text by a hash of that
+   text; a plain search-and-replace would lose every translation.
+
+The first patches:
+
+| Patch | Why |
+|---|---|
+| `branding-product-name` | Name and company in file properties and installer |
+| `install-modes-own-identity` | Own profile folder `%LOCALAPPDATA%\Elvind`, own app names and GUIDs: Elvind and Chromium can run side by side |
+| `compact-top-bar` | Step 1 of the compact top bar: tabs, buttons and address bar 28 px instead of 34 |
+
+## The compact top bar
+
+Inspired by Helium's "compact" layout (tabs and toolbar on a single row).
+Elvind does not copy Helium's code: it writes its own version, starting from
+Chromium's code (BSD licence), so Elvind's licence (MPL-2.0) stays simple. Step 1 only reduces heights and padding; step 2 will
+move the tabs into the toolbar row.
+
+## Consequences
+
+- Updating Chromium: change `CHROMIUM_VERSION`, fetch, run
+  `apply-patches.ps1`; a patch that no longer applies stops the script and
+  is fixed by hand.
+- Each change to a patch, an icon or the name needs only an incremental build.
