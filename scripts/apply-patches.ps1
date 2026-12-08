@@ -68,20 +68,19 @@ if ($Revert) {
 
 $touched = New-Object System.Collections.Generic.List[string]
 
-# Elvind's own code: browser/ appears in the Chromium tree as src/elvind
-# (a directory junction: no copy, no administrator rights needed).
+# Elvind's own code: browser/ is mirrored into the Chromium tree as src/elvind.
+# A copy, not a link: Chromium's build tool (siso) does not follow junctions.
+# Edit the files in browser/, never in src/elvind: this mirror overwrites them.
 $mount = Join-Path $src 'elvind'
 $browserDir = Join-Path $repoRoot 'browser'
 $existing = Get-Item $mount -ErrorAction SilentlyContinue
-if ($existing -and $existing.Target -ne $browserDir) {
-    if ($existing.LinkType -ne 'Junction') { throw "$mount exists and is not a junction: move it away first." }
-    $existing.Delete()
-    $existing = $null
+if ($existing -and $existing.LinkType) {
+    $existing.Delete()  # Left by an older version of this script.
 }
-if (-not $existing) {
-    New-Item -ItemType Junction -Path $mount -Target $browserDir | Out-Null
-    Write-Host "Linked $mount -> $browserDir"
-}
+robocopy $browserDir $mount /MIR /NJH /NJS /NFL /NDL /NP | Out-Null
+# robocopy: exit codes below 8 mean success.
+if ($LASTEXITCODE -ge 8) { throw "Copy of browser/ to $mount failed ($LASTEXITCODE)" }
+Write-Host "Mirrored $browserDir -> $mount"
 
 # 2. Patches, in the order given by patches/series.
 $patchDir = Join-Path $repoRoot 'patches'

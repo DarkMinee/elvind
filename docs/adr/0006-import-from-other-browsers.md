@@ -38,7 +38,7 @@ Firefox. What is imported, in order of work:
 
 Firefox keeps Chromium's existing importer.
 
-The code lives in `browser/` (mounted as `chromium/src/elvind`); the patches
+The code lives in `browser/` (copied to `chromium/src/elvind`); the patches
 only add the new browser type to Chromium's lists. Brand names (Chrome,
 Edge…) are not translated, so no new strings are needed for them.
 

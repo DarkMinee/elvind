@@ -1,7 +1,8 @@
 # browser/
 
-Elvind's own browser code (C++). `scripts/apply-patches.ps1` links this folder
+Elvind's own browser code (C++). `scripts/apply-patches.ps1` copies this folder
 into the Chromium tree as `chromium/src/elvind`, so it is built together with
-Chromium and included as `elvind/...`.
+Chromium and included as `elvind/...`. Edit the files here: the copy is
+overwritten at every run.
 
 - `importer/`: import from browsers built on Chromium (ADR 6).
