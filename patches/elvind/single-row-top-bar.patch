@@ -94,7 +94,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
    double vertical_tabs_top_corner() const {
      double top_corner = vertical_tab_strip_animation.top_corner;
      if (organizer_panel_animation.blend_with_vertical_tabs) {
-@@ -882,8 +940,26 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -882,8 +940,30 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
        const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
        tabstrip_bounds = GetBoundsWithExclusion(
            params, views().horizontal_tab_strip_region_view, leading_margin);
@@ -115,6 +115,10 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
 +        tabstrip_bounds.SetHorizontalBounds(
 +            std::max(tabstrip_bounds.x(), single_row_x + tabs_gap.x()),
 +            single_row_x + tabs_gap.right());
++        // Tabs centred on the row, at the same height as the address bar.
++        tabstrip_bounds.set_y(
++            params.visual_client_area.y() +
++            (single_row_size.height() - tabstrip_bounds.height()) / 2);
 +      } else {
 +        params.SetTop(
 +            tabstrip_bounds.bottom() -
@@ -123,7 +127,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        needs_exclusion = false;
      }
      layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
-@@ -1457,7 +1533,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1457,7 +1537,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
    const bool toolbar_visible = delegate().IsToolbarVisible();
    if (IsParentedTo(views().toolbar, views().top_container)) {
      gfx::Rect toolbar_bounds;
@@ -140,7 +144,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        toolbar_bounds =
            needs_exclusion
                ? GetBoundsWithExclusion(params, views().toolbar)
-@@ -1514,9 +1598,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+@@ -1514,9 +1602,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
    // parented to the `top_container()` and the frame header is not visible.
    // In these cases, the top container's background color should match the
    // frame color to ensure visual consistency.

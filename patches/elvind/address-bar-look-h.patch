@@ -4,23 +4,31 @@ it while in use (declarations).
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.h
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
-@@ -184,6 +184,10 @@ class LocationBarView
+@@ -184,6 +184,17 @@ class LocationBarView
  
    OmniboxViewViews* omnibox_view() { return omnibox_view_; }
  
-+  // Elvind: whether the omnibox has focus; the toolbar widens the address
-+  // bar while it does (a change is reported as a preferred size change).
-+  bool elvind_omnibox_focused() const { return elvind_omnibox_focused_; }
++  // Elvind: whether the address bar should be wide: the omnibox has focus
++  // because the person clicked it or pressed a shortcut, or they are typing.
++  // Focus given by the browser itself (an empty new tab) does not count. The
++  // toolbar widens the address bar; a change is reported as a preferred size
++  // change.
++  bool elvind_wants_wide_address_bar() const {
++    return elvind_wide_address_bar_;
++  }
++  // Elvind: recomputes the above; the omnibox calls it when it is clicked.
++  void ElvindUpdateAddressBarWidth();
 +
    const OmniboxController* GetOmniboxController() const;
  
    PermissionDashboardView* permission_dashboard_view() {
-@@ -628,6 +632,9 @@ class LocationBarView
+@@ -628,6 +639,10 @@ class LocationBarView
  
    bool is_initialized_ = false;
  
-+  // Elvind: see elvind_omnibox_focused().
++  // Elvind: see elvind_wants_wide_address_bar().
 +  bool elvind_omnibox_focused_ = false;
++  bool elvind_wide_address_bar_ = false;
 +
    SkColor background_color_ = gfx::kPlaceholderColor;
  

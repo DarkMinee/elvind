@@ -78,7 +78,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 +  // Elvind: the address bar reports focus changes this way; it widens while
 +  // it is being used.
 +  if (location_bar_view_ && child == location_bar_view_) {
-+    if (location_bar_view_->elvind_omnibox_focused()) {
++    if (location_bar_view_->elvind_wants_wide_address_bar()) {
 +      elvind_address_bar_animation_.Show();
 +    } else {
 +      elvind_address_bar_animation_.Hide();
@@ -87,7 +87,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    InvalidateLayout();
    if (size() != GetPreferredSize()) {
      PreferredSizeChanged();
-@@ -1546,11 +1576,60 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+@@ -1546,11 +1576,70 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
        child == avatar_) {
      PositionContextualTasksButton();
    }
@@ -103,17 +103,27 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 +                  .WithOrder(elvind_location_bar_flex_order_)
 +            : elvind_location_bar_flex_);
 +  }
-+  // Elvind: when tabs and toolbar share a row, the toolbar takes the frame
-+  // color, so that the active tab (in the toolbar color) stands out.
++  // Elvind: when tabs and toolbar share a row, the toolbar paints no
++  // background, so the frame behind it (the same as behind the window
++  // buttons) shows through and only the tabs and the address bar stand out.
 +  if (child->GetID() == kElvindTabsGapViewId &&
 +      display_mode_ == DisplayMode::kNormal && background()) {
-+    static_cast<CustomCornersBackground*>(background())
-+        ->SetPrimaryColor(
-+            child->GetVisible()
-+                ? CustomCornersBackground::ColorChoice(
-+                      CustomCornersBackground::FrameTheme())
-+                : CustomCornersBackground::ColorChoice(
-+                      CustomCornersBackground::ToolbarTheme()));
++    auto* const custom_background =
++        static_cast<CustomCornersBackground*>(background());
++    if (child->GetVisible()) {
++      custom_background->SetPrimaryColor(
++          CustomCornersBackground::ColorChoiceWithAlpha(
++              CustomCornersBackground::FrameTheme(), 0.0f));
++      custom_background->SetCornerColor(
++          CustomCornersBackground::ColorChoiceWithAlpha(
++              CustomCornersBackground::FrameTheme(), 0.0f));
++    } else {
++      custom_background->SetPrimaryColor(
++          CustomCornersBackground::ToolbarTheme());
++      custom_background->SetCornerColor(
++          CustomCornersBackground::ColorChoiceWithAlpha(
++              CustomCornersBackground::FrameTheme()));
++    }
 +  }
  }
  
@@ -148,7 +158,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  // Override this so that when the user presses F6 to rotate toolbar panes,
  // the location bar gets focus, not the first control in the toolbar - and
  // also so that it selects all content in the location bar.
-@@ -1599,6 +1678,33 @@ void ToolbarView::InitLayout() {
+@@ -1599,6 +1688,33 @@ void ToolbarView::InitLayout() {
                                      gfx::Insets::VH(0, location_bar_margin));
    }
  

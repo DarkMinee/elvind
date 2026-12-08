@@ -58,21 +58,42 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
    if (is_caret_visible) {
-@@ -2139,6 +2161,8 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
+@@ -2124,6 +2146,8 @@ void LocationBarView::OnChanged() {
+   InvalidateLayout();
+   SchedulePaint();
+   UpdateChipVisibility();
++  // Elvind: typing widens the address bar.
++  ElvindUpdateAddressBarWidth();
+   // The AI mode page action visibility depends on whether or not
+   // user text has been entered into the omnibox, so refresh the icon on
+   // changes.
+@@ -2138,7 +2162,20 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
+   return delegate_->GetLocationBarModel();
  }
  
++void LocationBarView::ElvindUpdateAddressBarWidth() {
++  const bool wide =
++      elvind_omnibox_focused_ && omnibox_view_ &&
++      (omnibox_view_->is_user_initiated_focus() ||
++       GetOmniboxController()->edit_model()->user_input_in_progress());
++  if (wide != elvind_wide_address_bar_) {
++    elvind_wide_address_bar_ = wide;
++    PreferredSizeChanged();
++  }
++}
++
  void LocationBarView::OnOmniboxFocused() {
 +  elvind_omnibox_focused_ = true;
-+  PreferredSizeChanged();
++  ElvindUpdateAddressBarWidth();
    if (views::FocusRing::Get(this)) {
      views::FocusRing::Get(this)->Refresh();
    }
-@@ -2163,6 +2187,8 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
+@@ -2163,6 +2200,8 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
  }
  
  void LocationBarView::OnOmniboxBlurred() {
 +  elvind_omnibox_focused_ = false;
-+  PreferredSizeChanged();
++  ElvindUpdateAddressBarWidth();
    if (views::FocusRing::Get(this)) {
      views::FocusRing::Get(this)->Refresh();
    }

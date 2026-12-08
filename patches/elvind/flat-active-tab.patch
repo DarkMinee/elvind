@@ -19,7 +19,15 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
  #include "chrome/browser/themes/theme_properties.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/color/chrome_color_id.h"
-@@ -38,6 +40,16 @@
+@@ -25,6 +27,7 @@
+ #include "chrome/browser/ui/views/tabs/tab.h"
+ #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
+ #include "chrome/browser/ui/views/tabs/tab_group_underline.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "chrome/grit/theme_resources.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+@@ -38,6 +41,30 @@
  #include "ui/gfx/scoped_canvas.h"
  #include "ui/views/controls/separator.h"
  #include "ui/views/widget/widget.h"
@@ -32,11 +40,25 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
 +// the usual shape back with --disable-features=ElvindFlatActiveTab.
 +BASE_FEATURE(kElvindFlatActiveTab, base::FEATURE_ENABLED_BY_DEFAULT);
 +
++// Elvind: id of the view the toolbar keeps for the tabs; visible only when
++// tabs and toolbar share a row (see toolbar-tabs-gap.patch).
++constexpr int kElvindTabsGapViewId = 0x456C76;
++
++// Elvind: whether tabs and toolbar share a row in this tab's window.
++bool IsElvindSingleRow(BrowserFrameView* frame_view) {
++  BrowserView* const browser_view =
++      frame_view ? frame_view->GetBrowserView() : nullptr;
++  views::View* const toolbar = browser_view ? browser_view->toolbar() : nullptr;
++  views::View* const gap =
++      toolbar ? toolbar->GetViewByID(kElvindTabsGapViewId) : nullptr;
++  return gap && gap->GetVisible();
++}
++
 +}  // namespace
  
  HorizontalTabStyleViews::HorizontalTabStyleViews(
      std::unique_ptr<TabStyleViewDelegate> delegate)
-@@ -65,6 +77,11 @@ HorizontalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
+@@ -65,6 +92,11 @@ HorizontalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
  SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
                                          float scale,
                                          const TabPathFlags& flags) const {
@@ -48,7 +70,7 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
    if (delegate_->IsPinned() && !delegate_->IsActive() &&
        tabs::IsNewHorizontalPinnedTabStylingEnabled()) {
      return GetPinnedPath(path_type, scale, flags).value_or(SkPath());
-@@ -84,6 +101,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+@@ -84,6 +116,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
        GetTopCornerRadiusForWidth(delegate_->GetView()->width()) * scale;
    float extension_corner_radius = tab_style()->GetBottomCornerRadius() * scale;
  
@@ -66,3 +88,25 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
    const float separator_overlap = (tab_style()->GetSeparatorMargins().width() +
                                     tab_style()->GetSeparatorSize().width()) *
                                    scale;
+@@ -115,7 +158,20 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+                 GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
+ 
+     float right = aligned_bounds.right() - extension_corner_radius;
+-    const int bottom = top + tab_height;
++    int bottom = top + tab_height;
++
++    // Elvind: on the single row the tab is as tall as the address bar and
++    // centred in its own bounds, like its icon and title.
++    if (path_type == TabStyle::PathType::kHighlight &&
++        base::FeatureList::IsEnabled(kElvindFlatActiveTab) &&
++        IsElvindSingleRow(delegate_->GetBrowserFrameView())) {
++      const float view_height = delegate_->GetView()->height() * scale;
++      const float elvind_height = std::min(
++          view_height,
++          GetLayoutConstant(LayoutConstant::kLocationBarHeight) * scale);
++      top = aligned_bounds.y() + std::round((view_height - elvind_height) / 2);
++      bottom = top + elvind_height;
++    }
+ 
+     BrowserFrameView* const browser_frame_view =
+         delegate_->GetBrowserFrameView();

@@ -1,0 +1,32 @@
+Elvind: the address bar widens when the person clicks it or presses a
+shortcut (Ctrl+L), also when the omnibox already has focus, as on an empty
+new tab. Focus given by the browser alone does not widen it (see
+address-bar-look.patch).
+
+diff --git a/chrome/browser/ui/views/omnibox/omnibox_view_views.cc b/chrome/browser/ui/views/omnibox/omnibox_view_views.cc
+--- a/chrome/browser/ui/views/omnibox/omnibox_view_views.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_view_views.cc
+@@ -541,6 +541,11 @@ void OmniboxViewViews::SetFocus(bool is_user_initiated) {
+             ->GetRevealedLock(ImmersiveModeController::ANIMATE_REVEAL_YES);
+   }
+   is_user_initiated_focus_ = is_user_initiated;
++  // Elvind: a shortcut (Ctrl+L) on an omnibox that already has focus, as on
++  // an empty new tab, widens the address bar.
++  if (location_bar_view_) {
++    location_bar_view_->ElvindUpdateAddressBarWidth();
++  }
+ 
+   const bool omnibox_already_focused =
+       HasFocus() ||
+@@ -1440,6 +1445,11 @@ bool OmniboxViewViews::OnMousePressed(const ui::MouseEvent& event) {
+ 
+   is_mouse_pressed_ = true;
+   is_user_initiated_focus_ = true;
++  // Elvind: a click widens the address bar, also when the omnibox already has
++  // focus, as on an empty new tab.
++  if (location_bar_view_) {
++    location_bar_view_->ElvindUpdateAddressBarWidth();
++  }
+ 
+   // In Full WebUI mode the textfield never takes focus, so `OnFocus()` never
+   // stops eliding its text, and tail-elided text can't scroll: a drag past the
