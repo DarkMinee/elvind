@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Width of the address bar when tabs and toolbar share one row: one width
-// at rest and a larger one while it is being used, chosen in Settings >
-// Appearance. Header only, so that the Chromium files that use it need no
-// new build dependency.
+// Address bar when tabs and toolbar share one row, chosen in Settings >
+// Appearance: one width at rest, a larger one while it is being used, and
+// the corner radius. Header only, so that the Chromium files that use it
+// need no new build dependency.
 
 #ifndef ELVIND_TOOLBAR_ADDRESS_BAR_WIDTH_H_
 #define ELVIND_TOOLBAR_ADDRESS_BAR_WIDTH_H_
@@ -20,12 +20,19 @@ namespace elvind::toolbar {
 inline constexpr char kAddressBarWidthPref[] = "elvind.toolbar.address_bar_width";
 inline constexpr char kAddressBarFocusedWidthPref[] =
     "elvind.toolbar.address_bar_focused_width";
+inline constexpr char kAddressBarCornerRadiusPref[] =
+    "elvind.toolbar.address_bar_corner_radius";
 
 // Widths in DIPs (the "px" of the settings page at 100% zoom).
 inline constexpr int kMinWidth = 200;
 inline constexpr int kMaxWidth = 1200;
 inline constexpr int kDefaultWidth = 420;
 inline constexpr int kDefaultFocusedWidth = 680;
+
+// Corner radius in DIPs: 14 is a pill (half the bar's height); 6, the
+// default, is the same as the tabs.
+inline constexpr int kMaxCornerRadius = 14;
+inline constexpr int kDefaultCornerRadius = 6;
 
 struct AddressBarWidth {
   int normal = kDefaultWidth;
@@ -37,6 +44,8 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kAddressBarWidthPref, kDefaultWidth);
   registry->RegisterIntegerPref(kAddressBarFocusedWidthPref,
                                 kDefaultFocusedWidth);
+  registry->RegisterIntegerPref(kAddressBarCornerRadiusPref,
+                                kDefaultCornerRadius);
 }
 
 inline AddressBarWidth GetAddressBarWidth(const PrefService* prefs) {
@@ -50,6 +59,14 @@ inline AddressBarWidth GetAddressBarWidth(const PrefService* prefs) {
       std::clamp(prefs->GetInteger(kAddressBarFocusedWidthPref), width.normal,
                  kMaxWidth);
   return width;
+}
+
+inline int GetAddressBarCornerRadius(const PrefService* prefs) {
+  if (!prefs || !prefs->FindPreference(kAddressBarCornerRadiusPref)) {
+    return kDefaultCornerRadius;
+  }
+  return std::clamp(prefs->GetInteger(kAddressBarCornerRadiusPref), 0,
+                    kMaxCornerRadius);
 }
 
 }  // namespace elvind::toolbar

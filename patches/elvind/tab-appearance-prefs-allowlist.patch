@@ -12,7 +12,7 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
  #endif
  
  namespace {
-@@ -291,6 +293,23 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+@@ -291,6 +293,25 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kTabSearchPinnedToTabstrip] =
        settings_api::PrefType::kBoolean;
@@ -32,6 +32,8 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
 +  (*s_allowlist)[elvind::toolbar::kAddressBarWidthPref] =
 +      settings_api::PrefType::kNumber;
 +  (*s_allowlist)[elvind::toolbar::kAddressBarFocusedWidthPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kAddressBarCornerRadiusPref] =
 +      settings_api::PrefType::kNumber;
    (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
        settings_api::PrefType::kBoolean;

@@ -16,7 +16,15 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
  #include "base/functional/bind.h"
  #include "base/i18n/rtl.h"
  #include "base/numerics/safe_conversions.h"
-@@ -56,6 +57,8 @@
+@@ -21,6 +22,7 @@
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/tabs/tab_style.h"
+ #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
+ #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
+@@ -56,6 +58,8 @@
  #include "ui/gfx/geometry/size.h"
  #include "ui/gfx/geometry/size_conversions.h"
  #include "ui/views/controls/separator.h"
@@ -25,7 +33,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
  #include "ui/views/view.h"
  #include "ui/views/view_class_properties.h"
  #include "ui/views/view_utils.h"
-@@ -66,6 +69,56 @@
+@@ -66,6 +70,56 @@
  
  namespace {
  
@@ -82,7 +90,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
  // Minimum area next to caption buttons to use as a grab handle.
  constexpr int kVerticalTabsGrabHandleSize = 40;
  
-@@ -232,6 +285,11 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
+@@ -232,6 +286,11 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
    SeparatorInfo separator_info;
    SidePanelContentAnimation side_panel_content_animation;
  
@@ -94,7 +102,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
    double vertical_tabs_top_corner() const {
      double top_corner = vertical_tab_strip_animation.top_corner;
      if (organizer_panel_animation.blend_with_vertical_tabs) {
-@@ -882,8 +940,30 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -882,8 +941,40 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
        const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
        tabstrip_bounds = GetBoundsWithExclusion(
            params, views().horizontal_tab_strip_region_view, leading_margin);
@@ -112,8 +120,18 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
 +      if (!tabs_gap.IsEmpty()) {
 +        layout_data_->single_row_toolbar_width = single_row_size.width();
 +        layout_data_->single_row_height = single_row_size.height();
++        // The first tab starts as far from the address bar as tabs are from
++        // each other (the separator and its margins): the gap starts after
++        // the address bar's margin and a tab's shape after its extension.
++        const TabStyle* const tab_style = TabStyle::Get();
++        const int first_tab_offset =
++            tab_style->GetSeparatorMargins().width() +
++            tab_style->GetSeparatorSize().width() -
++            GetLayoutConstant(LayoutConstant::kLocationBarMargin) -
++            tab_style->GetBottomExtensionWidth();
 +        tabstrip_bounds.SetHorizontalBounds(
-+            std::max(tabstrip_bounds.x(), single_row_x + tabs_gap.x()),
++            std::max(tabstrip_bounds.x(),
++                     single_row_x + tabs_gap.x() + first_tab_offset),
 +            single_row_x + tabs_gap.right());
 +        // Tabs centred on the row, at the same height as the address bar.
 +        tabstrip_bounds.set_y(
@@ -127,7 +145,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        needs_exclusion = false;
      }
      layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
-@@ -1457,7 +1537,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1457,7 +1548,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
    const bool toolbar_visible = delegate().IsToolbarVisible();
    if (IsParentedTo(views().toolbar, views().top_container)) {
      gfx::Rect toolbar_bounds;
@@ -144,7 +162,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        toolbar_bounds =
            needs_exclusion
                ? GetBoundsWithExclusion(params, views().toolbar)
-@@ -1514,9 +1602,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+@@ -1514,9 +1613,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
    // parented to the `top_container()` and the frame header is not visible.
    // In these cases, the top container's background color should match the
    // frame color to ensure visual consistency.

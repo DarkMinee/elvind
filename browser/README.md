@@ -8,4 +8,4 @@ overwritten at every run.
 - `importer/`: import from browsers built on Chromium (ADR 6).
 - `tabs/`: tab appearance settings (width, close button, icon, title,
   corner radius).
-- `toolbar/`: address bar width, normal and while in use.
+- `toolbar/`: address bar width (normal and while in use) and corner radius.

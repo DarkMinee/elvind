@@ -3,7 +3,7 @@ Elvind: English strings of the tab appearance settings.
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -348,6 +348,51 @@
+@@ -348,6 +348,54 @@
      <message name="IDS_SETTINGS_TAB_STRIP_POSITION" desc="Title for the side panel section. Allows the user to toggle which side the tab strip is displayed on.">
        Tab position
      </message>
@@ -51,6 +51,9 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH" desc="Label of the slider that sets how wide the address bar becomes while the user types in it, in pixels.">
 +      Address bar width while typing
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the address bar are, in pixels.">
++      Address bar corner roundness
 +    </message>
      <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
        Auto expand tabs on hover

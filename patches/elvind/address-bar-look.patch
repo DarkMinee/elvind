@@ -14,7 +14,16 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  #include "ui/gfx/geometry/skia_conversions.h"
  #include "ui/gfx/image/image.h"
  #include "ui/gfx/paint_vector_icon.h"
-@@ -173,6 +174,14 @@
+@@ -165,6 +166,8 @@
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
++#include "ui/views/painter.h"
++#include "elvind/toolbar/address_bar_width.h"
+ 
+ #if BUILDFLAG(IS_MAC)
+ #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
+@@ -173,6 +176,14 @@
  
  namespace {
  
@@ -29,7 +38,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  int IncrementalMinimumWidth(const views::View* view) {
    return (view && view->GetVisible()) ? view->GetMinimumSize().width() : 0;
  }
-@@ -235,7 +244,8 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+@@ -235,7 +246,8 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
          menu->RunMenuAt(point, ui::mojom::MenuSourceType::kMouse);
        });
    set_suppress_default_focus_handling();
@@ -39,16 +48,19 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
      views::FocusRing::Install(this);
      views::FocusRing::Get(this)->SetHasFocusPredicate(
          base::BindRepeating([](const View* view) {
-@@ -1408,6 +1418,18 @@ void LocationBarView::RefreshBackground() {
+@@ -1408,6 +1420,21 @@ void LocationBarView::RefreshBackground() {
    SkColor normal = color_provider->GetColor(kColorLocationBarBackground);
    SkColor hovered =
        color_provider->GetColor(kColorLocationBarBackgroundHovered);
 +  // Elvind: when tabs and toolbar share one row (in the frame color), the
 +  // address bar takes the color of the active tab, so that only tabs and
-+  // address bar stand out.
++  // address bar stand out, and the corner radius chosen in Settings.
++  int elvind_corner_radius = -1;
 +  if (const views::View* const tabs_gap =
 +          parent() ? parent()->GetViewByID(kElvindTabsGapViewId) : nullptr;
 +      tabs_gap && tabs_gap->GetVisible()) {
++    elvind_corner_radius = elvind::toolbar::GetAddressBarCornerRadius(
++        profile_ ? profile_->GetPrefs() : nullptr);
 +    normal = color_provider->GetColor(GetWidget() &&
 +                                              !GetWidget()->ShouldPaintAsActive()
 +                                          ? kColorTabBackgroundActiveFrameInactive
@@ -58,28 +70,44 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
    if (is_caret_visible) {
-@@ -2124,6 +2146,8 @@ void LocationBarView::OnChanged() {
-   InvalidateLayout();
-   SchedulePaint();
-   UpdateChipVisibility();
-+  // Elvind: typing widens the address bar.
-+  ElvindUpdateAddressBarWidth();
-   // The AI mode page action visibility depends on whether or not
-   // user text has been entered into the omnibox, so refresh the icon on
-   // changes.
-@@ -2138,7 +2162,20 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
+@@ -1440,6 +1467,20 @@ void LocationBarView::RefreshBackground() {
+ 
+   if (is_popup_mode_) {
+     SetBackground(views::CreateSolidBackground(background_color_));
++  } else if (elvind_corner_radius >= 0) {
++    // Elvind: no border around text typed and left in the address bar.
++    if (!high_contrast) {
++      border_color = SK_ColorTRANSPARENT;
++    }
++    SetBackground(CreateBackgroundFromPainter(
++        border_color == SK_ColorTRANSPARENT
++            ? views::Painter::CreateSolidRoundRectPainter(
++                  background_color_, elvind_corner_radius, gfx::Insets(),
++                  SkBlendMode::kSrcOver, /*antialias=*/true)
++            : views::Painter::CreateRoundRectWith1PxBorderPainter(
++                  background_color_, border_color, elvind_corner_radius,
++                  SkBlendMode::kSrcOver, /*antialias=*/true,
++                  /*should_border_scale=*/true)));
+   } else {
+     SetBackground(CreateRoundRectBackground(
+         background_color_, border_color, size(),
+@@ -2138,7 +2179,24 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
    return delegate_->GetLocationBarModel();
  }
  
 +void LocationBarView::ElvindUpdateAddressBarWidth() {
 +  const bool wide =
 +      elvind_omnibox_focused_ && omnibox_view_ &&
-+      (omnibox_view_->is_user_initiated_focus() ||
-+       GetOmniboxController()->edit_model()->user_input_in_progress());
++      (omnibox_view_->is_user_initiated_focus() || elvind_typed_since_focus_);
 +  if (wide != elvind_wide_address_bar_) {
 +    elvind_wide_address_bar_ = wide;
 +    PreferredSizeChanged();
 +  }
++}
++
++void LocationBarView::ElvindNoteTyping() {
++  elvind_typed_since_focus_ = true;
++  ElvindUpdateAddressBarWidth();
 +}
 +
  void LocationBarView::OnOmniboxFocused() {
@@ -88,11 +116,12 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    if (views::FocusRing::Get(this)) {
      views::FocusRing::Get(this)->Refresh();
    }
-@@ -2163,6 +2200,8 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
+@@ -2163,6 +2221,9 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
  }
  
  void LocationBarView::OnOmniboxBlurred() {
 +  elvind_omnibox_focused_ = false;
++  elvind_typed_since_focus_ = false;
 +  ElvindUpdateAddressBarWidth();
    if (views::FocusRing::Get(this)) {
      views::FocusRing::Get(this)->Refresh();

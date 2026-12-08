@@ -19,7 +19,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
  import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
  import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
  import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-@@ -152,6 +154,14 @@ export class SettingsAppearancePageElement extends
+@@ -152,6 +154,15 @@ export class SettingsAppearancePageElement extends
        themeIdPref_: {type: Object},
        themePolicyColorPref_: {type: Object},
        verticalTabsEnabledPref_: {type: Object},
@@ -31,10 +31,11 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
 +      elvindTabCustomWidthTicks_: {type: Array},
 +      elvindTabCornerRadiusTicks_: {type: Array},
 +      elvindAddressBarWidthTicks_: {type: Array},
++      elvindAddressBarCornerRadiusTicks_: {type: Array},
  
        // <if expr="is_linux">
        themeSystemThemePref_: {type: Object},
-@@ -220,6 +230,38 @@ export class SettingsAppearancePageElement extends
+@@ -220,6 +231,42 @@ export class SettingsAppearancePageElement extends
    protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
        undefined;
  
@@ -69,11 +70,15 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
 +  protected accessor elvindAddressBarWidthTicks_: SliderTick[] =
 +      Array.from({length: 51}, (_, i) => 200 + i * 20)
 +          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
++  // 0 to 14 px, as elvind::toolbar::kMaxCornerRadius.
++  protected accessor elvindAddressBarCornerRadiusTicks_: SliderTick[] =
++      Array.from({length: 15}, (_, i) => i)
++          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
 +
    // <if expr="is_linux">
    protected accessor themeSystemThemePref_: PrefObject<number>|undefined =
        undefined;
-@@ -347,6 +389,9 @@ export class SettingsAppearancePageElement extends
+@@ -347,6 +394,9 @@ export class SettingsAppearancePageElement extends
        'side_panel.is_right_aligned': 'sidePanelIsRightAlignedPref_',
        'toolbar.pinned_actions': 'pinnedActionsPref_',
        'vertical_tabs.enabled': 'verticalTabsEnabledPref_',

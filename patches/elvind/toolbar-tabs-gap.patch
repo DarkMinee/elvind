@@ -87,7 +87,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    InvalidateLayout();
    if (size() != GetPreferredSize()) {
      PreferredSizeChanged();
-@@ -1546,11 +1576,70 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+@@ -1546,11 +1576,73 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
        child == avatar_) {
      PositionContextualTasksButton();
    }
@@ -153,12 +153,15 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 +
 +void ToolbarView::OnElvindAddressBarWidthChanged() {
 +  InvalidateLayout();
++  if (location_bar_view_) {
++    location_bar_view_->ElvindRefreshBackground();
++  }
 +}
 +
  // Override this so that when the user presses F6 to rotate toolbar panes,
  // the location bar gets focus, not the first control in the toolbar - and
  // also so that it selects all content in the location bar.
-@@ -1599,6 +1688,33 @@ void ToolbarView::InitLayout() {
+@@ -1599,6 +1691,34 @@ void ToolbarView::InitLayout() {
                                      gfx::Insets::VH(0, location_bar_margin));
    }
  
@@ -182,7 +185,8 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 +    elvind_address_bar_animation_.SetTweenType(gfx::Tween::EASE_OUT_3);
 +    elvind_address_bar_prefs_.Init(browser_view_->GetProfile()->GetPrefs());
 +    for (const char* pref : {elvind::toolbar::kAddressBarWidthPref,
-+                             elvind::toolbar::kAddressBarFocusedWidthPref}) {
++                             elvind::toolbar::kAddressBarFocusedWidthPref,
++                             elvind::toolbar::kAddressBarCornerRadiusPref}) {
 +      elvind_address_bar_prefs_.Add(
 +          pref, base::BindRepeating(&ToolbarView::OnElvindAddressBarWidthChanged,
 +                                    base::Unretained(this)));
