@@ -24,6 +24,15 @@ breathes. It is pronounced **EL-vind**, with the stress on the first syllable.
 *In italiano:* Elvind unisce *elio* (leggerezza) e il norreno *vindr*
 (vento): "un vento leggero come l'elio".
 
+## The icon
+
+<img src="branding/icon/png/elvind-128.png" alt="Elvind icon" width="96" height="96">
+
+**Raffica** ("gust"): three gusts of wind that form the E of Elvind. The two
+outer lines are the wind (*vind*); the middle line is helium (*El-*), in the
+violet of helium's glow in a discharge tube. Details in
+[ADR 4](docs/adr/0004-logo.md).
+
 ## Goals
 
 - **Motion as a feature.** Tabs, address bar, panels and page transitions
