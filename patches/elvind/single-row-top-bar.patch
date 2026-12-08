@@ -102,7 +102,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
    double vertical_tabs_top_corner() const {
      double top_corner = vertical_tab_strip_animation.top_corner;
      if (organizer_panel_animation.blend_with_vertical_tabs) {
-@@ -882,8 +941,40 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -882,8 +941,43 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
        const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
        tabstrip_bounds = GetBoundsWithExclusion(
            params, views().horizontal_tab_strip_region_view, leading_margin);
@@ -111,8 +111,11 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
 +      // Elvind: the toolbar spans the tab row and the tabs go in the gap
 +      // it leaves; the top container starts on that same row.
 +      const int single_row_x = params.visual_client_area.x();
++      // Room between the menu button and the window buttons, so that their
++      // click areas do not touch.
++      constexpr int kElvindCaptionButtonsGap = 8;
 +      const gfx::Size single_row_size(
-+          tabstrip_bounds.right() - single_row_x,
++          tabstrip_bounds.right() - kElvindCaptionButtonsGap - single_row_x,
 +          std::max(tabstrip_bounds.height(),
 +                   views().toolbar->GetPreferredSize().height()));
 +      const gfx::Rect tabs_gap = GetElvindTabsGap(
@@ -145,7 +148,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        needs_exclusion = false;
      }
      layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
-@@ -1457,7 +1548,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1457,7 +1551,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
    const bool toolbar_visible = delegate().IsToolbarVisible();
    if (IsParentedTo(views().toolbar, views().top_container)) {
      gfx::Rect toolbar_bounds;
@@ -162,7 +165,7 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        toolbar_bounds =
            needs_exclusion
                ? GetBoundsWithExclusion(params, views().toolbar)
-@@ -1514,9 +1613,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+@@ -1514,9 +1616,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
    // parented to the `top_container()` and the frame header is not visible.
    // In these cases, the top container's background color should match the
    // frame color to ensure visual consistency.
