@@ -49,12 +49,15 @@ violet of helium's glow in a discharge tube. Details in
 
 1. **Foundations** — repository, license, scripts that fetch Chromium at a
    pinned version. Goal: unmodified Chromium builds on a Windows PC.
-2. **Our own Chromium** — name, icons, privacy patches, Windows installer.
+2. **Our own Chromium** — name, icons, compact top bar, import from other
+   browsers (Chrome, Edge, Brave, Opera, Vivaldi, Firefox), privacy patches,
+   Windows installer.
 3. **Speed** — built-in ad and tracker blocking, benchmarks against other
    Chromium browsers.
 4. **Motion** — motion tokens and the first choreographies (tabs, address bar,
    panels), with automated dropped-frame tests.
-5. **Updates and public beta.**
+5. **Updates and public beta**, then sync between devices with end-to-end
+   encryption ([ADR 7](docs/adr/0007-sync.md)).
 6. **Android.**
 
 ## Repository layout
