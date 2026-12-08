@@ -10,6 +10,7 @@ elvind/address-bar-look.patch
 elvind/address-bar-look-h.patch
 elvind/address-bar-widen-on-click.patch
 elvind/tab-switch-no-address-bar-focus.patch
+elvind/omnibox-popup-flush.patch
 elvind/flat-active-tab.patch
 elvind/tab-search-at-end.patch
 elvind/tab-strip-prefs.patch

@@ -1,0 +1,131 @@
+Elvind: the suggestions open right under the address bar, as wide as it
+and with its corners, so that opening them changes nothing in the address
+bar: it only widens to the right. Chromium's larger frame around it comes
+back with --disable-features=ElvindFlushOmniboxPopup.
+
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -7,9 +7,11 @@
+ #include <memory>
+ #include <utility>
+ 
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "build/build_config.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -19,6 +21,7 @@
+ #include "chrome/browser/ui/views/omnibox/omnibox_aim_popup_webui_content.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "components/omnibox/common/omnibox_features.h"
+ #include "ui/base/cursor/cursor.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+@@ -29,7 +32,9 @@
+ #include "ui/views/bubble/bubble_border.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/metadata/view_factory.h"
++#include "ui/views/painter.h"
+ #include "ui/views/view_utils.h"
++#include "elvind/toolbar/address_bar_width.h"
+ 
+ #if defined(USE_AURA)
+ #include "ui/aura/window.h"
+@@ -42,6 +47,38 @@
+ 
+ namespace {
+ 
++// Elvind: the suggestions open right under the address bar, as wide as it
++// and with its corners, so that opening them changes nothing in the address
++// bar itself. Chromium's larger frame around the address bar comes back with
++// --disable-features=ElvindFlushOmniboxPopup.
++BASE_FEATURE(kElvindFlushOmniboxPopup, base::FEATURE_ENABLED_BY_DEFAULT);
++
++// Elvind: id of the toolbar's tabs gap, visible when tabs and toolbar share
++// a row (see toolbar-tabs-gap.patch).
++constexpr int kElvindTabsGapViewId = 0x456C76;
++
++// Elvind: the address bar's corner radius, or -1 for Chromium's frame: the
++// one chosen in Settings on the single row, otherwise Chromium's round ends.
++int GetElvindAddressBarRadius(const LocationBar* const_location_bar) {
++  if (!const_location_bar ||
++      !base::FeatureList::IsEnabled(kElvindFlushOmniboxPopup)) {
++    return -1;
++  }
++  LocationBar* const location_bar = const_cast<LocationBar*>(const_location_bar);
++  BrowserWindowInterface* const browser = location_bar->GetBrowser();
++  BrowserView* const browser_view =
++      browser ? BrowserView::GetBrowserViewForBrowser(browser) : nullptr;
++  views::View* const toolbar = browser_view ? browser_view->toolbar() : nullptr;
++  const views::View* const gap =
++      toolbar ? toolbar->GetViewByID(kElvindTabsGapViewId) : nullptr;
++  if (gap && gap->GetVisible()) {
++    Profile* const profile = location_bar->GetProfile();
++    return elvind::toolbar::GetAddressBarCornerRadius(
++        profile ? profile->GetPrefs() : nullptr);
++  }
++  return LocationBarView::ComputeBorderRadius(location_bar->Bounds().size());
++}
++
+ #if !defined(USE_AURA)
+ 
+ struct WidgetEventPair {
+@@ -170,6 +207,15 @@ class TopBackgroundView : public views::View {
+     // underlying antialiased location bar/toolbar edge.  The round rect here is
+     // not antialiased, since the goal is to completely cover the underlying
+     // pixels, and AA would let those on the edge partly bleed through.
++    // Elvind: the hole has the address bar's own corners.
++    if (const int radius = GetElvindAddressBarRadius(location_bar_);
++        radius >= 0) {
++      SetBackground(views::CreateBackgroundFromPainter(
++          views::Painter::CreateRoundRectWith1PxBorderPainter(
++              SK_ColorTRANSPARENT, background_color, radius, SkBlendMode::kSrc,
++              /*antialias=*/false, /*should_border_scale=*/false)));
++      return;
++    }
+     SetBackground(LocationBarView::CreateRoundRectBackground(
+         SK_ColorTRANSPARENT, background_color, location_bar_->Bounds().size(),
+         SkBlendMode::kSrc, false));
+@@ -235,8 +281,13 @@ RoundedOmniboxResultsFrame::RoundedOmniboxResultsFrame(
+     LocationBar* location_bar,
+     bool forward_mouse_events)
+     : contents_(contents), forward_mouse_events_(forward_mouse_events) {
+-  const int corner_radius = views::LayoutProvider::Get()->GetCornerRadiusMetric(
+-      ChromeShapeContextTokens::kOmniboxExpandedRadius);
++  // Elvind: the address bar's corners (see GetElvindAddressBarRadius()).
++  const int elvind_radius = GetElvindAddressBarRadius(location_bar);
++  const int corner_radius =
++      elvind_radius >= 0
++          ? elvind_radius
++          : views::LayoutProvider::Get()->GetCornerRadiusMetric(
++                ChromeShapeContextTokens::kOmniboxExpandedRadius);
+   auto* webui_content = GetOmniboxPopupWebUIBaseContent();
+   // When the page paints the popup's shadow, this frame must not paint a
+   // background, rounded corners or a shadow: the renderer draws all of them,
+@@ -282,6 +333,10 @@ RoundedOmniboxResultsFrame::RoundedOmniboxResultsFrame(
+ 
+   if (!draw_shadow_in_webui_) {
+     SetElevation(kDefaultElevation);
++    if (elvind_radius >= 0 && GetBorder()) {
++      static_cast<views::BubbleBorder*>(GetBorder())
++          ->set_rounded_corners(gfx::RoundedCornersF(elvind_radius));
++    }
+   }
+ 
+   AddChildView(std::move(contents_host));
+@@ -320,6 +375,10 @@ int RoundedOmniboxResultsFrame::GetNonResultSectionHeight(bool include_cutout) {
+ 
+ // static
+ gfx::Insets RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() {
++  // Elvind: no margin around the address bar (see kElvindFlushOmniboxPopup).
++  if (base::FeatureList::IsEnabled(kElvindFlushOmniboxPopup)) {
++    return gfx::Insets();
++  }
+   if (ui::TouchUiController::Get()->touch_ui()) {
+     return gfx::Insets::TLBR(6, 1, 5, 1);
+   }

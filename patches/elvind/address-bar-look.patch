@@ -48,7 +48,26 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
      views::FocusRing::Install(this);
      views::FocusRing::Get(this)->SetHasFocusPredicate(
          base::BindRepeating([](const View* view) {
-@@ -1408,6 +1420,21 @@ void LocationBarView::RefreshBackground() {
+@@ -805,12 +817,17 @@ void LocationBarView::Layout(PassKey) {
+   //  - The popup is open, and it isn't the full WebUI popup.
+   //  - The location icon view does *not* display a label.
+   //  - The selected keyword view is *not* visible.
++  // Elvind: on the single row the icon and the text stay where they are when
++  // the suggestions open (only the width of the address bar changes).
++  const views::View* const elvind_tabs_gap =
++      parent() ? parent()->GetViewByID(kElvindTabsGapViewId) : nullptr;
+   const bool should_indent = (ShouldUsePopupOpenAppearance() ||
+                               omnibox_feature_configs::AdjustOmniboxIndent()
+                                   .Get()
+                                   .indent_input_when_popup_closed) &&
+                              !location_icon_view_->ShouldShowLabel() &&
+-                             !ShouldShowKeywordBubble();
++                             !ShouldShowKeywordBubble() &&
++                             !(elvind_tabs_gap && elvind_tabs_gap->GetVisible());
+   if (should_indent) {
+     icon_left += GetLayoutConstant(LayoutConstant::kLocationBarInputIconIndent);
+     icon_left += omnibox_feature_configs::AdjustOmniboxIndent()
+@@ -1408,6 +1425,21 @@ void LocationBarView::RefreshBackground() {
    SkColor normal = color_provider->GetColor(kColorLocationBarBackground);
    SkColor hovered =
        color_provider->GetColor(kColorLocationBarBackgroundHovered);
@@ -70,7 +89,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
    if (is_caret_visible) {
-@@ -1440,6 +1467,20 @@ void LocationBarView::RefreshBackground() {
+@@ -1440,6 +1472,20 @@ void LocationBarView::RefreshBackground() {
  
    if (is_popup_mode_) {
      SetBackground(views::CreateSolidBackground(background_color_));
@@ -91,7 +110,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    } else {
      SetBackground(CreateRoundRectBackground(
          background_color_, border_color, size(),
-@@ -2138,7 +2179,24 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
+@@ -2138,7 +2184,24 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
    return delegate_->GetLocationBarModel();
  }
  
@@ -116,7 +135,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    if (views::FocusRing::Get(this)) {
      views::FocusRing::Get(this)->Refresh();
    }
-@@ -2163,6 +2221,9 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
+@@ -2163,6 +2226,9 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
  }
  
  void LocationBarView::OnOmniboxBlurred() {
