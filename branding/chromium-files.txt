@@ -20,3 +20,7 @@ vector/logo-mono-white.svg ui/webui/resources/images/chrome_logo_dark.svg
 # Product icon drawn by the browser UI (infobars, dialogs, address bar chip).
 vector/product.icon         components/vector_icons/chromium/product.icon
 vector/product_refresh.icon components/vector_icons/chromium/product_refresh.icon
+# "Chrome product" icons, also used by Chromium builds (menus, infobars).
+vector/product.icon         chrome/app/vector_icons/chrome_product.icon
+vector/product.icon         components/omnibox/browser/vector_icons/chrome_product.icon
+vector/product.icon         ui/message_center/vector_icons/chrome_product.icon

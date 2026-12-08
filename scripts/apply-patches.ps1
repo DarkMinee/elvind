@@ -111,6 +111,9 @@ foreach ($line in $copies) {
     $touched.Add($to)
     Set-Content -Path $stateFile -Value $touched -Encoding UTF8
     Copy-Item -Force (Join-Path $brandingDir $from) $dest
+    # Copy-Item keeps the source's date, which can be older than the build
+    # outputs: the build would then not notice the change.
+    (Get-Item $dest).LastWriteTime = Get-Date
 }
 Write-Host "Copied $($copies.Count) icon files"
 
