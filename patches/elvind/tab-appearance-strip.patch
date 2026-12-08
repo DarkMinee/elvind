@@ -1,0 +1,49 @@
+Elvind: the tab strip lays the tabs out again when the tab appearance
+prefs change in Settings.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views/tabs/tab_strip.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -65,6 +65,7 @@
+ #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/crash/core/common/crash_key.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/tab_groups/tab_group_color.h"
+ #include "components/tab_groups/tab_group_id.h"
+@@ -1222,6 +1223,34 @@ void TabStrip::Initialize() {
+       AddChildViewAt(MakeTabContainer(this, hover_card_controller_.get(),
+                                       base::to_address(drag_context_)),
+                      0);
++
++  // Elvind: follow changes to how tabs look (Settings > Appearance).
++  BrowserWindowInterface* const browser = GetBrowserWindowInterface();
++  if (!elvind_tab_appearance_prefs_.prefs() && browser &&
++      browser->GetProfile()) {
++    elvind_tab_appearance_prefs_.Init(browser->GetProfile()->GetPrefs());
++    const base::RepeatingClosure callback =
++        base::BindRepeating(&TabStrip::OnElvindTabAppearanceChanged,
++                            base::Unretained(this));
++    for (const char* pref :
++         {elvind::tabs::kWidthModePref, elvind::tabs::kCustomWidthPref,
++          elvind::tabs::kCloseButtonPref, elvind::tabs::kShowIconPref,
++          elvind::tabs::kShowTitlePref}) {
++      elvind_tab_appearance_prefs_.Add(pref, callback);
++    }
++  }
++}
++
++void TabStrip::OnElvindTabAppearanceChanged() {
++  if (!tab_container_) {
++    return;
++  }
++  for (int i = 0; i < GetTabCount(); ++i) {
++    tab_at(i)->InvalidateLayout();
++  }
++  tab_container_->CompleteAnimationAndLayout();
++  PreferredSizeChanged();
++  SchedulePaint();
+ }
+ 
+ void TabStrip::Reset() {

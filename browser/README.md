@@ -6,3 +6,4 @@ Chromium and included as `elvind/...`. Edit the files here: the copy is
 overwritten at every run.
 
 - `importer/`: import from browsers built on Chromium (ADR 6).
+- `tabs/`: tab appearance settings (width, close button, icon, title).

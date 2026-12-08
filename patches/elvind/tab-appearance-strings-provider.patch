@@ -1,0 +1,25 @@
+Elvind: strings of the tab appearance settings for the Settings page.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -627,6 +627,19 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+       {"showTabSearchButton", IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON},
+       {"showEverythingMenuButton", IDS_SETTINGS_SHOW_EVERYTHING_MENU_BUTTON},
+       {"tabStripPosition", IDS_SETTINGS_TAB_STRIP_POSITION},
++      // Elvind: how tabs look.
++      {"elvindTabWidth", IDS_SETTINGS_ELVIND_TAB_WIDTH},
++      {"elvindTabWidthDefault", IDS_SETTINGS_ELVIND_TAB_WIDTH_DEFAULT},
++      {"elvindTabWidthAdaptive", IDS_SETTINGS_ELVIND_TAB_WIDTH_ADAPTIVE},
++      {"elvindTabWidthIcons", IDS_SETTINGS_ELVIND_TAB_WIDTH_ICONS},
++      {"elvindTabWidthCustom", IDS_SETTINGS_ELVIND_TAB_WIDTH_CUSTOM},
++      {"elvindTabCustomWidth", IDS_SETTINGS_ELVIND_TAB_CUSTOM_WIDTH},
++      {"elvindTabCloseButton", IDS_SETTINGS_ELVIND_TAB_CLOSE_BUTTON},
++      {"elvindTabCloseAlways", IDS_SETTINGS_ELVIND_TAB_CLOSE_ALWAYS},
++      {"elvindTabCloseHover", IDS_SETTINGS_ELVIND_TAB_CLOSE_HOVER},
++      {"elvindTabShowIcon", IDS_SETTINGS_ELVIND_TAB_SHOW_ICON},
++      {"elvindTabShowTitle", IDS_SETTINGS_ELVIND_TAB_SHOW_TITLE},
++      {"elvindTabShowOne", IDS_SETTINGS_ELVIND_TAB_SHOW_ONE},
+       {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
+       {"showVerticalTabsExpandOnHover",
+        IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER},

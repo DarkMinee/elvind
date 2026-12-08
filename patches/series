@@ -4,7 +4,22 @@ elvind/branding-product-name.patch
 elvind/install-modes-own-identity.patch
 elvind/compact-top-bar.patch
 elvind/single-row-top-bar.patch
-elvind/tab-search-at-end.patch
+elvind/toolbar-tabs-gap.patch
+elvind/flat-active-tab.patch
+elvind/tab-strip-prefs.patch
+# Tab appearance settings (width, close button, icon, title); code in
+# browser/tabs.
+elvind/tab-appearance-tab.patch
+elvind/tab-appearance-container-h.patch
+elvind/tab-appearance-container.patch
+elvind/tab-appearance-strip-h.patch
+elvind/tab-appearance-strip.patch
+elvind/tab-appearance-prefs-allowlist.patch
+elvind/tab-appearance-strings-provider.patch
+elvind/tab-appearance-strings.patch
+elvind/tab-appearance-strings-it.patch
+elvind/tab-appearance-settings-page.patch
+elvind/tab-appearance-settings-page-html.patch
 # Import from browsers built on Chromium (ADR 6); code in browser/importer.
 elvind/import-chromium-type.patch
 elvind/import-chromium-ipc.patch

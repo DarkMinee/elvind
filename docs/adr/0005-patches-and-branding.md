@@ -32,13 +32,21 @@ The first patches:
 | `branding-product-name` | Name and company in file properties and installer |
 | `install-modes-own-identity` | Own profile folder `%LOCALAPPDATA%\Elvind`, own app names and GUIDs: Elvind and Chromium can run side by side |
 | `compact-top-bar` | Step 1 of the compact top bar: tabs, buttons and address bar 28 px instead of 34 |
+| `single-row-top-bar`, `toolbar-tabs-gap` | Step 2: tabs and toolbar on one row. The toolbar spans the row (back, forward, reload, address bar at the start; extensions, profile and menu at the end) and the tabs go in the gap it leaves after the address bar |
+| `flat-active-tab` | The active tab has the same rounded shape as the others, filled, without the extension joining it to the toolbar |
+| `tab-strip-prefs` | No tab search button in the tab row unless turned on in Settings (Ctrl+Shift+A still works); registers the tab appearance prefs |
+| `tab-appearance-*` | Settings > Appearance chooses tab width (standard, fit the title up to 240 px, icons only, custom 60–400 px), close button always or under the mouse, icon and title (at least one) |
 
 ## The compact top bar
 
 Inspired by Helium's "compact" layout (tabs and toolbar on a single row).
 Elvind does not copy Helium's code: it writes its own version, starting from
-Chromium's code (BSD licence), so Elvind's licence (MPL-2.0) stays simple. Step 1 only reduces heights and padding; step 2 will
-move the tabs into the toolbar row.
+Chromium's code (BSD licence), so Elvind's licence (MPL-2.0) stays simple. Step 1 only reduces heights and padding; step 2 puts
+tabs and toolbar on one row, with menu and profile at the far end as in
+Brave. In windows too narrow for both, the usual two rows come back.
+
+Each change can be turned off for comparison with
+`--disable-features=ElvindSingleRowTopBar` or `ElvindFlatActiveTab`.
 
 ## Consequences
 

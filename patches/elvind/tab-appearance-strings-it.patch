@@ -1,0 +1,24 @@
+Elvind: Italian translations of the tab appearance settings. The ids are
+the grit fingerprints of the English text in settings_strings.grdp; other
+languages show the English text.
+
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10872,4 +10872,15 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="998347228911661591">Sincronizza i gruppi di schede</translation>
+ <translation id="998747458861718449">I&amp;speziona</translation>
+ <translation id="998852291477823323">L'azione non è stata consentita dalle policy configurate.</translation>
++<translation id="8716974325970139516">Larghezza delle schede</translation>
++<translation id="3204071318248580474">Standard</translation>
++<translation id="4854100640144375732">Adattiva (in base al titolo)</translation>
++<translation id="4544265794200353612">Solo icone</translation>
++<translation id="2254114212667455278">Personalizzata</translation>
++<translation id="8293225244922920315">Larghezza personalizzata</translation>
++<translation id="8503727005680472347">Pulsante di chiusura delle schede</translation>
++<translation id="5260016950977919497">Solo con il mouse sopra la scheda</translation>
++<translation id="3639986167332086221">Mostra l'icona del sito nelle schede</translation>
++<translation id="4913722041866213729">Mostra il titolo della pagina nelle schede</translation>
++<translation id="352221069541348165">Le schede mostrano almeno l'icona o il titolo</translation>
+ </translationbundle>
+\ No newline at end of file

@@ -1,0 +1,44 @@
+Elvind: the active tab has the same rounded shape as the other tabs, only
+filled with the active color, without the extension at the bottom that
+joins it to the toolbar. Turn it off with
+--disable-features=ElvindFlatActiveTab.
+
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -8,6 +8,7 @@
+ #include <cmath>
+ #include <utility>
+ 
++#include "base/feature_list.h"
+ #include "base/i18n/rtl.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -39,6 +40,15 @@
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/widget/widget.h"
+ 
++namespace {
++
++// Elvind: the active tab has the same rounded shape as the others, only
++// filled, without the extension that joins it to the toolbar below. Bring
++// the usual shape back with --disable-features=ElvindFlatActiveTab.
++BASE_FEATURE(kElvindFlatActiveTab, base::FEATURE_ENABLED_BY_DEFAULT);
++
++}  // namespace
++
+ HorizontalTabStyleViews::HorizontalTabStyleViews(
+     std::unique_ptr<TabStyleViewDelegate> delegate)
+     : delegate_(std::move(delegate)) {
+@@ -65,6 +75,11 @@ HorizontalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
+ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+                                         float scale,
+                                         const TabPathFlags& flags) const {
++  if ((path_type == TabStyle::PathType::kActiveTab ||
++       path_type == TabStyle::PathType::kBorder) &&
++      base::FeatureList::IsEnabled(kElvindFlatActiveTab)) {
++    path_type = TabStyle::PathType::kHighlight;
++  }
+   if (delegate_->IsPinned() && !delegate_->IsActive() &&
+       tabs::IsNewHorizontalPinnedTabStylingEnabled()) {
+     return GetPinnedPath(path_type, scale, flags).value_or(SkPath());

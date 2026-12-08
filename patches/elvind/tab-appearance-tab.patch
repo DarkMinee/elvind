@@ -1,0 +1,183 @@
+Elvind: tabs follow the choices of Settings > Appearance
+(elvind/tabs/tab_appearance.h): width (standard, fit the title, icons only,
+custom), close button always or only under the mouse, icon and title.
+
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -24,6 +24,7 @@
+ #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
+ #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
+ #include "chrome/browser/glic/public/glic_enabling.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+@@ -91,6 +92,7 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/tooltip_manager.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/tabs/tab_appearance.h"
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include "ui/views/win/pen_event_handler_util.h"
+@@ -121,6 +123,14 @@ constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustment = 4;
+ 
+ bool g_show_hover_card_on_mouse_hover = true;
+ 
++// Elvind: how tabs look (Settings > Appearance), from the profile prefs.
++elvind::tabs::Appearance GetElvindTabAppearance(TabSlotController* controller) {
++  BrowserWindowInterface* const browser =
++      controller ? controller->GetBrowserWindowInterface() : nullptr;
++  Profile* const profile = browser ? browser->GetProfile() : nullptr;
++  return elvind::tabs::GetAppearance(profile ? profile->GetPrefs() : nullptr);
++}
++
+ // Helper functions ------------------------------------------------------------
+ 
+ // Returns the coordinate for an object of size `item_size` centered in a region
+@@ -610,6 +620,11 @@ void Tab::Layout(PassKey) {
+     show_title = false;
+   }
+ 
++  // Elvind: the title can be turned off (icons only, or icon without text).
++  if (!GetElvindTabAppearance(controller_).title_visible()) {
++    show_title = false;
++  }
++
+   if (show_title) {
+     int title_left = start;
+     if (showing_icon_) {
+@@ -994,10 +1009,50 @@ TabSlotView::ViewType Tab::GetTabSlotViewType() const {
+ }
+ 
+ TabSizeInfo Tab::GetTabSizeInfo() const {
+-  return {tab_style()->GetPinnedWidth(split().has_value()),
+-          tab_style()->GetMinimumActiveWidth(split().has_value()),
+-          tab_style()->GetMinimumInactiveWidth(),
+-          tab_style()->GetStandardWidth(split().has_value())};
++  TabSizeInfo size_info = {
++      tab_style()->GetPinnedWidth(split().has_value()),
++      tab_style()->GetMinimumActiveWidth(split().has_value()),
++      tab_style()->GetMinimumInactiveWidth(),
++      tab_style()->GetStandardWidth(split().has_value())};
++
++  // Elvind: tab width chosen in Settings > Appearance.
++  const elvind::tabs::Appearance appearance =
++      GetElvindTabAppearance(controller_);
++  int width = size_info.standard_width;
++  switch (appearance.width_mode) {
++    case elvind::tabs::WidthMode::kDefault:
++      return size_info;
++    case elvind::tabs::WidthMode::kIconsOnly:
++      width = size_info.pinned_tab_width;
++      break;
++    case elvind::tabs::WidthMode::kCustom:
++      width = appearance.custom_width;
++      break;
++    case elvind::tabs::WidthMode::kAdaptive: {
++      // Room for what the tab shows, close button included so that the width
++      // does not change when it appears under the mouse.
++      width = GetInsets().width() +
++              GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding) +
++              GetLayoutConstant(LayoutConstant::kTabCloseButtonSize);
++      if (appearance.icon_visible()) {
++        width += gfx::kFaviconSize;
++      }
++      if (appearance.title_visible()) {
++        if (appearance.icon_visible()) {
++          width += GetLayoutConstant(LayoutConstant::kTabPreTitlePadding);
++        }
++        // Plus a little room, so that the end of the title is not faded.
++        width += title_->GetPreferredSize().width() + 12;
++      }
++      width = std::clamp(width, size_info.pinned_tab_width,
++                         elvind::tabs::kAdaptiveMaxWidth);
++      break;
++    }
++  }
++  size_info.standard_width = width;
++  size_info.min_active_width = std::min(size_info.min_active_width, width);
++  size_info.min_inactive_width = std::min(size_info.min_inactive_width, width);
++  return size_info;
+ }
+ 
+ void Tab::SetGroup(std::optional<tab_groups::TabGroupId> group) {
+@@ -1320,7 +1375,11 @@ void Tab::UpdateIconVisibility() {
+     return;
+   }
+ 
+-  const bool has_favicon = data().should_display_favicon;
++  // Elvind: how tabs look, chosen in Settings > Appearance.
++  const elvind::tabs::Appearance elvind_appearance =
++      GetElvindTabAppearance(controller_);
++  const bool has_favicon =
++      data().should_display_favicon && elvind_appearance.icon_visible();
+   bool has_alert_icon =
+       (alert_indicator_button_ ? alert_indicator_button_->showing_alert_state()
+                                : data().alert_state)
+@@ -1382,13 +1441,19 @@ void Tab::UpdateIconVisibility() {
+   const bool should_show_close_button = true;
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  // Elvind: the close button can show only under the mouse (or with focus).
++  const bool elvind_show_close_button =
++      should_show_close_button &&
++      (!elvind_appearance.close_on_hover() || mouse_hovered() || HasFocus() ||
++       (close_button_ && close_button_->HasFocus()));
++
+   if (IsActive()) {
+     const bool active_tab_declutter_eligible =
+         declutter_eligible &&
+         features::kTabStripDeclutterActiveTabCloseHideEnabled.Get();
+     if (!active_tab_declutter_eligible) {
+       // Close button is shown on active tabs regardless of the size.
+-      showing_close_button_ = should_show_close_button;
++      showing_close_button_ = elvind_show_close_button;
+       if (showing_close_button_) {
+         available_width -= close_button_width;
+       }
+@@ -1407,7 +1472,7 @@ void Tab::UpdateIconVisibility() {
+ 
+     if (active_tab_declutter_eligible) {
+       showing_close_button_ =
+-          should_show_close_button && ((!has_alert_icon && !has_favicon) ||
++          elvind_show_close_button && ((!has_alert_icon && !has_favicon) ||
+                                        close_button_width <= available_width);
+       if (showing_close_button_) {
+         available_width -= close_button_width;
+@@ -1426,7 +1491,7 @@ void Tab::UpdateIconVisibility() {
+     }
+ 
+     showing_close_button_ =
+-        should_show_close_button && large_enough_for_close_button &&
++        elvind_show_close_button && large_enough_for_close_button &&
+         !(declutter_eligible &&
+           features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get() &&
+           available_width <=
+@@ -1462,6 +1527,12 @@ void Tab::UpdateIconVisibility() {
+     }
+   }
+ 
++  // Elvind: without the title, a lone icon (or close button) is centered.
++  if (!closing_ && !elvind_appearance.title_visible() &&
++      showing_icon_ + showing_alert_indicator_ + showing_close_button_ == 1) {
++    center_icon_ = true;
++  }
++
+   extra_alert_indicator_padding_ = showing_alert_indicator_ &&
+                                    showing_close_button_ &&
+                                    large_enough_for_close_button;
+@@ -1626,6 +1697,12 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
+   if (did_alert_state_change || did_title_change) {
+     TooltipTextChanged();
+   }
++  // Elvind: with adaptive width the tab width follows the title; the tab
++  // container lays the tabs out again (TabContainer::ChildPreferredSizeChanged).
++  if (did_title_change && GetElvindTabAppearance(controller_).width_mode ==
++                              elvind::tabs::WidthMode::kAdaptive) {
++    PreferredSizeChanged();
++  }
+   SetHoverCardDataFrom(data_);
+   if (controller_->HoverCardIsShowing(this)) {
+     controller_->UpdateHoverCard(

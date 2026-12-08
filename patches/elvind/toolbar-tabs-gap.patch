@@ -1,0 +1,72 @@
+Elvind: compact top bar, step 2 (toolbar side). An empty view after the
+address bar, hidden unless tabs and toolbar share one row; then it takes
+the width the browser layout gives it, before the address bar flexes, and
+the browser layout puts the tabs over it (single-row-top-bar.patch). On
+one row the toolbar takes the frame color, so the active tab stands out.
+
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -194,6 +194,12 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ActionItemEngagedIndicatorStyle,
+ 
+ namespace {
+ 
++// Elvind: id of the empty view kept after the address bar for the tabs when
++// tabs and toolbar share one row (the same value is in
++// browser_view_tabbed_layout_impl.cc, which shows it and lays the tabs over
++// it).
++constexpr int kElvindTabsGapViewId = 0x456C76;
++
+ // Gets the display mode for a given browser.
+ ToolbarView::DisplayMode GetDisplayMode(BrowserWindowInterface* browser) {
+   // Checked in this order because even tabbed PWAs use the CUSTOM_TAB
+@@ -479,6 +485,10 @@ void ToolbarView::Init() {
+   if (location_bar_view) {
+     location_bar_view_ = AddChildView(std::move(location_bar_view));
+     location_bar_ = location_bar_view_;
++    // Elvind: room for the tabs, hidden unless tabs and toolbar share a row.
++    views::View* const tabs_gap = AddChildView(std::make_unique<views::View>());
++    tabs_gap->SetID(kElvindTabsGapViewId);
++    tabs_gap->SetVisible(false);
+   } else {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
+@@ -1546,6 +1556,18 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+       child == avatar_) {
+     PositionContextualTasksButton();
+   }
++  // Elvind: when tabs and toolbar share a row, the toolbar takes the frame
++  // color, so that the active tab (in the toolbar color) stands out.
++  if (child->GetID() == kElvindTabsGapViewId &&
++      display_mode_ == DisplayMode::kNormal && background()) {
++    static_cast<CustomCornersBackground*>(background())
++        ->SetPrimaryColor(
++            child->GetVisible()
++                ? CustomCornersBackground::ColorChoice(
++                      CustomCornersBackground::FrameTheme())
++                : CustomCornersBackground::ColorChoice(
++                      CustomCornersBackground::ToolbarTheme()));
++  }
+ }
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+@@ -1599,6 +1621,19 @@ void ToolbarView::InitLayout() {
+                                     gfx::Insets::VH(0, location_bar_margin));
+   }
+ 
++  // Elvind: the tabs gap gets the width the browser layout gives it (its
++  // preferred width) before the address bar flexes, and adds nothing to the
++  // toolbar's minimum width.
++  if (views::View* const tabs_gap = GetViewByID(kElvindTabsGapViewId)) {
++    tabs_gap->SetProperty(
++        views::kFlexBehaviorKey,
++        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
++                                 views::MinimumFlexSizeRule::kScaleToZero,
++                                 views::MaximumFlexSizeRule::kPreferred)
++            .WithOrder(1));
++    tabs_gap->SetProperty(views::kMarginsKey, gfx::Insets());
++  }
++
+   if (extensions_container_) {
+     const views::FlexSpecification extensions_flex_rule =
+         views::FlexSpecification(

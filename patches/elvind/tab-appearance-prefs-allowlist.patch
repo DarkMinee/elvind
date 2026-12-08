@@ -1,0 +1,31 @@
+Elvind: the Settings page may read and change the tab appearance prefs.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -119,6 +119,7 @@
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
++#include "elvind/tabs/tab_appearance.h"  // nogncheck
+ #endif
+ 
+ namespace {
+@@ -291,6 +292,17 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kTabSearchPinnedToTabstrip] =
+       settings_api::PrefType::kBoolean;
++  // Elvind: how tabs look.
++  (*s_allowlist)[elvind::tabs::kWidthModePref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::tabs::kCustomWidthPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::tabs::kCloseButtonPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::tabs::kShowIconPref] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::tabs::kShowTitlePref] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kOrganizerPanelPinnedToTabstrip] =

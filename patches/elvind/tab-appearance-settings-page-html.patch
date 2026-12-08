@@ -1,0 +1,64 @@
+Elvind: tab appearance settings in Settings > Appearance: tab width,
+custom width slider, close button, icon and title.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -214,6 +214,57 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     `}
+ 
+ 
++    <!-- Elvind: how tabs look. -->
++    <div class="cr-row hr" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindTabWidth}
++      </div>
++      <settings-dropdown-menu id="elvindTabWidth"
++          label="$i18n{elvindTabWidth}" pref-key="elvind.tabs.width_mode"
++          .menuOptions="${this.elvindTabWidthOptions_}">
++      </settings-dropdown-menu>
++    </div>
++    <div class="cr-row continuation" ?hidden="${
++        !!this.verticalTabsEnabledPref_?.value ||
++        this.elvindTabWidthModePref_?.value !== 3}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindTabCustomWidth}
++      </div>
++      <settings-slider id="elvindTabCustomWidth"
++          pref-key="elvind.tabs.custom_width"
++          .ticks="${this.elvindTabCustomWidthTicks_}"
++          label-aria="$i18n{elvindTabCustomWidth}"
++          label-min="60 px" label-max="400 px">
++      </settings-slider>
++    </div>
++    <div class="cr-row" ?hidden="${
++        !!this.verticalTabsEnabledPref_?.value ||
++        this.elvindTabWidthModePref_?.value === 2}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindTabCloseButton}
++      </div>
++      <settings-dropdown-menu id="elvindTabCloseButton"
++          label="$i18n{elvindTabCloseButton}" pref-key="elvind.tabs.close_button"
++          .menuOptions="${this.elvindTabCloseOptions_}">
++      </settings-dropdown-menu>
++    </div>
++    <settings-toggle-button id="elvindTabShowIcon"
++        pref-key="elvind.tabs.show_icon" label="$i18n{elvindTabShowIcon}"
++        sub-label="${this.elvindTabShowTitlePref_?.value ?
++            '' : this.i18n('elvindTabShowOne')}"
++        ?disabled="${!this.elvindTabShowTitlePref_?.value}"
++        ?hidden="${!!this.verticalTabsEnabledPref_?.value ||
++            this.elvindTabWidthModePref_?.value === 2}">
++    </settings-toggle-button>
++    <settings-toggle-button id="elvindTabShowTitle"
++        pref-key="elvind.tabs.show_title" label="$i18n{elvindTabShowTitle}"
++        sub-label="${this.elvindTabShowIconPref_?.value ?
++            '' : this.i18n('elvindTabShowOne')}"
++        ?disabled="${!this.elvindTabShowIconPref_?.value}"
++        ?hidden="${!!this.verticalTabsEnabledPref_?.value ||
++            this.elvindTabWidthModePref_?.value === 2}">
++    </settings-toggle-button>
++
+     <settings-toggle-button class="hr" id="showSavedTabGroups"
+         pref-key="bookmark_bar.show_tab_groups"
+         label="$i18n{showTabGroupsInBookmarksBar}"

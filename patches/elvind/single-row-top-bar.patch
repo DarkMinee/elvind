@@ -1,7 +1,8 @@
 Elvind: compact top bar, step 2. Tabs and toolbar share one row: the
-toolbar (back, forward, reload, address bar, menu) takes the start of the
-tab row, about 40% of the width; the tabs take the rest. Below about 600 px
-of width the usual two rows come back. Turn it off with
+toolbar spans the row, with back, forward, reload and the address bar at the
+start and extensions, profile and menu at the end, and the tabs go in the
+gap it leaves in between (see toolbar-tabs-gap.patch). In narrow windows
+the usual two rows come back. Turn it off with
 --disable-features=ElvindSingleRowTopBar.
 
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
@@ -15,7 +16,16 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
  #include "base/functional/bind.h"
  #include "base/i18n/rtl.h"
  #include "base/numerics/safe_conversions.h"
-@@ -66,6 +67,25 @@
+@@ -56,6 +57,8 @@
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/geometry/size_conversions.h"
+ #include "ui/views/controls/separator.h"
++#include "ui/views/layout/layout_manager_base.h"
++#include "ui/views/layout/proposed_layout.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
+@@ -66,6 +69,56 @@
  
  namespace {
  
@@ -23,53 +33,88 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
 +// off with --disable-features=ElvindSingleRowTopBar.
 +BASE_FEATURE(kElvindSingleRowTopBar, base::FEATURE_ENABLED_BY_DEFAULT);
 +
-+// Elvind: width of the toolbar when it shares the row with the tabs, or 0 to
-+// keep the usual two rows (feature off, no toolbar, window too narrow).
-+int GetElvindSingleRowToolbarWidth(const gfx::Rect& row,
-+                                   const views::View* toolbar,
-+                                   bool toolbar_visible) {
++// Elvind: id of the empty view the toolbar keeps after the address bar for
++// the tabs (the same value is in toolbar_view.cc).
++constexpr int kElvindTabsGapViewId = 0x456C76;
++
++// Elvind: when tabs and toolbar share the row, the toolbar spans the whole
++// row (buttons and address bar at the start, extensions, profile and menu at
++// the end) and the tabs go in the gap it leaves in between. Returns that gap
++// in toolbar coordinates for a toolbar of `size`, or an empty rect to keep
++// the usual two rows (feature off, no toolbar, window too narrow).
++gfx::Rect GetElvindTabsGap(views::View* toolbar,
++                           bool toolbar_visible,
++                           const gfx::Size& size) {
 +  constexpr int kMinTabsWidth = 240;
-+  if (!toolbar_visible ||
-+      !base::FeatureList::IsEnabled(kElvindSingleRowTopBar)) {
-+    return 0;
++  constexpr int kMinAddressBarRoom = 160;
++  views::View* const gap = toolbar->GetViewByID(kElvindTabsGapViewId);
++  auto* const layout_manager =
++      static_cast<views::LayoutManagerBase*>(toolbar->GetLayoutManager());
++  if (!gap || !layout_manager) {
++    return gfx::Rect();
 +  }
-+  const int width = std::max(std::clamp(row.width() * 2 / 5, 360, 760),
-+                             toolbar->GetMinimumSize().width());
-+  return row.width() - width >= kMinTabsWidth ? width : 0;
++  // Decided without the gap's own size, so that the choice does not flip
++  // back and forth between layouts.
++  const bool single_row =
++      toolbar_visible &&
++      base::FeatureList::IsEnabled(kElvindSingleRowTopBar) &&
++      size.width() >= std::max(720, toolbar->GetMinimumSize().width() +
++                                        kMinTabsWidth + kMinAddressBarRoom);
++  if (gap->GetVisible() != single_row) {
++    gap->SetVisible(single_row);
++  }
++  if (!single_row) {
++    return gfx::Rect();
++  }
++  // The tabs get 3/5 of the room the toolbar does not need, the address bar
++  // the rest.
++  const gfx::Size gap_size(
++      (size.width() - toolbar->GetMinimumSize().width()) * 3 / 5, 1);
++  if (gap->GetPreferredSize() != gap_size) {
++    gap->SetPreferredSize(gap_size);
++  }
++  const views::ProposedLayout layout =
++      layout_manager->GetProposedLayout(size);
++  const views::ChildLayout* const gap_layout = layout.GetLayoutFor(gap);
++  return gap_layout && gap_layout->visible ? gap_layout->bounds : gfx::Rect();
 +}
 +
  // Minimum area next to caption buttons to use as a grab handle.
  constexpr int kVerticalTabsGrabHandleSize = 40;
  
-@@ -232,6 +252,11 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
+@@ -232,6 +285,11 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
    SeparatorInfo separator_info;
    SidePanelContentAnimation side_panel_content_animation;
  
 +  // Elvind: when the toolbar shares the row with the tabs, its width (from
-+  // the leading edge of the client area) and the height of the row.
++  // the leading edge of the client area to the window buttons) and height.
 +  int single_row_toolbar_width = 0;
 +  int single_row_height = 0;
 +
    double vertical_tabs_top_corner() const {
      double top_corner = vertical_tab_strip_animation.top_corner;
      if (organizer_panel_animation.blend_with_vertical_tabs) {
-@@ -882,8 +907,22 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -882,8 +940,26 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
        const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
        tabstrip_bounds = GetBoundsWithExclusion(
            params, views().horizontal_tab_strip_region_view, leading_margin);
 -      params.SetTop(tabstrip_bounds.bottom() -
 -                    GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
-+      // Elvind: the toolbar takes the start of the tab row, and the top
-+      // container starts on that same row.
-+      const int single_row_toolbar_width = GetElvindSingleRowToolbarWidth(
-+          tabstrip_bounds, views().toolbar, delegate().IsToolbarVisible());
-+      if (single_row_toolbar_width > 0) {
-+        layout_data_->single_row_toolbar_width =
-+            tabstrip_bounds.x() - params.visual_client_area.x() +
-+            single_row_toolbar_width;
-+        layout_data_->single_row_height = tabstrip_bounds.height();
-+        tabstrip_bounds.Inset(
-+            gfx::Insets::TLBR(0, single_row_toolbar_width, 0, 0));
++      // Elvind: the toolbar spans the tab row and the tabs go in the gap
++      // it leaves; the top container starts on that same row.
++      const int single_row_x = params.visual_client_area.x();
++      const gfx::Size single_row_size(
++          tabstrip_bounds.right() - single_row_x,
++          std::max(tabstrip_bounds.height(),
++                   views().toolbar->GetPreferredSize().height()));
++      const gfx::Rect tabs_gap = GetElvindTabsGap(
++          views().toolbar, delegate().IsToolbarVisible(), single_row_size);
++      if (!tabs_gap.IsEmpty()) {
++        layout_data_->single_row_toolbar_width = single_row_size.width();
++        layout_data_->single_row_height = single_row_size.height();
++        tabstrip_bounds.SetHorizontalBounds(
++            std::max(tabstrip_bounds.x(), single_row_x + tabs_gap.x()),
++            single_row_x + tabs_gap.right());
 +      } else {
 +        params.SetTop(
 +            tabstrip_bounds.bottom() -
@@ -78,25 +123,24 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
        needs_exclusion = false;
      }
      layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
-@@ -1457,7 +1496,16 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1457,7 +1533,15 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
    const bool toolbar_visible = delegate().IsToolbarVisible();
    if (IsParentedTo(views().toolbar, views().top_container)) {
      gfx::Rect toolbar_bounds;
 -    if (toolbar_visible) {
 +    if (toolbar_visible && layout_data_->single_row_toolbar_width > 0) {
-+      // Elvind: toolbar at the start of the tab row.
++      // Elvind: toolbar across the tab row, around the tabs.
 +      toolbar_bounds = gfx::Rect(
 +          params.visual_client_area.x(), params.visual_client_area.y(),
 +          layout_data_->single_row_toolbar_width,
-+          std::max(layout_data_->single_row_height,
-+                   views().toolbar->GetPreferredSize().height()));
++          layout_data_->single_row_height);
 +      params.SetTop(toolbar_bounds.bottom());
 +      needs_exclusion = false;
 +    } else if (toolbar_visible) {
        toolbar_bounds =
            needs_exclusion
                ? GetBoundsWithExclusion(params, views().toolbar)
-@@ -1514,9 +1562,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+@@ -1514,9 +1598,12 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
    // parented to the `top_container()` and the frame header is not visible.
    // In these cases, the top container's background color should match the
    // frame color to ensure visual consistency.

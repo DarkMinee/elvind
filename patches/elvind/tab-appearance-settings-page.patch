@@ -1,0 +1,75 @@
+Elvind: tab appearance settings in Settings > Appearance (logic).
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -12,6 +12,7 @@ import '../controls/settings_toggle_button.js';
+ import '../settings_page/settings_section.js';
+ import './home_url_input.js';
+ import '../controls/settings_dropdown_menu.js';
++import '../controls/settings_slider.js';
+ 
+ import {PrefService} from '/shared/settings/prefs2/pref_service.js';
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+@@ -19,6 +20,7 @@ import {browserProxyFactory, ColorSchemeMode} from 'chrome://resources/cr_compon
+ import type {BrowserProxy as CustomizeColorSchemeModeBrowserProxy} from 'chrome://resources/cr_components/customize_color_scheme_mode/customize_color_scheme_mode.mojom-webui.js';
+ import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
++import type {SliderTick} from 'chrome://resources/cr_elements/cr_slider/cr_slider.js';
+ import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+@@ -152,6 +154,12 @@ export class SettingsAppearancePageElement extends
+       themeIdPref_: {type: Object},
+       themePolicyColorPref_: {type: Object},
+       verticalTabsEnabledPref_: {type: Object},
++      elvindTabWidthModePref_: {type: Object},
++      elvindTabShowIconPref_: {type: Object},
++      elvindTabShowTitlePref_: {type: Object},
++      elvindTabWidthOptions_: {type: Array},
++      elvindTabCloseOptions_: {type: Array},
++      elvindTabCustomWidthTicks_: {type: Array},
+ 
+       // <if expr="is_linux">
+       themeSystemThemePref_: {type: Object},
+@@ -220,6 +228,30 @@ export class SettingsAppearancePageElement extends
+   protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
+       undefined;
+ 
++  // Elvind: how tabs look (elvind/tabs/tab_appearance.h).
++  protected accessor elvindTabWidthModePref_: PrefObject<number>|undefined =
++      undefined;
++  protected accessor elvindTabShowIconPref_: PrefObject<boolean>|undefined =
++      undefined;
++  protected accessor elvindTabShowTitlePref_: PrefObject<boolean>|undefined =
++      undefined;
++  // Values of elvind::tabs::WidthMode.
++  protected accessor elvindTabWidthOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindTabWidthDefault')},
++    {value: 1, name: loadTimeData.getString('elvindTabWidthAdaptive')},
++    {value: 2, name: loadTimeData.getString('elvindTabWidthIcons')},
++    {value: 3, name: loadTimeData.getString('elvindTabWidthCustom')},
++  ];
++  // Values of elvind::tabs::CloseButton.
++  protected accessor elvindTabCloseOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindTabCloseAlways')},
++    {value: 1, name: loadTimeData.getString('elvindTabCloseHover')},
++  ];
++  // 60 to 400 px, as kCustomMinWidth and kCustomMaxWidth.
++  protected accessor elvindTabCustomWidthTicks_: SliderTick[] =
++      Array.from({length: 35}, (_, i) => 60 + i * 10)
++          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
++
+   // <if expr="is_linux">
+   protected accessor themeSystemThemePref_: PrefObject<number>|undefined =
+       undefined;
+@@ -347,6 +379,9 @@ export class SettingsAppearancePageElement extends
+       'side_panel.is_right_aligned': 'sidePanelIsRightAlignedPref_',
+       'toolbar.pinned_actions': 'pinnedActionsPref_',
+       'vertical_tabs.enabled': 'verticalTabsEnabledPref_',
++      'elvind.tabs.width_mode': 'elvindTabWidthModePref_',
++      'elvind.tabs.show_icon': 'elvindTabShowIconPref_',
++      'elvind.tabs.show_title': 'elvindTabShowTitlePref_',
+       'webkit.webprefs.default_font_size': 'defaultFontSizePref_',
+     });
+ 

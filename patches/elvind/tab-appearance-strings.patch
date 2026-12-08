@@ -1,0 +1,48 @@
+Elvind: English strings of the tab appearance settings.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -348,6 +348,42 @@
+     <message name="IDS_SETTINGS_TAB_STRIP_POSITION" desc="Title for the side panel section. Allows the user to toggle which side the tab strip is displayed on.">
+       Tab position
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH" desc="Label of the drop-down menu that chooses how wide tabs are in the tab strip.">
++      Tab width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_DEFAULT" desc="Tab width option: the usual width of browser tabs.">
++      Standard width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_ADAPTIVE" desc="Tab width option: each tab is as wide as its title needs, up to a maximum.">
++      Fit the title
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_ICONS" desc="Tab width option: tabs show only the site icon.">
++      Icons only
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_CUSTOM" desc="Tab width option: a width chosen by the user with a slider.">
++      Custom width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CUSTOM_WIDTH" desc="Label of the slider that sets the custom tab width, in pixels.">
++      Custom tab width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_BUTTON" desc="Label of the drop-down menu that chooses when tabs show their close button.">
++      Close button on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_ALWAYS" desc="Close button option: always visible on tabs.">
++      Always show
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_HOVER" desc="Close button option: visible only while the mouse is over the tab.">
++      Show when pointing at the tab
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ICON" desc="Label of the toggle that shows or hides the site icon on tabs.">
++      Show site icons on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_TITLE" desc="Label of the toggle that shows or hides the page title on tabs.">
++      Show page titles on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ONE" desc="Explains why one of the icon and title toggles cannot be turned off.">
++      Tabs show at least the icon or the title
++    </message>
+     <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
+       Auto expand tabs on hover
+     </message>
