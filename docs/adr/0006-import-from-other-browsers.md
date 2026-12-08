@@ -31,9 +31,10 @@ Firefox. What is imported, in order of work:
 3. search engines (`Web Data`);
 4. passwords (`Login Data`), when the encryption allows it: Windows protects
    them per user, and recent versions of some browsers add a key bound to
-   their own app that other programs cannot read. In that case Elvind says
-   so and suggests exporting passwords to a CSV file, which Chromium can
-   already import.
+   their own app that other programs cannot read (format "v20"). Those are
+   skipped; the user can export them to a CSV file from the other browser
+   and import that file (Chromium already can). A message in the import
+   dialog that says so is still to do.
 
 Firefox keeps Chromium's existing importer.
 

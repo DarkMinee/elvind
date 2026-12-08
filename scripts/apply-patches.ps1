@@ -68,6 +68,21 @@ if ($Revert) {
 
 $touched = New-Object System.Collections.Generic.List[string]
 
+# Elvind's own code: browser/ appears in the Chromium tree as src/elvind
+# (a directory junction: no copy, no administrator rights needed).
+$mount = Join-Path $src 'elvind'
+$browserDir = Join-Path $repoRoot 'browser'
+$existing = Get-Item $mount -ErrorAction SilentlyContinue
+if ($existing -and $existing.Target -ne $browserDir) {
+    if ($existing.LinkType -ne 'Junction') { throw "$mount exists and is not a junction: move it away first." }
+    $existing.Delete()
+    $existing = $null
+}
+if (-not $existing) {
+    New-Item -ItemType Junction -Path $mount -Target $browserDir | Out-Null
+    Write-Host "Linked $mount -> $browserDir"
+}
+
 # 2. Patches, in the order given by patches/series.
 $patchDir = Join-Path $repoRoot 'patches'
 $series = Get-Content (Join-Path $patchDir 'series') |

@@ -1,0 +1,18 @@
+Elvind: build the profile detection of browser/importer (ADR 6).
+
+diff --git a/chrome/browser/importer/BUILD.gn b/chrome/browser/importer/BUILD.gn
+--- a/chrome/browser/importer/BUILD.gn
++++ b/chrome/browser/importer/BUILD.gn
+@@ -64,7 +64,11 @@ source_set("impl") {
+   ]
+ 
+   if (is_win) {
+-    sources += [ "firefox_profile_lock_win.cc" ]
++    sources += [
++      "//elvind/importer/chromium_profiles_win.cc",
++      "//elvind/importer/chromium_profiles_win.h",
++      "firefox_profile_lock_win.cc",
++    ]
+   } else {
+     sources += [ "firefox_profile_lock_posix.cc" ]
+   }

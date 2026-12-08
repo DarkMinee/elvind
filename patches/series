@@ -3,3 +3,11 @@
 elvind/branding-product-name.patch
 elvind/install-modes-own-identity.patch
 elvind/compact-top-bar.patch
+# Import from browsers built on Chromium (ADR 6); code in browser/importer.
+elvind/import-chromium-type.patch
+elvind/import-chromium-ipc.patch
+elvind/import-chromium-metrics.patch
+elvind/import-chromium-detect.patch
+elvind/import-chromium-browser-gn.patch
+elvind/import-chromium-create.patch
+elvind/import-chromium-utility-gn.patch

@@ -1,0 +1,22 @@
+Elvind: create the importer for browsers built on Chromium (ADR 6).
+
+diff --git a/chrome/utility/importer/importer_creator.cc b/chrome/utility/importer/importer_creator.cc
+--- a/chrome/utility/importer/importer_creator.cc
++++ b/chrome/utility/importer/importer_creator.cc
+@@ -13,6 +13,7 @@
+ #include "chrome/common/importer/edge_importer_utils_win.h"
+ #include "chrome/utility/importer/edge_importer_win.h"
+ #include "chrome/utility/importer/ie_importer_win.h"
++#include "elvind/importer/chromium_importer_win.h"
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
+@@ -33,6 +34,8 @@ scoped_refptr<Importer> CreateImporterByType(
+       if (IsEdgeFavoritesLegacyMode())
+         return new IEImporter();
+       return new EdgeImporter();
++    case user_data_importer::TYPE_CHROMIUM:  // Elvind.
++      return new elvind::ChromiumImporter();
+ #endif
+     case user_data_importer::TYPE_BOOKMARKS_FILE:
+       return new BookmarksFileImporter();

@@ -1,0 +1,23 @@
+Elvind: build the importer of browser/importer in the import process (ADR 6).
+
+diff --git a/chrome/utility/BUILD.gn b/chrome/utility/BUILD.gn
+--- a/chrome/utility/BUILD.gn
++++ b/chrome/utility/BUILD.gn
+@@ -137,9 +137,16 @@ static_library("utility") {
+         "importer/ie_importer_win.h",
+         "importer/nss_decryptor_win.cc",
+         "importer/nss_decryptor_win.h",
++
++        # Elvind: import from browsers built on Chromium.
++        "//elvind/importer/chromium_importer_win.cc",
++        "//elvind/importer/chromium_importer_win.h",
+       ]
+ 
+-      deps += [ "//services/proxy_resolver_win" ]
++      deps += [
++        "//crypto",
++        "//services/proxy_resolver_win",
++      ]
+     }
+     deps += [
+       "//chrome/common:mojo_bindings",
