@@ -30,7 +30,8 @@ if (-not (Test-Path $src)) {
 }
 
 $env:PATH = "$depotTools;$env:PATH"
-$env:DEPOT_TOOLS_WIN_TOOLCHAIN = '0'
+# Local Visual Studio and Windows SDK, also when installed outside C:.
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 
 if ($Config -eq 'Release') {
     # Faster builds: no debug symbols, one big chrome.dll.

@@ -78,7 +78,9 @@ Requirements, from the
 [Chromium Windows build instructions](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/windows_build_instructions.md):
 Windows 10 or newer, at least 100 GB free on an NTFS SSD, 16 GB of RAM or more
 recommended, Visual Studio 2026 with "Desktop development with C++" and
-"MFC/ATL support", and the Windows 11 SDK listed in those instructions.
+"MFC/ATL support", and the Windows 11 SDK listed in those instructions,
+with "Debugging Tools for Windows". Visual Studio and the SDK may be installed
+on any drive: `scripts\toolchain.ps1` finds them and tells the build where they are.
 
 ```powershell
 # From a PowerShell window, in a folder with enough free space:

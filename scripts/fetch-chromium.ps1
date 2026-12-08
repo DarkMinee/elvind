@@ -58,8 +58,8 @@ if (-not (Test-Path $depotTools)) {
     if ($LASTEXITCODE -ne 0) { throw "git clone of depot_tools failed ($LASTEXITCODE)" }
 }
 $env:PATH = "$depotTools;$env:PATH"
-# Use the locally installed Visual Studio instead of Google's internal toolchain.
-$env:DEPOT_TOOLS_WIN_TOOLCHAIN = '0'
+# Local Visual Studio and Windows SDK, also when installed outside C:.
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 
 # A .gclient file pinned to the Chromium release tag.
 $chromiumDir = Join-Path $WorkDir 'chromium'
