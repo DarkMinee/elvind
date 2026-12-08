@@ -12,3 +12,11 @@ icon/png/elvind-16.png  chrome/app/theme/default_100_percent/chromium/product_lo
 icon/png/elvind-32.png  chrome/app/theme/default_100_percent/chromium/product_logo_32.png
 icon/png/elvind-32.png  chrome/app/theme/default_200_percent/chromium/product_logo_16.png
 icon/png/elvind-64.png  chrome/app/theme/default_200_percent/chromium/product_logo_32.png
+# New tab page favicon.
+icon/png/elvind-16.png  chrome/app/theme/default_100_percent/common/favicon_ntp.png
+icon/png/elvind-32.png  chrome/app/theme/default_200_percent/common/favicon_ntp.png
+# Logo in the toolbar of the WebUI pages (settings, history...) in dark mode.
+vector/logo-mono-white.svg ui/webui/resources/images/chrome_logo_dark.svg
+# Product icon drawn by the browser UI (infobars, dialogs, address bar chip).
+vector/product.icon         components/vector_icons/chromium/product.icon
+vector/product_refresh.icon components/vector_icons/chromium/product_refresh.icon
