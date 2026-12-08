@@ -4,7 +4,7 @@ custom width slider, close button, icon and title.
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-@@ -214,6 +214,101 @@ export function getHtml(this: SettingsAppearancePageElement) {
+@@ -214,6 +214,112 @@ export function getHtml(this: SettingsAppearancePageElement) {
      `}
  
  
@@ -83,6 +83,17 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
 +          pref-key="elvind.toolbar.address_bar_corner_radius"
 +          .ticks="${this.elvindAddressBarCornerRadiusTicks_}"
 +          label-aria="$i18n{elvindAddressBarCornerRadius}"
++          label-min="0 px" label-max="14 px">
++      </settings-slider>
++    </div>
++    <div class="cr-row">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindIconCornerRadius}
++      </div>
++      <settings-slider id="elvindIconCornerRadius"
++          pref-key="elvind.toolbar.icon_corner_radius"
++          .ticks="${this.elvindAddressBarCornerRadiusTicks_}"
++          label-aria="$i18n{elvindIconCornerRadius}"
 +          label-min="0 px" label-max="14 px">
 +      </settings-slider>
 +    </div>

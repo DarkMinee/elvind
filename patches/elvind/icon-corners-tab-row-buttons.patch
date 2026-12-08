@@ -1,0 +1,26 @@
+Elvind: the icon corner radius chosen in Settings > Appearance (see
+browser/toolbar/icon_corner_radius.h), 6 px by default like the tabs and the
+address bar, instead of round buttons. Here: new tab and tab search.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_strip_control_button.cc b/chrome/browser/ui/views/tabs/tab_strip_control_button.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip_control_button.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip_control_button.cc
+@@ -26,6 +26,7 @@
+ #include "ui/views/animation/ink_drop_state.h"
+ #include "ui/views/background.h"
+ #include "ui/views/controls/highlight_path_generator.h"
++#include "elvind/toolbar/icon_corner_radius_views.h"
+ 
+ using std::make_unique;
+ 
+@@ -194,7 +195,9 @@ void TabStripControlButton::UpdateIcon() {
+ }
+ 
+ int TabStripControlButton::GetCornerRadius() const {
+-  return TabStripControlButton::kButtonSize.width() / 2;
++  // Elvind: the icon corner radius chosen in Settings > Appearance.
++  return elvind::toolbar::GetIconCornerRadiusForView(
++      this, TabStripControlButton::kButtonSize.width() / 2);
+ }
+ 
+ int TabStripControlButton::GetFlatCornerRadius() const {

@@ -5,7 +5,7 @@ languages show the English text.
 diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -10872,4 +10872,19 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+@@ -10872,4 +10872,20 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
  <translation id="998347228911661591">Sincronizza i gruppi di schede</translation>
  <translation id="998747458861718449">I&amp;speziona</translation>
  <translation id="998852291477823323">L'azione non è stata consentita dalle policy configurate.</translation>
@@ -24,5 +24,6 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="7758748987114350921">Larghezza della barra degli indirizzi</translation>
 +<translation id="6286648767241016114">Larghezza della barra degli indirizzi quando la usi</translation>
 +<translation id="8160475494418501644">Arrotondamento degli angoli della barra degli indirizzi</translation>
++<translation id="8681993600638158377">Arrotondamento degli angoli delle icone</translation>
  </translationbundle>
 \ No newline at end of file

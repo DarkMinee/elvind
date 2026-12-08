@@ -1,0 +1,88 @@
+Elvind: the icon corner radius chosen in Settings > Appearance (see
+browser/toolbar/icon_corner_radius.h), 6 px by default like the tabs and the
+address bar, instead of round buttons. Here: the close button of tabs.
+
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc b/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
+--- a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
+ 
++#include <algorithm>
+ #include <memory>
+ 
+ #include "chrome/app/vector_icons/vector_icons.h"
+@@ -27,12 +28,43 @@
+ #include "ui/views/property_effects.h"
+ #include "ui/views/rect_based_targeting_utils.h"
+ #include "ui/views/view_class_properties.h"
++#include "third_party/skia/include/core/SkPath.h"
++#include "third_party/skia/include/core/SkRRect.h"
++#include "elvind/toolbar/icon_corner_radius_views.h"
+ 
+ #if defined(USE_AURA)
+ #include "ui/aura/env.h"
+ #endif
+ 
+ namespace {
++
++// Elvind: the close button's highlight: the square inside its contents
++// bounds, with the icon corner radius chosen in Settings > Appearance (a
++// circle at the largest radius, as in Chromium).
++class ElvindCloseButtonHighlightPathGenerator
++    : public views::HighlightPathGenerator {
++ public:
++  explicit ElvindCloseButtonHighlightPathGenerator(bool mirrored)
++      : mirrored_(mirrored) {}
++
++  SkPath GetHighlightPath(const views::View* view) override {
++    gfx::Rect bounds = view->GetContentsBounds();
++    if (mirrored_) {
++      bounds = view->GetMirroredRect(bounds);
++    }
++    const int side = std::min(bounds.width(), bounds.height());
++    const gfx::Rect square(bounds.x() + (bounds.width() - side) / 2,
++                           bounds.y() + (bounds.height() - side) / 2, side,
++                           side);
++    const int radius =
++        elvind::toolbar::GetIconCornerRadiusForView(view, side / 2);
++    return SkPath::RRect(
++        SkRRect::MakeRectXY(gfx::RectToSkRect(square), radius, radius));
++  }
++
++ private:
++  const bool mirrored_;
++};
+ gfx::Size GetButtonSize() {
+   // The close button is larger than the icon inside to provide a larger hit
+   // target.
+@@ -76,20 +108,18 @@ TabCloseButton::TabCloseButton(PressedCallback pressed_callback,
+   // but needs to be explicitly mirrored for RTL.
+   // TODO(http://crbug.com/40120351): Make ink drops in RTL work the same way as
+   // focus rings.
+-  auto ink_drop_highlight_path =
+-      std::make_unique<views::CircleHighlightPathGenerator>(gfx::Insets());
+-  ink_drop_highlight_path->set_use_contents_bounds(true);
+-  ink_drop_highlight_path->set_use_mirrored_rect(true);
+-  views::HighlightPathGenerator::Install(this,
+-                                         std::move(ink_drop_highlight_path));
++  // Elvind: a square with the icon corner radius chosen in Settings >
++  // Appearance instead of a circle.
++  views::HighlightPathGenerator::Install(
++      this, std::make_unique<ElvindCloseButtonHighlightPathGenerator>(
++                /*mirrored=*/true));
+ 
+   SetInstallFocusRingOnFocus(true);
+   // TODO(http://crbug.com/40120351): Once this bug is solved and explicit
+   // mirroring for ink drops is not needed, we can combine these two.
+-  auto ring_highlight_path =
+-      std::make_unique<views::CircleHighlightPathGenerator>(gfx::Insets());
+-  ring_highlight_path->set_use_contents_bounds(true);
+-  views::FocusRing::Get(this)->SetPathGenerator(std::move(ring_highlight_path));
++  views::FocusRing::Get(this)->SetPathGenerator(
++      std::make_unique<ElvindCloseButtonHighlightPathGenerator>(
++          /*mirrored=*/false));
+ 
+   UpdateIcon();
+ }

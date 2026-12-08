@@ -3,7 +3,7 @@ Elvind: strings of the tab appearance settings for the Settings page.
 diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -627,6 +627,23 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+@@ -627,6 +627,24 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
        {"showTabSearchButton", IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON},
        {"showEverythingMenuButton", IDS_SETTINGS_SHOW_EVERYTHING_MENU_BUTTON},
        {"tabStripPosition", IDS_SETTINGS_TAB_STRIP_POSITION},
@@ -24,6 +24,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provide
 +      {"elvindAddressBarWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_WIDTH},
 +      {"elvindAddressBarFocusedWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH},
 +      {"elvindAddressBarCornerRadius", IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS},
++      {"elvindIconCornerRadius", IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS},
        {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
        {"showVerticalTabsExpandOnHover",
         IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER},

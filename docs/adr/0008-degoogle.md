@@ -1,6 +1,6 @@
 # 8. De-Google
 
-Date: 2026-12-08. Status: accepted; stage 1 done, stages 2 and 3 planned.
+Date: 2026-12-08. Status: accepted; stages 1 and 2 done, stage 3 planned.
 
 ## Context
 
@@ -17,10 +17,10 @@ anything to Google unless the person chooses a Google service.
 | Default search engine | Yes, Google was the default | Stage 1: DuckDuckGo |
 | Translate | Yes, when a page is translated | Stage 1: off by default |
 | Safe Browsing | No: needs an API key | Stage 3: another list provider |
-| Sign-in and sync | No: needs an API key; the menus still show "Sign in" and "You and Google" | Stage 2: hide them; sync is ADR 7 |
+| Sign-in and sync | No: needs an API key; the menus still showed "Sign in" and "You and Google" | Stage 2: sign-in off, "You and Google" is "Profile"; sync is ADR 7 |
 | Component updater (CRLSet, certificate lists, Widevine, …) | Yes: `update.googleapis.com` | Stage 3: own update server, together with Elvind's updates |
-| Spellcheck dictionaries | Yes: downloaded from Google the first time | Stage 2: host the dictionaries ourselves |
-| AI features (Gemini in Chrome, AI Mode, Lens) | No: need an API key and Google as search engine | Stage 2: turn the features off |
+| Spellcheck dictionaries | Yes: downloaded from Google the first time | Stage 3: host the dictionaries ourselves |
+| AI features (Gemini in Chrome, AI Mode, Lens, Help me write) | No: need an API key and Google as search engine | Stage 2: Gemini, Lens and Help me write off; AI Mode needs Google as search engine and Google's servers |
 | Variations (field trials), metrics, crash reports | No: off in non-Google builds | Keep checking at each Chromium update |
 | Push messages (GCM) | Only when a site uses web push | Stage 3: decide, as other browsers did |
 
@@ -34,12 +34,23 @@ Stage 1 (done):
 - The offer to translate pages is off by default; it can be turned on in
   Settings > Languages. Patch: `elvind/translate-off-by-default.patch`.
 
-Stage 2: hide sign-in, "You and Google" and the AI features; one list of
-features turned off in the code, applied at startup, so each Chromium update
-can be checked against it; spellcheck dictionaries from our own server.
+Stage 2 (done):
 
-Stage 3: component updates and Safe Browsing with our own servers or other
-providers, together with Elvind's own updates (phase 5).
+- Google sign-in is off by default, so the profile menu and Settings do not
+  offer to sign in or turn on sync; it can be turned on in Settings >
+  Profile > Sync and Google services. Patch: `elvind/signin-off-by-default.patch`.
+- "You and Google" in Settings is called "Profile".
+- No "AI in Chrome" page in Settings: everything on it (Gemini, AI
+  suggestions, Skills, Google Search AI Mode and connected Google apps) is a
+  Google service. Patch: `elvind/settings-no-ai-page.patch`.
+- One list of features turned off at startup,
+  `browser/degoogle/disabled_features.h` (Gemini in Chrome, Lens, Help me
+  write), checked at each Chromium update. A feature named in
+  `--enable-features` stays on. Patch: `elvind/degoogle-disabled-features.patch`.
+
+Stage 3: spellcheck dictionaries, component updates and Safe Browsing with
+our own servers or other providers, together with Elvind's own updates
+(phase 5).
 
 ## Consequences
 

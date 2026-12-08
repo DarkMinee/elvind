@@ -16,15 +16,16 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/geometry/insets.h"
  #include "ui/gfx/image/canvas_image_source.h"
-@@ -168,6 +169,7 @@
+@@ -168,6 +169,8 @@
  #include "ui/views/layout/fill_layout.h"
  #include "ui/views/layout/flex_layout.h"
  #include "ui/views/layout/flex_layout_view.h"
 +#include "elvind/toolbar/address_bar_width.h"
++#include "elvind/toolbar/icon_corner_radius.h"
  #include "ui/views/layout/proposed_layout.h"
  #include "ui/views/mouse_watcher.h"
  #include "ui/views/mouse_watcher_view_host.h"
-@@ -194,6 +196,12 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ActionItemEngagedIndicatorStyle,
+@@ -194,6 +197,12 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ActionItemEngagedIndicatorStyle,
  
  namespace {
  
@@ -37,7 +38,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  // Gets the display mode for a given browser.
  ToolbarView::DisplayMode GetDisplayMode(BrowserWindowInterface* browser) {
    // Checked in this order because even tabbed PWAs use the CUSTOM_TAB
-@@ -479,6 +487,10 @@ void ToolbarView::Init() {
+@@ -479,6 +488,10 @@ void ToolbarView::Init() {
    if (location_bar_view) {
      location_bar_view_ = AddChildView(std::move(location_bar_view));
      location_bar_ = location_bar_view_;
@@ -48,7 +49,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    } else {
      location_bar_ = toolbar_webview_->GetLocationBar();
    }
-@@ -1187,6 +1199,10 @@ void ToolbarView::SetLockedExpansionMode(ExpansionMode mode,
+@@ -1187,6 +1200,10 @@ void ToolbarView::SetLockedExpansionMode(ExpansionMode mode,
  }
  
  void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
@@ -59,7 +60,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    if (animation->GetCurrentValue() == 0) {
      SetToolbarVisibility(false);
    }
-@@ -1195,6 +1211,11 @@ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
+@@ -1195,6 +1212,11 @@ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
  }
  
  void ToolbarView::AnimationProgressed(const gfx::Animation* animation) {
@@ -71,7 +72,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    BrowserWindow::FromBrowser(browser())->ToolbarSizeChanged(
        /*is_animating=*/true);
  }
-@@ -1530,6 +1551,15 @@ bool ToolbarView::AcceleratorPressed(const ui::Accelerator& accelerator) {
+@@ -1530,6 +1552,15 @@ bool ToolbarView::AcceleratorPressed(const ui::Accelerator& accelerator) {
  }
  
  void ToolbarView::ChildPreferredSizeChanged(views::View* child) {
@@ -87,7 +88,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    InvalidateLayout();
    if (size() != GetPreferredSize()) {
      PreferredSizeChanged();
-@@ -1546,11 +1576,73 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+@@ -1546,11 +1577,73 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
        child == avatar_) {
      PositionContextualTasksButton();
    }
@@ -161,7 +162,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  // Override this so that when the user presses F6 to rotate toolbar panes,
  // the location bar gets focus, not the first control in the toolbar - and
  // also so that it selects all content in the location bar.
-@@ -1599,6 +1691,34 @@ void ToolbarView::InitLayout() {
+@@ -1599,6 +1692,45 @@ void ToolbarView::InitLayout() {
                                      gfx::Insets::VH(0, location_bar_margin));
    }
  
@@ -191,6 +192,17 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 +          pref, base::BindRepeating(&ToolbarView::OnElvindAddressBarWidthChanged,
 +                                    base::Unretained(this)));
 +    }
++    // The icon corner radius: buttons build their background and highlight
++    // when the theme changes, so redo that for the whole window.
++    elvind_address_bar_prefs_.Add(
++        elvind::toolbar::kIconCornerRadiusPref,
++        base::BindRepeating(
++            [](views::View* toolbar) {
++              if (views::Widget* const widget = toolbar->GetWidget()) {
++                widget->ThemeChanged();
++              }
++            },
++            base::Unretained(this)));
 +  }
 +
    if (extensions_container_) {

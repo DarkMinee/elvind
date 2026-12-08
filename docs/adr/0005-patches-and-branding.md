@@ -35,12 +35,13 @@ The first patches:
 | `single-row-top-bar`, `toolbar-tabs-gap(-h)` | Step 2: tabs and toolbar on one row. The toolbar spans the row (back, forward, reload, address bar at the start; extensions, profile and menu at the end) and the tabs go in the gap it leaves after the address bar. The toolbar paints no background there, so the frame shows through (the same as behind the window buttons); the tabs are as tall as the address bar and centred with it. The address bar has a width chosen in Settings and widens, with an animation, while it is in use |
 | `address-bar-look(-h)`, `address-bar-widen-on-click` | On the single row the address bar has the active tab's colour, the corner radius chosen in Settings (0–14 px, 6 by default like the tabs) and no focus ring or border; it widens only when clicked, with Ctrl+L or after typing, not when the browser focuses it on an empty new tab. The first tab is as far from it as tabs are from each other |
 | `omnibox-popup-flush` | The suggestions open right under the address bar, as wide as it and with its corners; with the icon kept in place, opening them only widens the address bar to the right |
+| `icon-corners-*` | Icon buttons (toolbar, tab row, address bar, tab close) have the corner radius chosen in Settings (0–14 px, 6 by default) instead of being round |
 | `tab-switch-no-address-bar-focus` | Coming back to a tab gives focus to the page, not to the address bar; what was typed there stays |
 | `flat-active-tab` | The active tab has the same rounded shape as the others, filled, without the extension joining it to the toolbar; the corner radius is chosen in Settings (0–12 px, 6 by default) |
 | `tab-search-at-end` | When the tab search button is turned on, it sits at the end of the tab row, before extensions, profile and menu |
 | `tab-strip-prefs` | No tab search button in the tab row unless turned on in Settings (Ctrl+Shift+A still works); registers the tab appearance and address bar prefs |
 | `tab-appearance-*` | Settings > Appearance chooses tab width (standard, fit the title up to 240 px, icons only, custom 60–400 px), close button under the mouse (default) or always, icon and title (at least one), corner radius, address bar width, width while in use and corner radius |
-| `default-search-duckduckgo`, `translate-off-by-default` | De-Google, stage 1 (ADR 8) |
+| `default-search-duckduckgo`, `translate-off-by-default`, `degoogle-disabled-features`, `signin-off-by-default`, `settings-no-ai-page` | De-Google (ADR 8) |
 
 ## The compact top bar
 

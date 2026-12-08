@@ -1,9 +1,11 @@
-Elvind: English strings of the tab appearance settings.
+Elvind: English strings of Settings: tab, address bar and icon appearance.
+"You and Google" becomes "Profile" (de-Google, ADR 8): with Google sign-in
+off, the page holds the profile's name, picture, import and sync.
 
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -348,6 +348,54 @@
+@@ -348,6 +348,57 @@
      <message name="IDS_SETTINGS_TAB_STRIP_POSITION" desc="Title for the side panel section. Allows the user to toggle which side the tab strip is displayed on.">
        Tab position
      </message>
@@ -55,6 +57,20 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the address bar are, in pixels.">
 +      Address bar corner roundness
 +    </message>
++    <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
++      Icon corner roundness
++    </message>
      <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
        Auto expand tabs on hover
      </message>
+@@ -3529,8 +3580,8 @@
+     </message>
+ 
+     <!-- Sync / People Page -->
+-    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's relationship to Google.">
+-      You and Google
++    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's profile (name, picture, import, sync).">
++      Profile
+     </message>
+     <message name="IDS_SETTINGS_CHANGE_PICTURE_PROFILE_PHOTO" desc="The text on the Google profile photo of the user.">
+       Google Profile photo

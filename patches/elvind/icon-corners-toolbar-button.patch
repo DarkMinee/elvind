@@ -1,0 +1,29 @@
+Elvind: the icon corner radius chosen in Settings > Appearance (see
+browser/toolbar/icon_corner_radius.h), 6 px by default like the tabs and the
+address bar, instead of round buttons. Here: back, forward, reload,
+extensions, profile and menu.
+
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_button.cc b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_button.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+@@ -58,6 +58,7 @@
+ #include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/toolbar/icon_corner_radius_views.h"
+ 
+ namespace {
+ 
+@@ -165,8 +166,10 @@ void ToolbarButton::ClearHighlight() {
+ }
+ 
+ int ToolbarButton::GetRoundedCornerRadius() const {
+-  return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-      views::Emphasis::kMaximum, GetTargetSize());
++  // Elvind: the icon corner radius chosen in Settings > Appearance.
++  return elvind::toolbar::GetIconCornerRadiusForView(
++      this, ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
++                views::Emphasis::kMaximum, GetTargetSize()));
+ }
+ 
+ float ToolbarButton::GetCornerRadiusFor(ToolbarButton::Edge edge) const {

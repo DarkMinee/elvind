@@ -11,6 +11,11 @@ elvind/address-bar-look-h.patch
 elvind/address-bar-widen-on-click.patch
 elvind/tab-switch-no-address-bar-focus.patch
 elvind/omnibox-popup-flush.patch
+# Icon corner radius (Settings > Appearance); code in browser/toolbar.
+elvind/icon-corners-toolbar-button.patch
+elvind/icon-corners-tab-row-buttons.patch
+elvind/icon-corners-address-bar-icons.patch
+elvind/icon-corners-tab-close-button.patch
 elvind/flat-active-tab.patch
 elvind/tab-search-at-end.patch
 elvind/tab-strip-prefs.patch
@@ -38,3 +43,6 @@ elvind/import-chromium-utility-gn.patch
 # De-Google (ADR 8).
 elvind/default-search-duckduckgo.patch
 elvind/translate-off-by-default.patch
+elvind/degoogle-disabled-features.patch
+elvind/signin-off-by-default.patch
+elvind/settings-no-ai-page.patch
