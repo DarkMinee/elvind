@@ -1,13 +1,30 @@
 Elvind: compact top bar, step 2 (toolbar side). An empty view after the
-address bar, hidden unless tabs and toolbar share one row; then it takes
-the width the browser layout gives it, before the address bar flexes, and
-the browser layout puts the tabs over it (single-row-top-bar.patch). On
-one row the toolbar takes the frame color, so the active tab stands out.
+address bar, hidden unless tabs and toolbar share one row; then the address
+bar has the width chosen in Settings (wider while in use, animated), the
+gap takes the room left and the browser layout puts the tabs over it
+(single-row-top-bar.patch). On one row the toolbar takes the frame color,
+so that only tabs and address bar stand out.
 
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
-@@ -194,6 +194,12 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ActionItemEngagedIndicatorStyle,
+@@ -154,6 +154,7 @@
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/image/canvas_image_source.h"
+@@ -168,6 +169,7 @@
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/layout/flex_layout_view.h"
++#include "elvind/toolbar/address_bar_width.h"
+ #include "ui/views/layout/proposed_layout.h"
+ #include "ui/views/mouse_watcher.h"
+ #include "ui/views/mouse_watcher_view_host.h"
+@@ -194,6 +196,12 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ActionItemEngagedIndicatorStyle,
  
  namespace {
  
@@ -20,7 +37,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  // Gets the display mode for a given browser.
  ToolbarView::DisplayMode GetDisplayMode(BrowserWindowInterface* browser) {
    // Checked in this order because even tabbed PWAs use the CUSTOM_TAB
-@@ -479,6 +485,10 @@ void ToolbarView::Init() {
+@@ -479,6 +487,10 @@ void ToolbarView::Init() {
    if (location_bar_view) {
      location_bar_view_ = AddChildView(std::move(location_bar_view));
      location_bar_ = location_bar_view_;
@@ -31,10 +48,61 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
    } else {
      location_bar_ = toolbar_webview_->GetLocationBar();
    }
-@@ -1546,6 +1556,18 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+@@ -1187,6 +1199,10 @@ void ToolbarView::SetLockedExpansionMode(ExpansionMode mode,
+ }
+ 
+ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
++  if (animation == &elvind_address_bar_animation_) {
++    InvalidateLayout();
++    return;
++  }
+   if (animation->GetCurrentValue() == 0) {
+     SetToolbarVisibility(false);
+   }
+@@ -1195,6 +1211,11 @@ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
+ }
+ 
+ void ToolbarView::AnimationProgressed(const gfx::Animation* animation) {
++  if (animation == &elvind_address_bar_animation_) {
++    // Elvind: the address bar widens or narrows; the tabs follow.
++    InvalidateLayout();
++    return;
++  }
+   BrowserWindow::FromBrowser(browser())->ToolbarSizeChanged(
+       /*is_animating=*/true);
+ }
+@@ -1530,6 +1551,15 @@ bool ToolbarView::AcceleratorPressed(const ui::Accelerator& accelerator) {
+ }
+ 
+ void ToolbarView::ChildPreferredSizeChanged(views::View* child) {
++  // Elvind: the address bar reports focus changes this way; it widens while
++  // it is being used.
++  if (location_bar_view_ && child == location_bar_view_) {
++    if (location_bar_view_->elvind_omnibox_focused()) {
++      elvind_address_bar_animation_.Show();
++    } else {
++      elvind_address_bar_animation_.Hide();
++    }
++  }
+   InvalidateLayout();
+   if (size() != GetPreferredSize()) {
+     PreferredSizeChanged();
+@@ -1546,11 +1576,60 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
        child == avatar_) {
      PositionContextualTasksButton();
    }
++  // Elvind: when tabs and toolbar share a row, the address bar has the width
++  // chosen in Settings instead of taking all the free room.
++  if (child->GetID() == kElvindTabsGapViewId && location_bar_view_) {
++    location_bar_view_->SetProperty(
++        views::kFlexBehaviorKey,
++        child->GetVisible()
++            ? views::FlexSpecification(base::BindRepeating(
++                                           &ToolbarView::GetElvindLocationBarSize,
++                                           base::Unretained(this)))
++                  .WithOrder(elvind_location_bar_flex_order_)
++            : elvind_location_bar_flex_);
++  }
 +  // Elvind: when tabs and toolbar share a row, the toolbar takes the frame
 +  // color, so that the active tab (in the toolbar color) stands out.
 +  if (child->GetID() == kElvindTabsGapViewId &&
@@ -50,21 +118,65 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
  }
  
  ////////////////////////////////////////////////////////////////////////////////
-@@ -1599,6 +1621,19 @@ void ToolbarView::InitLayout() {
+ // ToolbarView, private:
+ 
++int ToolbarView::GetElvindAddressBarWidth() const {
++  const elvind::toolbar::AddressBarWidth width =
++      elvind::toolbar::GetAddressBarWidth(
++          browser_view_->GetProfile()->GetPrefs());
++  return gfx::Tween::IntValueBetween(
++      elvind_address_bar_animation_.GetCurrentValue(), width.normal,
++      width.focused);
++}
++
++gfx::Size ToolbarView::GetElvindLocationBarSize(
++    const views::View* view,
++    const views::SizeBounds& bounds) const {
++  const int min_width = view->GetMinimumSize().width();
++  int width = GetElvindAddressBarWidth();
++  if (bounds.width().is_bounded()) {
++    width = std::min(width, bounds.width().value());
++  }
++  return gfx::Size(std::max(width, min_width),
++                   view->GetPreferredSize().height());
++}
++
++void ToolbarView::OnElvindAddressBarWidthChanged() {
++  InvalidateLayout();
++}
++
+ // Override this so that when the user presses F6 to rotate toolbar panes,
+ // the location bar gets focus, not the first control in the toolbar - and
+ // also so that it selects all content in the location bar.
+@@ -1599,6 +1678,33 @@ void ToolbarView::InitLayout() {
                                      gfx::Insets::VH(0, location_bar_margin));
    }
  
-+  // Elvind: the tabs gap gets the width the browser layout gives it (its
-+  // preferred width) before the address bar flexes, and adds nothing to the
-+  // toolbar's minimum width.
++  // Elvind: the tabs gap takes the room left once everything else has its
++  // width (it flexes last), and adds nothing to the toolbar's minimum width.
 +  if (views::View* const tabs_gap = GetViewByID(kElvindTabsGapViewId)) {
++    constexpr int kElvindTabsGapFlexOrder = 100000;
 +    tabs_gap->SetProperty(
 +        views::kFlexBehaviorKey,
 +        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
 +                                 views::MinimumFlexSizeRule::kScaleToZero,
-+                                 views::MaximumFlexSizeRule::kPreferred)
-+            .WithOrder(1));
++                                 views::MaximumFlexSizeRule::kUnbounded)
++            .WithOrder(kElvindTabsGapFlexOrder));
 +    tabs_gap->SetProperty(views::kMarginsKey, gfx::Insets());
++
++    // The address bar's usual rule, for when the gap is hidden, and the
++    // width prefs.
++    elvind_location_bar_flex_ = location_bar_flex_rule;
++    elvind_location_bar_flex_order_ = location_bar_flex_order;
++    elvind_address_bar_animation_.SetSlideDuration(base::Milliseconds(220));
++    elvind_address_bar_animation_.SetTweenType(gfx::Tween::EASE_OUT_3);
++    elvind_address_bar_prefs_.Init(browser_view_->GetProfile()->GetPrefs());
++    for (const char* pref : {elvind::toolbar::kAddressBarWidthPref,
++                             elvind::toolbar::kAddressBarFocusedWidthPref}) {
++      elvind_address_bar_prefs_.Add(
++          pref, base::BindRepeating(&ToolbarView::OnElvindAddressBarWidthChanged,
++                                    base::Unretained(this)));
++    }
 +  }
 +
    if (extensions_container_) {

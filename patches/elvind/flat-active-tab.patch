@@ -1,12 +1,12 @@
 Elvind: the active tab has the same rounded shape as the other tabs, only
 filled with the active color, without the extension at the bottom that
-joins it to the toolbar. Turn it off with
---disable-features=ElvindFlatActiveTab.
+joins it to the toolbar; the corner radius is chosen in Settings >
+Appearance. Turn it off with --disable-features=ElvindFlatActiveTab.
 
 diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -8,6 +8,7 @@
+@@ -8,10 +8,12 @@
  #include <cmath>
  #include <utility>
  
@@ -14,10 +14,17 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
  #include "base/i18n/rtl.h"
  #include "base/memory/raw_ptr.h"
  #include "base/numerics/safe_conversions.h"
-@@ -39,6 +40,15 @@
+ #include "cc/paint/paint_flags.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -38,6 +40,16 @@
+ #include "ui/gfx/scoped_canvas.h"
  #include "ui/views/controls/separator.h"
  #include "ui/views/widget/widget.h"
- 
++#include "elvind/tabs/tab_appearance.h"
++
 +namespace {
 +
 +// Elvind: the active tab has the same rounded shape as the others, only
@@ -26,11 +33,10 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
 +BASE_FEATURE(kElvindFlatActiveTab, base::FEATURE_ENABLED_BY_DEFAULT);
 +
 +}  // namespace
-+
+ 
  HorizontalTabStyleViews::HorizontalTabStyleViews(
      std::unique_ptr<TabStyleViewDelegate> delegate)
-     : delegate_(std::move(delegate)) {
-@@ -65,6 +75,11 @@ HorizontalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
+@@ -65,6 +77,11 @@ HorizontalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
  SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
                                          float scale,
                                          const TabPathFlags& flags) const {
@@ -42,3 +48,21 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
    if (delegate_->IsPinned() && !delegate_->IsActive() &&
        tabs::IsNewHorizontalPinnedTabStylingEnabled()) {
      return GetPinnedPath(path_type, scale, flags).value_or(SkPath());
+@@ -84,6 +101,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+       GetTopCornerRadiusForWidth(delegate_->GetView()->width()) * scale;
+   float extension_corner_radius = tab_style()->GetBottomCornerRadius() * scale;
+ 
++  // Elvind: corner radius chosen in Settings > Appearance.
++  if (base::FeatureList::IsEnabled(kElvindFlatActiveTab)) {
++    BrowserWindowInterface* const browser =
++        delegate_->GetBrowserWindowInterface();
++    Profile* const profile = browser ? browser->GetProfile() : nullptr;
++    content_corner_radius =
++        elvind::tabs::GetAppearance(profile ? profile->GetPrefs() : nullptr)
++            .corner_radius *
++        scale;
++  }
++
+   const float separator_overlap = (tab_style()->GetSeparatorMargins().width() +
+                                    tab_style()->GetSeparatorSize().width()) *
+                                   scale;

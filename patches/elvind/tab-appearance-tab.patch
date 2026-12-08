@@ -48,7 +48,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    if (show_title) {
      int title_left = start;
      if (showing_icon_) {
-@@ -994,10 +1009,50 @@ TabSlotView::ViewType Tab::GetTabSlotViewType() const {
+@@ -994,10 +1009,53 @@ TabSlotView::ViewType Tab::GetTabSlotViewType() const {
  }
  
  TabSizeInfo Tab::GetTabSizeInfo() const {
@@ -76,11 +76,14 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
 +      width = appearance.custom_width;
 +      break;
 +    case elvind::tabs::WidthMode::kAdaptive: {
-+      // Room for what the tab shows, close button included so that the width
-+      // does not change when it appears under the mouse.
++      // Room for what the tab shows. A close button that shows only under
++      // the mouse gets no room of its own: it appears over the end of the
++      // title, which does not move.
 +      width = GetInsets().width() +
-+              GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding) +
-+              GetLayoutConstant(LayoutConstant::kTabCloseButtonSize);
++              GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
++      if (!appearance.close_on_hover()) {
++        width += GetLayoutConstant(LayoutConstant::kTabCloseButtonSize);
++      }
 +      if (appearance.icon_visible()) {
 +        width += gfx::kFaviconSize;
 +      }
@@ -103,7 +106,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  }
  
  void Tab::SetGroup(std::optional<tab_groups::TabGroupId> group) {
-@@ -1320,7 +1375,11 @@ void Tab::UpdateIconVisibility() {
+@@ -1320,7 +1378,11 @@ void Tab::UpdateIconVisibility() {
      return;
    }
  
@@ -116,7 +119,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    bool has_alert_icon =
        (alert_indicator_button_ ? alert_indicator_button_->showing_alert_state()
                                 : data().alert_state)
-@@ -1382,13 +1441,19 @@ void Tab::UpdateIconVisibility() {
+@@ -1382,13 +1444,19 @@ void Tab::UpdateIconVisibility() {
    const bool should_show_close_button = true;
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
@@ -137,7 +140,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
        if (showing_close_button_) {
          available_width -= close_button_width;
        }
-@@ -1407,7 +1472,7 @@ void Tab::UpdateIconVisibility() {
+@@ -1407,7 +1475,7 @@ void Tab::UpdateIconVisibility() {
  
      if (active_tab_declutter_eligible) {
        showing_close_button_ =
@@ -146,7 +149,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
                                         close_button_width <= available_width);
        if (showing_close_button_) {
          available_width -= close_button_width;
-@@ -1426,7 +1491,7 @@ void Tab::UpdateIconVisibility() {
+@@ -1426,7 +1494,7 @@ void Tab::UpdateIconVisibility() {
      }
  
      showing_close_button_ =
@@ -155,7 +158,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
          !(declutter_eligible &&
            features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get() &&
            available_width <=
-@@ -1462,6 +1527,12 @@ void Tab::UpdateIconVisibility() {
+@@ -1462,6 +1530,12 @@ void Tab::UpdateIconVisibility() {
      }
    }
  
@@ -168,7 +171,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    extra_alert_indicator_padding_ = showing_alert_indicator_ &&
                                     showing_close_button_ &&
                                     large_enough_for_close_button;
-@@ -1626,6 +1697,12 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
+@@ -1626,6 +1700,12 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
    if (did_alert_state_change || did_title_change) {
      TooltipTextChanged();
    }

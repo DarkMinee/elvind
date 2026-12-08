@@ -5,7 +5,11 @@ elvind/install-modes-own-identity.patch
 elvind/compact-top-bar.patch
 elvind/single-row-top-bar.patch
 elvind/toolbar-tabs-gap.patch
+elvind/toolbar-tabs-gap-h.patch
+elvind/address-bar-look.patch
+elvind/address-bar-look-h.patch
 elvind/flat-active-tab.patch
+elvind/tab-search-at-end.patch
 elvind/tab-strip-prefs.patch
 # Tab appearance settings (width, close button, icon, title); code in
 # browser/tabs.
@@ -28,3 +32,6 @@ elvind/import-chromium-detect.patch
 elvind/import-chromium-browser-gn.patch
 elvind/import-chromium-create.patch
 elvind/import-chromium-utility-gn.patch
+# De-Google (ADR 8).
+elvind/default-search-duckduckgo.patch
+elvind/translate-off-by-default.patch

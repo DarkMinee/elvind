@@ -4,7 +4,7 @@ custom width slider, close button, icon and title.
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-@@ -214,6 +214,57 @@ export function getHtml(this: SettingsAppearancePageElement) {
+@@ -214,6 +214,90 @@ export function getHtml(this: SettingsAppearancePageElement) {
      `}
  
  
@@ -41,6 +41,39 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
 +          label="$i18n{elvindTabCloseButton}" pref-key="elvind.tabs.close_button"
 +          .menuOptions="${this.elvindTabCloseOptions_}">
 +      </settings-dropdown-menu>
++    </div>
++    <div class="cr-row" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindTabCornerRadius}
++      </div>
++      <settings-slider id="elvindTabCornerRadius"
++          pref-key="elvind.tabs.corner_radius"
++          .ticks="${this.elvindTabCornerRadiusTicks_}"
++          label-aria="$i18n{elvindTabCornerRadius}"
++          label-min="0 px" label-max="12 px">
++      </settings-slider>
++    </div>
++    <div class="cr-row" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindAddressBarWidth}
++      </div>
++      <settings-slider id="elvindAddressBarWidth"
++          pref-key="elvind.toolbar.address_bar_width"
++          .ticks="${this.elvindAddressBarWidthTicks_}"
++          label-aria="$i18n{elvindAddressBarWidth}"
++          label-min="200 px" label-max="1200 px">
++      </settings-slider>
++    </div>
++    <div class="cr-row" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindAddressBarFocusedWidth}
++      </div>
++      <settings-slider id="elvindAddressBarFocusedWidth"
++          pref-key="elvind.toolbar.address_bar_focused_width"
++          .ticks="${this.elvindAddressBarWidthTicks_}"
++          label-aria="$i18n{elvindAddressBarFocusedWidth}"
++          label-min="200 px" label-max="1200 px">
++      </settings-slider>
 +    </div>
 +    <settings-toggle-button id="elvindTabShowIcon"
 +        pref-key="elvind.tabs.show_icon" label="$i18n{elvindTabShowIcon}"

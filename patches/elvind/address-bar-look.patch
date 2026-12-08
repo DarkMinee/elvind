@@ -1,0 +1,78 @@
+Elvind: the address bar has no focus ring when clicked
+(ElvindNoOmniboxFocusRing), takes the active tab color when tabs and
+toolbar share one row, and reports focus changes to the toolbar, which
+widens it while in use.
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -140,6 +140,7 @@
+ #include "ui/events/event.h"
+ #include "ui/gfx/animation/slide_animation.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/image/image.h"
+ #include "ui/gfx/paint_vector_icon.h"
+@@ -173,6 +174,14 @@
+ 
+ namespace {
+ 
++// Elvind: no focus ring around the address bar when it is clicked. Bring it
++// back with --disable-features=ElvindNoOmniboxFocusRing.
++BASE_FEATURE(kElvindNoOmniboxFocusRing, base::FEATURE_ENABLED_BY_DEFAULT);
++
++// Elvind: id of the tabs gap of the toolbar, visible when tabs and toolbar
++// share one row (see toolbar_view.cc).
++constexpr int kElvindTabsGapViewId = 0x456C76;
++
+ int IncrementalMinimumWidth(const views::View* view) {
+   return (view && view->GetVisible()) ? view->GetMinimumSize().width() : 0;
+ }
+@@ -235,7 +244,8 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+         menu->RunMenuAt(point, ui::mojom::MenuSourceType::kMouse);
+       });
+   set_suppress_default_focus_handling();
+-  if (!is_popup_mode_) {
++  if (!is_popup_mode_ &&
++      !base::FeatureList::IsEnabled(kElvindNoOmniboxFocusRing)) {
+     views::FocusRing::Install(this);
+     views::FocusRing::Get(this)->SetHasFocusPredicate(
+         base::BindRepeating([](const View* view) {
+@@ -1408,6 +1418,18 @@ void LocationBarView::RefreshBackground() {
+   SkColor normal = color_provider->GetColor(kColorLocationBarBackground);
+   SkColor hovered =
+       color_provider->GetColor(kColorLocationBarBackgroundHovered);
++  // Elvind: when tabs and toolbar share one row (in the frame color), the
++  // address bar takes the color of the active tab, so that only tabs and
++  // address bar stand out.
++  if (const views::View* const tabs_gap =
++          parent() ? parent()->GetViewByID(kElvindTabsGapViewId) : nullptr;
++      tabs_gap && tabs_gap->GetVisible()) {
++    normal = color_provider->GetColor(GetWidget() &&
++                                              !GetWidget()->ShouldPaintAsActive()
++                                          ? kColorTabBackgroundActiveFrameInactive
++                                          : kColorTabBackgroundActiveFrameActive);
++    hovered = color_utils::BlendTowardMaxContrast(normal, 0x10);
++  }
+ 
+   background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
+   if (is_caret_visible) {
+@@ -2139,6 +2161,8 @@ const LocationBarModel* LocationBarView::GetLocationBarModel() const {
+ }
+ 
+ void LocationBarView::OnOmniboxFocused() {
++  elvind_omnibox_focused_ = true;
++  PreferredSizeChanged();
+   if (views::FocusRing::Get(this)) {
+     views::FocusRing::Get(this)->Refresh();
+   }
+@@ -2163,6 +2187,8 @@ void LocationBarView::OpenOmniboxPopup(bool query_zps) {
+ }
+ 
+ void LocationBarView::OnOmniboxBlurred() {
++  elvind_omnibox_focused_ = false;
++  PreferredSizeChanged();
+   if (views::FocusRing::Get(this)) {
+     views::FocusRing::Get(this)->Refresh();
+   }

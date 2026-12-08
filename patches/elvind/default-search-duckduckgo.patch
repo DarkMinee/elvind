@@ -1,0 +1,19 @@
+Elvind (de-Google, ADR 8): DuckDuckGo is the default search engine instead
+of Google. Google and the other engines of the country stay available in
+Settings > Search engine.
+
+diff --git a/components/search_engines/template_url_prepopulate_data.cc b/components/search_engines/template_url_prepopulate_data.cc
+--- a/components/search_engines/template_url_prepopulate_data.cc
++++ b/components/search_engines/template_url_prepopulate_data.cc
+@@ -358,8 +358,10 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedFallbackSearch(
+     PrefService& prefs,
+     const std::vector<raw_ptr<const PrepopulatedEngine>>&
+         regional_prepopulated_engines) {
++  // Elvind: DuckDuckGo is the default search engine instead of Google, where
++  // the country's list has it; the others stay available in Settings.
+   return FindPrepopulatedEngineInternal(prefs, regional_prepopulated_engines,
+-                                        google.id,
++                                        duckduckgo.id,
+                                         /*use_first_as_fallback=*/true);
+ }
+ 

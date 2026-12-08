@@ -3,15 +3,16 @@ Elvind: the Settings page may read and change the tab appearance prefs.
 diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -119,6 +119,7 @@
+@@ -119,6 +119,8 @@
  
  #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
  #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
 +#include "elvind/tabs/tab_appearance.h"  // nogncheck
++#include "elvind/toolbar/address_bar_width.h"  // nogncheck
  #endif
  
  namespace {
-@@ -291,6 +292,17 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+@@ -291,6 +293,23 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kTabSearchPinnedToTabstrip] =
        settings_api::PrefType::kBoolean;
@@ -26,6 +27,12 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
 +      settings_api::PrefType::kBoolean;
 +  (*s_allowlist)[elvind::tabs::kShowTitlePref] =
 +      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::tabs::kCornerRadiusPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kAddressBarWidthPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kAddressBarFocusedWidthPref] =
++      settings_api::PrefType::kNumber;
    (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kOrganizerPanelPinnedToTabstrip] =

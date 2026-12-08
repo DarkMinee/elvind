@@ -3,7 +3,7 @@ Elvind: strings of the tab appearance settings for the Settings page.
 diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -627,6 +627,19 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+@@ -627,6 +627,22 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
        {"showTabSearchButton", IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON},
        {"showEverythingMenuButton", IDS_SETTINGS_SHOW_EVERYTHING_MENU_BUTTON},
        {"tabStripPosition", IDS_SETTINGS_TAB_STRIP_POSITION},
@@ -20,6 +20,9 @@ diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provide
 +      {"elvindTabShowIcon", IDS_SETTINGS_ELVIND_TAB_SHOW_ICON},
 +      {"elvindTabShowTitle", IDS_SETTINGS_ELVIND_TAB_SHOW_TITLE},
 +      {"elvindTabShowOne", IDS_SETTINGS_ELVIND_TAB_SHOW_ONE},
++      {"elvindTabCornerRadius", IDS_SETTINGS_ELVIND_TAB_CORNER_RADIUS},
++      {"elvindAddressBarWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_WIDTH},
++      {"elvindAddressBarFocusedWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH},
        {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
        {"showVerticalTabsExpandOnHover",
         IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER},

@@ -1,0 +1,27 @@
+Elvind: the address bar reports focus changes to the toolbar, which widens
+it while in use (declarations).
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -184,6 +184,10 @@ class LocationBarView
+ 
+   OmniboxViewViews* omnibox_view() { return omnibox_view_; }
+ 
++  // Elvind: whether the omnibox has focus; the toolbar widens the address
++  // bar while it does (a change is reported as a preferred size change).
++  bool elvind_omnibox_focused() const { return elvind_omnibox_focused_; }
++
+   const OmniboxController* GetOmniboxController() const;
+ 
+   PermissionDashboardView* permission_dashboard_view() {
+@@ -628,6 +632,9 @@ class LocationBarView
+ 
+   bool is_initialized_ = false;
+ 
++  // Elvind: see elvind_omnibox_focused().
++  bool elvind_omnibox_focused_ = false;
++
+   SkColor background_color_ = gfx::kPlaceholderColor;
+ 
+   // The focus manager associated with this view. The focus manager is expected

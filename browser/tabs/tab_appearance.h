@@ -23,6 +23,7 @@ inline constexpr char kCustomWidthPref[] = "elvind.tabs.custom_width";
 inline constexpr char kCloseButtonPref[] = "elvind.tabs.close_button";
 inline constexpr char kShowIconPref[] = "elvind.tabs.show_icon";
 inline constexpr char kShowTitlePref[] = "elvind.tabs.show_title";
+inline constexpr char kCornerRadiusPref[] = "elvind.tabs.corner_radius";
 
 enum class WidthMode {
   // The usual Chromium width.
@@ -45,13 +46,17 @@ inline constexpr int kAdaptiveMaxWidth = 240;
 inline constexpr int kCustomMinWidth = 60;
 inline constexpr int kCustomMaxWidth = 400;
 inline constexpr int kCustomDefaultWidth = 160;
+// Corner radius of the tab shape: 0 square, up to kMaxCornerRadius.
+inline constexpr int kMaxCornerRadius = 12;
+inline constexpr int kDefaultCornerRadius = 6;
 
 struct Appearance {
   WidthMode width_mode = WidthMode::kDefault;
   int custom_width = kCustomDefaultWidth;
-  CloseButton close_button = CloseButton::kAlways;
+  CloseButton close_button = CloseButton::kOnHover;
   bool show_icon = true;
   bool show_title = true;
+  int corner_radius = kDefaultCornerRadius;
 
   // The close button shows only under the mouse; always so with icons only,
   // where it takes the place of the icon.
@@ -73,9 +78,10 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 static_cast<int>(WidthMode::kDefault));
   registry->RegisterIntegerPref(kCustomWidthPref, kCustomDefaultWidth);
   registry->RegisterIntegerPref(kCloseButtonPref,
-                                static_cast<int>(CloseButton::kAlways));
+                                static_cast<int>(CloseButton::kOnHover));
   registry->RegisterBooleanPref(kShowIconPref, true);
   registry->RegisterBooleanPref(kShowTitlePref, true);
+  registry->RegisterIntegerPref(kCornerRadiusPref, kDefaultCornerRadius);
 }
 
 // Reads the prefs, correcting values out of range. With no prefs (tests),
@@ -93,9 +99,11 @@ inline Appearance GetAppearance(const PrefService* prefs) {
   appearance.custom_width = std::clamp(prefs->GetInteger(kCustomWidthPref),
                                        kCustomMinWidth, kCustomMaxWidth);
   if (prefs->GetInteger(kCloseButtonPref) ==
-      static_cast<int>(CloseButton::kOnHover)) {
-    appearance.close_button = CloseButton::kOnHover;
+      static_cast<int>(CloseButton::kAlways)) {
+    appearance.close_button = CloseButton::kAlways;
   }
+  appearance.corner_radius =
+      std::clamp(prefs->GetInteger(kCornerRadiusPref), 0, kMaxCornerRadius);
   appearance.show_icon = prefs->GetBoolean(kShowIconPref);
   appearance.show_title = prefs->GetBoolean(kShowTitlePref);
   // One of the two must stay: without both, the icon.

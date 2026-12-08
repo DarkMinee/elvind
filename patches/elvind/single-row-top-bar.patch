@@ -66,17 +66,17 @@ diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_imp
 +  if (!single_row) {
 +    return gfx::Rect();
 +  }
-+  // The tabs get 3/5 of the room the toolbar does not need, the address bar
-+  // the rest.
-+  const gfx::Size gap_size(
-+      (size.width() - toolbar->GetMinimumSize().width()) * 3 / 5, 1);
-+  if (gap->GetPreferredSize() != gap_size) {
-+    gap->SetPreferredSize(gap_size);
-+  }
++  // The toolbar gives the gap the room its buttons and address bar (with the
++  // width chosen in Settings) leave.
 +  const views::ProposedLayout layout =
 +      layout_manager->GetProposedLayout(size);
++  // Only the horizontal bounds count: the gap has no height of its own.
 +  const views::ChildLayout* const gap_layout = layout.GetLayoutFor(gap);
-+  return gap_layout && gap_layout->visible ? gap_layout->bounds : gfx::Rect();
++  if (!gap_layout || !gap_layout->visible || gap_layout->bounds.width() <= 0) {
++    return gfx::Rect();
++  }
++  return gfx::Rect(gap_layout->bounds.x(), 0, gap_layout->bounds.width(),
++                   size.height());
 +}
 +
  // Minimum area next to caption buttons to use as a grab handle.

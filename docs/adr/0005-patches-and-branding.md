@@ -32,10 +32,13 @@ The first patches:
 | `branding-product-name` | Name and company in file properties and installer |
 | `install-modes-own-identity` | Own profile folder `%LOCALAPPDATA%\Elvind`, own app names and GUIDs: Elvind and Chromium can run side by side |
 | `compact-top-bar` | Step 1 of the compact top bar: tabs, buttons and address bar 28 px instead of 34 |
-| `single-row-top-bar`, `toolbar-tabs-gap` | Step 2: tabs and toolbar on one row. The toolbar spans the row (back, forward, reload, address bar at the start; extensions, profile and menu at the end) and the tabs go in the gap it leaves after the address bar |
-| `flat-active-tab` | The active tab has the same rounded shape as the others, filled, without the extension joining it to the toolbar |
-| `tab-strip-prefs` | No tab search button in the tab row unless turned on in Settings (Ctrl+Shift+A still works); registers the tab appearance prefs |
-| `tab-appearance-*` | Settings > Appearance chooses tab width (standard, fit the title up to 240 px, icons only, custom 60–400 px), close button always or under the mouse, icon and title (at least one) |
+| `single-row-top-bar`, `toolbar-tabs-gap(-h)` | Step 2: tabs and toolbar on one row. The toolbar spans the row (back, forward, reload, address bar at the start; extensions, profile and menu at the end) and the tabs go in the gap it leaves after the address bar. The whole row has the frame colour. The address bar has a width chosen in Settings and widens, with an animation, while it is in use |
+| `address-bar-look(-h)` | On the single row the address bar has the active tab's colour and no focus ring |
+| `flat-active-tab` | The active tab has the same rounded shape as the others, filled, without the extension joining it to the toolbar; the corner radius is chosen in Settings (0–12 px, 6 by default) |
+| `tab-search-at-end` | When the tab search button is turned on, it sits at the end of the tab row, before extensions, profile and menu |
+| `tab-strip-prefs` | No tab search button in the tab row unless turned on in Settings (Ctrl+Shift+A still works); registers the tab appearance and address bar prefs |
+| `tab-appearance-*` | Settings > Appearance chooses tab width (standard, fit the title up to 240 px, icons only, custom 60–400 px), close button under the mouse (default) or always, icon and title (at least one), corner radius, address bar width and width while in use |
+| `default-search-duckduckgo`, `translate-off-by-default` | De-Google, stage 1 (ADR 8) |
 
 ## The compact top bar
 
@@ -46,7 +49,8 @@ tabs and toolbar on one row, with menu and profile at the far end as in
 Brave. In windows too narrow for both, the usual two rows come back.
 
 Each change can be turned off for comparison with
-`--disable-features=ElvindSingleRowTopBar` or `ElvindFlatActiveTab`.
+`--disable-features=ElvindSingleRowTopBar`, `ElvindFlatActiveTab` or
+`ElvindNoOmniboxFocusRing`.
 
 ## Consequences
 

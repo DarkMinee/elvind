@@ -28,7 +28,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views
 +    for (const char* pref :
 +         {elvind::tabs::kWidthModePref, elvind::tabs::kCustomWidthPref,
 +          elvind::tabs::kCloseButtonPref, elvind::tabs::kShowIconPref,
-+          elvind::tabs::kShowTitlePref}) {
++          elvind::tabs::kShowTitlePref, elvind::tabs::kCornerRadiusPref}) {
 +      elvind_tab_appearance_prefs_.Add(pref, callback);
 +    }
 +  }

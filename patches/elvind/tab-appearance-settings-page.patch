@@ -19,7 +19,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
  import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
  import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
  import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-@@ -152,6 +154,12 @@ export class SettingsAppearancePageElement extends
+@@ -152,6 +154,14 @@ export class SettingsAppearancePageElement extends
        themeIdPref_: {type: Object},
        themePolicyColorPref_: {type: Object},
        verticalTabsEnabledPref_: {type: Object},
@@ -29,10 +29,12 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
 +      elvindTabWidthOptions_: {type: Array},
 +      elvindTabCloseOptions_: {type: Array},
 +      elvindTabCustomWidthTicks_: {type: Array},
++      elvindTabCornerRadiusTicks_: {type: Array},
++      elvindAddressBarWidthTicks_: {type: Array},
  
        // <if expr="is_linux">
        themeSystemThemePref_: {type: Object},
-@@ -220,6 +228,30 @@ export class SettingsAppearancePageElement extends
+@@ -220,6 +230,38 @@ export class SettingsAppearancePageElement extends
    protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
        undefined;
  
@@ -59,11 +61,19 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
 +  protected accessor elvindTabCustomWidthTicks_: SliderTick[] =
 +      Array.from({length: 35}, (_, i) => 60 + i * 10)
 +          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
++  // 0 to 12 px, as kMaxCornerRadius.
++  protected accessor elvindTabCornerRadiusTicks_: SliderTick[] =
++      Array.from({length: 13}, (_, i) => i)
++          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
++  // 200 to 1200 px, as elvind::toolbar::kMinWidth and kMaxWidth.
++  protected accessor elvindAddressBarWidthTicks_: SliderTick[] =
++      Array.from({length: 51}, (_, i) => 200 + i * 20)
++          .map(x => ({label: `${x} px`, value: x, ariaValue: undefined}));
 +
    // <if expr="is_linux">
    protected accessor themeSystemThemePref_: PrefObject<number>|undefined =
        undefined;
-@@ -347,6 +379,9 @@ export class SettingsAppearancePageElement extends
+@@ -347,6 +389,9 @@ export class SettingsAppearancePageElement extends
        'side_panel.is_right_aligned': 'sidePanelIsRightAlignedPref_',
        'toolbar.pinned_actions': 'pinnedActionsPref_',
        'vertical_tabs.enabled': 'verticalTabsEnabledPref_',
