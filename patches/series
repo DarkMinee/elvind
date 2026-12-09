@@ -82,3 +82,15 @@ elvind/degoogle-disabled-features.patch
 elvind/signin-off-by-default.patch
 elvind/settings-no-ai-page.patch
 elvind/component-updater-allowlist.patch
+# Ad and tracker blocking with adblock-rust (ADR 9); code in browser/adblock.
+elvind/adblock-rust-crates.patch
+elvind/adblock-browser-gn.patch
+elvind/adblock-url-loader-factory.patch
+elvind/adblock-prefs.patch
+elvind/adblock-tab-helper.patch
+elvind/adblock-strings.patch
+elvind/adblock-strings-it.patch
+elvind/adblock-strings-provider.patch
+elvind/adblock-prefs-allowlist.patch
+elvind/adblock-settings-page.patch
+elvind/adblock-shield-toolbar.patch

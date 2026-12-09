@@ -12,6 +12,8 @@
   Steps:
     1. the patches listed in patches/series, in order (git apply):
        ungoogled-chromium's first, then Elvind's;
+       then scripts/fetch-rust-crates.py: the Rust crates of rust-crates.txt
+       (ad blocker, ADR 9), downloaded once and checked by their sha256;
     2. the icon files listed in branding/chromium-files.txt;
     3. branding/rebrand.py: "Chromium" -> "Elvind" in the string files,
        keeping the translations;
@@ -150,6 +152,11 @@ foreach ($name in $series) {
     Set-Content -Path $stateFile -Value $touched -Encoding UTF8
     Invoke-Git apply --whitespace=nowarn $patch
 }
+
+# Rust crates the patches add to chromium_crates_io (ADR 9). Kept between
+# runs: a crate already in place at the listed version is not downloaded.
+& $python (Join-Path $PSScriptRoot 'fetch-rust-crates.py') $src (Join-Path $repoRoot 'rust-crates.txt') (Join-Path $WorkDir 'downloads\crates')
+if ($LASTEXITCODE -ne 0) { throw "fetch-rust-crates.py failed ($LASTEXITCODE)" }
 
 # 3. Icons.
 $brandingDir = Join-Path $repoRoot 'branding'

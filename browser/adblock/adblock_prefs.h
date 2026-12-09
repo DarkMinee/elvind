@@ -1,0 +1,42 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// Profile settings of the ad blocker (ADR 9), shown in Settings > Privacy
+// and security > Ad and tracker blocking.
+
+#ifndef ELVIND_ADBLOCK_ADBLOCK_PREFS_H_
+#define ELVIND_ADBLOCK_ADBLOCK_PREFS_H_
+
+class GURL;
+class PrefService;
+
+namespace user_prefs {
+class PrefRegistrySyncable;
+}
+
+namespace elvind::adblock {
+
+// Block ads and trackers. On by default.
+inline constexpr char kEnabledPref[] = "elvind.adblock.enabled";
+// Show the shield in the toolbar. On by default; blocking does not depend
+// on it.
+inline constexpr char kShowShieldPref[] = "elvind.adblock.show_shield";
+// Show the number of blocked items on the shield. Off by default.
+inline constexpr char kShowCountPref[] = "elvind.adblock.show_count";
+// Hosts where blocking is turned off, as a list of strings.
+inline constexpr char kAllowedSitesPref[] = "elvind.adblock.allowed_sites";
+
+void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
+
+// Whether blocking applies to the page at `page_url`.
+bool IsBlockingEnabledFor(const PrefService* prefs, const GURL& page_url);
+
+// Turns blocking on or off for the host of `page_url`.
+void SetBlockingEnabledForSite(PrefService* prefs,
+                               const GURL& page_url,
+                               bool enabled);
+
+}  // namespace elvind::adblock
+
+#endif  // ELVIND_ADBLOCK_ADBLOCK_PREFS_H_

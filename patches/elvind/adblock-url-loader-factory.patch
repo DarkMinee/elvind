@@ -1,0 +1,25 @@
+Elvind: send page requests through the ad blocker (ADR 9).
+
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -221,6 +221,7 @@
+ #include "chrome/browser/ui/webui/internal_debug_pages_disabled/internal_debug_pages_disabled_ui.h"
+ #include "chrome/browser/ui/webui/log_web_ui_url.h"
+ #include "chrome/browser/universal_web_contents_observers.h"
++#include "elvind/adblock/adblock_url_loader_factory.h"
+ #include "chrome/browser/usb/chrome_usb_delegate.h"
+ #include "chrome/browser/vr/vr_tab_helper.h"
+ #include "chrome/browser/webapps/web_app_offline.h"
+@@ -6929,6 +6930,11 @@
+     network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+     scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+     bool is_for_network_service) {
++  // Elvind: drop the requests that the filter lists block, before anything
++  // else sees them (ADR 9).
++  elvind::adblock::AdblockURLLoaderFactory::MaybeProxy(
++      browser_context, frame, type, request_initiator, factory_builder);
++
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   auto* web_request_api =
+       extensions::BrowserContextKeyedAPIFactory<extensions::WebRequestAPI>::Get(

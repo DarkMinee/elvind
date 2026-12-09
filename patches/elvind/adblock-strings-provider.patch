@@ -1,0 +1,21 @@
+Elvind: strings of the ad blocker section for the Settings page.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -2652,6 +2652,15 @@
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+       {"newBadgeLabel", IDS_NEW_BADGE},
+       {"privacyPageTitle", IDS_SETTINGS_PRIVACY},
++      // Elvind: ad and tracker blocking (ADR 9).
++      {"elvindAdblockTitle", IDS_ELVIND_ADBLOCK_TITLE},
++      {"elvindAdblockEnabled", IDS_SETTINGS_ELVIND_ADBLOCK_ENABLED},
++      {"elvindAdblockEnabledSub", IDS_SETTINGS_ELVIND_ADBLOCK_ENABLED_SUB},
++      {"elvindAdblockShowShield", IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_SHIELD},
++      {"elvindAdblockShowShieldSub",
++       IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_SHIELD_SUB},
++      {"elvindAdblockShowCount", IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_COUNT},
++      {"elvindAdblockAllowedSites", IDS_SETTINGS_ELVIND_ADBLOCK_ALLOWED_SITES},
+       {"privacyPageMore", IDS_SETTINGS_PRIVACY_MORE},
+       {"doNotTrack", IDS_SETTINGS_ENABLE_DO_NOT_TRACK},
+       {"doNotTrackDialogTitle", IDS_SETTINGS_ENABLE_DO_NOT_TRACK_DIALOG_TITLE},

@@ -1,0 +1,49 @@
+Elvind: English strings of the ad blocker: shield, its panel and its
+settings (ADR 9).
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -398,6 +398,42 @@
+     </message>
+     <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
+       Icon corner roundness
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
++      Ad and tracker blocking
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_BLOCK_ON_SITE" desc="Label of the switch, in the panel of the ad blocker shield, that turns blocking on or off for the current site.">
++      Block on this site
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_SETTINGS_LINK" desc="Link, in the panel of the ad blocker shield, that opens its settings.">
++      Blocking settings
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_HIDE_SHIELD" desc="Item of the menu opened by right-clicking the ad blocker shield: removes the shield from the toolbar; blocking goes on.">
++      Hide from toolbar
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_ENABLED" desc="Label of the Settings switch that turns the ad and tracker blocker on or off.">
++      Block ads and trackers
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_ENABLED_SUB" desc="Description under the Settings switch of the ad and tracker blocker.">
++      Uses the EasyList, EasyPrivacy and uBlock Origin filter lists, updated every day
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_SHIELD" desc="Label of the Settings switch that shows or hides the ad blocker shield in the toolbar.">
++      Show the shield in the toolbar
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_SHIELD_SUB" desc="Description under the Settings switch that shows or hides the ad blocker shield.">
++      Blocking goes on when the shield is hidden
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_COUNT" desc="Label of the Settings switch that shows on the shield how many items were blocked on the page.">
++      Show the number of blocked items on the shield
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_ALLOWED_SITES" desc="Heading of the list of sites where ad blocking is turned off.">
++      Sites where blocking is off
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_BLOCKED_COUNT" desc="In the panel of the ad blocker shield: how many ads and trackers were blocked on the current page.">
++      {COUNT, plural,
++        =0 {Nothing blocked on this page}
++        =1 {1 item blocked on this page}
++        other {# items blocked on this page}}
+     </message>
+     <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
+       Auto expand tabs on hover

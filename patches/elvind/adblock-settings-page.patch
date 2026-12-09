@@ -1,0 +1,110 @@
+Elvind: ad and tracker blocking in Settings > Privacy and security:
+blocking on or off, the shield and its counter, the sites where blocking
+is off (ADR 9).
+
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html b/chrome/browser/resources/settings/privacy_page/privacy_page.html
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html
+@@ -42,6 +42,41 @@
+         sub-label="$i18n{siteSettingsSublabel}"
+         @click="${this.onSiteSettingsLinkRowClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
++    <!-- Elvind: ad and tracker blocking (ADR 9). -->
++    <div class="cr-row hr">
++      <h2 class="flex">$i18n{elvindAdblockTitle}</h2>
++    </div>
++    <settings-toggle-button id="elvindAdblockEnabled" class="hr"
++        pref-key="elvind.adblock.enabled"
++        label="$i18n{elvindAdblockEnabled}"
++        sub-label="$i18n{elvindAdblockEnabledSub}">
++    </settings-toggle-button>
++    <settings-toggle-button id="elvindAdblockShowShield" class="hr"
++        pref-key="elvind.adblock.show_shield"
++        label="$i18n{elvindAdblockShowShield}"
++        sub-label="$i18n{elvindAdblockShowShieldSub}">
++    </settings-toggle-button>
++    <settings-toggle-button id="elvindAdblockShowCount" class="hr"
++        pref-key="elvind.adblock.show_count"
++        label="$i18n{elvindAdblockShowCount}"
++        ?hidden="${!this.elvindShowShieldPref_?.value}">
++    </settings-toggle-button>
++    ${this.elvindAllowedSitesPref_?.value.length ? html`
++      <div class="cr-row hr">
++        <div class="flex cr-padded-text">$i18n{elvindAdblockAllowedSites}</div>
++      </div>
++      <div class="list-frame">
++        ${this.elvindAllowedSitesPref_.value.map(site => html`
++          <div class="list-item">
++            <div class="flex">${site}</div>
++            <cr-button data-site="${site}"
++                @click="${this.onElvindAllowedSiteRemoveClick_}">
++              $i18n{remove}
++            </cr-button>
++          </div>
++        `)}
++      </div>
++    ` : ''}
+     <cr-toast id="deleteBrowsingDataToast" duration="5000">
+       <div>${this.dbdDeletionConfirmationToastLabel_}</div>
+     </cr-toast>
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+@@ -8,13 +8,16 @@
+  * security settings.
+  */
+ import 'chrome://resources/cr_elements/icons.html.js';
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+ import '../icons.html.js';
+ import '../privacy_icons.html.js';
+ import '../settings_page/settings_section.js';
+ import './privacy_guide/privacy_guide_dialog.js';
+-
++import '../controls/settings_toggle_button.js';
++
++import {PrefService} from '/shared/settings/prefs2/pref_service.js';
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+ import {getCss as getCrHiddenStyleCss} from 'chrome://resources/cr_elements/cr_hidden_style_lit.css.js';
+ import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+@@ -83,6 +86,8 @@
+       showUniversalOptOutSettings_: {type: Boolean},
+ 
+       cookieControlsModePref_: {type: Object},
++      elvindShowShieldPref_: {type: Object},
++      elvindAllowedSitesPref_: {type: Object},
+     };
+   }
+ 
+@@ -94,6 +99,11 @@
+   private accessor cookieControlsModePref_:
+       chrome.settingsPrivate.PrefObject<CookieControlsMode>|undefined;
+ 
++  protected accessor elvindShowShieldPref_:
++      chrome.settingsPrivate.PrefObject<boolean>|undefined;
++  protected accessor elvindAllowedSitesPref_:
++      chrome.settingsPrivate.PrefObject<string[]>|undefined;
++
+   private shouldShowDbdDeletionConfirmationToast_: boolean = false;
+   private metricsBrowserProxy_: MetricsBrowserProxy =
+       MetricsBrowserProxyImpl.getInstance();
+@@ -102,6 +112,18 @@
+     super.connectedCallback();
+ 
+     this.mirrorPref('profile.cookie_controls_mode', 'cookieControlsModePref_');
++    this.mirrorPrefs({
++      'elvind.adblock.show_shield': 'elvindShowShieldPref_',
++      'elvind.adblock.allowed_sites': 'elvindAllowedSitesPref_',
++    });
++  }
++
++  // Elvind: turns ad blocking back on for a site of the allowed list.
++  protected onElvindAllowedSiteRemoveClick_(e: Event) {
++    const site = (e.currentTarget as HTMLElement).dataset['site'];
++    const sites = this.elvindAllowedSitesPref_?.value || [];
++    PrefService.getInstance().setPrefValue(
++        'elvind.adblock.allowed_sites', sites.filter(s => s !== site));
+   }
+ 
+   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {

@@ -1,0 +1,21 @@
+Elvind: register the ad blocker settings (ADR 9).
+
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/prefs/browser_prefs.h"
+ 
++#include "elvind/adblock/adblock_prefs.h"
+ #include <array>
+ #include <optional>
+ #include <string>
+@@ -2046,6 +2047,7 @@
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+                           const std::string& locale) {
+   TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");
++  elvind::adblock::RegisterProfilePrefs(registry);
+   // User prefs. Please keep this list alphabetized.
+   AccessibilityLabelsService::RegisterProfilePrefs(registry);
+   registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);
