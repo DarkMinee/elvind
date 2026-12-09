@@ -14,6 +14,8 @@
        ungoogled-chromium's first, then Elvind's;
        then scripts/fetch-rust-crates.py: the Rust crates of rust-crates.txt
        (ad blocker, ADR 9), downloaded once and checked by their sha256;
+       then scripts/fetch-ublock-resources.py: the scriptlets and redirect
+       resources of the uBlock Origin release in ublock-origin.txt;
     2. the icon files listed in branding/chromium-files.txt;
     3. branding/rebrand.py: "Chromium" -> "Elvind" in the string files,
        keeping the translations;
@@ -157,6 +159,8 @@ foreach ($name in $series) {
 # runs: a crate already in place at the listed version is not downloaded.
 & $python (Join-Path $PSScriptRoot 'fetch-rust-crates.py') $src (Join-Path $repoRoot 'rust-crates.txt') (Join-Path $WorkDir 'downloads\crates')
 if ($LASTEXITCODE -ne 0) { throw "fetch-rust-crates.py failed ($LASTEXITCODE)" }
+& $python (Join-Path $PSScriptRoot 'fetch-ublock-resources.py') $src (Join-Path $repoRoot 'ublock-origin.txt') (Join-Path $WorkDir 'downloads\ublock')
+if ($LASTEXITCODE -ne 0) { throw "fetch-ublock-resources.py failed ($LASTEXITCODE)" }
 
 # 3. Icons.
 $brandingDir = Join-Path $repoRoot 'branding'

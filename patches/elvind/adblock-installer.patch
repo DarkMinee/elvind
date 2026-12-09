@@ -1,0 +1,15 @@
+Elvind: ship the ad blocker's scriptlet resources and their license
+(uBlock Origin, GPL-3.0) with the installer (ADR 9).
+
+diff --git a/chrome/installer/mini_installer/chrome.release b/chrome/installer/mini_installer/chrome.release
+--- a/chrome/installer/mini_installer/chrome.release
++++ b/chrome/installer/mini_installer/chrome.release
+@@ -26,6 +26,8 @@
+ chrome_renderer.dll: %(VersionDir)s\
+ chrome_wer.dll: %(VersionDir)s\
+ d3dcompiler_47.dll: %(VersionDir)s\
++elvind_adblock_LICENSE.txt: %(VersionDir)s\
++elvind_adblock_resources.json: %(VersionDir)s\
+ eventlog_provider.dll: %(VersionDir)s\
+ icudtl.dat: %(VersionDir)s\
+ libEGL.dll: %(VersionDir)s\

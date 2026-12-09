@@ -1,0 +1,5 @@
+# uBlock Origin release whose scriptlets and redirect resources the ad
+# blocker uses (ADR 9): tag and sha256 of
+# https://codeload.github.com/gorhill/uBlock/tar.gz/refs/tags/<tag>.
+# scripts/fetch-ublock-resources.py downloads it and builds the resources.
+1.77.4 d5ad1ca3be3c6b62a4d21672825ba13b44a2c6c6e66ff6d211b0a4b2026bc200

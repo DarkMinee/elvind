@@ -21,7 +21,7 @@ each Chromium version, including ours.
 |---|---|---|
 | Default search engine | Google was the default | DuckDuckGo; Google stays a choice |
 | Translate | When a page is translated | Off |
-| Safe Browsing | No: needs an API key | Code kept (David, 2026-12-08); a non-Google provider still open (see ADR 9) |
+| Safe Browsing | No: needs an API key | Code kept (David, 2026-12-08); harmful sites are blocked by the uBlock "Badware risks" list of the ad blocker (ADR 9) |
 | Sign-in and sync | No: needs an API key | Removed (ungoogled `disable-gaia`); sync is ADR 7 |
 | Component updater | `update.googleapis.com` | Only Widevine, certificate data (CRLSet, PKI metadata), Safe Browsing file types, SSL error help, hyphenation |
 | Widevine (DRM: Netflix, Spotify, Disney+…) | Downloaded through the component updater | Kept (David) |

@@ -8,6 +8,7 @@
 
 #include "base/values.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "url/gurl.h"
@@ -19,6 +20,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kShowShieldPref, true);
   registry->RegisterBooleanPref(kShowCountPref, false);
   registry->RegisterListPref(kAllowedSitesPref);
+}
+
+void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
+  registry->RegisterStringPref(kCustomListsPref, std::string());
+  registry->RegisterStringPref(kCustomRulesPref, std::string());
 }
 
 bool IsBlockingEnabledFor(const PrefService* prefs, const GURL& page_url) {

@@ -94,3 +94,6 @@ elvind/adblock-strings-provider.patch
 elvind/adblock-prefs-allowlist.patch
 elvind/adblock-settings-page.patch
 elvind/adblock-shield-toolbar.patch
+elvind/adblock-renderer.patch
+elvind/adblock-page-info.patch
+elvind/adblock-installer.patch

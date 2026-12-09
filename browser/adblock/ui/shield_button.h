@@ -18,17 +18,26 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "elvind/adblock/adblock_tab_helper.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/widget/widget.h"
 
 class BrowserWindowInterface;
 
+namespace gfx {
+class ImageSkia;
+}
+
 namespace views {
 class BubbleDialogDelegate;
 }
 
 namespace elvind::adblock {
+
+// The shield drawn at `size` pixels: the gradient outline when blocking is
+// `on`, else `off_color` and crossed out.
+gfx::ImageSkia CreateShieldImage(int size, bool on, SkColor off_color);
 
 class ShieldButton : public ToolbarButton,
                      public AdblockTabHelper::Observer,

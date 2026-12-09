@@ -9,6 +9,8 @@
 #ifndef ELVIND_ADBLOCK_ADBLOCK_URL_LOADER_FACTORY_H_
 #define ELVIND_ADBLOCK_ADBLOCK_URL_LOADER_FACTORY_H_
 
+#include <string>
+
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_routing_id.h"
@@ -62,7 +64,9 @@ class AdblockURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
  private:
   ~AdblockURLLoaderFactory() override;
 
-  bool ShouldBlock(const network::ResourceRequest& request) const;
+  // `redirect`: see AdblockService::ShouldBlock.
+  bool ShouldBlock(const network::ResourceRequest& request,
+                   std::string* redirect) const;
   void OnTargetDisconnected();
 
   mojo::Remote<network::mojom::URLLoaderFactory> target_;

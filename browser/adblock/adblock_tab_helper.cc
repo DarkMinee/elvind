@@ -19,6 +19,9 @@
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"
 #include "elvind/adblock/adblock_service.h"
+#include "elvind/adblock/mojom/adblock_agent.mojom.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "url/gurl.h"
 
 namespace elvind::adblock {
@@ -128,6 +131,37 @@ void AdblockTabHelper::DidStartNavigation(
     blocked_count_ = 0;
     NotifyObservers();
   }
+}
+
+void AdblockTabHelper::ReadyToCommitNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (navigation_handle->IsSameDocument() ||
+      navigation_handle->IsErrorPage()) {
+    return;
+  }
+  const GURL& url = navigation_handle->GetURL();
+  content::RenderFrameHost* parent =
+      navigation_handle->GetParentFrameOrOuterDocument();
+  const GURL page_url =
+      parent ? parent->GetOutermostMainFrame()->GetLastCommittedURL() : url;
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  if (!url.SchemeIsHTTPOrHTTPS() || !page_url.SchemeIsHTTPOrHTTPS() ||
+      !IsBlockingEnabledFor(profile->GetPrefs(), page_url)) {
+    return;
+  }
+  std::optional<ffi::CosmeticResources> resources =
+      AdblockService::Get()->GetCosmeticResources(url);
+  if (!resources || resources->injected_script.empty()) {
+    return;
+  }
+  // Sent on the frame's channel, ahead of the commit of the navigation.
+  mojo::AssociatedRemote<mojom::AdblockAgent> agent;
+  navigation_handle->GetRenderFrameHost()
+      ->GetRemoteAssociatedInterfaces()
+      ->GetInterface(&agent);
+  agent->SetScriptlets(url, std::string(resources->injected_script.data(),
+                                        resources->injected_script.size()));
 }
 
 bool AdblockTabHelper::ShouldFilter(content::RenderFrameHost* frame) const {

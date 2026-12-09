@@ -4,7 +4,7 @@ grit fingerprints of the English text in settings_strings.grdp.
 diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -10888,4 +10888,15 @@
+@@ -10888,4 +10888,19 @@
  <translation id="6286648767241016114">Larghezza della barra degli indirizzi quando la usi</translation>
  <translation id="8160475494418501644">Arrotondamento degli angoli della barra degli indirizzi</translation>
  <translation id="8681993600638158377">Arrotondamento degli angoli delle icone</translation>
@@ -13,7 +13,11 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="7541286090811670569">Impostazioni del blocco</translation>
 +<translation id="6634441651789602393">Nascondi dalla barra</translation>
 +<translation id="6563782719181757479">Blocca pubblicità e tracker</translation>
-+<translation id="2037954805586421898">Usa le liste di filtri EasyList, EasyPrivacy e uBlock Origin, aggiornate ogni giorno</translation>
++<translation id="2375998231843270407">Usa le liste di filtri EasyList, EasyPrivacy e uBlock Origin, compresa quella contro i siti dannosi, aggiornate ogni giorno</translation>
++<translation id="7948065822155044364">Liste di filtri aggiuntive</translation>
++<translation id="6091294342022178881">Un indirizzo per riga, di liste in sintassi Adblock Plus o uBlock Origin</translation>
++<translation id="5490088974675825206">Le mie regole</translation>
++<translation id="6164882573344854408">Una regola per riga, per esempio ||example.com^ per bloccare un sito o example.com##.banner per nascondere un elemento</translation>
 +<translation id="8731590018993601909">Mostra lo scudo nella barra</translation>
 +<translation id="8620797741488520597">Il blocco resta attivo anche con lo scudo nascosto</translation>
 +<translation id="3475607865630780150">Mostra sullo scudo il numero di elementi bloccati</translation>

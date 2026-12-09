@@ -4,7 +4,10 @@
 
 // Keeps the adblock-rust engine for the whole browser (ADR 9): loads the
 // engine saved on disk at start, downloads the filter lists once a day and
-// rebuilds the engine from them in the background.
+// rebuilds the engine from them in the background. The lists are the
+// built-in ones, then the user's own lists and rules (Local State prefs,
+// shared by all profiles like the engine). The scriptlets and redirect
+// resources come from elvind_adblock_resources.json, next to Elvind.
 
 #ifndef ELVIND_ADBLOCK_ADBLOCK_SERVICE_H_
 #define ELVIND_ADBLOCK_ADBLOCK_SERVICE_H_
@@ -20,6 +23,7 @@
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
 #include "base/timer/timer.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "elvind/adblock/rs/lib.rs.h"
 
 class GURL;
@@ -44,10 +48,13 @@ class AdblockService {
 
   // Whether a request to `url`, made by a page whose address is `page_url`,
   // should be blocked. `type` is a request type of the filter syntax, such
-  // as "script" or "image".
+  // as "script" or "image". If the request is blocked and a `$redirect`
+  // rule gives a harmless replacement, `redirect` is set to it as a data:
+  // URL.
   bool ShouldBlock(const GURL& url,
                    const GURL& page_url,
-                   std::string_view type) const;
+                   std::string_view type,
+                   std::string* redirect = nullptr) const;
 
   // CSS selectors to hide on `url`, and the data to ask for the generic
   // selectors once the page's classes and ids are known.
@@ -69,20 +76,43 @@ class AdblockService {
   AdblockService();
   ~AdblockService();
 
+  // A filter list to download.
+  struct ListSource {
+    std::string url;
+    // May use trusted scriptlets: the lists of uBlock Origin itself.
+    bool trusted = false;
+  };
+
   void Start();
   void OnCachedEngineLoaded(std::unique_ptr<EngineBox> engine,
                             bool cache_is_fresh);
-  void MaybeUpdateLists();
+  // Downloads the lists if the engine is older than a day, or always with
+  // `force`.
+  void MaybeUpdateLists(bool force = false);
   void DownloadNextList();
   void OnListDownloaded(std::optional<std::string> body);
+  // Rebuilds the engine from the lists on disk, with the current custom
+  // rules: after they change.
+  void RebuildFromDisk();
+  void BuildFrom(std::vector<std::string> downloaded);
   void OnEngineBuilt(std::unique_ptr<EngineBox> engine);
+  void OnCustomListsChanged();
+
+  // The built-in lists, then the custom ones.
+  std::vector<ListSource> GetListSources() const;
+  std::string GetCustomRules() const;
 
   base::FilePath dir_;
+  base::FilePath resources_file_;
   std::unique_ptr<EngineBox> engine_;
+  PrefChangeRegistrar local_state_registrar_;
 
-  // List download in progress: the index of the list in kFilterLists and
-  // the lists downloaded so far.
+  // List download in progress: the lists to download, the index of the
+  // next one and the lists downloaded so far. `pending_update_`: the
+  // custom lists changed during the download.
   bool updating_ = false;
+  bool pending_update_ = false;
+  std::vector<ListSource> sources_;
   size_t next_list_ = 0;
   std::vector<std::string> downloaded_;
   std::unique_ptr<network::SimpleURLLoader> loader_;

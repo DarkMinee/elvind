@@ -2,13 +2,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Profile settings of the ad blocker (ADR 9), shown in Settings > Privacy
+// Settings of the ad blocker (ADR 9), shown in Settings > Privacy
 // and security > Ad and tracker blocking.
 
 #ifndef ELVIND_ADBLOCK_ADBLOCK_PREFS_H_
 #define ELVIND_ADBLOCK_ADBLOCK_PREFS_H_
 
 class GURL;
+class PrefRegistrySimple;
 class PrefService;
 
 namespace user_prefs {
@@ -27,7 +28,14 @@ inline constexpr char kShowCountPref[] = "elvind.adblock.show_count";
 // Hosts where blocking is turned off, as a list of strings.
 inline constexpr char kAllowedSitesPref[] = "elvind.adblock.allowed_sites";
 
+// Local State settings, shared by all profiles like the engine:
+// Addresses of the user's own filter lists, one per line.
+inline constexpr char kCustomListsPref[] = "elvind.adblock.custom_lists";
+// The user's own rules, in Adblock Plus syntax.
+inline constexpr char kCustomRulesPref[] = "elvind.adblock.custom_rules";
+
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
+void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 
 // Whether blocking applies to the page at `page_url`.
 bool IsBlockingEnabledFor(const PrefService* prefs, const GURL& page_url);

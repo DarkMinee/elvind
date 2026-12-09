@@ -1,4 +1,5 @@
-Elvind: register the ad blocker settings (ADR 9).
+Elvind: register the ad blocker settings: per profile, and the custom
+lists and rules in Local State (ADR 9).
 
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
 --- a/chrome/browser/prefs/browser_prefs.cc
@@ -11,7 +12,15 @@ diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browse
  #include <array>
  #include <optional>
  #include <string>
-@@ -2046,6 +2047,7 @@
+@@ -1715,6 +1716,7 @@
+ }
+ 
+ void RegisterLocalState(PrefRegistrySimple* registry) {
++  elvind::adblock::RegisterLocalStatePrefs(registry);
+   // Call outs to individual subsystems that register Local State (browser-wide)
+   // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please
+   // keep this list alphabetized.
+@@ -2046,6 +2048,7 @@
  void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
                            const std::string& locale) {
    TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");

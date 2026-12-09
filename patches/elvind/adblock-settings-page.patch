@@ -1,11 +1,11 @@
 Elvind: ad and tracker blocking in Settings > Privacy and security:
 blocking on or off, the shield and its counter, the sites where blocking
-is off (ADR 9).
+is off, additional filter lists and the user's own rules (ADR 9).
 
 diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html b/chrome/browser/resources/settings/privacy_page/privacy_page.html
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page.html
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html
-@@ -42,6 +42,41 @@
+@@ -42,6 +42,77 @@
          sub-label="$i18n{siteSettingsSublabel}"
          @click="${this.onSiteSettingsLinkRowClick_}"
          role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
@@ -44,18 +44,55 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html b/
 +        `)}
 +      </div>
 +    ` : ''}
++    <div class="cr-row hr">
++      <div class="flex cr-padded-text">
++        <div>$i18n{elvindAdblockCustomLists}</div>
++        <div class="secondary">$i18n{elvindAdblockCustomListsSub}</div>
++      </div>
++    </div>
++    <div class="cr-row continuation">
++      <cr-textarea id="elvindCustomLists" class="flex" rows="2" autogrow
++          spellcheck="false" maxlength="10240"
++          placeholder="https://example.com/filters.txt"
++          .value="${this.elvindCustomLists_}"
++          @value-changed="${this.onElvindCustomListsValueChanged_}">
++      </cr-textarea>
++    </div>
++    <div class="cr-row">
++      <div class="flex cr-padded-text">
++        <div>$i18n{elvindAdblockCustomRules}</div>
++        <div class="secondary">$i18n{elvindAdblockCustomRulesSub}</div>
++      </div>
++    </div>
++    <div class="cr-row continuation">
++      <cr-textarea id="elvindCustomRules" class="flex" rows="3" autogrow
++          spellcheck="false" maxlength="102400"
++          placeholder="||example.com^"
++          .value="${this.elvindCustomRules_}"
++          @value-changed="${this.onElvindCustomRulesValueChanged_}">
++      </cr-textarea>
++    </div>
++    <div class="cr-row continuation">
++      <div class="flex"></div>
++      <cr-button id="elvindCustomSave" class="action-button"
++          ?disabled="${!this.elvindCustomDirty_}"
++          @click="${this.onElvindCustomSaveClick_}">
++        $i18n{save}
++      </cr-button>
++    </div>
      <cr-toast id="deleteBrowsingDataToast" duration="5000">
        <div>${this.dbdDeletionConfirmationToastLabel_}</div>
      </cr-toast>
 diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
-@@ -8,13 +8,16 @@
+@@ -8,13 +8,17 @@
   * security settings.
   */
  import 'chrome://resources/cr_elements/icons.html.js';
 +import 'chrome://resources/cr_elements/cr_button/cr_button.js';
  import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
++import 'chrome://resources/cr_elements/cr_textarea/cr_textarea.js';
  import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
  import '../icons.html.js';
  import '../privacy_icons.html.js';
@@ -68,16 +105,29 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/ch
  import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
  import {getCss as getCrHiddenStyleCss} from 'chrome://resources/cr_elements/cr_hidden_style_lit.css.js';
  import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
-@@ -83,6 +86,8 @@
+@@ -24,6 +28,7 @@
+ import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+ import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import {loadTimeData} from '../i18n_setup.js';
+ import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
+@@ -83,6 +88,13 @@
        showUniversalOptOutSettings_: {type: Boolean},
  
        cookieControlsModePref_: {type: Object},
 +      elvindShowShieldPref_: {type: Object},
 +      elvindAllowedSitesPref_: {type: Object},
++      elvindCustomListsPref_: {type: Object},
++      elvindCustomRulesPref_: {type: Object},
++      elvindCustomLists_: {type: String},
++      elvindCustomRules_: {type: String},
++      elvindCustomDirty_: {type: Boolean},
      };
    }
  
-@@ -94,6 +99,11 @@
+@@ -94,6 +106,19 @@
    private accessor cookieControlsModePref_:
        chrome.settingsPrivate.PrefObject<CookieControlsMode>|undefined;
  
@@ -85,18 +135,70 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/ch
 +      chrome.settingsPrivate.PrefObject<boolean>|undefined;
 +  protected accessor elvindAllowedSitesPref_:
 +      chrome.settingsPrivate.PrefObject<string[]>|undefined;
++  protected accessor elvindCustomListsPref_:
++      chrome.settingsPrivate.PrefObject<string>|undefined;
++  protected accessor elvindCustomRulesPref_:
++      chrome.settingsPrivate.PrefObject<string>|undefined;
++  // The text of the custom lists and rules fields, saved with the button.
++  protected accessor elvindCustomLists_: string = '';
++  protected accessor elvindCustomRules_: string = '';
++  protected accessor elvindCustomDirty_: boolean = false;
 +
    private shouldShowDbdDeletionConfirmationToast_: boolean = false;
    private metricsBrowserProxy_: MetricsBrowserProxy =
        MetricsBrowserProxyImpl.getInstance();
-@@ -102,6 +112,18 @@
+@@ -102,6 +127,62 @@
      super.connectedCallback();
  
      this.mirrorPref('profile.cookie_controls_mode', 'cookieControlsModePref_');
 +    this.mirrorPrefs({
 +      'elvind.adblock.show_shield': 'elvindShowShieldPref_',
 +      'elvind.adblock.allowed_sites': 'elvindAllowedSitesPref_',
++      'elvind.adblock.custom_lists': 'elvindCustomListsPref_',
++      'elvind.adblock.custom_rules': 'elvindCustomRulesPref_',
 +    });
++  }
++
++  override willUpdate(changedProperties: PropertyValues<this>) {
++    super.willUpdate(changedProperties);
++    // Shows the saved custom lists and rules, unless they are being edited.
++    const changedPrivateProperties =
++        changedProperties as Map<PropertyKey, unknown>;
++    if (!this.elvindCustomDirty_ &&
++        (changedPrivateProperties.has('elvindCustomListsPref_') ||
++         changedPrivateProperties.has('elvindCustomRulesPref_'))) {
++      this.elvindCustomLists_ = this.elvindCustomListsPref_?.value || '';
++      this.elvindCustomRules_ = this.elvindCustomRulesPref_?.value || '';
++    }
++  }
++
++  protected onElvindCustomListsValueChanged_(e: CustomEvent<{value: string}>) {
++    if (e.detail.value !== this.elvindCustomLists_) {
++      this.elvindCustomLists_ = e.detail.value;
++      this.elvindCustomDirty_ = true;
++    }
++  }
++
++  protected onElvindCustomRulesValueChanged_(e: CustomEvent<{value: string}>) {
++    if (e.detail.value !== this.elvindCustomRules_) {
++      this.elvindCustomRules_ = e.detail.value;
++      this.elvindCustomDirty_ = true;
++    }
++  }
++
++  // Elvind: saves the custom lists and rules; the ad blocker downloads the
++  // lists and rebuilds its engine.
++  protected onElvindCustomSaveClick_() {
++    const prefs = PrefService.getInstance();
++    const lists = this.elvindCustomLists_;
++    const rules = this.elvindCustomRules_;
++    if (lists !== (this.elvindCustomListsPref_?.value || '')) {
++      prefs.setPrefValue('elvind.adblock.custom_lists', lists);
++    }
++    if (rules !== (this.elvindCustomRulesPref_?.value || '')) {
++      prefs.setPrefValue('elvind.adblock.custom_rules', rules);
++    }
++    this.elvindCustomDirty_ = false;
 +  }
 +
 +  // Elvind: turns ad blocking back on for a site of the allowed list.

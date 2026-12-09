@@ -35,8 +35,34 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   `AdblockService` loads the engine saved on disk at startup, downloads the
   filter lists every 24 hours (checked every hour) and rebuilds it on a
   worker thread. Lists: EasyList, EasyPrivacy, EasyList Italy, uBlock
-  filters, uBlock privacy, uBlock unbreak. They are kept in the profile
-  folder (`Elvind Adblock/`); if a download fails, the last copy is used.
+  filters, uBlock privacy, uBlock "Badware risks" (sites known for scams
+  and malware, in place of Google Safe Browsing, ADR 8), uBlock quick fixes,
+  uBlock unbreak; the uBlock lists may use trusted scriptlets. They are kept
+  in the user data folder (`Elvind Adblock/`); if a download fails, the last
+  copy is used.
+- **Custom lists and rules.** Settings has a field for the addresses of more
+  lists (one per line, at most 20) and one for the user's own rules. They
+  are Local State prefs (`elvind.adblock.custom_lists`,
+  `elvind.adblock.custom_rules`), shared by all profiles like the engine;
+  saving the lists downloads them all again, saving the rules rebuilds the
+  engine from the copies on disk.
+- **Scriptlets and redirect resources.** uBlock Origin's scriptlets
+  (`##+js(...)`) and the harmless files of its `$redirect` rules are built
+  from the uBlock release in `ublock-origin.txt` (tag and sha256) by
+  `scripts/fetch-ublock-resources.py` during `apply-patches.ps1`, into
+  `third_party/elvind_adblock_resources/`. The extraction
+  (`scripts/build-adblock-resources.py`) only reads uBlock's sources as
+  text: it cuts out the functions registered with `registerScriptlet` and
+  never runs uBlock's code. The build copies the result next to Elvind as
+  `elvind_adblock_resources.json` with uBlock's license
+  (`elvind_adblock_LICENSE.txt`, GPL-3.0): a separate data file, as Brave
+  ships it, not part of Elvind's MPL code.
+  - Scriptlets run in the page's main world before its scripts: the browser
+    sends them to `AdblockAgent` (`browser/adblock/renderer`, a frame
+    observer in every renderer frame) when the navigation is ready to
+    commit, and the agent runs them when the document element is created.
+  - A blocked request with a `$redirect` rule is answered with the resource
+    (for example an empty script or a 1×1 image) instead of an error.
 - **Network blocking.** A URL loader factory placed in front of every
   frame's requests (`WillCreateURLLoaderFactory`): blocked requests end with
   `ERR_BLOCKED_BY_CLIENT`, blocked frames get an empty page.
@@ -49,18 +75,25 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   blocking is off for the site. A click opens a panel with the site, a
   switch for blocking on the site and the number of blocked items; right
   click: "Hide from toolbar".
+- **Padlock.** The site information panel has a row with the shield, the
+  number of blocked items and a switch for blocking on the site.
 - **Settings** (Privacy and security): blocking on or off, show the shield
   (on by default; blocking goes on when it is hidden), show the number of
   blocked items on the shield (off by default), the sites where blocking is
-  off.
+  off, the additional lists and the user's rules.
 
 ## Consequences
 
 - Elvind downloads the filter lists from easylist.to, easylist-downloads.adblockplus.org
-  and the uBlock Origin repository on GitHub once a day.
+  and the uBlock Origin repository on GitHub once a day, and the lists the
+  user added.
+- Updating uBlock's resources means changing `ublock-origin.txt`; if uBlock
+  changes how it registers scriptlets, `build-adblock-resources.py` stops
+  with an error instead of producing broken resources.
 - Updating adblock-rust means updating `rust-crates.txt` and regenerating the
   patch with gnrt.
-- Not yet: scriptlet injection (`+js(...)`), the redirect resources of uBlock
-  (`$redirect`), per-site rules in the padlock menu, custom lists. Safe
-  Browsing (ADR 8) still has no non-Google provider: a malware list such as
-  uBlock "Badware risks" could be added to the blocker later.
+- Not yet: uBlock's procedural cosmetic filters (`:has-text()`,
+  `:upward()`…), which adblock-rust returns separately and Elvind does not
+  apply; scriptlets marked for uBlock's isolated world run in the main
+  world. Badware risks blocks harmful sites only while ad blocking is on
+  for them; it is not a full replacement for Safe Browsing.

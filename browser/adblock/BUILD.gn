@@ -8,6 +8,7 @@
 # patches.
 
 import("//build/rust/rust_static_library.gni")
+import("//mojo/public/tools/bindings/mojom.gni")
 
 rust_static_library("engine") {
   crate_name = "elvind_adblock"
@@ -18,10 +19,23 @@ rust_static_library("engine") {
   deps = [
     ":domain_resolver",
     "//third_party/rust/adblock/v0_13:lib",
+    "//third_party/rust/serde_json/v1:lib",
   ]
 }
 
+# The scriptlets and redirect resources built from uBlock Origin by
+# scripts/fetch-ublock-resources.py, with uBlock's license (GPL-3.0). They
+# are a separate file next to Elvind, read by AdblockService.
+copy("resources") {
+  sources = [
+    "//third_party/elvind_adblock_resources/LICENSE.txt",
+    "//third_party/elvind_adblock_resources/resources.json",
+  ]
+  outputs = [ "$root_out_dir/elvind_adblock_{{source_file_part}}" ]
+}
+
 source_set("domain_resolver") {
+  data_deps = [ ":resources" ]
   sources = [
     "domain_resolver.cc",
     "domain_resolver.h",
@@ -29,5 +43,27 @@ source_set("domain_resolver") {
   deps = [
     "//net",
     "//build/rust:cxx_cppdeps",
+  ]
+}
+
+mojom("mojom") {
+  sources = [ "mojom/adblock_agent.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+}
+
+# Runs the scriptlets in the renderer; created by
+# ChromeContentRendererClient (elvind/adblock-renderer patch).
+source_set("renderer") {
+  sources = [
+    "renderer/adblock_agent.cc",
+    "renderer/adblock_agent.h",
+  ]
+  public_deps = [ ":mojom" ]
+  deps = [
+    "//base",
+    "//content/public/renderer",
+    "//third_party/blink/public:blink",
+    "//third_party/blink/public/common",
+    "//url",
   ]
 }

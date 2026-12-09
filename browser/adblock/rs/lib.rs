@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 use adblock::lists::ParseOptions;
 use adblock::request::Request;
+use adblock::resources::{PermissionMask, Resource};
 use adblock::url_parser::ResolvesDomain;
 use adblock::{Engine as AdblockEngine, FilterSet};
 
@@ -19,6 +20,9 @@ mod ffi {
         block: bool,
         /// A rule matched but an exception rule allows the request.
         exception: bool,
+        /// With `block`: a `data:` URL to answer with instead of an error
+        /// (`$redirect` rules), or empty.
+        redirect: String,
     }
 
     /// Cosmetic resources for one page.
@@ -30,6 +34,9 @@ mod ffi {
         exceptions: Vec<String>,
         /// The page asked not to apply generic hiding rules.
         generichide: bool,
+        /// JavaScript of the `+js(...)` scriptlets for this page, to run in
+        /// the page's main world before its own scripts; or empty.
+        injected_script: String,
     }
 
     unsafe extern "C++" {
@@ -48,7 +55,9 @@ mod ffi {
         fn init_domain_resolver();
 
         /// Builds an engine from filter lists in Adblock Plus syntax.
-        fn engine_from_lists(lists: &Vec<String>) -> Box<Engine>;
+        /// `trusted[i]` is 1 if list `i` may use trusted scriptlets (the
+        /// lists of uBlock Origin itself).
+        fn engine_from_lists(lists: &Vec<String>, trusted: &Vec<u8>) -> Box<Engine>;
 
         /// Loads an engine saved with `serialize`. Returns false if the data
         /// is from another version or damaged.
@@ -58,6 +67,10 @@ mod ffi {
         fn empty_engine() -> Box<Engine>;
 
         fn serialize(self: &Engine) -> Vec<u8>;
+
+        /// Gives the engine its scriptlets and redirect resources, a JSON
+        /// list in adblock-rust's format. Returns false if it does not parse.
+        fn use_resources(self: &mut Engine, json: &str) -> bool;
 
         /// `request_type` uses the names of the filter syntax: "script",
         /// "image", "stylesheet", "xmlhttprequest", "sub_frame"…
@@ -95,10 +108,14 @@ fn init_domain_resolver() {
     let _ = adblock::url_parser::set_domain_resolver(Box::new(ChromiumResolver));
 }
 
-fn engine_from_lists(lists: &Vec<String>) -> Box<Engine> {
+fn engine_from_lists(lists: &Vec<String>, trusted: &Vec<u8>) -> Box<Engine> {
     let mut filter_set = FilterSet::new(false);
-    for list in lists {
-        filter_set.add_filter_list(list.clone(), ParseOptions::default());
+    for (i, list) in lists.iter().enumerate() {
+        let mut options = ParseOptions::default();
+        if trusted.get(i).copied().unwrap_or(0) != 0 {
+            options.permissions = PermissionMask::from_bits(1);
+        }
+        filter_set.add_filter_list(list.clone(), options);
     }
     Box::new(Engine { engine: AdblockEngine::new_with_filter_set(filter_set) })
 }
@@ -121,13 +138,30 @@ impl Engine {
         self.engine.serialize()
     }
 
+    fn use_resources(&mut self, json: &str) -> bool {
+        match serde_json::from_str::<Vec<Resource>>(json) {
+            Ok(resources) => {
+                self.engine.use_resources(resources);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     fn check(&self, url: &str, source_url: &str, request_type: &str) -> ffi::CheckResult {
         let request = match Request::new(url, source_url, request_type, "get") {
             Ok(request) => request,
-            Err(_) => return ffi::CheckResult { block: false, exception: false },
+            Err(_) => {
+                return ffi::CheckResult { block: false, exception: false, redirect: String::new() }
+            }
         };
         let result = self.engine.check_network_request(&request);
-        ffi::CheckResult { block: result.should_block(), exception: result.exception.is_some() }
+        let block = result.should_block();
+        ffi::CheckResult {
+            block,
+            exception: result.exception.is_some(),
+            redirect: if block { result.redirect.unwrap_or_default() } else { String::new() },
+        }
     }
 
     fn cosmetic_resources(&self, url: &str) -> ffi::CosmeticResources {
@@ -136,6 +170,7 @@ impl Engine {
             hide_selectors: resources.hide_selectors.into_iter().collect(),
             exceptions: resources.exceptions.into_iter().collect(),
             generichide: resources.generichide,
+            injected_script: resources.injected_script,
         }
     }
 

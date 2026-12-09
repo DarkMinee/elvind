@@ -71,6 +71,7 @@ patches/           minimal changes to Chromium files, one patch per file
 branding/          name, icons, logo
 scripts/           fetch Chromium, apply patches, build
 rust-crates.txt    Rust crates added to Chromium (downloaded, sha256-checked)
+ublock-origin.txt  uBlock Origin release the ad blocker's scriptlets come from
 docs/adr/          architecture decisions, one per file
 ```
 

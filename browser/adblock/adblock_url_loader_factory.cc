@@ -16,6 +16,7 @@
 #include "elvind/adblock/adblock_service.h"
 #include "elvind/adblock/adblock_tab_helper.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "net/base/data_url.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
@@ -71,29 +72,40 @@ std::string_view RequestType(const network::ResourceRequest& request) {
   }
 }
 
-// Answers a blocked frame with an empty page, so that the ad's place shows
-// nothing instead of an error page.
-void RespondWithEmptyPage(
-    mojo::PendingRemote<network::mojom::URLLoaderClient> pending_client) {
+// Answers a blocked request with `body` instead of an error: an empty page
+// for frames, so that the ad's place shows nothing, or the harmless
+// replacement of a `$redirect` rule, so that the page does not break.
+void RespondWithBody(
+    mojo::PendingRemote<network::mojom::URLLoaderClient> pending_client,
+    const std::string& mime_type,
+    const std::string& charset,
+    const std::string& body) {
   mojo::Remote<network::mojom::URLLoaderClient> client(
       std::move(pending_client));
   mojo::ScopedDataPipeProducerHandle producer;
   mojo::ScopedDataPipeConsumerHandle consumer;
-  if (mojo::CreateDataPipe(nullptr, producer, consumer) != MOJO_RESULT_OK) {
+  MojoCreateDataPipeOptions options{sizeof(MojoCreateDataPipeOptions),
+                                    MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1,
+                                    static_cast<uint32_t>(body.size() + 1)};
+  if (mojo::CreateDataPipe(&options, producer, consumer) != MOJO_RESULT_OK ||
+      (!body.empty() &&
+       producer->WriteAllData(base::as_byte_span(body)) != MOJO_RESULT_OK)) {
     client->OnComplete(
         network::URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));
     return;
   }
   auto head = network::mojom::URLResponseHead::New();
   head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
-      net::HttpUtil::AssembleRawHeaders(
-          "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"));
-  head->mime_type = "text/html";
-  head->charset = "utf-8";
+      net::HttpUtil::AssembleRawHeaders("HTTP/1.1 200 OK\r\nContent-Type: " +
+                                        mime_type + "\r\n\r\n"));
+  head->mime_type = mime_type;
+  head->charset = charset;
+  head->content_length = body.size();
   client->OnReceiveResponse(std::move(head), std::move(consumer),
                             std::nullopt);
   producer.reset();
   network::URLLoaderCompletionStatus status(net::OK);
+  status.decoded_body_length = base::ByteSize(body.size());
   client->OnComplete(status);
 }
 
@@ -130,8 +142,9 @@ void AdblockURLLoaderFactory::MaybeProxy(
   using FactoryType = content::ContentBrowserClient::URLLoaderFactoryType;
   bool is_navigation = type == FactoryType::kNavigation;
   if (is_navigation) {
-    // Only frames inside a page: the page itself is never blocked.
-    if (!frame || !frame->GetParentOrOuterDocument()) {
+    // Pages and frames inside them. A page is blocked only by rules meant
+    // for whole pages, such as those of uBlock "Badware risks".
+    if (!frame) {
       return;
     }
   } else if (type != FactoryType::kDocumentSubResource &&
@@ -155,15 +168,20 @@ void AdblockURLLoaderFactory::MaybeProxy(
 }
 
 bool AdblockURLLoaderFactory::ShouldBlock(
-    const network::ResourceRequest& request) const {
+    const network::ResourceRequest& request,
+    std::string* redirect) const {
   if (!profile_ || !request.url.SchemeIsHTTPOrHTTPS()) {
     return false;
   }
-  // The page the request belongs to: the top page of the frame, else the
-  // origin that started the request (workers).
+  // The page the request belongs to: the page being opened, the top page of
+  // the frame, else the origin that started the request (workers).
+  const bool top_level =
+      is_navigation_ && request.destination == RequestDestination::kDocument;
   GURL page_url;
   content::RenderFrameHost* frame = content::RenderFrameHost::FromID(frame_id_);
-  if (frame) {
+  if (top_level) {
+    page_url = request.url;
+  } else if (frame) {
     page_url = frame->GetOutermostMainFrame()->GetLastCommittedURL();
   } else if (request.request_initiator) {
     page_url = request.request_initiator->GetURL();
@@ -174,8 +192,11 @@ bool AdblockURLLoaderFactory::ShouldBlock(
       !IsBlockingEnabledFor(profile_->GetPrefs(), page_url)) {
     return false;
   }
-  std::string_view type = is_navigation_ ? "sub_frame" : RequestType(request);
-  return AdblockService::Get()->ShouldBlock(request.url, page_url, type);
+  std::string_view type = top_level        ? "document"
+                          : is_navigation_ ? "sub_frame"
+                                           : RequestType(request);
+  return AdblockService::Get()->ShouldBlock(request.url, page_url, type,
+                                            redirect);
 }
 
 void AdblockURLLoaderFactory::CreateLoaderAndStart(
@@ -185,7 +206,8 @@ void AdblockURLLoaderFactory::CreateLoaderAndStart(
     const network::ResourceRequest& request,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client,
     const net::MutableNetworkTrafficAnnotationTag& traffic_annotation) {
-  if (ShouldBlock(request)) {
+  std::string redirect;
+  if (ShouldBlock(request, &redirect)) {
     if (content::RenderFrameHost* frame =
             content::RenderFrameHost::FromID(frame_id_)) {
       if (auto* helper = AdblockTabHelper::FromWebContents(
@@ -193,8 +215,13 @@ void AdblockURLLoaderFactory::CreateLoaderAndStart(
         helper->OnRequestBlocked();
       }
     }
-    if (is_navigation_) {
-      RespondWithEmptyPage(std::move(client));
+    std::string mime_type, charset, body;
+    if (!redirect.empty() &&
+        net::DataURL::Parse(GURL(redirect), &mime_type, &charset, &body)) {
+      RespondWithBody(std::move(client), mime_type, charset, body);
+    } else if (is_navigation_ &&
+               request.destination != RequestDestination::kDocument) {
+      RespondWithBody(std::move(client), "text/html", "utf-8", std::string());
     } else {
       mojo::Remote<network::mojom::URLLoaderClient>(std::move(client))
           ->OnComplete(

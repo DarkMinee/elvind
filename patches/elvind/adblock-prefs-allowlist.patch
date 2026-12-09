@@ -11,7 +11,7 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
  #include "elvind/tabs/tab_appearance.h"  // nogncheck
  #include "elvind/toolbar/address_bar_width.h"  // nogncheck
  #include "elvind/toolbar/icon_corner_radius.h"  // nogncheck
-@@ -315,6 +316,15 @@
+@@ -315,6 +316,19 @@
        settings_api::PrefType::kNumber;
    (*s_allowlist)[elvind::toolbar::kIconCornerRadiusPref] =
        settings_api::PrefType::kNumber;
@@ -24,6 +24,10 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
 +      settings_api::PrefType::kBoolean;
 +  (*s_allowlist)[elvind::adblock::kAllowedSitesPref] =
 +      settings_api::PrefType::kList;
++  (*s_allowlist)[elvind::adblock::kCustomListsPref] =
++      settings_api::PrefType::kString;
++  (*s_allowlist)[elvind::adblock::kCustomRulesPref] =
++      settings_api::PrefType::kString;
    (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kOrganizerPanelPinnedToTabstrip] =

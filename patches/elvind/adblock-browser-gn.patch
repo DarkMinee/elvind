@@ -20,11 +20,12 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
    ]
  
    configs += [ "//build/config:precompiled_headers" ]
-@@ -1050,6 +1060,7 @@
+@@ -1050,6 +1060,8 @@
    deps = [
      ":active_use_util",
      ":after_startup_task_utils",
 +    "//elvind/adblock:engine",
++    "//elvind/adblock:mojom",
      ":bad_message",
      ":browser_about_handler",
      ":browser_features",

@@ -4,7 +4,7 @@ settings (ADR 9).
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -398,6 +398,42 @@
+@@ -398,6 +398,54 @@
      </message>
      <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
        Icon corner roundness
@@ -25,7 +25,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +      Block ads and trackers
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_ENABLED_SUB" desc="Description under the Settings switch of the ad and tracker blocker.">
-+      Uses the EasyList, EasyPrivacy and uBlock Origin filter lists, updated every day
++      Uses the EasyList, EasyPrivacy and uBlock Origin filter lists, including the one against harmful sites, updated every day
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_SHOW_SHIELD" desc="Label of the Settings switch that shows or hides the ad blocker shield in the toolbar.">
 +      Show the shield in the toolbar
@@ -38,6 +38,18 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_ALLOWED_SITES" desc="Heading of the list of sites where ad blocking is turned off.">
 +      Sites where blocking is off
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_CUSTOM_LISTS" desc="Heading of the Settings field where the user adds filter lists of their own to the ad blocker.">
++      Additional filter lists
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_CUSTOM_LISTS_SUB" desc="Explanation under the heading of the field for additional filter lists.">
++      One address per line, of lists in Adblock Plus or uBlock Origin syntax
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_CUSTOM_RULES" desc="Heading of the Settings field where the user writes ad blocking rules of their own.">
++      My rules
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADBLOCK_CUSTOM_RULES_SUB" desc="Explanation under the heading of the field for the user's own ad blocking rules.">
++      One rule per line, for example ||example.com^ to block a site or example.com##.banner to hide an element
 +    </message>
 +    <message name="IDS_ELVIND_ADBLOCK_BLOCKED_COUNT" desc="In the panel of the ad blocker shield: how many ads and trackers were blocked on the current page.">
 +      {COUNT, plural,

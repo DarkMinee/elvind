@@ -172,6 +172,11 @@ class ShieldPanel : public views::View {
 
 }  // namespace
 
+gfx::ImageSkia CreateShieldImage(int size, bool on, SkColor off_color) {
+  return gfx::CanvasImageSource::MakeImageSkia<ShieldImageSource>(size, on,
+                                                                  off_color);
+}
+
 ShieldButton::ShieldButton(BrowserWindowInterface* browser)
     : ToolbarButton(base::BindRepeating(&ShieldButton::OnPressed,
                                         base::Unretained(this)),
@@ -234,8 +239,7 @@ void ShieldButton::UpdateIcon() {
   const int size = GetIconSize();
   const SkColor off_color = GetForegroundColor(ButtonState::STATE_NORMAL);
   ui::ImageModel image = ui::ImageModel::FromImageSkia(
-      gfx::CanvasImageSource::MakeImageSkia<ShieldImageSource>(
-          size, blocking_on_, off_color));
+      CreateShieldImage(size, blocking_on_, off_color));
   for (auto state : kButtonStates) {
     SetImageModel(state, image);
   }
