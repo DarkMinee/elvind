@@ -1,5 +1,5 @@
 Elvind: the ad blocker's agent in every renderer frame, which runs the
-scriptlets of the filter lists (ADR 9).
+scriptlets of the filter lists when the document starts (ADR 9).
 
 diff --git a/chrome/renderer/BUILD.gn b/chrome/renderer/BUILD.gn
 --- a/chrome/renderer/BUILD.gn
@@ -33,3 +33,12 @@ diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer
  
    auto content_settings_delegate =
        std::make_unique<ChromeContentSettingsAgentDelegate>(render_frame);
+@@ -1489,6 +1493,8 @@
+ 
+ void ChromeContentRendererClient::RunScriptsAtDocumentStart(
+     content::RenderFrame* render_frame) {
++  // Elvind: the ad blocker's scriptlets, before the page's scripts (ADR 9).
++  elvind::adblock::AdblockAgent::RunScriptsAtDocumentStart(render_frame);
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   extensions::ExtensionsRendererClient::Get()->RunScriptsAtDocumentStart(
+       render_frame);

@@ -1,6 +1,6 @@
 # 9. Ad and tracker blocking
 
-Date: 2026-12-09. Status: accepted; built, being tested.
+Date: 2026-12-09. Status: accepted; built and tested.
 
 ## Context
 
@@ -60,7 +60,8 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   - Scriptlets run in the page's main world before its scripts: the browser
     sends them to `AdblockAgent` (`browser/adblock/renderer`, a frame
     observer in every renderer frame) when the navigation is ready to
-    commit, and the agent runs them when the document element is created.
+    commit, and the agent runs them when the document starts
+    (`RunScriptsAtDocumentStart`, as extensions do).
   - A blocked request with a `$redirect` rule is answered with the resource
     (for example an empty script or a 1×1 image) instead of an error.
 - **Network blocking.** A URL loader factory placed in front of every

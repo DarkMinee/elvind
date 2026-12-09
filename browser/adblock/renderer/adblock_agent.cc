@@ -18,7 +18,8 @@
 namespace elvind::adblock {
 
 AdblockAgent::AdblockAgent(content::RenderFrame* render_frame)
-    : content::RenderFrameObserver(render_frame) {
+    : content::RenderFrameObserver(render_frame),
+      content::RenderFrameObserverTracker<AdblockAgent>(render_frame) {
   render_frame->GetAssociatedInterfaceRegistry()
       ->AddInterface<mojom::AdblockAgent>(base::BindRepeating(
           &AdblockAgent::Bind, base::Unretained(this)));
@@ -37,7 +38,15 @@ void AdblockAgent::SetScriptlets(const GURL& url, const std::string& script) {
   pending_script_ = script;
 }
 
-void AdblockAgent::DidCreateDocumentElement() {
+// static
+void AdblockAgent::RunScriptsAtDocumentStart(
+    content::RenderFrame* render_frame) {
+  if (AdblockAgent* agent = Get(render_frame)) {
+    agent->RunPendingScriptlets();
+  }
+}
+
+void AdblockAgent::RunPendingScriptlets() {
   if (pending_script_.empty()) {
     return;
   }
