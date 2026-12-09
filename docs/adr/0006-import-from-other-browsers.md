@@ -33,8 +33,11 @@ Firefox. What is imported, in order of work:
    them per user, and recent versions of some browsers add a key bound to
    their own app that other programs cannot read (format "v20"). Those are
    skipped; the user can export them to a CSV file from the other browser
-   and import that file (Chromium already can). A message in the import
-   dialog that says so is still to do.
+   and import that file (Chromium already can). After the import, the
+   dialog counts them and says so, with a button to the page that imports
+   such a file and, below, a few separate password managers to install
+   from the Web Store instead (Bitwarden, Proton Pass, 1Password,
+   KeePassXC).
 
 Firefox keeps Chromium's existing importer.
 
