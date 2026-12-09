@@ -1,0 +1,27 @@
+# Files of ungoogled-chromium/domain_substitution.list that Elvind leaves
+# alone (scripts/substitute-domains.py): they hold the Google addresses kept
+# on purpose. See docs/adr/0008-degoogle.md.
+
+# Google as a search engine choice ({google:baseURL}).
+components/google/core/common/google_util.cc
+
+# Chrome Web Store: installing extensions and their automatic updates.
+extensions/common/extension_urls.cc
+extensions/common/extension_urls.h
+
+# Component updates: Widevine (DRM for Netflix, Spotify...), certificate
+# revocation lists and the few other components Elvind registers
+# (component-updater-allowlist.patch).
+components/component_updater/component_updater_url_constants.cc
+
+# Safe Browsing (dangerous site and download warnings), kept for now.
+components/safe_browsing/core/browser/db/sb_protocol_manager_util.cc
+components/safe_browsing/core/browser/db/sb_protocol_manager_util.h
+components/safe_browsing/core/browser/db/v5_get_hash_protocol_manager.cc
+components/safe_browsing/core/browser/realtime/url_lookup_service.cc
+components/safe_browsing/core/browser/client_side_detection_service_base.cc
+components/safe_browsing/core/common/features.cc
+components/safe_browsing/core/common/features.h
+chrome/browser/safe_browsing/download_protection/download_protection_delegate_desktop.cc
+# Lets the Chrome Web Store page use its install API (webstorePrivate).
+extensions/common/api/_api_features.json

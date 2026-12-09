@@ -10,10 +10,16 @@
   changed last time, so running it twice gives the same result.
 
   Steps:
-    1. the patches listed in patches/series, in order (git apply);
+    1. the patches listed in patches/series, in order (git apply):
+       ungoogled-chromium's first, then Elvind's;
     2. the icon files listed in branding/chromium-files.txt;
     3. branding/rebrand.py: "Chromium" -> "Elvind" in the string files,
-       keeping the translations.
+       keeping the translations;
+    4. scripts/substitute-domains.py: the Google domains in the sources are
+       rewritten (as in ungoogled-chromium), except in the files of
+       patches/domain-substitution-keep.list. The ~17,000 files it changes
+       are not restored on every run (that would rebuild all of Chromium):
+       only those that patches or rebrand.py change again.
 
 .PARAMETER WorkDir
   Same folder given to fetch-chromium.ps1. Default: "elvind-build" next to this repository.
@@ -42,25 +48,78 @@ $env:PATH = "$depotTools;$env:PATH"
 
 # List of the Chromium files changed by the last run, relative to src.
 $stateFile = Join-Path $src '.elvind-applied'
+# Files rewritten by the domain substitution (step 4), kept between runs.
+$domainsStateFile = Join-Path $src '.elvind-domains'
+$python = Join-Path $depotTools 'python3.bat'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$patchDir = Join-Path $repoRoot 'patches'
 
 function Invoke-Git {
     git -C $src @args
     if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed ($LASTEXITCODE)" }
 }
 
-# 1. Restore what the last run changed.
-if (Test-Path $stateFile) {
-    $previous = @(Get-Content $stateFile | Where-Object { $_ })
-    if ($previous.Count -gt 0) {
-        Write-Host "Restoring $($previous.Count) Chromium files changed last time..."
-        # In batches, to stay under the Windows command line limit.
-        for ($i = 0; $i -lt $previous.Count; $i += 100) {
-            $batch = $previous[$i..([math]::Min($i + 99, $previous.Count - 1))]
-            Invoke-Git checkout -- @batch
-        }
-    }
-    Remove-Item $stateFile
+$series = Get-Content (Join-Path $patchDir 'series') |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -and -not $_.StartsWith('#') }
+
+if ($Revert) {
+    & $python (Join-Path $PSScriptRoot 'substitute-domains.py') --revert $src $domainsStateFile
+    if ($LASTEXITCODE -ne 0) { throw "substitute-domains.py --revert failed ($LASTEXITCODE)" }
 }
+
+# 1. Restore what the last run changed, and the files the patches change now
+# (they may hold domains substituted by an earlier run).
+# The state file lists changed files; files created by a patch start with
+# "new:" and are deleted instead.
+function Get-PatchFiles([string]$patch) {
+    $created = @(git -C $src apply --summary $patch |
+        Where-Object { $_ -match '^\s*create (?:mode \d+ )?(.+)$' } |
+        ForEach-Object { $Matches[1].Trim() })
+    foreach ($line in (git -C $src apply --numstat $patch)) {
+        $f = ($line -split "`t")[2]
+        if ($created -contains $f) { "new:$f" } else { $f }
+    }
+}
+
+$restore = New-Object System.Collections.Generic.HashSet[string]
+$delete = New-Object System.Collections.Generic.HashSet[string]
+$entries = @()
+if (Test-Path $stateFile) { $entries += @(Get-Content $stateFile | Where-Object { $_ }) }
+if (-not $Revert) {
+    foreach ($name in $series) {
+        $patch = Join-Path $patchDir $name
+        if (-not (Test-Path $patch)) { throw "Patch listed in series not found: $name" }
+        $entries += @(Get-PatchFiles $patch)
+    }
+}
+foreach ($e in $entries) {
+    if ($e.StartsWith('new:')) { [void]$delete.Add($e.Substring(4)) }
+    else { [void]$restore.Add($e) }
+}
+foreach ($f in $delete) { Remove-Item (Join-Path $src $f) -ErrorAction SilentlyContinue }
+
+# Files of the main Chromium repository in batches (Windows command line
+# limit); the others belong to repositories nested in src (third_party/...).
+$all = @($restore)
+$inMain = New-Object System.Collections.Generic.HashSet[string]
+for ($i = 0; $i -lt $all.Count; $i += 100) {
+    $batch = $all[$i..([math]::Min($i + 99, $all.Count - 1))]
+    foreach ($f in (git -C $src ls-files -- @batch)) { [void]$inMain.Add($f) }
+}
+$restoreList = @($all)
+if ($all.Count -gt 0) { Write-Host "Restoring $($all.Count) Chromium files..." }
+$main = @($inMain)
+for ($i = 0; $i -lt $main.Count; $i += 100) {
+    Invoke-Git checkout -- @($main[$i..([math]::Min($i + 99, $main.Count - 1))])
+}
+foreach ($f in $all) {
+    if ($inMain.Contains($f)) { continue }
+    $full = Join-Path $src $f
+    git -C (Split-Path -Parent $full) checkout -- (Split-Path -Leaf $full)
+    if ($LASTEXITCODE -ne 0) { throw "git checkout of $f failed ($LASTEXITCODE)" }
+}
+if (Test-Path $stateFile) { Remove-Item $stateFile }
 if ($Revert) {
     Write-Host 'Chromium files restored.'
     return
@@ -83,17 +142,10 @@ if ($LASTEXITCODE -ge 8) { throw "Copy of browser/ to $mount failed ($LASTEXITCO
 Write-Host "Mirrored $browserDir -> $mount"
 
 # 2. Patches, in the order given by patches/series.
-$patchDir = Join-Path $repoRoot 'patches'
-$series = Get-Content (Join-Path $patchDir 'series') |
-    ForEach-Object { $_.Trim() } |
-    Where-Object { $_ -and -not $_.StartsWith('#') }
 foreach ($name in $series) {
     $patch = Join-Path $patchDir $name
-    if (-not (Test-Path $patch)) { throw "Patch listed in series not found: $name" }
     Write-Host "Applying $name"
-    foreach ($line in (git -C $src apply --numstat $patch)) {
-        $touched.Add(($line -split "`t")[2])
-    }
+    foreach ($f in (Get-PatchFiles $patch)) { $touched.Add($f) }
     # Record the files before applying, so a failed patch is restored next time.
     Set-Content -Path $stateFile -Value $touched -Encoding UTF8
     Invoke-Git apply --whitespace=nowarn $patch
@@ -132,6 +184,15 @@ else {
 Remove-Item $listFile -ErrorAction SilentlyContinue
 Set-Content -Path $stateFile -Value ($touched | Select-Object -Unique) -Encoding UTF8
 if ($rebrandExit -ne 0) { throw "rebrand.py failed ($rebrandExit)" }
+
+# 5. Google domains (ADR 8). The files restored in step 1 are substituted
+# again; the others substituted by an earlier run are left as they are.
+$restoredFile = Join-Path ([IO.Path]::GetTempPath()) 'elvind-restored.txt'
+Set-Content -Path $restoredFile -Value $restoreList -Encoding UTF8
+& $python (Join-Path $PSScriptRoot 'substitute-domains.py') $src $patchDir $domainsStateFile $restoredFile
+$domainsExit = $LASTEXITCODE
+Remove-Item $restoredFile -ErrorAction SilentlyContinue
+if ($domainsExit -ne 0) { throw "substitute-domains.py failed ($domainsExit)" }
 
 Write-Host ''
 Write-Host "Elvind changes applied to $($touched.Count) Chromium files."
