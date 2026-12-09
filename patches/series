@@ -1,5 +1,40 @@
 # Elvind patches, applied in this order by scripts/apply-patches.ps1.
-# One patch per Chromium file; each patch starts with the reason it exists.
+# First ungoogled-chromium (https://github.com/ungoogled-software/ungoogled-chromium,
+# BSD license in ungoogled-chromium/LICENSE): the patches that remove
+# Google services, at the tag matching CHROMIUM_VERSION, a few adapted (see
+# the "# Elvind:" line at their top). Then Elvind's own patches, one per
+# Chromium file, each starting with the reason it exists. After the patches
+# scripts/substitute-domains.py rewrites the Google domains (ADR 8).
+ungoogled-chromium/core/inox-patchset/0003-disable-autofill-download-manager.patch
+ungoogled-chromium/core/inox-patchset/0005-disable-default-extensions.patch
+ungoogled-chromium/core/inox-patchset/0015-disable-update-pings.patch
+ungoogled-chromium/core/inox-patchset/0021-disable-rlz.patch
+ungoogled-chromium/core/iridium-browser/safe_browsing-disable-incident-reporting.patch
+ungoogled-chromium/core/iridium-browser/safe_browsing-disable-reporting-of-safebrowsing-over.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-crash-reporter.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-google-host-detection.patch
+ungoogled-chromium/core/ungoogled-chromium/toggle-translation-via-switch.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-untraceable-urls.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-profile-avatar-downloading.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-gcm.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-domain-reliability.patch
+ungoogled-chromium/core/ungoogled-chromium/block-trk-and-subdomains.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-gaia.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-fonts-googleapis-references.patch
+ungoogled-chromium/core/ungoogled-chromium/fix-learn-doubleclick-hsts.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-webrtc-log-uploader.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-ai.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-network-time-tracker.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-mei-preload.patch
+ungoogled-chromium/core/ungoogled-chromium/block-requests.patch
+ungoogled-chromium/core/ungoogled-chromium/disable-privacy-sandbox.patch
+ungoogled-chromium/core/ungoogled-chromium/doh-changes.patch
+ungoogled-chromium/core/ungoogled-chromium/extensions-manifestv2.patch
+ungoogled-chromium/core/ungoogled-chromium/remove-f1-shortcut.patch
+ungoogled-chromium/core/ungoogled-chromium/remove-navigation-source-param.patch
+ungoogled-chromium/core/bromite/disable-fetching-field-trials.patch
+ungoogled-chromium/windows/windows-disable-rlz.patch
+
 elvind/branding-product-name.patch
 elvind/install-modes-own-identity.patch
 elvind/compact-top-bar.patch
@@ -46,3 +81,4 @@ elvind/translate-off-by-default.patch
 elvind/degoogle-disabled-features.patch
 elvind/signin-off-by-default.patch
 elvind/settings-no-ai-page.patch
+elvind/component-updater-allowlist.patch

@@ -103,3 +103,6 @@ from Chromium's.
 
 Elvind's own code is licensed under the [Mozilla Public License 2.0](LICENSE).
 Chromium and the third-party code it includes keep their own licenses.
+The patches in `patches/ungoogled-chromium/` come from
+[ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
+and keep its BSD 3-Clause license (`patches/ungoogled-chromium/LICENSE`).
