@@ -12,6 +12,7 @@
 #include "base/base_paths_win.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/json/json_reader.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
@@ -19,6 +20,8 @@
 #include "base/values.h"
 #include "components/user_data_importer/common/importer_data_types.h"
 #include "components/user_data_importer/common/importer_type.h"
+#include "sql/database.h"
+#include "sql/statement.h"
 
 namespace elvind {
 
@@ -118,6 +121,43 @@ void DetectChromiumProfiles(
       profiles->push_back(profile);
     }
   }
+}
+
+int CountAppBoundPasswords(const base::FilePath& profile_dir) {
+  base::ScopedBlockingCall blocking(FROM_HERE, base::BlockingType::MAY_BLOCK);
+  static constexpr wchar_t kLoginData[] = L"Login Data";
+  const base::FilePath source = profile_dir.Append(kLoginData);
+  base::ScopedTempDir temp_dir;
+  if (!base::PathExists(source) || !temp_dir.CreateUniqueTempDir()) {
+    return 0;
+  }
+  // The other browser may be open and holding the file: read a copy.
+  const base::FilePath copy = temp_dir.GetPath().Append(kLoginData);
+  if (!base::CopyFile(source, copy)) {
+    return 0;
+  }
+  for (const wchar_t* suffix : {L"-wal", L"-journal"}) {
+    const std::wstring name = kLoginData + std::wstring(suffix);
+    const base::FilePath extra = profile_dir.Append(name);
+    if (base::PathExists(extra)) {
+      base::CopyFile(extra, temp_dir.GetPath().Append(name));
+    }
+  }
+  // Same tag as the importer: tags must be listed in sql/histograms.xml.
+  sql::Database db("FirefoxImporter");
+  if (!db.Open(copy)) {
+    return 0;
+  }
+  // The same rows the importer tries: saved (not "never save") HTML and
+  // basic-auth logins.
+  sql::Statement s(db.GetUniqueStatement(
+      "SELECT COUNT(*) FROM logins WHERE blacklisted_by_user = 0 "
+      "AND scheme IN (0, 1) "
+      "AND substr(password_value, 1, 3) = CAST('v20' AS BLOB)"));
+  if (!s.is_valid() || !s.Step()) {
+    return 0;
+  }
+  return s.ColumnInt(0);
 }
 
 }  // namespace elvind

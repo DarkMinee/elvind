@@ -7,6 +7,10 @@
 
 #include <vector>
 
+namespace base {
+class FilePath;
+}  // namespace base
+
 namespace user_data_importer {
 struct SourceProfile;
 }  // namespace user_data_importer
@@ -19,6 +23,12 @@ namespace elvind {
 // Firefox profiles.
 void DetectChromiumProfiles(
     std::vector<user_data_importer::SourceProfile>* profiles);
+
+// Counts the saved passwords of the profile in `profile_dir` that are
+// encrypted with the key bound to the browser's own app (format "v20"). The
+// importer cannot read them, so the import dialog tells the user how to move
+// them by hand. Blocks on disk access.
+int CountAppBoundPasswords(const base::FilePath& profile_dir);
 
 }  // namespace elvind
 
