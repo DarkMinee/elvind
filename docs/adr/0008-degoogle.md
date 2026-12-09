@@ -83,6 +83,7 @@ Stage 3: ungoogled-chromium, at the tag matching `CHROMIUM_VERSION`.
   (component updates) and the Widevine download host, nothing else of
   Google's. Widevine installs and pages can use it; uBlock Origin Lite installs
   from the Chrome Web Store with its Google update URL.
-- Not de-Google but found while testing: Elvind is built without
-  `proprietary_codecs`, so H.264 and AAC (used by many video sites) do not
-  play. ungoogled-chromium's Windows build turns them on.
+- Not de-Google but found while testing: Elvind was built without
+  `proprietary_codecs`, so H.264 and AAC did not play. Turned on in
+  `scripts/build.ps1` (David, 2026-12-09), with H.265 on GPUs that support it,
+  as in Chrome, Brave and ungoogled-chromium for Windows.

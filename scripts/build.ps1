@@ -52,7 +52,11 @@ $gnArgs += @(
     'google_api_key = ""',
     'google_default_client_id = ""',
     'google_default_client_secret = ""',
-    'use_official_google_api_keys = false'
+    'use_official_google_api_keys = false',
+    # H.264, AAC and (with a GPU that supports it) H.265, as in Chrome, Brave
+    # and ungoogled-chromium for Windows.
+    'proprietary_codecs = true',
+    'ffmpeg_branding = "Chrome"'
 )
 
 $outDir = "out\$Config"
