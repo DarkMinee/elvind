@@ -1,0 +1,15 @@
+Elvind: the new importer type has no metrics bucket of its own (ADR 6).
+
+diff --git a/chrome/browser/importer/importer_uma.cc b/chrome/browser/importer/importer_uma.cc
+--- a/chrome/browser/importer/importer_uma.cc
++++ b/chrome/browser/importer/importer_uma.cc
+@@ -47,6 +47,9 @@ void LogImporterUseToMetrics(const std::string& metric_postfix,
+     case user_data_importer::TYPE_EDGE:
+       metrics_type = IMPORTER_METRICS_EDGE;
+       break;
++    case user_data_importer::TYPE_CHROMIUM:  // Elvind.
++      metrics_type = IMPORTER_METRICS_UNKNOWN;
++      break;
+ #endif
+     case user_data_importer::TYPE_FIREFOX:
+       metrics_type = IMPORTER_METRICS_FIREFOX3;

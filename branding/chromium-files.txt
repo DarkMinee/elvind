@@ -1,0 +1,26 @@
+# Elvind icon files copied over Chromium's by scripts/apply-patches.ps1.
+# <file in branding/>  <file in chromium/src>
+icon/elvind.ico         chrome/app/theme/chromium/win/chromium.ico
+icon/elvind-icon.svg    chrome/app/theme/chromium/product_logo.svg
+icon/png/elvind-16.png  chrome/app/theme/chromium/product_logo_16.png
+icon/png/elvind-24.png  chrome/app/theme/chromium/product_logo_24.png
+icon/png/elvind-48.png  chrome/app/theme/chromium/product_logo_48.png
+icon/png/elvind-64.png  chrome/app/theme/chromium/product_logo_64.png
+icon/png/elvind-128.png chrome/app/theme/chromium/product_logo_128.png
+icon/png/elvind-256.png chrome/app/theme/chromium/product_logo_256.png
+icon/png/elvind-16.png  chrome/app/theme/default_100_percent/chromium/product_logo_16.png
+icon/png/elvind-32.png  chrome/app/theme/default_100_percent/chromium/product_logo_32.png
+icon/png/elvind-32.png  chrome/app/theme/default_200_percent/chromium/product_logo_16.png
+icon/png/elvind-64.png  chrome/app/theme/default_200_percent/chromium/product_logo_32.png
+# New tab page favicon.
+icon/png/elvind-16.png  chrome/app/theme/default_100_percent/common/favicon_ntp.png
+icon/png/elvind-32.png  chrome/app/theme/default_200_percent/common/favicon_ntp.png
+# Logo in the toolbar of the WebUI pages (settings, history...) in dark mode.
+vector/logo-mono-white.svg ui/webui/resources/images/chrome_logo_dark.svg
+# Product icon drawn by the browser UI (infobars, dialogs, address bar chip).
+vector/product.icon         components/vector_icons/chromium/product.icon
+vector/product_refresh.icon components/vector_icons/chromium/product_refresh.icon
+# "Chrome product" icons, also used by Chromium builds (menus, infobars).
+vector/product.icon         chrome/app/vector_icons/chrome_product.icon
+vector/product.icon         components/omnibox/browser/vector_icons/chrome_product.icon
+vector/product.icon         ui/message_center/vector_icons/chrome_product.icon

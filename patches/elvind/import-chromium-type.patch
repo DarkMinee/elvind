@@ -1,0 +1,14 @@
+Elvind: new importer type for the browsers built on Chromium (ADR 6).
+
+diff --git a/components/user_data_importer/common/importer_type.h b/components/user_data_importer/common/importer_type.h
+--- a/components/user_data_importer/common/importer_type.h
++++ b/components/user_data_importer/common/importer_type.h
+@@ -27,6 +27,8 @@ enum ImporterType {
+   TYPE_BOOKMARKS_FILE = 5,  // Identifies a 'bookmarks.html' file.
+ #if BUILDFLAG(IS_WIN)
+   TYPE_EDGE = 6,
++  // Elvind: browsers built on Chromium (Chrome, Edge, Brave, Opera...).
++  TYPE_CHROMIUM = 7,
+ #endif
+ };
+ 

@@ -1,0 +1,23 @@
+Elvind: the tab container lays the tabs out again when a tab whose width
+follows its title gets a new title.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
+--- a/chrome/browser/ui/views/tabs/tab_container.cc
++++ b/chrome/browser/ui/views/tabs/tab_container.cc
+@@ -880,6 +880,16 @@ gfx::Rect TabContainer::GetIdealBounds(tab_groups::TabGroupId group) const {
+   return layout_helper_->group_header_ideal_bounds().at(group);
+ }
+ 
++void TabContainer::ChildPreferredSizeChanged(views::View* child) {
++  // Elvind: tabs report a new preferred size only when their width follows
++  // their title (adaptive tab width); move the tabs to their new places,
++  // unless tabs are being closed or dragged, which keep their widths.
++  if (child->parent() == this && views::IsViewClass<Tab>(child) &&
++      !InTabClose() && !IsDragSessionActive()) {
++    AnimateToIdealBounds();
++  }
++}
++
+ void TabContainer::Layout(PassKey) {
+   UpdateIdealBounds();
+ 

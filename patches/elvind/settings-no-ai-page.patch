@@ -1,0 +1,31 @@
+Elvind (de-Google, ADR 8): no "AI in Chrome" page in Settings: everything it
+offers (Gemini, AI suggestions, Google Search AI Mode and connected Google
+apps) is a Google service.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -688,9 +688,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+   // Within the AI subpage are separate sections for Glic, for GEIC, and for all
+   // other AI features. The visibility of these is separately controlled, but
+   // we want to show the subpage if any of them are enabled.
+-  html_source->AddBoolean("showAiPage",
+-                          show_glic_section || show_ai_features_section ||
+-                              enable_ai_mode_search || show_geic_section);
++  // Elvind: no "AI in Chrome" page: all it offers are Google services (de-
++  // Google, ADR 8).
++  html_source->AddBoolean("showAiPage", false);
+   html_source->AddBoolean("showAiPageAiFeatureSection",
+                           show_ai_features_section);
+ 
+@@ -991,9 +991,7 @@ void SettingsUI::UpdateShowGlicState() {
+   update.Set("showGlicSettings", show_glic);
+   update.Set("showGeicSettings", show_geic);
+   update.Set("glicDisallowedByAdmin", enablement.DisallowedByAdmin());
+-  if (show_glic || show_geic) {
+-    update.Set("showAiPage", true);
+-  }
++  // Elvind: the "AI in Chrome" page stays hidden (see above).
+ 
+   content::WebUIDataSource::Update(
+       web_ui()->GetWebContents()->GetBrowserContext(),

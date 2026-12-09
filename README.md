@@ -49,12 +49,15 @@ violet of helium's glow in a discharge tube. Details in
 
 1. **Foundations** — repository, license, scripts that fetch Chromium at a
    pinned version. Goal: unmodified Chromium builds on a Windows PC.
-2. **Our own Chromium** — name, icons, privacy patches, Windows installer.
+2. **Our own Chromium** — name, icons, compact top bar, import from other
+   browsers (Chrome, Edge, Brave, Opera, Vivaldi, Firefox), privacy patches,
+   Windows installer.
 3. **Speed** — built-in ad and tracker blocking, benchmarks against other
    Chromium browsers.
 4. **Motion** — motion tokens and the first choreographies (tabs, address bar,
    panels), with automated dropped-frame tests.
-5. **Updates and public beta.**
+5. **Updates and public beta**, then sync between devices with end-to-end
+   encryption ([ADR 7](docs/adr/0007-sync.md)).
 6. **Android.**
 
 ## Repository layout
@@ -85,10 +88,16 @@ on any drive: `scripts\toolchain.ps1` finds them and tells the build where they 
 ```powershell
 # From a PowerShell window, in a folder with enough free space:
 .\scripts\fetch-chromium.ps1   # downloads depot_tools and Chromium (hours)
-.\scripts\build.ps1            # builds Chromium (hours the first time)
+.\scripts\apply-patches.ps1    # turns Chromium into Elvind: patches, icons, name
+.\scripts\build.ps1            # builds Elvind (hours the first time)
 ```
 
-The first fetch and build take several hours.
+The first fetch and build take several hours. After changing `patches/` or
+`branding/`, run `apply-patches.ps1` and `build.ps1` again: only what changed
+is rebuilt. `apply-patches.ps1 -Revert` gives back an unmodified Chromium.
+
+The browser keeps its profile in `%LOCALAPPDATA%\Elvind\User Data`, separate
+from Chromium's.
 
 ## License
 

@@ -1,0 +1,33 @@
+Elvind: the tab strip watches the tab appearance prefs (declaration).
+
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.h b/chrome/browser/ui/views/tabs/tab_strip.h
+--- a/chrome/browser/ui/views/tabs/tab_strip.h
++++ b/chrome/browser/ui/views/tabs/tab_strip.h
+@@ -26,6 +26,7 @@
+ #include "chrome/browser/ui/views/tabs/tab_group_header.h"
+ #include "chrome/browser/ui/views/tabs/tab_group_views.h"
+ #include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/mojom/menu_source_type.mojom-forward.h"
+@@ -348,6 +349,9 @@ class TabStrip : public views::View,
+   friend class TabDragContextImpl;
+   friend class TabGroupEditorBubbleViewDialogBrowserTest;
+   friend class TabStripTestBase;
++
++  // Elvind: lays the tabs out again when their look changes in Settings.
++  void OnElvindTabAppearanceChanged();
+   friend class HorizontalTabStripRegionViewTestBase;
+ 
+   class TabContextMenuController : public views::ContextMenuController {
+@@ -423,6 +427,9 @@ class TabStrip : public views::View,
+   // The View parent for the tabs and the various group views.
+   raw_ptr<TabContainer, AcrossTasksDanglingUntriaged> tab_container_;
+ 
++  // Elvind: watches the tab appearance prefs (elvind/tabs/tab_appearance.h).
++  PrefChangeRegistrar elvind_tab_appearance_prefs_;
++
+   // Location of the mouse at the time of the last move.
+   gfx::Point last_mouse_move_location_;
+ 

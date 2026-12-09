@@ -1,0 +1,76 @@
+Elvind: English strings of Settings: tab, address bar and icon appearance.
+"You and Google" becomes "Profile" (de-Google, ADR 8): with Google sign-in
+off, the page holds the profile's name, picture, import and sync.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -348,6 +348,57 @@
+     <message name="IDS_SETTINGS_TAB_STRIP_POSITION" desc="Title for the side panel section. Allows the user to toggle which side the tab strip is displayed on.">
+       Tab position
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH" desc="Label of the drop-down menu that chooses how wide tabs are in the tab strip.">
++      Tab width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_DEFAULT" desc="Tab width option: the usual width of browser tabs.">
++      Standard width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_ADAPTIVE" desc="Tab width option: each tab is as wide as its title needs, up to a maximum.">
++      Fit the title
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_ICONS" desc="Tab width option: tabs show only the site icon.">
++      Icons only
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH_CUSTOM" desc="Tab width option: a width chosen by the user with a slider.">
++      Custom width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CUSTOM_WIDTH" desc="Label of the slider that sets the custom tab width, in pixels.">
++      Custom tab width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_BUTTON" desc="Label of the drop-down menu that chooses when tabs show their close button.">
++      Close button on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_ALWAYS" desc="Close button option: always visible on tabs.">
++      Always show
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CLOSE_HOVER" desc="Close button option: visible only while the mouse is over the tab.">
++      Show when pointing at the tab
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ICON" desc="Label of the toggle that shows or hides the site icon on tabs.">
++      Show site icons on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_TITLE" desc="Label of the toggle that shows or hides the page title on tabs.">
++      Show page titles on tabs
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ONE" desc="Explains why one of the icon and title toggles cannot be turned off.">
++      Tabs show at least the icon or the title
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TAB_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of tabs are, in pixels.">
++      Tab corner roundness
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_WIDTH" desc="Label of the slider that sets the width of the address bar when tabs and toolbar share one row, in pixels.">
++      Address bar width
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH" desc="Label of the slider that sets how wide the address bar becomes while the user types in it, in pixels.">
++      Address bar width while typing
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the address bar are, in pixels.">
++      Address bar corner roundness
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
++      Icon corner roundness
++    </message>
+     <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
+       Auto expand tabs on hover
+     </message>
+@@ -3529,8 +3580,8 @@
+     </message>
+ 
+     <!-- Sync / People Page -->
+-    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's relationship to Google.">
+-      You and Google
++    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's profile (name, picture, import, sync).">
++      Profile
+     </message>
+     <message name="IDS_SETTINGS_CHANGE_PICTURE_PROFILE_PHOTO" desc="The text on the Google profile photo of the user.">
+       Google Profile photo

@@ -1,0 +1,22 @@
+Elvind: coming back to a tab does not put the cursor back in the address
+bar, so it does not open and widen by itself; the page gets focus instead.
+What was typed in the address bar stays.
+
+diff --git a/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.cc b/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.cc
+--- a/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.cc
++++ b/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.cc
+@@ -105,6 +105,14 @@ void ChromeWebContentsViewFocusHelper::StoreFocus() {
+     return;
+   }
+ 
++  // Elvind: coming back to a tab does not put the cursor back in the address
++  // bar; the page gets focus instead. What was typed there stays.
++  if (auto* location_bar =
++          location_bar::GetLocationBarForWebContents(&GetWebContents());
++      location_bar && location_bar->IsFocusWithin()) {
++    return;
++  }
++
+   // Most things on the toolbar are FocusBehavior::ACCESSIBLE_ONLY, and don't
+   // get focus restored to them on tab switch. When the WebUI toolbar is in use,
+   // those get lumped with things that should get focus, like the location bar,

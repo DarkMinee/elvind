@@ -1,0 +1,41 @@
+Elvind: address bar width when tabs and toolbar share one row
+(declarations for toolbar-tabs-gap.patch).
+
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -29,6 +29,7 @@
+ #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
+ #include "chrome/browser/ui/views/toolbar/split_tabs_button.h"
+ #include "components/apps/link_capturing/intent_picker_info.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "components/prefs/pref_member.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/interaction/element_identifier.h"
+@@ -37,6 +38,8 @@
+ #include "ui/views/accessible_pane_view.h"
+ #include "ui/views/animation/animation_delegate_views.h"
+ #include "ui/views/controls/button/menu_button.h"
++#include "ui/views/layout/flex_layout_types.h"
++#include "ui/views/layout/layout_types.h"
+ #include "ui/views/mouse_watcher.h"
+ #include "ui/views/view.h"
+ #include "url/origin.h"
+@@ -405,6 +408,17 @@ class ToolbarView : public views::AccessiblePaneView,
+ 
+   gfx::SlideAnimation size_animation_{this};
+ 
++  // Elvind: when tabs and toolbar share a row, the address bar has the width
++  // chosen in Settings, and widens while it is being used.
++  int GetElvindAddressBarWidth() const;
++  gfx::Size GetElvindLocationBarSize(const views::View* view,
++                                     const views::SizeBounds& bounds) const;
++  void OnElvindAddressBarWidthChanged();
++  gfx::SlideAnimation elvind_address_bar_animation_{this};
++  PrefChangeRegistrar elvind_address_bar_prefs_;
++  views::FlexSpecification elvind_location_bar_flex_;
++  int elvind_location_bar_flex_order_ = 1;
++
+   // Controls. Most of these can be null, e.g. in popup windows. Only
+   // |location_bar_| is guaranteed to exist. These pointers are owned by the
+   // view hierarchy.

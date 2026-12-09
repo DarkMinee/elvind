@@ -1,0 +1,23 @@
+Elvind: list the profiles of Chrome, Edge, Brave, Vivaldi, Opera and Chromium
+in Settings > Import (ADR 6). The code is in browser/importer.
+
+diff --git a/chrome/browser/importer/importer_list.cc b/chrome/browser/importer/importer_list.cc
+--- a/chrome/browser/importer/importer_list.cc
++++ b/chrome/browser/importer/importer_list.cc
+@@ -25,6 +25,7 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include "chrome/common/importer/edge_importer_utils_win.h"
++#include "elvind/importer/chromium_profiles_win.h"
+ #endif
+ 
+ namespace {
+@@ -168,6 +169,8 @@ std::vector<user_data_importer::SourceProfile> DetectSourceProfilesWorker(
+   // The first run import will automatically take settings from the first
+   // profile detected, which should be the user's current default.
+ #if BUILDFLAG(IS_WIN)
++  // Elvind: browsers built on Chromium first, where most users come from.
++  elvind::DetectChromiumProfiles(&profiles);
+   if (shell_integration::IsFirefoxDefaultBrowser()) {
+     DetectFirefoxProfiles(locale, &profiles);
+     DetectBuiltinWindowsProfiles(&profiles);
