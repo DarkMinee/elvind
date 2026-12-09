@@ -1,0 +1,33 @@
+Elvind: the Settings page may read and change the ad blocker prefs.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -119,6 +119,7 @@
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
++#include "elvind/adblock/adblock_prefs.h"  // nogncheck
+ #include "elvind/tabs/tab_appearance.h"  // nogncheck
+ #include "elvind/toolbar/address_bar_width.h"  // nogncheck
+ #include "elvind/toolbar/icon_corner_radius.h"  // nogncheck
+@@ -315,6 +316,19 @@
+       settings_api::PrefType::kNumber;
+   (*s_allowlist)[elvind::toolbar::kIconCornerRadiusPref] =
+       settings_api::PrefType::kNumber;
++  // Elvind: ad and tracker blocking (ADR 9).
++  (*s_allowlist)[elvind::adblock::kEnabledPref] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::adblock::kShowShieldPref] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::adblock::kShowCountPref] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::adblock::kAllowedSitesPref] =
++      settings_api::PrefType::kList;
++  (*s_allowlist)[elvind::adblock::kCustomListsPref] =
++      settings_api::PrefType::kString;
++  (*s_allowlist)[elvind::adblock::kCustomRulesPref] =
++      settings_api::PrefType::kString;
+   (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kOrganizerPanelPinnedToTabstrip] =

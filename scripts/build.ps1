@@ -35,18 +35,43 @@ $env:PATH = "$depotTools;$env:PATH"
 
 if ($Config -eq 'Release') {
     # Faster builds: no debug symbols, one big chrome.dll.
-    $gnArgs = 'is_debug=false is_component_build=false symbol_level=0 blink_symbol_level=0'
+    $gnArgs = @('is_debug = false', 'is_component_build = false',
+        'symbol_level = 0', 'blink_symbol_level = 0')
 }
 else {
-    $gnArgs = 'is_debug=true is_component_build=true symbol_level=1'
+    $gnArgs = @('is_debug = true', 'is_component_build = true', 'symbol_level = 1')
 }
+# De-Google (ADR 8), as in ungoogled-chromium's flags.gn. Safe Browsing stays
+# on for now, and Widevine (DRM video and music) is kept.
+$gnArgs += @(
+    'disable_fieldtrial_testing_config = true',
+    'enable_hangout_services_extension = false',
+    'enable_remoting = false',
+    'enable_reporting = false',
+    'enable_widevine = true',
+    'google_api_key = ""',
+    'google_default_client_id = ""',
+    'google_default_client_secret = ""',
+    'use_official_google_api_keys = false',
+    # H.264, AAC and (with a GPU that supports it) H.265, as in Chrome, Brave
+    # and ungoogled-chromium for Windows.
+    'proprietary_codecs = true',
+    'ffmpeg_branding = "Chrome"'
+)
 
 $outDir = "out\$Config"
 
 Push-Location $src
 try {
-    Write-Host "Configuring $outDir with: $gnArgs"
-    gn gen $outDir "--args=$gnArgs"
+    Write-Host "Configuring $outDir with: $($gnArgs -join '; ')"
+    # Written to args.gn rather than passed with --args: no quoting problems.
+    New-Item -ItemType Directory -Force $outDir | Out-Null
+    $argsFile = Join-Path $outDir 'args.gn'
+    $newArgs = ($gnArgs -join "`n") + "`n"
+    if (-not (Test-Path $argsFile) -or (Get-Content -Raw $argsFile) -ne $newArgs) {
+        [IO.File]::WriteAllText((Join-Path $src $argsFile), $newArgs)
+    }
+    gn gen $outDir
     if ($LASTEXITCODE -ne 0) { throw "gn gen failed ($LASTEXITCODE)" }
 
     Write-Host 'Building chrome (the first build takes hours)...'

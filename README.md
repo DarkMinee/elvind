@@ -52,7 +52,8 @@ violet of helium's glow in a discharge tube. Details in
 2. **Our own Chromium** — name, icons, compact top bar, import from other
    browsers (Chrome, Edge, Brave, Opera, Vivaldi, Firefox), privacy patches,
    Windows installer.
-3. **Speed** — built-in ad and tracker blocking, benchmarks against other
+3. **Speed** — built-in ad and tracker blocking
+   ([ADR 9](docs/adr/0009-adblock.md)), benchmarks against other
    Chromium browsers.
 4. **Motion** — motion tokens and the first choreographies (tabs, address bar,
    panels), with automated dropped-frame tests.
@@ -69,6 +70,8 @@ components/motion/ motion tokens, choreographies, gestures
 patches/           minimal changes to Chromium files, one patch per file
 branding/          name, icons, logo
 scripts/           fetch Chromium, apply patches, build
+rust-crates.txt    Rust crates added to Chromium (downloaded, sha256-checked)
+ublock-origin.txt  uBlock Origin release the ad blocker's scriptlets come from
 docs/adr/          architecture decisions, one per file
 ```
 
@@ -103,3 +106,6 @@ from Chromium's.
 
 Elvind's own code is licensed under the [Mozilla Public License 2.0](LICENSE).
 Chromium and the third-party code it includes keep their own licenses.
+The patches in `patches/ungoogled-chromium/` come from
+[ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
+and keep its BSD 3-Clause license (`patches/ungoogled-chromium/LICENSE`).

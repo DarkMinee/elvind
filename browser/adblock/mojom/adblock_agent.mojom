@@ -1,0 +1,15 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+module elvind.adblock.mojom;
+
+import "url/mojom/url.mojom";
+
+// The ad blocker's helper in each renderer frame (ADR 9).
+interface AdblockAgent {
+  // Before the document at `url` commits in this frame: runs `script`, the
+  // `+js(...)` scriptlets of the filter lists, in the page's main world
+  // when that document is created, before the page's own scripts.
+  SetScriptlets(url.mojom.Url url, string script);
+};

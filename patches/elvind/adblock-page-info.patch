@@ -1,0 +1,41 @@
+Elvind: the ad blocker's switch for the site in the panel opened from
+the padlock (ADR 9).
+
+diff --git a/chrome/browser/ui/views/page_info/BUILD.gn b/chrome/browser/ui/views/page_info/BUILD.gn
+--- a/chrome/browser/ui/views/page_info/BUILD.gn
++++ b/chrome/browser/ui/views/page_info/BUILD.gn
+@@ -59,6 +59,9 @@
+ 
+ source_set("impl") {
+   sources = [
++    # Elvind: the ad blocker's switch for the site (ADR 9).
++    "//elvind/adblock/ui/page_info_row.cc",
++    "//elvind/adblock/ui/page_info_row.h",
+     "about_this_site_side_panel_coordinator.cc",
+     "chosen_object_view.cc",
+     "merchant_trust_side_panel_coordinator.cc",
+diff --git a/chrome/browser/ui/views/page_info/page_info_main_view.cc b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+--- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
++++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
++
++#include "elvind/adblock/ui/page_info_row.h"
+ 
+ #include <memory>
+ #include <optional>
+@@ -178,6 +180,12 @@
+ 
+   SetProperty(views::kElementIdentifierKey, kMainLayoutElementId);
+ 
++  // Elvind: the ad blocker's switch for this site (ADR 9).
++  if (auto adblock_row = elvind::adblock::CreatePageInfoRow(
++          ui_delegate_->GetWebContents())) {
++    AddChildView(std::move(adblock_row));
++  }
++
+   site_settings_view_ = AddChildView(CreateContainerView());
+ 
+   if (open_extensions_menu_callback_) {

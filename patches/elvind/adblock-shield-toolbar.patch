@@ -1,0 +1,82 @@
+Elvind: the ad blocker shield at the far right of the toolbar, before the
+menu, with a bar that keeps it apart from the extensions (ADR 9).
+
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -70,6 +70,10 @@
+ class OverflowButton;
+ class PerformanceInterventionButton;
+ 
++namespace elvind::adblock {
++class ShieldButton;
++}
++
+ namespace views {
+ class FlexLayout;
+ class LabelButton;
+@@ -436,6 +440,10 @@
+   raw_ptr<LocationBar> location_bar_ = nullptr;
+   raw_ptr<ExtensionsToolbarDesktop> extensions_container_ = nullptr;
+   raw_ptr<ToolbarDivider> toolbar_divider_ = nullptr;
++  // Elvind: the ad blocker shield and the bar at its left (ADR 9).
++  raw_ptr<ToolbarDivider> elvind_shield_divider_ = nullptr;
++  raw_ptr<elvind::adblock::ShieldButton> elvind_shield_ = nullptr;
++  base::CallbackListSubscription elvind_shield_visible_subscription_;
+   raw_ptr<BatterySaverButton> battery_saver_button_ = nullptr;
+   raw_ptr<PerformanceInterventionButton> performance_intervention_button_ =
+       nullptr;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -169,6 +169,7 @@
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/layout/flex_layout_view.h"
++#include "elvind/adblock/ui/shield_button.h"
+ #include "elvind/toolbar/address_bar_width.h"
+ #include "elvind/toolbar/icon_corner_radius.h"
+ #include "ui/views/layout/proposed_layout.h"
+@@ -630,6 +631,25 @@
+     overflow_button_ = AddChildView(std::make_unique<OverflowButton>());
+     overflow_button_->SetVisible(false);
+   }
++
++  // Elvind: the ad blocker shield, at the far right before the menu, with a
++  // bar that keeps it apart from the extensions (ADR 9). The bar follows the
++  // shield, which the user can hide while blocking goes on.
++  elvind_shield_divider_ = AddChildView(std::make_unique<ToolbarDivider>());
++  elvind_shield_divider_->SetProperty(
++      views::kMarginsKey,
++      gfx::Insets::VH(
++          0, GetLayoutConstant(LayoutConstant::kToolbarDividerSpacing)));
++  elvind_shield_ = AddChildView(
++      std::make_unique<elvind::adblock::ShieldButton>(browser_));
++  elvind_shield_divider_->SetVisible(elvind_shield_->GetVisible());
++  elvind_shield_visible_subscription_ =
++      elvind_shield_->AddVisibleChangedCallback(base::BindRepeating(
++          [](ToolbarView* toolbar) {
++            toolbar->elvind_shield_divider_->SetVisible(
++                toolbar->elvind_shield_->GetVisible());
++          },
++          base::Unretained(this)));
+ 
+   // WebUI app menu button handles these internally, so no need to set these
+   // properties here, and the control is added as part of the WebUI toolbar.
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -400,6 +400,13 @@
+     deps += [ "//chrome/browser/ui/ai_overlay_dialog" ]
+   }
+   deps += [ "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop" ]
++
++  # Elvind: the ad blocker shield (ADR 9).
++  sources += [
++    "//elvind/adblock/ui/shield_button.cc",
++    "//elvind/adblock/ui/shield_button.h",
++  ]
++  deps += [ "//elvind/adblock:engine" ]
+ }
+ 
+ if (!is_android) {

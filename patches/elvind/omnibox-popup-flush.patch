@@ -3,6 +3,9 @@ and with its corners, so that opening them changes nothing in the address
 bar: it only widens to the right. Chromium's larger frame around it comes
 back with --disable-features=ElvindFlushOmniboxPopup.
 
+With no margin the popup width is 0 before the first layout; it is kept
+at 1, as WebUI auto-resize does not accept an empty size.
+
 diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
 --- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
 +++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
@@ -129,3 +132,16 @@ diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/
    if (ui::TouchUiController::Get()->touch_ui()) {
      return gfx::Insets::TLBR(6, 1, 5, 1);
    }
+diff --git a/chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.cc b/chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.cc
+--- a/chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.cc
+@@ -191,6 +191,9 @@
+   // immediately. If deferred, WebUI content relying on '100%' would render
+   // using the outdated width. This causes the WebUI to be smaller or bigger
+   // than intended.
++  // Elvind: with the flush popup the address bar adds no margin, so before
++  // the first layout the width is 0, which auto-resize does not accept.
++  width = std::max(width, 1);
+   gfx::Size min_size(width, 1);
+   gfx::Size max_size(width, INT_MAX);
+   if (auto* web_contents = GetWrappedWebContents()) {

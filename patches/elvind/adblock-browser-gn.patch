@@ -1,0 +1,31 @@
+Elvind: build the ad blocker with the browser (ADR 9).
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1038,6 +1038,16 @@
+     "unexpire_flags.cc",
+     "unexpire_flags.h",
+     "universal_web_contents_observers.cc",
++
++    # Elvind: ad and tracker blocking (ADR 9).
++    "//elvind/adblock/adblock_prefs.cc",
++    "//elvind/adblock/adblock_prefs.h",
++    "//elvind/adblock/adblock_service.cc",
++    "//elvind/adblock/adblock_service.h",
++    "//elvind/adblock/adblock_tab_helper.cc",
++    "//elvind/adblock/adblock_tab_helper.h",
++    "//elvind/adblock/adblock_url_loader_factory.cc",
++    "//elvind/adblock/adblock_url_loader_factory.h",
+   ]
+ 
+   configs += [ "//build/config:precompiled_headers" ]
+@@ -1050,6 +1060,8 @@
+   deps = [
+     ":active_use_util",
+     ":after_startup_task_utils",
++    "//elvind/adblock:engine",
++    "//elvind/adblock:mojom",
+     ":bad_message",
+     ":browser_about_handler",
+     ":browser_features",
