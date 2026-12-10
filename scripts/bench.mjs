@@ -24,8 +24,8 @@
 
 import {spawn, execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
-import {mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {extname, normalize} from 'node:path';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {dirname, extname, normalize} from 'node:path';
 import {tmpdir, cpus, totalmem} from 'node:os';
 import {join} from 'node:path';
 
@@ -58,6 +58,8 @@ if (!browsers.length) {
   console.error('Give at least one --browser Name=path\\to\\exe');
   process.exit(1);
 }
+
+mkdirSync(dirname(out), {recursive: true});
 
 const SUITE_PORT = 8898;
 const MIME = {
@@ -331,7 +333,9 @@ async function runPageBenchmark(b, profile, url, start, result, timeoutMs) {
         c.send('Page.handleJavaScriptDialog', {accept: true}).catch(() => {});
       }
     };
-    await c.send('Page.enable');
+    await Promise.race([c.send('Page.enable'), sleep(20000).then(() => {
+      throw new Error('page not responding');
+    })]);
     await poll(c, 'document.readyState === "complete"', 60000, 500);
     await sleep(2000);
     await c.eval(start, 180000);
@@ -369,10 +373,11 @@ const testMotionMark = (b, profile) => runPageBenchmark(
     suiteUrl('https://browserbench.org/MotionMark1.3.2/',
              'MotionMark1.3.2/MotionMark/'),
     'benchmarkController.startBenchmark(); true',
-    `(() => { const r = globalThis.benchmarkController &&
-        benchmarkController.runnerClient &&
-        benchmarkController.runnerClient.results;
-      return r && r.score || 0; })()`,
+    // 1.3.2 no longer exposes the runner's results: read the score that the
+    // results page shows.
+    `(() => { const e = document.querySelector("#results .score-container .score");
+      return document.body.classList.contains("showing-results") && e &&
+        parseFloat(e.textContent) || 0; })()`,
     25 * 60000);
 
 const TESTS = {
