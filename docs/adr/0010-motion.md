@@ -212,7 +212,7 @@ as in the logo and the shield.
   shortens as it slows down. It lands calmly: fade, scale 0.92 → 1 in
   220 ms, a faint glow at the edge that fades.
   The bookmarks bar has a setting (*Settings > Appearance*, David
-  2026-12-11): **always visible**, **shown on hover** (hidden, it slides
+  2026-12-11): **always visible** (default), **shown on hover** (hidden, it slides
   open when the pointer reaches the bottom edge of the toolbar), or
   **removed**. When it is hidden, a new bookmark slides the bar open
   smoothly, plays the comet, then closes it. When it is removed there is no
