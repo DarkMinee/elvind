@@ -3,7 +3,7 @@ Elvind: see motion-bookmark-star.patch.
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
 +++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-@@ -361,6 +361,12 @@ class BookmarkBarView : public views::AccessiblePaneView,
+@@ -361,6 +361,13 @@
    // model is mutated and a drop is in progress.
    void InvalidateDrop();
  
@@ -12,6 +12,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/brow
 +  // its new button, which appears where the star lands.
 +  void ElvindFlyStarToNewBookmark(const BookmarkParentFolder& parent,
 +                                  size_t index);
++  void ElvindFlyStarNow(bool on_bar, size_t index);
 +
    // Shows a menu for the provided folder.
    void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);

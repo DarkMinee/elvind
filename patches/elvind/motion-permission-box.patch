@@ -13,13 +13,14 @@ diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_v
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/md_text_button.h"
  #include "ui/views/controls/label.h"
-@@ -230,6 +231,9 @@ void PermissionPromptBubbleBaseView::ShowWidget() {
-   } else {
-     GetWidget()->ShowInactive();
-   }
+@@ -225,6 +226,10 @@
+       GetNativeWindow()
+           ? views::Widget::GetWidgetForNativeWindow(GetNativeWindow())
+           : nullptr;
 +  // Elvind (ADR 10, "Etichetta nella barra"): the box unrolls from the
-+  // label, its rows one after another.
++  // label, its rows one after another (set up before it is shown, so that
++  // its first frame is already folded).
 +  elvind::motion::Unroll(GetWidget(), this);
- }
- 
- void PermissionPromptBubbleBaseView::UpdateAnchorPosition() {
+   if (host_widget && host_widget->ShouldPaintAsActive()) {
+     GetWidget()->Show();
+   } else {

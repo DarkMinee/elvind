@@ -5,7 +5,16 @@ its new button, which appears there calmly (fade, 0.92 to 1).
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 +++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
-@@ -49,6 +49,14 @@
+@@ -16,6 +16,8 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/functional/callback_helpers.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/callback_list.h"
+ #include "base/check_op.h"
+ #include "base/containers/to_vector.h"
+@@ -49,6 +51,14 @@
  #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
  #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_ui_controller.h"
  #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -20,7 +29,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/color/chrome_color_id.h"
  #include "chrome/browser/ui/layout_constants.h"
-@@ -1221,6 +1229,72 @@ void BookmarkBarView::BookmarkNodeAdded(const BookmarkParentFolder& parent,
+@@ -1221,6 +1231,113 @@
    }
  
    drop_weak_ptr_factory_.InvalidateWeakPtrs();
@@ -31,32 +40,73 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
 +void BookmarkBarView::ElvindFlyStarToNewBookmark(
 +    const BookmarkParentFolder& parent,
 +    size_t index) {
-+  if (!elvind::motion::ShouldAnimate() || !GetWidget() || !IsDrawn() ||
-+      parent.as_permanent_folder() != PermanentFolderType::kBookmarkBarNode) {
++  if (!elvind::motion::ShouldAnimate()) {
 +    return;
 +  }
-+  // Where the new button goes.
++  // After this change has been laid out and painted.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE,
++      base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
++                     weak_ptr_factory_.GetWeakPtr(),
++                     parent.as_permanent_folder() ==
++                         PermanentFolderType::kBookmarkBarNode,
++                     index));
++}
++
++void BookmarkBarView::ElvindFlyStarNow(bool on_bar, size_t index) {
++  if (!GetWidget() || !IsDrawn()) {
++    return;
++  }
 +  GetWidget()->LayoutRootViewIfNecessary();
-+  if (index >= bookmark_buttons_.size()) {
-+    return;
-+  }
-+  views::LabelButton* button = bookmark_buttons_[index].first;
-+  const bookmarks::BookmarkNode* node = bookmark_buttons_[index].second;
-+  if (!button || !button->IsDrawn() || !node || !node->is_url()) {
-+    return;
-+  }
 +  // Only for the page in the active tab (the star), not for imports, sync
 +  // or the bookmark manager.
 +  content::WebContents* contents =
 +      browser_->GetTabStripModel()->GetActiveWebContents();
-+  if (!contents || contents->GetLastCommittedURL() != node->url()) {
++  if (!contents) {
 +    return;
 +  }
 +  views::View* star =
 +      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
 +          kBookmarkStarViewElementId,
 +          views::ElementTrackerViews::GetContextForView(this));
-+  if (!star) {
++  if (!star || !star->IsDrawn()) {
++    return;
++  }
++  // Where it goes: the new button, or the button that holds it (the
++  // overflow chevron, or the folder of all the other bookmarks).
++  views::View* button = nullptr;
++  bool is_new_button = false;
++  if (on_bar && index < bookmark_buttons_.size()) {
++    const bookmarks::BookmarkNode* node = bookmark_buttons_[index].second;
++    if (!node || !node->is_url() ||
++        contents->GetLastCommittedURL() != node->url()) {
++      return;
++    }
++    if (bookmark_buttons_[index].first &&
++        bookmark_buttons_[index].first->IsDrawn()) {
++      button = bookmark_buttons_[index].first;
++      is_new_button = true;
++    } else if (overflow_button_ && overflow_button_->IsDrawn()) {
++      button = overflow_button_;
++    }
++  } else if (!on_bar) {
++    for (views::View* folder :
++         {static_cast<views::View*>(all_bookmarks_button_.get()),
++          static_cast<views::View*>(managed_bookmarks_button_.get())}) {
++      if (folder && folder->IsDrawn()) {
++        button = folder;
++        break;
++      }
++    }
++  }
++  if (!button) {
++    return;
++  }
++  if (!is_new_button) {
++    elvind::motion::Fly(GetWidget(), elvind::motion::FlightKind::kStar,
++                        star->GetBoundsInScreen().CenterPoint(),
++                        button->GetBoundsInScreen().CenterPoint(),
++                        base::DoNothing());
 +    return;
 +  }
 +

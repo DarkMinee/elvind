@@ -7,7 +7,6 @@ click, bookmarks) keep Chromium's behaviour, as do reduced motion and
 --disable-features=ElvindMotion.
 
 diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_host.cc
-index 293bacaa70..de8ba2decc 100644
 --- a/ui/views/controls/menu/menu_host.cc
 +++ b/ui/views/controls/menu/menu_host.cc
 @@ -4,6 +4,7 @@
@@ -44,7 +43,7 @@ index 293bacaa70..de8ba2decc 100644
  #include "ui/views/views_delegate.h"
  #include "ui/views/widget/native_widget_private.h"
  #include "ui/views/widget/widget.h"
-@@ -208,6 +216,7 @@ void MenuHost::ShowMenuHost(bool do_capture) {
+@@ -208,6 +216,7 @@
    // Doing a capture may make us get capture lost. Ignore it while we're in the
    // process of showing.
    base::AutoReset<bool> reseter(&ignore_capture_lost_, true);
@@ -52,18 +51,32 @@ index 293bacaa70..de8ba2decc 100644
  #if defined(USE_AURA)
    std::unique_ptr<aura::Window::ScopedDeleteBlocker> delete_blocker;
    if (GetNativeWindow()) {
-@@ -224,6 +233,10 @@ void MenuHost::ShowMenuHost(bool do_capture) {
+@@ -215,6 +224,13 @@
+         std::make_unique<aura::Window::ScopedDeleteBlocker>(GetNativeWindow());
+   }
+ #endif
++  // Elvind: the menu starts folded, so that its first frame is not the whole
++  // menu (it would show at once and then unroll on top of itself).
++  const bool elvind_unroll = !was_visible && ShouldElvindAnimate();
++  if (elvind_unroll && GetLayer()) {
++    GetLayer()->SetClipRect(gfx::Rect(GetLayer()->bounds().width(), 0));
++    GetLayer()->SetOpacity(0.6f);
++  }
+   ShowInactive();
+ 
+   // ShowInactive() can trigger events that cause the menu to be destroyed
+@@ -224,6 +240,10 @@
      return;
    }
  
-+  if (!was_visible && ShouldElvindAnimate()) {
++  if (elvind_unroll) {
 +    ElvindUnroll();
 +  }
 +
    if (do_capture) {
      MenuController* menu_controller =
          submenu_->GetMenuItem()->GetMenuController();
-@@ -283,17 +296,122 @@ void MenuHost::DestroyMenuHost() {
+@@ -283,17 +303,122 @@
      menu_controller->DeferWidgetDestruction(GetWeakPtr());
    }
  

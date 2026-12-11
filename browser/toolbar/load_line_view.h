@@ -34,6 +34,9 @@ class LoadLineView : public views::View,
   LoadLineView& operator=(const LoadLineView&) = delete;
   ~LoadLineView() override;
 
+  // The radius of the bar's rounded ends; the view covers the whole bar.
+  void SetCornerRadius(int radius) { corner_radius_ = radius; }
+
   // Follows the loads of `contents` (the active tab), or none.
   void Watch(content::WebContents* contents);
 
@@ -60,6 +63,7 @@ class LoadLineView : public views::View,
   bool stopping_ = false;
   gfx::LinearAnimation move_{this};
   gfx::LinearAnimation fade_{this};
+  int corner_radius_ = 0;
 };
 
 }  // namespace elvind::toolbar

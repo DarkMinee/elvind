@@ -16,18 +16,18 @@ class Widget;
 
 namespace elvind::motion {
 
-// Call right after the widget is shown. `rows`, if given, has its visible
+// Call right before the widget is shown. `rows`, if given, has its visible
 // children arrive one after another (35 ms apart, at most 8).
 void Unroll(views::Widget* widget, views::View* rows = nullptr);
 
 // "Nebbia" (ADR 10): a dark violet mist rises from the bottom and fills a
-// new incognito window, then clears to show it. Call right after the window
-// is shown.
+// new incognito window, then clears to show it. Call right before the
+// window is shown.
 void Mist(views::Widget* widget);
 
 // "Goccia" (ADR 10, tab preview): a small window starts as a drop at the
 // middle of its top edge, falls a little and widens into its full shape.
-// Call right after the widget is shown.
+// Call right before the widget is shown.
 void DropIn(views::Widget* widget);
 
 }  // namespace elvind::motion

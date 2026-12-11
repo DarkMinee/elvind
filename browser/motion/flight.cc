@@ -76,7 +76,7 @@ class Flight : public ::ui::LayerDelegate,
       bulge_ = static_cast<float>((base::RandDouble() - 0.5) * 0.24) *
                distance;
       flight_ = base::Milliseconds(
-          std::clamp(380.0 + distance * 0.4, 520.0, 900.0));
+          std::clamp(480.0 + distance * 0.5, 650.0, 1100.0));
     } else {
       flight_ = kExtraLong;
     }
@@ -130,24 +130,32 @@ class Flight : public ::ui::LayerDelegate,
     gfx::PointF head = PathAt(s);
 
     if (kind_ == FlightKind::kComet && t < 1) {
-      // The mouse pointer pushes the comet aside a little.
+      // The mouse pointer pushes the comet away: within 150 px it swerves
+      // up to 70 px, and the swerve lingers before the path takes it back.
+      constexpr float kReach = 150;
+      constexpr float kMaxPush = 70;
       gfx::PointF cursor(display::Screen::Get()->GetCursorScreenPoint() -
                          origin_.OffsetFromOrigin());
       gfx::Vector2dF away = head + push_ - cursor;
       const float d = away.Length();
-      gfx::Vector2dF target;
-      if (d > 0.5f && d < 70) {
-        target = gfx::ScaleVector2d(away, (70 - d) / 70 * 18 / d);
+      if (d > 0.5f && d < kReach) {
+        const float strength = (kReach - d) / kReach;
+        const gfx::Vector2dF target =
+            gfx::ScaleVector2d(away, strength * kMaxPush / d);
+        push_ += gfx::ScaleVector2d(target - push_, 0.35f);
+      } else {
+        // Out of reach: the swerve fades slowly.
+        push_ = gfx::ScaleVector2d(push_, 0.94f);
       }
-      push_ += gfx::ScaleVector2d(target - push_, 0.25f);
-      // Always lands on the icon.
-      head += gfx::ScaleVector2d(push_, static_cast<float>(1 - s));
+      // Always lands on the icon: the swerve closes in the last part.
+      const float hold = static_cast<float>(std::min(1.0, (1 - s) / 0.35));
+      head += gfx::ScaleVector2d(push_, hold);
     }
     head_ = head;
     if (t < 1) {
       trail_.push_back({head, seconds});
     }
-    const double keep = kind_ == FlightKind::kStar ? 0.12 : 0.09;
+    const double keep = kind_ == FlightKind::kStar ? 0.12 : 0.16;
     while (!trail_.empty() && seconds - trail_.front().seconds > keep) {
       trail_.erase(trail_.begin());
     }
@@ -157,7 +165,7 @@ class Flight : public ::ui::LayerDelegate,
     for (const Sample& sample : trail_) {
       bounds.Union(gfx::RectF(sample.p, gfx::SizeF(1, 1)));
     }
-    bounds.Outset(kind_ == FlightKind::kStar ? 26 : 22);
+    bounds.Outset(kind_ == FlightKind::kStar ? 26 : 34);
     const gfx::Rect dirty = gfx::ToEnclosingRect(bounds);
     layer_->SchedulePaint(gfx::UnionRects(dirty, last_dirty_));
     last_dirty_ = dirty;
@@ -174,7 +182,7 @@ class Flight : public ::ui::LayerDelegate,
     if (trail_.size() < 2) {
       return;
     }
-    const double keep = kind_ == FlightKind::kStar ? 0.12 : 0.09;
+    const double keep = kind_ == FlightKind::kStar ? 0.12 : 0.16;
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     flags.setStyle(cc::PaintFlags::kStroke_Style);
@@ -194,16 +202,18 @@ class Flight : public ::ui::LayerDelegate,
 
   void PaintComet(gfx::Canvas* canvas, double seconds) {
     const double past = seconds - flight_.InSecondsF();
-    PaintTrail(canvas, seconds, 5);
+    PaintTrail(canvas, seconds, 10);
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     if (past <= 0) {
-      flags.setColor(SkColorSetA(static_cast<SkColor>(kElioPeach), 70));
-      canvas->DrawCircle(head_, 8, flags);
+      flags.setColor(SkColorSetA(static_cast<SkColor>(kElioPeach), 60));
+      canvas->DrawCircle(head_, 16, flags);
+      flags.setColor(SkColorSetA(static_cast<SkColor>(kElioPeach), 120));
+      canvas->DrawCircle(head_, 10, flags);
       flags.setColor(static_cast<SkColor>(kElioPeach));
-      canvas->DrawCircle(head_, 3.5f, flags);
-      flags.setColor(SkColorSetA(SK_ColorWHITE, 220));
-      canvas->DrawCircle(head_, 1.6f, flags);
+      canvas->DrawCircle(head_, 6, flags);
+      flags.setColor(SkColorSetA(SK_ColorWHITE, 230));
+      canvas->DrawCircle(head_, 2.8f, flags);
       return;
     }
     // Gone into the icon: a faint ring that closes on it.

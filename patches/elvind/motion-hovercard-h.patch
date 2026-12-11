@@ -1,0 +1,16 @@
+Elvind (ADR 10): the tab preview follows the pointer horizontally.
+
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
+@@ -206,6 +206,10 @@ class TabHoverCardController : public views::ViewObserver,
+   // Used to animate the tab hover card's movement between tabs.
+   std::unique_ptr<views::BubbleSlideAnimator> slide_animator_;
+ 
++  // Elvind (ADR 10): the card follows the pointer horizontally.
++  void ElvindFollowPointer();
++  base::RepeatingTimer elvind_follow_timer_;
++
+   std::unique_ptr<TabHoverCardThumbnailObserver> thumbnail_observer_;
+   base::CallbackListSubscription thumbnail_subscription_;
+   ThumbnailWaitState thumbnail_wait_state_ = ThumbnailWaitState::kNotWaiting;

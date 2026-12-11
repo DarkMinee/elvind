@@ -13,16 +13,15 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/accessibility/view_accessibility_utils.h"
  #include "ui/views/animation/compositor_animation_runner.h"
-@@ -1679,6 +1680,12 @@ void BrowserView::Show() {
-     return;
-   }
+@@ -1674,6 +1675,11 @@
  
+   // Guard against destruction by platform event handlers called during Show().
+   auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
 +  // Elvind (ADR 10, "Nebbia"): a new incognito window fills with a dark
-+  // violet mist that clears to show it.
++  // violet mist that clears to show it (from its very first frame).
 +  if (browser_->GetProfile()->IsIncognitoProfile()) {
 +    elvind::motion::Mist(browser_widget_.get());
 +  }
-+
-   OnWindowDidShow();
- 
-   // The fullscreen transition clears out focus, but there are some cases (for
+   browser_widget_->Show();
+   if (!weak_ptr) {
+     return;

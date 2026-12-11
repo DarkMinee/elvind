@@ -5,16 +5,32 @@ instead of Chromium's fade and slide.
 diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 --- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
-@@ -31,6 +31,8 @@
+@@ -31,6 +31,9 @@
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_service.h"
 +#include "elvind/motion/motion.h"
++#include "ui/display/screen.h"
 +#include "elvind/motion/widget_motion.h"
  #include "ui/events/event.h"
  #include "ui/events/event_observer.h"
  #include "ui/events/types/event_type.h"
-@@ -726,6 +728,15 @@ void TabHoverCardController::ShowHoverCard(
+@@ -720,17 +723,62 @@
+   MaybeStartThumbnailObservation(target_tab_, is_initial);
+   GetCardWidget()->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelHoverable);
+ 
++  // Elvind (ADR 10, "Goccia che segue il mouse"): the card follows the
++  // pointer horizontally, smoothed and kept inside the window.
++  if (elvind::motion::ShouldAnimate() && !elvind_follow_timer_.IsRunning()) {
++    elvind_follow_timer_.Start(
++        FROM_HERE, base::Milliseconds(16),
++        base::BindRepeating(&TabHoverCardController::ElvindFollowPointer,
++                            base::Unretained(this)));
++  }
++
+   if (!is_initial || !UseAnimations()) {
+     OnCardFullyVisible();
+     GetCardWidget()->Show();
      return;
    }
  
@@ -22,11 +38,43 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +  // widens into its shape.
 +  if (elvind::motion::ShouldAnimate()) {
 +    OnCardFullyVisible();
-+    GetCardWidget()->Show();
 +    elvind::motion::DropIn(GetCardWidget());
++    GetCardWidget()->Show();
 +    return;
 +  }
 +
    fade_animator_->FadeIn(GetLayoutConstant(LayoutConstant::kTabStripPadding),
                           ComputeSlideDirection(browser_window_interface_));
  }
+ 
++void TabHoverCardController::ElvindFollowPointer() {
++  if (!hover_card_ || !GetCardWidget() || GetCardWidget()->IsClosed() ||
++      !GetCardWidget()->IsVisible()) {
++    elvind_follow_timer_.Stop();
++    return;
++  }
++  // Moving between tabs, Chromium's slide brings the card under the new tab.
++  if (slide_animator_->is_animating()) {
++    return;
++  }
++  gfx::Rect card = GetCardWidget()->GetWindowBoundsInScreen();
++  const int pointer = display::Screen::Get()->GetCursorScreenPoint().x();
++  int target = pointer - card.width() / 2;
++  if (views::Widget* parent = GetCardWidget()->parent()) {
++    const gfx::Rect window = parent->GetWindowBoundsInScreen();
++    target = std::clamp(target, window.x(),
++                        std::max(window.x(), window.right() - card.width()));
++  }
++  const int step = (target - card.x()) / 5;
++  if (step == 0) {
++    return;
++  }
++  card.set_x(card.x() + step);
++  GetCardWidget()->SetBounds(card);
++}
++
+ void TabHoverCardController::HideHoverCard() {
++  elvind_follow_timer_.Stop();
+   if (!hover_card_ || GetCardWidget()->IsClosed()) {
+     return;
+   }

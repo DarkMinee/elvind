@@ -17,6 +17,9 @@
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/scoped_canvas.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRRect.h"
 
 namespace elvind::toolbar {
 
@@ -113,8 +116,23 @@ void LoadLineView::OnPaint(gfx::Canvas* canvas) {
   flags.setShader(cc::PaintShader::MakeLinearGradient(points, colors, nullptr,
                                                       2, SkTileMode::kClamp));
   flags.setAlphaf(static_cast<float>(opacity_));
-  const gfx::RectF line(0, 0, w * static_cast<float>(shown_), kThickness);
-  canvas->DrawRoundRect(line, kThickness / 2.0f, flags);
+  // The line runs along the whole bottom edge of the bar, following its
+  // rounded ends: the bottom half of the bar's outline, filled from the left
+  // up to the progress.
+  const float h = static_cast<float>(height());
+  const float radius = std::min(static_cast<float>(corner_radius_), h / 2);
+  SkPath outer = SkPath::RRect(SkRRect::MakeRectXY(
+      SkRect::MakeWH(w, h), radius, radius));
+  SkPath inner = SkPath::RRect(SkRRect::MakeRectXY(
+      SkRect::MakeLTRB(kThickness, kThickness, w - kThickness, h - kThickness),
+      std::max(0.0f, radius - kThickness),
+      std::max(0.0f, radius - kThickness)));
+  gfx::ScopedCanvas scoped(canvas);
+  canvas->ClipPath(outer, /*do_anti_alias=*/true);
+  canvas->sk_canvas()->clipPath(inner, SkClipOp::kDifference,
+                                /*do_anti_alias=*/true);
+  canvas->DrawRect(gfx::RectF(0, h / 2, w * static_cast<float>(shown_), h / 2),
+                   flags);
 }
 
 void LoadLineView::GoTo(double target) {

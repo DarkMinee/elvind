@@ -24,11 +24,11 @@ void FocusIn(views::View* view);
 
 // The tab `view` dissolves into fine dust of its own colours (`background`,
 // `foreground`): eroded from left to right, the grains blown to the right,
-// in 240 ms while its slot closes; the last grains fade by 520 ms. Nothing
+// in 240 ms while its slot closes; the last grains fade by 720 ms. Nothing
 // with reduced motion.
 void Dissolve(views::View* view, SkColor background, SkColor foreground);
 
-// "Trascina" (ADR 10): a dragged tab lifts 2 px over a soft shadow
+// "Trascina" (ADR 10): a dragged tab lifts 4 px (3% larger) over a shadow
 // (`lifted`), and settles back when it is dropped. No tilt, no bounce.
 void Lift(views::View* view, bool lifted);
 

@@ -49,10 +49,10 @@ class DustBurst : public ::ui::LayerDelegate,
                   public ::ui::LayerObserver,
                   public gfx::AnimationDelegate {
  public:
-  static constexpr int kGrains = 160;
-  static constexpr base::TimeDelta kDuration = base::Milliseconds(520);
-  // The tab's erosion lasts 240 ms of the 520.
-  static constexpr double kErosionShare = 240.0 / 520.0;
+  static constexpr int kGrains = 420;
+  static constexpr base::TimeDelta kDuration = base::Milliseconds(720);
+  // The tab's erosion lasts 240 ms of the 720.
+  static constexpr double kErosionShare = 240.0 / 720.0;
 
   static void Start(::ui::Layer* tab_layer,
                     SkColor background,
@@ -85,7 +85,7 @@ class DustBurst : public ::ui::LayerDelegate,
       : layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)), animation_(this) {
     const gfx::Rect tab = tab_layer->bounds();
     // Room for the grains to fly to the right.
-    constexpr int kReach = 90;
+    constexpr int kReach = 170;
     layer_->SetBounds(gfx::Rect(tab.x(), tab.y() - 8, tab.width() + kReach,
                                tab.height() + 16));
     layer_->SetFillsBoundsOpaquely(false);
@@ -104,15 +104,21 @@ class DustBurst : public ::ui::LayerDelegate,
       // t = (f + 0.15) / 1.3 of the erosion.
       const double f = grain.x / std::max(1, tab.width());
       grain.release = static_cast<float>((f + 0.15) / 1.3 * kErosionShare);
-      grain.vx = static_cast<float>(110 + base::RandDouble() * 170);
-      grain.vy = static_cast<float>((base::RandDouble() - 0.6) * 50);
-      grain.size = static_cast<float>(1.2 + base::RandDouble() * 1.4);
+      grain.vx = static_cast<float>(160 + base::RandDouble() * 260);
+      grain.vy = static_cast<float>((base::RandDouble() - 0.6) * 90);
+      grain.size = static_cast<float>(1.6 + base::RandDouble() * 2.2);
       const double shade = base::RandDouble();
-      grain.color = shade < 0.25
+      // Its colours, with enough contrast to be seen over the tab strip:
+      // the text colour, and the tab's background made lighter or darker.
+      const SkColor contrast = color_utils::IsDark(background)
+                                   ? SK_ColorWHITE
+                                   : SK_ColorBLACK;
+      grain.color = shade < 0.45
                         ? foreground
                         : color_utils::AlphaBlend(
-                              SK_ColorWHITE, background,
-                              static_cast<float>(0.12 * base::RandDouble()));
+                              contrast, background,
+                              static_cast<float>(
+                                  0.2 + 0.25 * base::RandDouble()));
       grains_.push_back(grain);
     }
     animation_.SetDuration(kDuration);
@@ -134,15 +140,15 @@ class DustBurst : public ::ui::LayerDelegate,
       if (since <= 0) {
         continue;
       }
-      // Life after release: 260 ms, fading.
-      const float life = std::min(1.0f, since / 0.26f);
+      // Life after release: 420 ms, fading.
+      const float life = std::min(1.0f, since / 0.42f);
       if (life >= 1) {
         continue;
       }
       // Blown: fast at first, slowing down.
       const float ease = 1 - (1 - life) * (1 - life);
-      const float x = grain.x + grain.vx * 0.26f * ease;
-      const float y = grain.y + grain.vy * 0.26f * ease;
+      const float x = grain.x + grain.vx * 0.42f * ease;
+      const float y = grain.y + grain.vy * 0.42f * ease;
       flags.setColor(SkColorSetA(grain.color,
                                  static_cast<U8CPU>(255 * (1 - life))));
       canvas->DrawRect(gfx::RectF(x, y, grain.size, grain.size), flags);
@@ -341,19 +347,23 @@ class LiftEffect : public views::ViewObserver {
       view->layer()->SetFillsBoundsOpaquely(false);
     }
     shadow_->AsSolidColor()->SetColor(
-        SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 90)));
-    shadow_->SetLayerBlur(6);
+        SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 150)));
+    shadow_->SetLayerBlur(10);
     shadow_->SetRoundedCornerRadius(gfx::RoundedCornersF(8));
     shadow_->SetOpacity(0);
     gfx::Transform down;
-    down.Translate(0, 3);
+    down.Translate(0, 6);
     shadow_->SetTransform(down);
     view->AddLayerToRegion(shadow_.get(), views::LayerRegion::kBelow);
+    // Up 4 px and 3% larger, around the tab's centre.
+    const gfx::Size size = view->size();
     gfx::Transform up;
-    up.Translate(0, -2);
+    up.Translate(size.width() / 2.0f, size.height() / 2.0f - 4);
+    up.Scale(1.03f, 1.03f);
+    up.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
     views::AnimationBuilder()
         .Once()
-        .SetDuration(base::Milliseconds(120))
+        .SetDuration(base::Milliseconds(160))
         .SetOpacity(shadow_.get(), 1.0f, motion::kSoftTween)
         .SetTransform(view->layer(), up, motion::kSoftTween);
   }
