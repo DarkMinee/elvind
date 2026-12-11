@@ -1,0 +1,44 @@
+Elvind: the app menu's highlight glides from item to item (ADR 10,
+"Main menu: si srotola"); SetElvindMotion() marks the menus that move that
+way.
+
+diff --git a/ui/views/controls/menu/menu_item_view.h b/ui/views/controls/menu/menu_item_view.h
+index c752be3c33..4c1cb79c8b 100644
+--- a/ui/views/controls/menu/menu_item_view.h
++++ b/ui/views/controls/menu/menu_item_view.h
+@@ -56,6 +56,7 @@ class MenuSeparator;
+ class Separator;
+ class SubmenuView;
+ class TestMenuItemView;
++class ElvindHighlightGlide;
+ 
+ // MenuItemView --------------------------------------------------------------
+ 
+@@ -362,6 +363,14 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
+ 
+   // Returns true if the item is selected.
+   bool IsSelected() const { return selected_; }
++
++  // Elvind (ADR 10, "Main menu: si srotola"): set on the root of the app menu.
++  // Its menus then unroll when they open, their highlight glides from item to
++  // item and they fold up when they close.
++  void SetElvindMotion(bool elvind_motion) { elvind_motion_ = elvind_motion; }
++  // Whether this item's menu moves that way now (also false with reduced
++  // motion or --disable-features=ElvindMotion).
++  bool ShouldElvindAnimate() const;
+   void SetIsPinned(bool is_pinned);
+   bool IsPinned() const { return is_pinned_; }
+ 
+@@ -752,6 +761,12 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
+   // Whether we're selected.
+   bool selected_ = false;
+ 
++  // Elvind: see SetElvindMotion(). The highlight glide of this item, while it
++  // runs: the highlight comes in from the item selected before, or goes out
++  // toward the one selected after.
++  bool elvind_motion_ = false;
++  std::unique_ptr<ElvindHighlightGlide> elvind_glide_;
++
+   bool is_pinned_ = false;
+ 
+   bool last_paint_as_selected_ = false;

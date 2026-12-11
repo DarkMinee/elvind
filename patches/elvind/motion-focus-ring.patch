@@ -4,13 +4,13 @@ preview sw-goccia3).
 
 diff --git a/ui/webui/resources/cr_elements/elvind_focus_ring.ts b/ui/webui/resources/cr_elements/elvind_focus_ring.ts
 new file mode 100644
-index 0000000000..ecfc7beb75
+index 0000000000..6e693c4861
 --- /dev/null
 +++ b/ui/webui/resources/cr_elements/elvind_focus_ring.ts
 @@ -0,0 +1,189 @@
-+// Copyright The Elvind Authors
-+// Use of this source code is governed by a BSD-style license that can be
-+// found in the LICENSE file.
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
 +
 +/**
 + * @fileoverview One keyboard focus ring per page, shared by the switches and

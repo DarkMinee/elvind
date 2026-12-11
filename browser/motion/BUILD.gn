@@ -1,0 +1,20 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Elvind's motion system (ADR 10). Used by //ui/views
+# (patches/elvind/motion-views-gn.patch), so it depends on nothing above
+# //ui/gfx.
+component("motion") {
+  output_name = "elvind_motion"
+  sources = [
+    "motion.cc",
+    "motion.h",
+    "motion_tokens.h",
+  ]
+  defines = [ "IS_ELVIND_MOTION_IMPL" ]
+  deps = [
+    "//base",
+    "//ui/gfx/animation",
+  ]
+}

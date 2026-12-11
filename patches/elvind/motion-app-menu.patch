@@ -1,0 +1,17 @@
+Elvind: the app menu (⋮) moves the Elvind way (ADR 10, "Main menu: si
+srotola").
+
+diff --git a/chrome/browser/ui/views/toolbar/app_menu.cc b/chrome/browser/ui/views/toolbar/app_menu.cc
+index 3f5a2e9c34..8ac51c1260 100644
+--- a/chrome/browser/ui/views/toolbar/app_menu.cc
++++ b/chrome/browser/ui/views/toolbar/app_menu.cc
+@@ -1088,6 +1088,9 @@ AppMenu::AppMenu(BrowserWindowInterface* browser,
+   CHECK(!root_, base::NotFatalUntil::M162);
+   auto root = std::make_unique<MenuItemView>(/*delegate=*/this);
+   root_ = root.get();
++  // Elvind (ADR 10): the app menu unrolls, its highlight glides and it folds
++  // up when it closes.
++  root_->SetElvindMotion(true);
+   PopulateMenu(root_, model);
+ 
+   int32_t types = views::MenuRunner::HAS_MNEMONICS;

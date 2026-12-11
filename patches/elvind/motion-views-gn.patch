@@ -1,0 +1,15 @@
+Elvind: Views uses //elvind/motion (ADR 10): whether Elvind's animations
+run, and their tokens.
+
+diff --git a/ui/views/BUILD.gn b/ui/views/BUILD.gn
+index a07afd253b..b11d2220b6 100644
+--- a/ui/views/BUILD.gn
++++ b/ui/views/BUILD.gn
+@@ -634,6 +634,7 @@ component("views") {
+     "//base:i18n",
+     "//cc/paint",
+     "//components/url_formatter",
++    "//elvind/motion",
+     "//mojo/public/cpp/bindings",
+     "//skia",
+     "//third_party/icu",

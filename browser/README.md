@@ -11,8 +11,9 @@ overwritten at every run.
   toolbar and the switch in the padlock panel (`ui/`).
 - `degoogle/`: features turned off at startup (ADR 8).
 - `importer/`: import from browsers built on Chromium (ADR 6).
-- `motion/`: the motion tokens (ADR 10): durations, curves, springs and the
-  Elio colours. The pages of the browser use the same values from
+- `motion/`: the motion system (ADR 10): the tokens (durations, curves,
+  springs, the Elio colours) and `ShouldAnimate()` (feature `ElvindMotion`
+  and Windows "Show animations"), used by Views. The pages of the browser use the same values from
   `elvind_motion.ts` (`patches/elvind/motion-webui-tokens.patch`);
   `scripts/check-motion-tokens.py` checks that the two agree.
 - `tabs/`: tab appearance settings (width, close button, icon, title,

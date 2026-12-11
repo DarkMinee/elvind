@@ -1,8 +1,9 @@
 # 10. Motion: tokens, rules and the choreography of every component
 
 Date: 2026-12-11. Status: accepted (David, 2026-12-09 to 2026-12-11).
-Built: the tokens and the switches and check boxes (branch
-`feat/motion-switches`); the rest not yet.
+Built (branch `feat/motion-switches`): the tokens, the switches and check
+boxes, the main menu ⋮ and the side panel's opening and closing; the rest
+not yet.
 
 ## Context
 

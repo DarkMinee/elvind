@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Copyright The Elvind Authors
-# Use of this source code is governed by a BSD-style license that can be
-# found in the LICENSE file.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Checks that the motion tokens (ADR 10) are the same in C++ and in the pages
 of the browser: browser/motion/motion_tokens.h and the elvind_motion.ts that
 patches/elvind/motion-webui-tokens.patch adds to Chromium. Run by the CI."""

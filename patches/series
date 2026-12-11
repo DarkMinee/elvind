@@ -113,3 +113,13 @@ elvind/motion-toggle-html.patch
 elvind/motion-checkbox.patch
 elvind/motion-checkbox-css.patch
 elvind/motion-checkbox-html.patch
+elvind/motion-tween-h.patch
+elvind/motion-tween.patch
+elvind/motion-views-gn.patch
+elvind/motion-menu-item-h.patch
+elvind/motion-menu-item.patch
+elvind/motion-menu-host-h.patch
+elvind/motion-menu-host.patch
+elvind/motion-app-menu.patch
+elvind/motion-side-panel-gn.patch
+elvind/motion-side-panel.patch

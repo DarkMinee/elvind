@@ -1,0 +1,19 @@
+Elvind: the curves of the motion tokens (ADR 10) as tween types, so that
+compositor animations (AnimationBuilder, LayerAnimator) can use them
+exactly: ELVIND_SOFT (0.2, 0.8, 0.2, 1) and ELVIND_DROP (0.3, 0.7, 0.3, 1).
+
+diff --git a/ui/gfx/animation/tween.h b/ui/gfx/animation/tween.h
+index 917871dafc..7c08cbc7da 100644
+--- a/ui/gfx/animation/tween.h
++++ b/ui/gfx/animation/tween.h
+@@ -107,6 +107,10 @@ class ANIMATION_EXPORT Tween {
+ 
+     ACCEL_5_70_DECEL_90,  // Start at peak velocity and very soft
+                           // deceleration.
++
++    // Elvind's curves (ADR 10, elvind/motion/motion_tokens.h).
++    ELVIND_SOFT,  // (0.2, 0.8, 0.2, 1): moving, widening, unrolling.
++    ELVIND_DROP,  // (0.3, 0.7, 0.3, 1): drop shapes.
+   };
+ 
+   Tween(const Tween&) = delete;

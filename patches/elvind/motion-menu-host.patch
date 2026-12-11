@@ -1,0 +1,190 @@
+Elvind: the app menu and its submenus unroll from the top when they open
+(clip and fade from 0.6, 300 ms, soft curve), their items arriving one
+after another, 35 ms apart, 6 px down (the first eight; then together), and
+fold up when the menu closes for good (200 ms, exit curve) before the
+window goes away; meanwhile the menu takes no input. Other menus (right
+click, bookmarks) keep Chromium's behaviour, as do reduced motion and
+--disable-features=ElvindMotion.
+
+diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_host.cc
+index 293bacaa70..de8ba2decc 100644
+--- a/ui/views/controls/menu/menu_host.cc
++++ b/ui/views/controls/menu/menu_host.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "ui/views/controls/menu/menu_host.h"
+ 
++#include <algorithm>
+ #include <utility>
+ 
+ #include "base/auto_reset.h"
+@@ -14,11 +15,17 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notimplemented.h"
+ #include "base/scoped_observation.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "ui/aura/window_observer.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
+ #include "ui/base/ui_base_types.h"
+ #include "ui/compositor/compositor.h"
++#include "ui/compositor/layer.h"
++#include "ui/gfx/geometry/transform.h"
++#include "ui/views/animation/animation_builder.h"
+ #include "ui/events/gestures/gesture_recognizer.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -30,6 +37,7 @@
+ #include "ui/views/controls/menu/menu_scroll_view_container.h"
+ #include "ui/views/controls/menu/submenu_view.h"
+ #include "ui/views/round_rect_painter.h"
++#include "ui/views/view_tracker.h"
+ #include "ui/views/views_delegate.h"
+ #include "ui/views/widget/native_widget_private.h"
+ #include "ui/views/widget/widget.h"
+@@ -208,6 +216,7 @@ void MenuHost::ShowMenuHost(bool do_capture) {
+   // Doing a capture may make us get capture lost. Ignore it while we're in the
+   // process of showing.
+   base::AutoReset<bool> reseter(&ignore_capture_lost_, true);
++  const bool was_visible = IsVisible();
+ #if defined(USE_AURA)
+   std::unique_ptr<aura::Window::ScopedDeleteBlocker> delete_blocker;
+   if (GetNativeWindow()) {
+@@ -224,6 +233,10 @@ void MenuHost::ShowMenuHost(bool do_capture) {
+     return;
+   }
+ 
++  if (!was_visible && ShouldElvindAnimate()) {
++    ElvindUnroll();
++  }
++
+   if (do_capture) {
+     MenuController* menu_controller =
+         submenu_->GetMenuItem()->GetMenuController();
+@@ -283,17 +296,122 @@ void MenuHost::DestroyMenuHost() {
+     menu_controller->DeferWidgetDestruction(GetWeakPtr());
+   }
+ 
+-  HideMenuHost();
++  // Elvind: a menu that closes for good folds up first; it no longer takes
++  // input while it does.
++  const bool fold_up =
++      !defer_destruction && IsVisible() && ShouldElvindAnimate() &&
++      !(menu_controller && menu_controller->send_gesture_events_to_owner());
++  if (fold_up) {
++    ReleaseMenuHostCapture();
++  } else {
++    HideMenuHost();
++  }
+   submenu_ = nullptr;
+ #if defined(USE_AURA)
+   pre_dispatch_handler_.reset();
+ #endif
+   static_cast<MenuHostRootView*>(GetRootView())->ClearSubmenu();
+-  if (!defer_destruction) {
++  if (fold_up) {
++    ElvindFoldUpAndClose();
++  } else if (!defer_destruction) {
+     Close();
+   }
+ }
+ 
++bool MenuHost::ShouldElvindAnimate() {
++  return submenu_ && submenu_->GetMenuItem()->ShouldElvindAnimate() &&
++         GetLayer();
++}
++
++void MenuHost::ElvindUnroll() {
++  ui::Layer* layer = GetLayer();
++  const gfx::Rect full(layer->bounds().size());
++  layer->SetClipRect(gfx::Rect(full.width(), 0));
++  layer->SetOpacity(0.6f);
++  AnimationBuilder()
++      .OnEnded(base::BindOnce(
++          [](base::WeakPtr<Widget> host) {
++            if (host && host->GetLayer()) {
++              host->GetLayer()->SetClipRect(gfx::Rect());
++            }
++          },
++          GetWeakPtr()))
++      .Once()
++      .SetDuration(elvind::motion::kMedium)
++      .SetClipRect(layer, full, elvind::motion::kSoftTween)
++      .SetOpacity(layer, 1.0f, elvind::motion::kSoftTween);
++
++  // The items arrive one after another, coming down 6 px. After the eighth
++  // they arrive together, so that a long menu is not slow to fill.
++  constexpr int kMaxStaggered = 8;
++  const base::TimeDelta kItem = base::Milliseconds(220);
++  int index = 0;
++  for (View* child : submenu_->children()) {
++    if (!child->GetVisible() || !child->IsDrawn()) {
++      continue;
++    }
++    const base::TimeDelta delay =
++        elvind::motion::kStagger * std::min(index++, kMaxStaggered);
++    child->SetPaintToLayer();
++    child->layer()->SetFillsBoundsOpaquely(false);
++    gfx::Transform start;
++    start.Translate(0, -6);
++    auto destroy_layer = [](std::unique_ptr<ViewTracker> tracker) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(
++                         [](std::unique_ptr<ViewTracker> tracker) {
++                           if (tracker->view()) {
++                             tracker->view()->DestroyLayer();
++                           }
++                         },
++                         std::move(tracker)));
++    };
++    auto tracker_ended = std::make_unique<ViewTracker>(child);
++    auto tracker_aborted = std::make_unique<ViewTracker>(child);
++    AnimationBuilder()
++        .OnEnded(base::BindOnce(destroy_layer, std::move(tracker_ended)))
++        .OnAborted(base::BindOnce(destroy_layer, std::move(tracker_aborted)))
++        .Once()
++        .SetDuration(delay)
++        .SetOpacity(child->layer(), 0.0f)
++        .SetTransform(child->layer(), start)
++        .Then()
++        .SetDuration(kItem)
++        .SetOpacity(child->layer(), 1.0f, elvind::motion::kSoftTween)
++        .SetTransform(child->layer(), gfx::Transform(),
++                      elvind::motion::kSoftTween);
++  }
++}
++
++void MenuHost::ElvindFoldUpAndClose() {
++  ui::Layer* layer = GetLayer();
++  const gfx::Rect full(layer->bounds().size());
++  if (layer->clip_rect().IsEmpty()) {
++    layer->SetClipRect(full);
++  }
++  auto close = [](base::WeakPtr<Widget> host) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(
++                       [](base::WeakPtr<Widget> host) {
++                         if (host) {
++                           host->Hide();
++                           host->Close();
++                         }
++                       },
++                       host));
++  };
++  AnimationBuilder()
++      .SetPreemptionStrategy(
++          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
++      .OnEnded(base::BindOnce(close, GetWeakPtr()))
++      .OnAborted(base::BindOnce(close, GetWeakPtr()))
++      .Once()
++      .SetDuration(elvind::motion::kShort)
++      .SetClipRect(layer, gfx::Rect(full.width(), 0),
++                   elvind::motion::kExitTween)
++      .SetOpacity(layer, 0.4f, elvind::motion::kExitTween);
++}
++
+ void MenuHost::SetMenuHostBounds(const gfx::Rect& bounds) {
+   SetBounds(bounds);
+ }

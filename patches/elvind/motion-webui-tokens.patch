@@ -4,13 +4,13 @@ checks that they agree), and whether Windows asks for reduced motion.
 
 diff --git a/ui/webui/resources/cr_elements/elvind_motion.ts b/ui/webui/resources/cr_elements/elvind_motion.ts
 new file mode 100644
-index 0000000000..97d721b486
+index 0000000000..d87aec8625
 --- /dev/null
 +++ b/ui/webui/resources/cr_elements/elvind_motion.ts
 @@ -0,0 +1,47 @@
-+// Copyright The Elvind Authors
-+// Use of this source code is governed by a BSD-style license that can be
-+// found in the LICENSE file.
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
 +
 +/**
 + * @fileoverview Elvind's motion tokens for the pages of the browser (ADR 10,
