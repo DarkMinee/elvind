@@ -7,12 +7,18 @@
   Same folder given to fetch-chromium.ps1. Default: "elvind-build" next to this repository.
 
 .PARAMETER Config
-  Release (default, faster browser, smaller output) or Debug (for investigating problems).
+  Release (default): for development. Optimized, but with Chromium's internal
+  checks (DCHECKs) on, which non-official builds enable by default: they catch
+  mistakes early and make pages several times slower (Speedometer about 7x).
+  Official: built like the public versions of Chrome and Brave (no DCHECKs,
+  link-time optimization). Slower to build; use it for benchmarks and the
+  installer.
+  Debug: for investigating problems.
 #>
 [CmdletBinding()]
 param(
     [string]$WorkDir,
-    [ValidateSet('Release', 'Debug')]
+    [ValidateSet('Release', 'Official', 'Debug')]
     [string]$Config = 'Release'
 )
 
@@ -36,6 +42,13 @@ $env:PATH = "$depotTools;$env:PATH"
 if ($Config -eq 'Release') {
     # Faster builds: no debug symbols, one big chrome.dll.
     $gnArgs = @('is_debug = false', 'is_component_build = false',
+        'symbol_level = 0', 'blink_symbol_level = 0')
+}
+elseif ($Config -eq 'Official') {
+    # As the public builds of Chrome, without profile-guided optimization
+    # (its profiles are downloaded from Google: not used for now).
+    $gnArgs = @('is_official_build = true', 'is_debug = false',
+        'is_component_build = false', 'chrome_pgo_phase = 0',
         'symbol_level = 0', 'blink_symbol_level = 0')
 }
 else {

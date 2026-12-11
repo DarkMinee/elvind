@@ -1,0 +1,178 @@
+{
+  "date": "2026-12-10T10:00:25.370Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 3900X 12-Core Processor",
+    "threads": 24,
+    "memory_gb": 64
+  },
+  "runs": 3,
+  "headless": false,
+  "browsers": {
+    "Elvind": {
+      "version": "Chrome/158.0.8127.107",
+      "tests": {
+        "speedometer": {
+          "lower_is_better": false,
+          "runs": [
+            18.1,
+            18.2,
+            18.3
+          ],
+          "value": 18.2
+        },
+        "jetstream": {
+          "lower_is_better": false,
+          "runs": [
+            202.55,
+            202.68,
+            202.23
+          ],
+          "value": 202.55
+        },
+        "motionmark": {
+          "lower_is_better": false,
+          "runs": [
+            2942.85,
+            2944.53,
+            2959.41
+          ],
+          "value": 2944.53
+        },
+        "startup": {
+          "unit": "ms",
+          "lower_is_better": true,
+          "runs": [
+            265,
+            264,
+            266,
+            268,
+            266
+          ],
+          "value": 266
+        },
+        "memory": {
+          "unit": "MB",
+          "lower_is_better": true,
+          "runs": [
+            1230,
+            1204,
+            1189
+          ],
+          "value": 1204,
+          "processes": 16
+        }
+      }
+    },
+    "Chrome": {
+      "version": "Chrome/158.0.8127.107",
+      "tests": {
+        "speedometer": {
+          "lower_is_better": false,
+          "runs": [
+            25.7,
+            25.6,
+            25.4
+          ],
+          "value": 25.6
+        },
+        "jetstream": {
+          "lower_is_better": false,
+          "runs": [
+            215.77,
+            215.01,
+            215.73
+          ],
+          "value": 215.73
+        },
+        "motionmark": {
+          "lower_is_better": false,
+          "runs": [
+            3900.41,
+            3867.01,
+            3855.04
+          ],
+          "value": 3867.01
+        },
+        "startup": {
+          "unit": "ms",
+          "lower_is_better": true,
+          "runs": [
+            276,
+            263,
+            280,
+            277,
+            266
+          ],
+          "value": 276
+        },
+        "memory": {
+          "unit": "MB",
+          "lower_is_better": true,
+          "runs": [
+            1470,
+            1478,
+            1420
+          ],
+          "value": 1470,
+          "processes": 22
+        }
+      }
+    },
+    "Brave": {
+      "version": "Chrome/159.0.8154.59",
+      "tests": {
+        "speedometer": {
+          "lower_is_better": false,
+          "runs": [
+            25.3,
+            25.2,
+            25.2
+          ],
+          "value": 25.2
+        },
+        "jetstream": {
+          "lower_is_better": false,
+          "runs": [
+            225.31,
+            224.63,
+            224.02
+          ],
+          "value": 224.63
+        },
+        "motionmark": {
+          "lower_is_better": false,
+          "runs": [
+            4090.61,
+            3723.65,
+            3687.87
+          ],
+          "value": 3723.65
+        },
+        "startup": {
+          "unit": "ms",
+          "lower_is_better": true,
+          "runs": [
+            296,
+            302,
+            304,
+            302,
+            304
+          ],
+          "value": 302
+        },
+        "memory": {
+          "unit": "MB",
+          "lower_is_better": true,
+          "runs": [
+            1515,
+            1850,
+            2263
+          ],
+          "value": 1850,
+          "processes": 36
+        }
+      }
+    }
+  },
+  "note": "Speedometer and JetStream from the first run, MotionMark, startup and memory from the second (same machine, same day)."
+}
