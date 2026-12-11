@@ -1,0 +1,32 @@
+Elvind (ADR 10): after a permission choice the label goes straight back
+into the padlock; the capsule's icon shows the decision.
+
+diff --git a/chrome/browser/ui/views/permissions/chip/chip_controller.cc b/chrome/browser/ui/views/permissions/chip/chip_controller.cc
+--- a/chrome/browser/ui/views/permissions/chip/chip_controller.cc
++++ b/chrome/browser/ui/views/permissions/chip/chip_controller.cc
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include "base/feature_list.h"
++#include "elvind/motion/motion.h"
+ #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
+ 
+ #include <memory>
+@@ -555,6 +557,16 @@ void ChipController::HandleConfirmation(
+       permission_prompt_model_->CanDisplayConfirmation()) {
+     is_confirmation_showing_ = true;
+ 
++    // Elvind (ADR 10, "Etichetta nella barra"): after the choice the label
++    // goes straight back into the padlock; the permission's icon in the
++    // capsule shows the decision.
++    if (base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++      AnnouncePermissionRequestForAccessibility(
++          permission_prompt_model_->GetAccessibilityChipText());
++      CollapseConfirmation();
++      return;
++    }
++
+     if (chip_->GetVisible()) {
+       chip_->AnimateToFit(
+           gfx::Animation::RichAnimationDuration(base::Milliseconds(200)));

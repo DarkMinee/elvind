@@ -5,15 +5,104 @@ from the label like the main menu, its rows one after another
 diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
 --- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
 +++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
-@@ -28,6 +28,7 @@
+@@ -28,6 +28,10 @@
  #include "ui/base/ui_base_types.h"
  #include "ui/gfx/geometry/insets.h"
  #include "ui/gfx/geometry/size.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "ui/color/color_id.h"
 +#include "elvind/motion/widget_motion.h"
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/md_text_button.h"
  #include "ui/views/controls/label.h"
-@@ -225,6 +226,10 @@
+@@ -151,6 +155,11 @@
+     allow_once_button->SetStyle(ui::ButtonStyle::kTonal);
+     allow_always_button->SetStyle(ui::ButtonStyle::kTonal);
+     block_button->SetStyle(ui::ButtonStyle::kTonal);
++    // Elvind (ADR 10): rounded buttons, one under the other, the first one
++    // in violet.
++    ElvindStyleButton(allow_always_button.get(), /*primary=*/true);
++    ElvindStyleButton(allow_once_button.get(), /*primary=*/false);
++    ElvindStyleButton(block_button.get(), /*primary=*/false);
+ 
+     buttons_container->AddChildView(std::move(allow_always_button));
+     buttons_container->AddChildView(std::move(allow_once_button));
+@@ -164,6 +173,45 @@
+                 .width(),
+         buttons_container->GetPreferredSize().height()));
+     SetExtraView(std::move(buttons_container));
++  } else if (base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    // Elvind (ADR 10): the same rounded buttons, one under the other.
++    SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
++    auto buttons_container = std::make_unique<views::View>();
++    buttons_container->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(),
++        DISTANCE_BUTTON_VERTICAL));
++    auto allow_button = std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&PermissionPromptBubbleBaseView::
++                                FilterUnintenedEventsAndRunCallbacks,
++                            base::Unretained(this),
++                            GetViewId(PermissionDialogButton::kAccept)),
++        l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW));
++    allow_button->SetProperty(views::kElementIdentifierKey,
++                              kAllowButtonElementId);
++    allow_button->SetID(GetViewId(PermissionDialogButton::kAccept));
++    auto block_button = std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&PermissionPromptBubbleBaseView::
++                                FilterUnintenedEventsAndRunCallbacks,
++                            base::Unretained(this),
++                            GetViewId(PermissionDialogButton::kDeny)),
++        l10n_util::GetStringUTF16(IDS_PERMISSION_DENY));
++    block_button->SetProperty(views::kElementIdentifierKey,
++                              kBlockButtonElementId);
++    block_button->SetID(GetViewId(PermissionDialogButton::kDeny));
++    allow_button->SetStyle(ui::ButtonStyle::kTonal);
++    block_button->SetStyle(ui::ButtonStyle::kTonal);
++    ElvindStyleButton(allow_button.get(), /*primary=*/true);
++    ElvindStyleButton(block_button.get(), /*primary=*/false);
++    buttons_container->AddChildView(std::move(allow_button));
++    buttons_container->AddChildView(std::move(block_button));
++    views::LayoutProvider* const layout_provider = views::LayoutProvider::Get();
++    buttons_container->SetPreferredSize(gfx::Size(
++        layout_provider->GetDistanceMetric(
++            views::DISTANCE_BUBBLE_PREFERRED_WIDTH) -
++            layout_provider->GetInsetsMetric(views::INSETS_DIALOG_BUTTON_ROW)
++                .width(),
++        buttons_container->GetPreferredSize().height()));
++    SetExtraView(std::move(buttons_container));
+   } else {
+     SetButtonLabel(ui::mojom::DialogButton::kOk,
+                    l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW));
+@@ -182,6 +230,27 @@
+   }
+ }
+ 
++// static
++void PermissionPromptBubbleBaseView::ElvindStyleButton(
++    views::MdTextButton* button,
++    bool primary) {
++  if (!base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    return;
++  }
++  button->SetCornerRadius(16);
++  button->SetMinSize(gfx::Size(0, 32));
++  if (primary) {
++    button->SetBgColorOverrideDeprecated(elvind::motion::kElioViolet);
++    button->SetStrokeColorOverrideDeprecated(elvind::motion::kElioViolet);
++    button->SetEnabledTextColors(SK_ColorWHITE);
++  } else {
++    // Neutral grey, as in the preview.
++    button->SetBgColorIdOverride(ui::kColorSysNeutralContainer);
++    button->SetStrokeColorIdOverride(ui::kColorSysNeutralContainer);
++    button->SetEnabledTextColors(ui::kColorSysOnSurface);
++  }
++}
++
+ void PermissionPromptBubbleBaseView::CreateExtraTextLabel(
+     const std::u16string& extra_text) {
+   auto extra_text_label = views::Builder<views::Label>()
+@@ -225,6 +294,10 @@
        GetNativeWindow()
            ? views::Widget::GetWidgetForNativeWindow(GetNativeWindow())
            : nullptr;

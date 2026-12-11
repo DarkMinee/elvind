@@ -146,6 +146,9 @@ elvind/motion-bookmark-star.patch
 elvind/motion-permission-gn.patch
 elvind/motion-permission-chip-gn.patch
 elvind/motion-permission-box.patch
+elvind/motion-permission-box-h.patch
+elvind/motion-permission-factory.patch
+elvind/motion-permission-confirm.patch
 elvind/motion-permission-chip.patch
 elvind/motion-frame-gn.patch
 elvind/motion-incognito-mist.patch

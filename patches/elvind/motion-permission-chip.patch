@@ -5,7 +5,7 @@ and back in (200 ms) with Elvind's soft curve.
 diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
 --- a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
 +++ b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
-@@ -16,6 +16,9 @@
+@@ -16,12 +16,16 @@
  #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
  #include "components/permissions/permission_uma_util.h"
  #include "third_party/skia/include/core/SkColor.h"
@@ -15,7 +15,14 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
  #include "ui/base/metadata/metadata_impl_macros.h"
  #include "ui/color/color_provider.h"
  #include "ui/events/base_event_utils.h"
-@@ -50,6 +53,9 @@ PermissionChipView::PermissionChipView(Role role, PressedCallback callback)
+ #include "ui/gfx/animation/animation.h"
+ #include "ui/gfx/vector_icon_types.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/animation/ink_drop.h"
+ #include "ui/views/background.h"
+ #include "ui/views/controls/button/button_controller.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+@@ -50,6 +54,9 @@
    label()->SetTextStyle(views::style::STYLE_BODY_4_EMPHASIS);
    SetCornerRadius(GetCornerRadius());
    animation_ = std::make_unique<gfx::SlideAnimation>(this);
@@ -25,7 +32,7 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    SetProperty(views::kElementIdentifierKey,
                role == Role::kIndicatorChip ? kIndicatorChipElementId
                                             : kPermissionRequestChipElementId);
-@@ -65,14 +71,26 @@ void PermissionChipView::VisibilityChanged(views::View* starting_from,
+@@ -65,14 +72,26 @@
                      is_visible);
  }
  
@@ -52,7 +59,7 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    animation_->SetSlideDuration(duration);
    ForceAnimateExpand();
  }
-@@ -248,9 +266,12 @@ SkColor PermissionChipView::GetForegroundColor() const {
+@@ -248,9 +267,18 @@
          kColorOmniboxChipOnSystemBlockedActivityIndicatorForeground);
    }
  
@@ -61,12 +68,18 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    SkColor text_and_icon_color =
        GetColorProvider()->GetColor(kColorOmniboxChipForegroundNormalVisibility);
 +  if (theme() == PermissionChipTheme::kNormalVisibility) {
-+    text_and_icon_color = elvind::motion::kElioViolet;
++    // Light violet on a dark bar, as in the preview; Elio violet on a light
++    // one.
++    text_and_icon_color =
++        color_utils::IsDark(
++            GetColorProvider()->GetColor(kColorOmniboxChipBackground))
++            ? SkColorSetRGB(0xE6, 0xDC, 0xFF)
++            : elvind::motion::kElioViolet;
 +  }
  
    // 2. Then update the color if the quiet chip is showing.
    if (GetPermissionPromptStyle() == PermissionPromptStyle::kQuietChip) {
-@@ -304,6 +325,12 @@ SkColor PermissionChipView::GetBackgroundColor() const {
+@@ -304,6 +332,12 @@
          kColorOmniboxChipOnSystemBlockedActivityIndicatorBackground);
    }
  
@@ -74,8 +87,19 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
 +  if (theme() == PermissionChipTheme::kNormalVisibility) {
 +    return color_utils::AlphaBlend(
 +        elvind::motion::kElioViolet,
-+        GetColorProvider()->GetColor(kColorOmniboxChipBackground), 0.16f);
++        GetColorProvider()->GetColor(kColorOmniboxChipBackground), 0.18f);
 +  }
    return GetColorProvider()->GetColor(kColorOmniboxChipBackground);
  }
  
+@@ -325,6 +359,10 @@
+ 
+   ConfigureInkDropForRefresh2023(this, kColorOmniboxChipInkDropHover,
+                                  kColorOmniboxChipInkDropRipple);
++  // Elvind: hovering or opening the box tints the capsule violet, not grey.
++  if (base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    views::InkDrop::Get(this)->SetBaseColor(elvind::motion::kElioViolet);
++  }
+ }
+ 
+ void PermissionChipView::ForceAnimateExpand() {

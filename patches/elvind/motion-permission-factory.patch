@@ -1,0 +1,27 @@
+Elvind (ADR 10, "Etichetta nella barra"): every permission request comes
+out of the padlock as a label, with or without a user gesture.
+
+diff --git a/chrome/browser/ui/views/permissions/permission_prompt_factory.cc b/chrome/browser/ui/views/permissions/permission_prompt_factory.cc
+--- a/chrome/browser/ui/views/permissions/permission_prompt_factory.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_factory.cc
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include "base/feature_list.h"
++#include "elvind/motion/motion.h"
+ #include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"
+ 
+ #include <algorithm>
+@@ -144,7 +146,10 @@ bool ShouldUseChip(content::WebContents* web_contents,
+   // gesture, e.g. voice search's microphone request via the Web Speech API.
+   // Note that this applies to any `WebContents` with `LocationBarOverrideData`,
+   // including web origins transferred from a tab into the side panel.
+-  if (!permissions::PermissionUtil::HasUserGesture(delegate) &&
++  // Elvind (ADR 10, "Etichetta nella barra"): every request comes out of
++  // the padlock as a label, with or without a user gesture.
++  if (!base::FeatureList::IsEnabled(elvind::motion::kElvindMotion) &&
++      !permissions::PermissionUtil::HasUserGesture(delegate) &&
+       !::location_bar::LocationBarOverrideData::FromWebContents(web_contents)) {
+     return false;
+   }
