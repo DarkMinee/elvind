@@ -129,3 +129,5 @@ elvind/motion-location-bar-h.patch
 elvind/motion-toolbar.patch
 elvind/motion-searchbox-dropdown.patch
 elvind/motion-searchbox-dropdown-css.patch
+elvind/motion-tabs-gn.patch
+elvind/motion-tab-container.patch

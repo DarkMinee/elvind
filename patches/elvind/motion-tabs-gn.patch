@@ -1,0 +1,15 @@
+Elvind: the tab strip uses //elvind/motion and //elvind/tabs:tab_motion
+(ADR 10).
+
+diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/BUILD.gn
+@@ -219,6 +219,8 @@
+     "//chrome/browser/ui/views/tabs/shared",
+     "//components/split_tabs",
+     "//components/tab_groups",
++    "//elvind/motion",
++    "//elvind/tabs:tab_motion",
+     "//ui/base/metadata",
+     "//ui/base/mojom:ui_base_types",
+     "//ui/display",

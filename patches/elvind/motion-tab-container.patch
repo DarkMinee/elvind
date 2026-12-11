@@ -1,0 +1,56 @@
+Elvind (ADR 10, "Open a tab: A fuoco" and "Close a tab"): the tab slots
+open, close and move in 260 ms on the soft curve; a new tab comes into
+focus (blur 10 px to 0, scale 0.94 to 1, opacity 0 to 1, 360 ms after
+40 ms) and a closing tab dissolves from left to right, drifting right,
+while its slot closes (elvind/tabs/tab_motion.h). Chromium's 200 ms and
+no effect with reduced motion or --disable-features=ElvindMotion.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
+--- a/chrome/browser/ui/views/tabs/tab_container.cc
++++ b/chrome/browser/ui/views/tabs/tab_container.cc
+@@ -38,6 +38,9 @@
+ #include "ui/views/mouse_watcher_view_host.h"
+ #include "ui/views/rect_based_targeting_utils.h"
+ #include "ui/views/view_utils.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_motion.h"
+ 
+ namespace {
+ // When the window has a top drag handle, a thin strip at the top of
+@@ -1181,8 +1184,13 @@
+     View* view,
+     const gfx::Rect& target,
+     std::unique_ptr<gfx::AnimationDelegate> delegate) {
+-  bounds_animator_.SetAnimationDuration(
+-      gfx::Animation::RichAnimationDuration(base::Milliseconds(200)));
++  // Elvind (ADR 10, "Open a tab"): the slots open, close and move in 260 ms
++  // on the soft curve.
++  const bool elvind = elvind::motion::ShouldAnimate();
++  bounds_animator_.SetAnimationDuration(gfx::Animation::RichAnimationDuration(
++      elvind ? base::Milliseconds(260) : base::Milliseconds(200)));
++  bounds_animator_.set_tween_type(elvind ? elvind::motion::kSoftTween
++                                         : gfx::Tween::EASE_OUT);
+   bounds_animator_.AnimateViewTo(view, target, std::move(delegate));
+ }
+ 
+@@ -1280,6 +1288,9 @@
+ 
+   // Animate in to the full width.
+   AnimateToIdealBounds();
++
++  // Elvind: the new tab comes into focus (ADR 10, "A fuoco").
++  elvind::tabs::FocusIn(GetTabAtModelIndex(model_index));
+ }
+ 
+ void TabContainer::StartRemoveTabAnimation(Tab* tab, int former_model_index) {
+@@ -1329,6 +1340,9 @@
+ 
+   AnimateViewTo(tab, target_bounds,
+                 std::make_unique<RemoveTabDelegate>(this, tab));
++
++  // Elvind: the tab dissolves while its slot closes (ADR 10).
++  elvind::tabs::Dissolve(tab);
+ }
+ 
+ std::optional<tab_groups::TabGroupId>

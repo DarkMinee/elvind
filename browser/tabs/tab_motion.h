@@ -1,0 +1,30 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// How a tab arrives and leaves (ADR 10, "Open a tab: A fuoco" and "Close a
+// tab"): a new tab is a blurred cloud that comes into focus; a closing tab is
+// eroded from left to right and blown to the right while its slot closes.
+// Each effect gives the view a layer while it runs and removes it at the end.
+
+#ifndef ELVIND_TABS_TAB_MOTION_H_
+#define ELVIND_TABS_TAB_MOTION_H_
+
+namespace views {
+class View;
+}  // namespace views
+
+namespace elvind::tabs {
+
+// The tab `view` comes into focus: blur 10 px to 0, scale 0.94 to 1, opacity
+// 0 to 1, in 360 ms after 40 ms. Nothing with reduced motion.
+void FocusIn(views::View* view);
+
+// The tab `view` dissolves: eroded from left to right, drifting right and
+// blurring, in 240 ms (its slot closes meanwhile). Nothing with reduced
+// motion.
+void Dissolve(views::View* view);
+
+}  // namespace elvind::tabs
+
+#endif  // ELVIND_TABS_TAB_MOTION_H_

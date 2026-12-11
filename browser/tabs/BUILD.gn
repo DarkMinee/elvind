@@ -1,0 +1,22 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# How a tab arrives and leaves (ADR 10). tab_appearance.h is a header only
+# and needs no target.
+source_set("tab_motion") {
+  sources = [
+    "tab_motion.cc",
+    "tab_motion.h",
+  ]
+  deps = [
+    "//base",
+    "//elvind/motion",
+    "//ui/compositor",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/gfx/geometry:geometry_skia",
+    "//ui/views",
+  ]
+}
