@@ -9,6 +9,10 @@
 #ifndef ELVIND_MOTION_WIDGET_MOTION_H_
 #define ELVIND_MOTION_WIDGET_MOTION_H_
 
+#include <memory>
+
+#include "base/functional/callback.h"
+#include "ui/compositor/layer_tree_owner.h"
 #include "ui/gfx/geometry/point.h"
 
 namespace ui {
@@ -38,7 +42,14 @@ void DropIn(views::Widget* widget);
 
 // The page of a newly opened tab grows as a circle from `center` (in the
 // layer's coordinates, under the tab) to the whole layer, in 420 ms.
-void CircleReveal(::ui::Layer* layer, const gfx::Point& center);
+// `below`, if given, is a copy of the page that was shown before: it stays
+// under the circle until the circle covers it. The circle waits (at most
+// 700 ms) until `ready` says the new page has painted, so it never grows
+// over an empty page.
+void CircleReveal(::ui::Layer* layer,
+                  const gfx::Point& center,
+                  std::unique_ptr<::ui::LayerTreeOwner> below = nullptr,
+                  base::RepeatingCallback<bool()> ready = {});
 
 }  // namespace elvind::motion
 

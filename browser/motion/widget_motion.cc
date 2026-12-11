@@ -13,6 +13,9 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
+#include "ui/compositor/layer_tree_owner.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "base/memory/raw_ptr.h"
@@ -394,26 +397,56 @@ class CircleMask : public ::ui::LayerDelegate,
                    public ::ui::LayerObserver,
                    public gfx::AnimationDelegate {
  public:
-  CircleMask(::ui::Layer* layer, const gfx::Point& center)
-      : layer_(layer), center_(center), animation_(this) {
+  CircleMask(::ui::Layer* layer,
+             const gfx::Point& center,
+             std::unique_ptr<::ui::LayerTreeOwner> below,
+             base::RepeatingCallback<bool()> ready)
+      : layer_(layer),
+        center_(center),
+        below_(std::move(below)),
+        ready_(std::move(ready)),
+        animation_(this) {
     mask_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
     mask_->set_delegate(this);
     mask_->SetFillsBoundsOpaquely(false);
     mask_->SetBounds(gfx::Rect(layer->bounds().size()));
     layer_->SetMaskLayer(mask_->AsTextured());
     layer_->AddObserver(this);
+    // The page shown before stays under the new one until it is covered.
+    if (below_ && below_->root() && layer_->parent()) {
+      layer_->parent()->Add(below_->root());
+      layer_->parent()->StackBelow(below_->root(), layer_.get());
+    }
     animation_.SetDuration(base::Milliseconds(420));
-    animation_.Start();
+    waited_ = base::TimeTicks::Now();
+    if (!ready_ || ready_.Run()) {
+      animation_.Start();
+    } else {
+      wait_timer_.Start(FROM_HERE, base::Milliseconds(16), this,
+                        &CircleMask::CheckReady);
+    }
   }
   ~CircleMask() override { Detach(); }
 
  private:
+  void CheckReady() {
+    if (!layer_) {
+      return;
+    }
+    if (ready_.Run() ||
+        base::TimeTicks::Now() - waited_ > base::Milliseconds(700)) {
+      wait_timer_.Stop();
+      animation_.Start();
+    }
+  }
   void Detach() {
+    wait_timer_.Stop();
     if (layer_) {
       layer_->RemoveObserver(this);
       layer_->SetMaskLayer(nullptr);
       layer_ = nullptr;
     }
+    below_.reset();
   }
   void Done() {
     animation_.set_delegate(nullptr);
@@ -437,6 +470,9 @@ class CircleMask : public ::ui::LayerDelegate,
     }
     const double e = gfx::Tween::CalculateValue(
         gfx::Tween::ACCEL_20_DECEL_100, animation_.GetCurrentValue());
+    if (e <= 0) {
+      return;
+    }
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     flags.setColor(SK_ColorBLACK);
@@ -462,17 +498,24 @@ class CircleMask : public ::ui::LayerDelegate,
 
   raw_ptr<::ui::Layer> layer_;
   const gfx::Point center_;
+  std::unique_ptr<::ui::LayerTreeOwner> below_;
+  base::RepeatingCallback<bool()> ready_;
   std::unique_ptr<::ui::Layer> mask_;
   gfx::LinearAnimation animation_;
+  base::RepeatingTimer wait_timer_;
+  base::TimeTicks waited_;
 };
 
 }  // namespace
 
-void CircleReveal(::ui::Layer* layer, const gfx::Point& center) {
+void CircleReveal(::ui::Layer* layer,
+                  const gfx::Point& center,
+                  std::unique_ptr<::ui::LayerTreeOwner> below,
+                  base::RepeatingCallback<bool()> ready) {
   if (!layer || layer->bounds().IsEmpty() || !ShouldAnimate()) {
     return;
   }
-  new CircleMask(layer, center);
+  new CircleMask(layer, center, std::move(below), std::move(ready));
 }
 
 }  // namespace elvind::motion

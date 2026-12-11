@@ -5,17 +5,20 @@ violet mist rising from the bottom, which clears to show it
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -350,6 +350,9 @@
+@@ -350,6 +350,12 @@
  #include "ui/gfx/geometry/size.h"
  #include "ui/gfx/scoped_canvas.h"
  #include "ui/gfx/scrollbar_size.h"
++#include "elvind/motion/motion.h"
 +#include "elvind/motion/widget_motion.h"
++#include "ui/compositor/layer_tree_owner.h"
++#include "ui/wm/core/window_util.h"
 +#include "elvind/tabs/tab_motion.h"
 +#include "ui/views/view_tracker.h"
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/accessibility/view_accessibility_utils.h"
  #include "ui/views/animation/compositor_animation_runner.h"
-@@ -1674,6 +1677,11 @@
+@@ -1674,6 +1680,11 @@
  
    // Guard against destruction by platform event handlers called during Show().
    auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
@@ -27,20 +30,40 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
    browser_widget_->Show();
    if (!weak_ptr) {
      return;
-@@ -2139,6 +2147,39 @@
+@@ -2006,6 +2017,17 @@
+ 
+   WebContentsObserver::Observe(new_contents);
+ 
++  // Elvind (ADR 10, "A fuoco"): keep a copy of the page shown so far when a
++  // brand-new tab comes forward, so the new page can grow as a circle over
++  // it instead of over an empty area.
++  std::unique_ptr<ui::LayerTreeOwner> elvind_old_page;
++  if (old_contents && !old_contents->IsBeingDestroyed() &&
++      old_contents->GetNativeView() &&
++      new_contents->GetController().GetEntryCount() <= 1 &&
++      elvind::motion::ShouldAnimate()) {
++    elvind_old_page = wm::RecreateLayers(old_contents->GetNativeView());
++  }
++
+   // If |contents_web_view| already has the correct WebContents, we can save
+   // some work.  This also prevents extra events from being reported by the
+   // Visibility API under Windows, as ChangeWebContents will briefly hide
+@@ -2139,6 +2161,51 @@
    UpdateTitleBar();
  
    CHECK_DEREF(TranslateBubbleController::From(browser_.get())).CloseBubble();
 +
 +  // Elvind (ADR 10, "A fuoco"): the page of a tab just opened grows as a
-+  // circle from under its tab. Checked once the tab strip has the new tab.
++  // circle from under its tab, over the page shown before. Checked once the
++  // tab strip has the new tab.
 +  if (TabStripRegionView* region = tab_strip_view()) {
 +    if (auto* strip = views::AsViewClass<TabStrip>(region->GetTabStripView())) {
 +      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
 +          FROM_HERE,
 +          base::BindOnce(
 +              [](std::unique_ptr<views::ViewTracker> strip_tracker,
-+                 base::WeakPtr<content::WebContents> contents, int index) {
++                 base::WeakPtr<content::WebContents> contents, int index,
++                 std::unique_ptr<ui::LayerTreeOwner> old_page) {
 +                auto* strip =
 +                    static_cast<TabStrip*>(strip_tracker->view());
 +                if (!strip || !contents || index < 0 ||
@@ -55,13 +78,23 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
 +                if (!page || !page->layer()) {
 +                  return;
 +                }
++                if (old_page && old_page->root()) {
++                  old_page->root()->SetVisible(true);
++                  old_page->root()->SetOpacity(1.0f);
++                }
 +                const gfx::Point center =
 +                    tab->GetBoundsInScreen().CenterPoint() -
 +                    page->GetBoundsInScreen().OffsetFromOrigin();
-+                elvind::motion::CircleReveal(page->layer(), center);
++                elvind::motion::CircleReveal(
++                    page->layer(), center, std::move(old_page),
++                    base::BindRepeating(
++                        [](base::WeakPtr<content::WebContents> c) {
++                          return !c || c->CompletedFirstVisuallyNonEmptyPaint();
++                        },
++                        contents));
 +              },
 +              std::make_unique<views::ViewTracker>(strip),
-+              new_contents->GetWeakPtr(), index));
++              new_contents->GetWeakPtr(), index, std::move(elvind_old_page)));
 +    }
 +  }
  }
