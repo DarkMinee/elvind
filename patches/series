@@ -143,3 +143,7 @@ elvind/motion-download-ring.patch
 elvind/motion-bookmark-gn.patch
 elvind/motion-bookmark-star-h.patch
 elvind/motion-bookmark-star.patch
+elvind/motion-permission-gn.patch
+elvind/motion-permission-chip-gn.patch
+elvind/motion-permission-box.patch
+elvind/motion-permission-chip.patch

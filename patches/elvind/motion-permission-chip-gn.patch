@@ -1,0 +1,13 @@
+Elvind: the permission label uses //elvind/motion (ADR 10).
+
+diff --git a/chrome/browser/ui/views/permissions/chip/BUILD.gn b/chrome/browser/ui/views/permissions/chip/BUILD.gn
+--- a/chrome/browser/ui/views/permissions/chip/BUILD.gn
++++ b/chrome/browser/ui/views/permissions/chip/BUILD.gn
+@@ -51,6 +51,7 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    "//elvind/motion",
+     ":chip",
+     "//chrome/browser/themes",
+     "//chrome/browser/ui/browser_window",

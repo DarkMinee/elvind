@@ -1,0 +1,25 @@
+Elvind (ADR 10, "Etichetta nella barra"): the permission box unrolls
+from the label like the main menu, its rows one after another
+(elvind/motion/widget_motion.h).
+
+diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
+@@ -28,6 +28,7 @@
+ #include "ui/base/ui_base_types.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/size.h"
++#include "elvind/motion/widget_motion.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/label.h"
+@@ -230,6 +231,9 @@ void PermissionPromptBubbleBaseView::ShowWidget() {
+   } else {
+     GetWidget()->ShowInactive();
+   }
++  // Elvind (ADR 10, "Etichetta nella barra"): the box unrolls from the
++  // label, its rows one after another.
++  elvind::motion::Unroll(GetWidget(), this);
+ }
+ 
+ void PermissionPromptBubbleBaseView::UpdateAnchorPosition() {

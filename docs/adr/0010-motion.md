@@ -10,11 +10,15 @@ loading icon ("respiro"), smooth scrolling in find in page (Blink's smooth
 scroll, centred; not yet the spring nor a third down) and the elastic end
 of scrolling on Windows (Chromium's tuning), the download comet and the
 download ring (open at the bottom, Elio, never back, sheen), and the
-bookmark star's flight to its new button; the rest not yet. Not yet: in
+bookmark star's flight to its new button, and the permission request's
+motion (violet label out of the padlock, box that unrolls, label back in);
+the rest not yet. Not yet: in
 the address bar, the list folding up into the bar on Enter; for the star,
 the squash and fill in the address bar, the slot opening in the bar and
 the hidden-bar mode; for downloads, the number and tick inside the ring
-and the "file scaricato" card.
+and the "file scaricato" card; for permissions, the capsule's rules
+(order, "+N", the dot of what is in use, crossed-out icons, the list with
+options in place), which are Chromium's for now.
 
 ## Context
 

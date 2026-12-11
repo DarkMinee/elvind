@@ -19,12 +19,14 @@ component("motion") {
   ]
 }
 
-# The download comet and the bookmark star (ADR 10). Above //ui/views, so
-# not part of the component.
+# The download comet and the bookmark star, and small windows that unroll
+# (ADR 10). Above //ui/views, so not part of the component.
 source_set("flight") {
   sources = [
     "flight.cc",
     "flight.h",
+    "widget_motion.cc",
+    "widget_motion.h",
   ]
   deps = [
     ":motion",

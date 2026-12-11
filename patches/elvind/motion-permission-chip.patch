@@ -1,0 +1,81 @@
+Elvind (ADR 10, "Etichetta nella barra"): the label of a permission
+request is a light violet capsule that slides out of the padlock (300 ms)
+and back in (200 ms) with Elvind's soft curve.
+
+diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
+--- a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
++++ b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
+@@ -16,6 +16,9 @@
+ #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
+ #include "components/permissions/permission_uma_util.h"
+ #include "third_party/skia/include/core/SkColor.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/events/base_event_utils.h"
+@@ -50,6 +53,9 @@ PermissionChipView::PermissionChipView(Role role, PressedCallback callback)
+   label()->SetTextStyle(views::style::STYLE_BODY_4_EMPHASIS);
+   SetCornerRadius(GetCornerRadius());
+   animation_ = std::make_unique<gfx::SlideAnimation>(this);
++  if (elvind::motion::ShouldAnimate()) {
++    animation_->SetTweenType(elvind::motion::kSoftTween);
++  }
+   SetProperty(views::kElementIdentifierKey,
+               role == Role::kIndicatorChip ? kIndicatorChipElementId
+                                            : kPermissionRequestChipElementId);
+@@ -65,14 +71,26 @@ void PermissionChipView::VisibilityChanged(views::View* starting_from,
+                     is_visible);
+ }
+ 
++// Elvind (ADR 10, "Etichetta nella barra"): the label slides out of the
++// padlock and back in with Elvind's soft curve; leaving is faster.
++static base::TimeDelta ElvindChipDuration(base::TimeDelta duration,
++                                          bool expand) {
++  if (!elvind::motion::ShouldAnimate() || duration.is_zero()) {
++    return duration;
++  }
++  return expand ? elvind::motion::kMedium : elvind::motion::kShort;
++}
++
+ void PermissionChipView::AnimateCollapse(base::TimeDelta duration) {
+   base_width_ = 0;
++  duration = ElvindChipDuration(duration, /*expand=*/false);
+   animation_->SetSlideDuration(duration);
+   ForceAnimateCollapse();
+ }
+ 
+ void PermissionChipView::AnimateExpand(base::TimeDelta duration) {
+   base_width_ = 0;
++  duration = ElvindChipDuration(duration, /*expand=*/true);
+   animation_->SetSlideDuration(duration);
+   ForceAnimateExpand();
+ }
+@@ -248,9 +266,12 @@ SkColor PermissionChipView::GetForegroundColor() const {
+         kColorOmniboxChipOnSystemBlockedActivityIndicatorForeground);
+   }
+ 
+-  // 1. Default to the system primary color.
++  // 1. Default to the system primary color (Elvind: Elio violet, ADR 10).
+   SkColor text_and_icon_color =
+       GetColorProvider()->GetColor(kColorOmniboxChipForegroundNormalVisibility);
++  if (theme() == PermissionChipTheme::kNormalVisibility) {
++    text_and_icon_color = elvind::motion::kElioViolet;
++  }
+ 
+   // 2. Then update the color if the quiet chip is showing.
+   if (GetPermissionPromptStyle() == PermissionPromptStyle::kQuietChip) {
+@@ -304,6 +325,12 @@ SkColor PermissionChipView::GetBackgroundColor() const {
+         kColorOmniboxChipOnSystemBlockedActivityIndicatorBackground);
+   }
+ 
++  // Elvind (ADR 10): a request is a light violet capsule.
++  if (theme() == PermissionChipTheme::kNormalVisibility) {
++    return color_utils::AlphaBlend(
++        elvind::motion::kElioViolet,
++        GetColorProvider()->GetColor(kColorOmniboxChipBackground), 0.16f);
++  }
+   return GetColorProvider()->GetColor(kColorOmniboxChipBackground);
+ }
+ 

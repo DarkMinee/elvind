@@ -1,0 +1,25 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// "Si srotola" for a whole small window (ADR 10): the permission box
+// unrolls from the top like the main menu, its rows arriving one after
+// another.
+
+#ifndef ELVIND_MOTION_WIDGET_MOTION_H_
+#define ELVIND_MOTION_WIDGET_MOTION_H_
+
+namespace views {
+class View;
+class Widget;
+}  // namespace views
+
+namespace elvind::motion {
+
+// Call right after the widget is shown. `rows`, if given, has its visible
+// children arrive one after another (35 ms apart, at most 8).
+void Unroll(views::Widget* widget, views::View* rows = nullptr);
+
+}  // namespace elvind::motion
+
+#endif  // ELVIND_MOTION_WIDGET_MOTION_H_
