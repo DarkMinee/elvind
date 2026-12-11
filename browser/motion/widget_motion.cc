@@ -434,7 +434,7 @@ class CircleMask : public ::ui::LayerDelegate,
       return;
     }
     if (ready_.Run() ||
-        base::TimeTicks::Now() - waited_ > base::Milliseconds(700)) {
+        base::TimeTicks::Now() - waited_ > base::Milliseconds(2500)) {
       wait_timer_.Stop();
       animation_.Start();
     }

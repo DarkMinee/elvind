@@ -44,7 +44,7 @@ void DropIn(views::Widget* widget);
 // layer's coordinates, under the tab) to the whole layer, in 420 ms.
 // `below`, if given, is a copy of the page that was shown before: it stays
 // under the circle until the circle covers it. The circle waits (at most
-// 700 ms) until `ready` says the new page has painted, so it never grows
+// 2.5 s) until `ready` says the new page has painted, so it never grows
 // over an empty page.
 void CircleReveal(::ui::Layer* layer,
                   const gfx::Point& center,
