@@ -211,6 +211,12 @@ as in the logo and the shield.
   a straight line (560 ms, ease-out) with a short gradient trail that
   shortens as it slows down. It lands calmly: fade, scale 0.92 → 1 in
   220 ms, a faint glow at the edge that fades.
+  The bookmarks bar has a setting (*Settings > Appearance*, David
+  2026-12-11): **always visible**, **shown on hover** (hidden, it slides
+  open when the pointer reaches the bottom edge of the toolbar), or
+  **removed**. When it is hidden, a new bookmark slides the bar open
+  smoothly, plays the comet, then closes it. When it is removed there is no
+  flight: only the star in the address bar fills.
 - **Download: "Cometa, numero nell'icona"** (`dl-cometa-int`). A small
   comet leaves from the point that was clicked (with no click, from the
   address bar) and flies to the download icon, wherever it is in the
