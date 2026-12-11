@@ -1,0 +1,153 @@
+Elvind (ADR 10, "Barra curata + frecce + linea"): the suggestions unroll
+from the top when they appear (300 ms, soft curve), their rows arriving
+35 ms apart from 6 px above (the first eight, then together); one
+highlight under the selected row glides to the next row (200 ms) when the
+selection moves with the arrow keys. Instant with reduced motion. Also in
+the search box of the new tab page, which uses the same list.
+
+diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts
+--- a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts
++++ b/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts
+@@ -5,6 +5,8 @@
+ import './searchbox_match.js';
+ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ 
++import {kMedium, kShort, kSoft, kStagger, prefersReducedMotion} from '//resources/cr_elements/elvind_motion.js';
++
+ import {loadTimeData} from '//resources/js/load_time_data.js';
+ import {MetricsReporterImpl} from '//resources/js/metrics_reporter/metrics_reporter.js';
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -128,6 +130,27 @@
+   /** The list of selectable match elements. */
+   private selectableMatchElements_: SearchboxMatchElement[] = [];
+ 
++  // Elvind (ADR 10, "Barra curata + frecce + linea"): the list unrolls when
++  // it appears and the highlight glides between rows.
++  private elvindUnrollNext_: boolean = true;
++  private elvindSelected_: SearchboxMatchElement|null = null;
++  private elvindHighlight_: HTMLElement|null = null;
++  private elvindOnVisibility_ = () => {
++    if (document.hidden) {
++      this.elvindUnrollNext_ = true;
++    }
++  };
++
++  override connectedCallback() {
++    super.connectedCallback();
++    document.addEventListener('visibilitychange', this.elvindOnVisibility_);
++  }
++
++  override disconnectedCallback() {
++    super.disconnectedCallback();
++    document.removeEventListener('visibilitychange', this.elvindOnVisibility_);
++  }
++
+ 
+   override willUpdate(changedProperties: PropertyValues<this>) {
+     super.willUpdate(changedProperties);
+@@ -164,6 +187,105 @@
+     // Update the list of selectable match elements.
+     this.selectableMatchElements_ =
+         [...this.shadowRoot.querySelectorAll('cr-searchbox-match')];
++
++    const hasMatches = !!this.result?.matches.length;
++    if (!hasMatches) {
++      this.elvindUnrollNext_ = true;
++    } else if (this.elvindUnrollNext_) {
++      this.elvindUnrollNext_ = false;
++      this.elvindUnroll_();
++    }
++    // The rows render after this element: measure them once they have.
++    const mayGlide = !changedProperties.has('result');
++    requestAnimationFrame(() => this.elvindUpdateHighlight_(mayGlide));
++  }
++
++  /**
++   * Elvind: the list unrolls from the top (300 ms) and its rows arrive one
++   * after another, 35 ms apart, from 6 px above; after the eighth, together.
++   */
++  private elvindUnroll_() {
++    const content = this.$.content;
++    if (!content || prefersReducedMotion()) {
++      return;
++    }
++    content.animate(
++        [
++          {clipPath: 'inset(0 0 100% 0)', opacity: 0.6},
++          {clipPath: 'inset(0 0 0 0)', opacity: 1},
++        ],
++        {duration: kMedium, easing: kSoft});
++    const rows = content.querySelectorAll<HTMLElement>(
++        '.primary-side .header, .primary-side cr-searchbox-match');
++    rows.forEach((row, i) => {
++      row.animate(
++          [
++            {opacity: 0, transform: 'translateY(-6px)'},
++            {opacity: 1, transform: 'none'},
++          ],
++          {
++            duration: 220,
++            delay: kStagger * Math.min(i, 8),
++            easing: kSoft,
++            fill: 'backwards',
++          });
++    });
++  }
++
++  /**
++   * Elvind: one highlight under the selected row of the main list, that
++   * glides (200 ms) when the selection moves to another row of the same
++   * list. The row's own selected background is then transparent.
++   */
++  private elvindUpdateHighlight_(mayGlide: boolean) {
++    const content = this.$.content;
++    const selected = this.shadowRoot.querySelector<SearchboxMatchElement>(
++        '.primary-side cr-searchbox-match[selected]');
++    const container = selected?.shadowRoot?.querySelector<HTMLElement>(
++        '.container:not(.actions)');
++    const previous = this.elvindSelected_;
++    if (previous && previous !== selected) {
++      previous.style.removeProperty(
++          '--color-searchbox-results-background-selected');
++    }
++    this.elvindSelected_ = selected ?? null;
++    if (!content || !selected || !container) {
++      this.elvindHighlight_?.remove();
++      this.elvindHighlight_ = null;
++      return;
++    }
++    if (!this.elvindHighlight_ || !this.elvindHighlight_.isConnected) {
++      this.elvindHighlight_ = document.createElement('div');
++      this.elvindHighlight_.id = 'elvindHighlight';
++      content.prepend(this.elvindHighlight_);
++      mayGlide = false;
++    }
++    const highlight = this.elvindHighlight_;
++    const from = highlight.getBoundingClientRect();
++    const base = content.getBoundingClientRect();
++    const to = container.getBoundingClientRect();
++    const style = getComputedStyle(container);
++    highlight.style.left = `${to.left - base.left}px`;
++    // Without the row's own arrival movement, if it is still arriving.
++    const arriving = new DOMMatrixReadOnly(getComputedStyle(selected).transform);
++    highlight.style.top =
++        `${to.top - arriving.m42 - base.top + content.scrollTop}px`;
++    highlight.style.width = `${to.width}px`;
++    highlight.style.height = `${to.height}px`;
++    highlight.style.borderRadius = style.borderRadius;
++    selected.style.setProperty(
++        '--color-searchbox-results-background-selected', 'transparent');
++    if (mayGlide && previous && previous !== selected && from.height > 0 &&
++        !prefersReducedMotion()) {
++      const dy = from.top - (to.top - arriving.m42);
++      const sy = from.height / to.height;
++      highlight.animate(
++          [
++            {transform: `translateY(${dy}px) scaleY(${sy})`},
++            {transform: 'none'},
++          ],
++          {duration: kShort, easing: kSoft});
++    }
+   }
+ 
+   //============================================================================

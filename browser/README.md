@@ -19,4 +19,4 @@ overwritten at every run.
 - `tabs/`: tab appearance settings (width, close button, icon, title,
   corner radius).
 - `toolbar/`: address bar width (normal and while in use) and corner radius;
-  icon corner radius.
+  icon corner radius; the loading line under the address bar (ADR 10).

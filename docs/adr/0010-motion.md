@@ -2,8 +2,10 @@
 
 Date: 2026-12-11. Status: accepted (David, 2026-12-09 to 2026-12-11).
 Built (branch `feat/motion-switches`): the tokens, the switches and check
-boxes, the main menu ⋮ and the side panel's opening and closing; the rest
-not yet.
+boxes, the main menu ⋮, the side panel's opening and closing, and the
+address bar (widening with the violet outline, suggestions that unroll,
+gliding highlight, loading line); the rest not yet. Not yet in the address
+bar: the list folding up into the bar on Enter.
 
 ## Context
 

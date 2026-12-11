@@ -1,0 +1,23 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# The loading line under the address bar (ADR 10). The other files of this
+# folder are headers only and need no target.
+source_set("load_line") {
+  sources = [
+    "load_line_view.cc",
+    "load_line_view.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//content/public/browser",
+    "//elvind/motion",
+    "//skia",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/views",
+  ]
+}

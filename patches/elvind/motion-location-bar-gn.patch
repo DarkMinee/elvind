@@ -1,0 +1,14 @@
+Elvind: the address bar uses the loading line (//elvind/toolbar:load_line,
+ADR 10).
+
+diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -73,6 +73,7 @@
+   deps = [
+     ":icon_label_bubble",
+     ":location_bar",
++    "//elvind/toolbar:load_line",
+     "//chrome/browser:defaults",
+     "//chrome/browser/ui:browser_command_controller",
+     "//chrome/browser/ui:browser_commands",

@@ -1,0 +1,86 @@
+Elvind (ADR 10, "Barra curata + frecce + linea"): while the address bar
+is widened for use it has a thin violet outline; the loading line (an
+Elio-gradient line that follows the load progress of the active tab, see
+elvind/toolbar/load_line_view.h) runs along its bottom edge.
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -139,6 +139,8 @@
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event.h"
+ #include "ui/gfx/animation/slide_animation.h"
++#include "elvind/motion/motion_tokens.h"
++#include "elvind/toolbar/load_line_view.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -526,6 +528,12 @@
+   ai_mode_hint_label->SetVisible(false);
+   ai_mode_hint_label_ = AddChildView(std::move(ai_mode_hint_label));
+ 
++  // Elvind (ADR 10): the loading line, above the other children.
++  if (!is_popup_mode_) {
++    elvind_load_line_ =
++        AddChildView(std::make_unique<elvind::toolbar::LoadLineView>());
++  }
++
+   // Initialize the location entry. We do this to avoid a black flash which is
+   // visible when the location entry has just been initialized.
+   Update(nullptr);
+@@ -1045,6 +1053,16 @@
+   }
+ 
+   LayoutSuperclass<View>(this);
++
++  // Elvind: the loading line, along the bottom edge between the rounded
++  // corners.
++  if (elvind_load_line_) {
++    const int inset = height() / 2;
++    elvind_load_line_->SetBounds(
++        inset, height() - elvind::toolbar::LoadLineView::kThickness,
++        std::max(0, width() - 2 * inset),
++        elvind::toolbar::LoadLineView::kThickness);
++  }
+ }
+ 
+ void LocationBarView::OnThemeChanged() {
+@@ -1077,6 +1095,10 @@
+ void LocationBarView::Update(WebContents* contents) {
+   TRACE_EVENT("omnibox", "LocationBarView::Update");
+ 
++  if (elvind_load_line_) {
++    elvind_load_line_->Watch(GetWebContents());
++  }
++
+   RefreshContentSettingViews();
+   RefreshPageActionIconViews();
+   location_icon_view_->Update(/*suppress_animations=*/contents,
+@@ -1469,12 +1491,18 @@
+     // applied.
+     border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
+   }
++  // Elvind (ADR 10, "Barra curata"): while the address bar is widened for use,
++  // a thin violet outline.
++  const bool elvind_outline = elvind_wide_address_bar_ && !high_contrast;
++  if (elvind_outline) {
++    border_color = elvind::motion::kElioViolet;
++  }
+ 
+   if (is_popup_mode_) {
+     SetBackground(views::CreateSolidBackground(background_color_));
+   } else if (elvind_corner_radius >= 0) {
+     // Elvind: no border around text typed and left in the address bar.
+-    if (!high_contrast) {
++    if (!high_contrast && !elvind_outline) {
+       border_color = SK_ColorTRANSPARENT;
+     }
+     SetBackground(CreateBackgroundFromPainter(
+@@ -2190,6 +2218,7 @@
+       (omnibox_view_->is_user_initiated_focus() || elvind_typed_since_focus_);
+   if (wide != elvind_wide_address_bar_) {
+     elvind_wide_address_bar_ = wide;
++    RefreshBackground();
+     PreferredSizeChanged();
+   }
+ }

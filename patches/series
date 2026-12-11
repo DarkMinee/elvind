@@ -123,3 +123,9 @@ elvind/motion-menu-host.patch
 elvind/motion-app-menu.patch
 elvind/motion-side-panel-gn.patch
 elvind/motion-side-panel.patch
+elvind/motion-location-bar-gn.patch
+elvind/motion-location-bar.patch
+elvind/motion-location-bar-h.patch
+elvind/motion-toolbar.patch
+elvind/motion-searchbox-dropdown.patch
+elvind/motion-searchbox-dropdown-css.patch

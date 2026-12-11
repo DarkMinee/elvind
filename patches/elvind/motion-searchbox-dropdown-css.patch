@@ -1,0 +1,43 @@
+Elvind: the gliding highlight of the suggestions, under the rows (ADR 10);
+see motion-searchbox-dropdown.patch.
+
+diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css b/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css
+--- a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css
++++ b/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css
+@@ -15,6 +15,8 @@
+ }
+ 
+ #content {
++  /* Elvind: for the gliding highlight (#elvindHighlight). */
++  position: relative;
+   background-color: var(--color-searchbox-results-background);
+   border-radius: calc(0.5 * var(--cr-searchbox-height));
+   box-shadow: var(--cr-searchbox-shadow);
+@@ -36,6 +38,17 @@
+   display: contents;
+ }
+ 
++/* Elvind (ADR 10): the highlight of the selected row, under the rows; it
++ * glides from row to row. */
++#elvindHighlight {
++  background-color: var(--color-searchbox-results-background-selected,
++      var(--color-searchbox-results-background-hovered));
++  pointer-events: none;
++  position: absolute;
++  transform-origin: top;
++  z-index: 0;
++}
++
+ cr-searchbox-match {
+   color: var(--color-searchbox-results-foreground);
+ }
+@@ -85,6 +98,9 @@
+ .primary-side {
+   flex: 1;
+   min-width: 0;
++  /* Elvind: the rows above #elvindHighlight. */
++  position: relative;
++  z-index: 1;
+ }
+ 
+ :host-context([is-lens-searchbox_]) .primary-side::before {
