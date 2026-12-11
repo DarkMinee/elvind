@@ -21,3 +21,11 @@ diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tab
      "//ui/base/metadata",
      "//ui/base/mojom:ui_base_types",
      "//ui/display",
+@@ -403,6 +406,7 @@ source_set("tab_strip_impl") {
+   ]
+ 
+   deps = [
++    "//elvind/tabs:tab_motion",
+     ":tab",
+     ":tab_strip",
+     "//base",

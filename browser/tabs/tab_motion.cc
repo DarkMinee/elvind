@@ -18,7 +18,11 @@
 #include "elvind/motion/motion_tokens.h"
 #include "base/rand_util.h"
 #include "cc/paint/paint_flags.h"
+#include "base/functional/bind.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_solid_color.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/compositor/layer_delegate.h"
 #include "ui/compositor/layer_observer.h"
 #include "ui/compositor/paint_recorder.h"
@@ -30,6 +34,7 @@
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/linear_gradient.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/views/animation/animation_builder.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
 
@@ -317,7 +322,123 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
   base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
 };
 
+// The lift of a dragged tab: a soft shadow under it and the tab 2 px up.
+class LiftEffect : public views::ViewObserver {
+ public:
+  static std::map<views::View*, LiftEffect*>& Lifted() {
+    static base::NoDestructor<std::map<views::View*, LiftEffect*>> lifted;
+    return *lifted;
+  }
+
+  explicit LiftEffect(views::View* view)
+      : view_(view),
+        shadow_(::ui::Layer::Create(::ui::LAYER_SOLID_COLOR)) {
+    Lifted()[view] = this;
+    observation_.Observe(view);
+    had_layer_ = !!view->layer();
+    if (!had_layer_) {
+      view->SetPaintToLayer();
+      view->layer()->SetFillsBoundsOpaquely(false);
+    }
+    shadow_->AsSolidColor()->SetColor(
+        SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 90)));
+    shadow_->SetLayerBlur(6);
+    shadow_->SetRoundedCornerRadius(gfx::RoundedCornersF(8));
+    shadow_->SetOpacity(0);
+    gfx::Transform down;
+    down.Translate(0, 3);
+    shadow_->SetTransform(down);
+    view->AddLayerToRegion(shadow_.get(), views::LayerRegion::kBelow);
+    gfx::Transform up;
+    up.Translate(0, -2);
+    views::AnimationBuilder()
+        .Once()
+        .SetDuration(base::Milliseconds(120))
+        .SetOpacity(shadow_.get(), 1.0f, motion::kSoftTween)
+        .SetTransform(view->layer(), up, motion::kSoftTween);
+  }
+
+  LiftEffect(const LiftEffect&) = delete;
+  LiftEffect& operator=(const LiftEffect&) = delete;
+  ~LiftEffect() override {
+    if (view_) {
+      Lifted().erase(view_);
+    }
+  }
+
+  // Settles back, then goes away.
+  void Drop() {
+    if (!view_ || !view_->layer()) {
+      Finish();
+      return;
+    }
+    views::AnimationBuilder()
+        .OnEnded(base::BindOnce(&LiftEffect::Finish, base::Unretained(this)))
+        .OnAborted(base::BindOnce(&LiftEffect::Finish, base::Unretained(this)))
+        .Once()
+        .SetDuration(motion::kShort)
+        .SetOpacity(shadow_.get(), 0.0f, motion::kSoftTween)
+        .SetTransform(view_->layer(), gfx::Transform(), motion::kSoftTween);
+  }
+
+ private:
+  void Finish() {
+    if (finished_) {
+      return;
+    }
+    finished_ = true;
+    if (view_) {
+      Lifted().erase(view_);
+      views::View* view = view_;
+      observation_.Reset();
+      view_ = nullptr;
+      view->RemoveLayerFromRegions(shadow_.get());
+      if (view->layer()) {
+        view->layer()->SetTransform(gfx::Transform());
+        if (!had_layer_) {
+          view->DestroyLayer();
+        }
+      }
+    }
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  // views::ViewObserver:
+  void OnViewIsDeleting(views::View* view) override {
+    Lifted().erase(view_);
+    observation_.Reset();
+    view_ = nullptr;
+    shadow_->GetAnimator()->AbortAllAnimations();
+  }
+
+  raw_ptr<views::View> view_;
+  std::unique_ptr<::ui::Layer> shadow_;
+  bool had_layer_ = false;
+  bool finished_ = false;
+  base::ScopedObservation<views::View, views::ViewObserver> observation_{
+      this};
+};
+
 }  // namespace
+
+void Lift(views::View* view, bool lifted) {
+  if (!view) {
+    return;
+  }
+  auto it = LiftEffect::Lifted().find(view);
+  if (!lifted) {
+    if (it != LiftEffect::Lifted().end()) {
+      it->second->Drop();
+    }
+    return;
+  }
+  if (it != LiftEffect::Lifted().end() || !motion::ShouldAnimate()) {
+    return;
+  }
+  // Owns itself; see Drop() and Finish().
+  new LiftEffect(view);
+}
 
 void FocusIn(views::View* view) {
   TabEffect::Start(view, TabEffect::Kind::kFocusIn);

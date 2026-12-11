@@ -28,6 +28,10 @@ void FocusIn(views::View* view);
 // with reduced motion.
 void Dissolve(views::View* view, SkColor background, SkColor foreground);
 
+// "Trascina" (ADR 10): a dragged tab lifts 2 px over a soft shadow
+// (`lifted`), and settles back when it is dropped. No tilt, no bounce.
+void Lift(views::View* view, bool lifted);
+
 }  // namespace elvind::tabs
 
 #endif  // ELVIND_TABS_TAB_MOTION_H_
