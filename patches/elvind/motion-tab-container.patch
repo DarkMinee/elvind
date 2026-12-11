@@ -4,7 +4,6 @@ focus (blur 10 px to 0, scale 0.94 to 1, opacity 0 to 1, 360 ms after
 40 ms) and a closing tab dissolves from left to right, drifting right,
 while its slot closes (elvind/tabs/tab_motion.h). Chromium's 200 ms and
 no effect with reduced motion or --disable-features=ElvindMotion.
-
 diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
 --- a/chrome/browser/ui/views/tabs/tab_container.cc
 +++ b/chrome/browser/ui/views/tabs/tab_container.cc
@@ -44,13 +43,16 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
  }
  
  void TabContainer::StartRemoveTabAnimation(Tab* tab, int former_model_index) {
-@@ -1329,6 +1340,9 @@
+@@ -1329,6 +1340,12 @@
  
    AnimateViewTo(tab, target_bounds,
                  std::make_unique<RemoveTabDelegate>(this, tab));
 +
 +  // Elvind: the tab dissolves while its slot closes (ADR 10).
-+  elvind::tabs::Dissolve(tab);
++  const TabStyle::TabColors colors =
++      tab->tab_style_views()->CalculateTargetColors();
++  elvind::tabs::Dissolve(tab, colors.background_color,
++                         colors.foreground_color);
  }
  
  std::optional<tab_groups::TabGroupId>

@@ -1,0 +1,37 @@
+Elvind (ADR 10, "Find in page: scorrimento fluido"): next and previous
+in find in page scroll smoothly to the result on every platform, not only
+on Android and iOS.
+
+diff --git a/third_party/blink/public/common/web_preferences/web_preferences.h b/third_party/blink/public/common/web_preferences/web_preferences.h
+index 2d9ccfb505..74343c2e1f 100644
+--- a/third_party/blink/public/common/web_preferences/web_preferences.h
++++ b/third_party/blink/public/common/web_preferences/web_preferences.h
+@@ -182,8 +182,8 @@ struct BLINK_COMMON_EXPORT WebPreferences {
+       mojom::ViewportStyle::kDefault;
+ #endif
+   bool always_show_context_menu_on_touch = !BUILDFLAG(IS_IOS);
+-  bool smooth_scroll_for_find_enabled =
+-      BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
++  // Elvind (ADR 10, "Find in page: scorrimento fluido"): on everywhere.
++  bool smooth_scroll_for_find_enabled = true;
+   bool main_frame_resizes_are_orientation_changes =
+       BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
+   bool initialize_at_minimum_page_scale = true;
+@@ -251,7 +251,7 @@ struct BLINK_COMMON_EXPORT WebPreferences {
+   bool fullscreen_supported = true;
+ 
+   // NOTE: When modifying behavior related to this flag, please e-mail
+-  // webview-font-settings@google.com as an FYI. Googlers, more info is
++  // webview-font-settings@9oo91e.qjz9zk as an FYI. Googlers, more info is
+   // available at go/webview-font-settings.
+   bool text_size_adjust_enabled = BUILDFLAG(IS_ANDROID);
+ 
+@@ -308,7 +308,7 @@ struct BLINK_COMMON_EXPORT WebPreferences {
+   bool long_press_link_select_text = false;
+   // Support WebView font scaling behavior that differs from Chrome.
+   // NOTE: When modifying behavior related to this flag, please e-mail
+-  // webview-font-settings@google.com as an FYI. Googlers, more info is
++  // webview-font-settings@9oo91e.qjz9zk as an FYI. Googlers, more info is
+   // available at go/webview-font-settings.
+   bool scale_all_fonts_if_no_meta_text_scale_tag = false;
+ #endif  // BUILDFLAG(IS_ANDROID)

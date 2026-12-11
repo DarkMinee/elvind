@@ -11,6 +11,8 @@ source_set("tab_motion") {
   ]
   deps = [
     "//base",
+    "//skia",
+    "//cc/paint",
     "//elvind/motion",
     "//ui/compositor",
     "//ui/gfx",
@@ -18,5 +20,23 @@ source_set("tab_motion") {
     "//ui/gfx/geometry",
     "//ui/gfx/geometry:geometry_skia",
     "//ui/views",
+  ]
+}
+
+# The loading icon in the tab (ADR 10, "respiro").
+source_set("throbber") {
+  sources = [
+    "throbber.cc",
+    "throbber.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//elvind/motion",
+    "//skia",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/gfx/geometry:geometry_skia",
   ]
 }

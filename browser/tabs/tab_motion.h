@@ -10,6 +10,8 @@
 #ifndef ELVIND_TABS_TAB_MOTION_H_
 #define ELVIND_TABS_TAB_MOTION_H_
 
+#include "third_party/skia/include/core/SkColor.h"
+
 namespace views {
 class View;
 }  // namespace views
@@ -20,10 +22,11 @@ namespace elvind::tabs {
 // 0 to 1, in 360 ms after 40 ms. Nothing with reduced motion.
 void FocusIn(views::View* view);
 
-// The tab `view` dissolves: eroded from left to right, drifting right and
-// blurring, in 240 ms (its slot closes meanwhile). Nothing with reduced
-// motion.
-void Dissolve(views::View* view);
+// The tab `view` dissolves into fine dust of its own colours (`background`,
+// `foreground`): eroded from left to right, the grains blown to the right,
+// in 240 ms while its slot closes; the last grains fade by 520 ms. Nothing
+// with reduced motion.
+void Dissolve(views::View* view, SkColor background, SkColor foreground);
 
 }  // namespace elvind::tabs
 

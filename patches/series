@@ -131,3 +131,8 @@ elvind/motion-searchbox-dropdown.patch
 elvind/motion-searchbox-dropdown-css.patch
 elvind/motion-tabs-gn.patch
 elvind/motion-tab-container.patch
+elvind/motion-tab-icon-gn.patch
+elvind/motion-tab-icon.patch
+elvind/motion-tab-icon-h.patch
+elvind/motion-find-smooth.patch
+elvind/motion-elastic-overscroll.patch

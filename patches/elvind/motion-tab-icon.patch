@@ -1,0 +1,105 @@
+Elvind (ADR 10, "Elio che si chiude: respiro"): the loading icon in the
+tab is Elvind's: a faint violet arc while waiting, a thin breathing Elio
+arc while loading; when the load ends the arc closes into a ring that
+widens and fades while the site icon comes into focus
+(elvind/tabs/throbber.h). Chromium's spinner with reduced motion or
+--disable-features=ElvindMotion.
+
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_icon.cc b/chrome/browser/ui/views/tabs/tab/tab_icon.cc
+index 191b1b5156..4f31d0201e 100644
+--- a/chrome/browser/ui/views/tabs/tab/tab_icon.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_icon.cc
+@@ -46,6 +46,7 @@
+ #include "ui/views/property_effects.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/motion/motion.h"
+ 
+ namespace {
+ 
+@@ -250,6 +251,12 @@ void TabIcon::OnPaint(gfx::Canvas* canvas) {
+ 
+   if (GetShowingLoadingAnimation()) {
+     PaintLoadingAnimation(canvas, icon_bounds);
++  } else if (elvind_done_animation_.is_animating()) {
++    elvind::tabs::PaintThrobberDone(
++        canvas, icon_bounds,
++        elvind::tabs::kThrobberDoneDuration *
++            elvind_done_animation_.GetCurrentValue(),
++        elvind_arc_);
+   }
+ }
+ 
+@@ -345,6 +352,20 @@ void TabIcon::PaintLoadingAnimation(gfx::Canvas* canvas, gfx::Rect bounds) {
+     loading_animation_start_time_ = current_time;
+   }
+ 
++  // Elvind (ADR 10, "respiro"): a faint violet arc while waiting, a thin
++  // breathing Elio arc while loading.
++  if (elvind::motion::ShouldAnimate()) {
++    elvind_painted_loading_ = true;
++    const base::TimeDelta elapsed =
++        current_time - loading_animation_start_time_;
++    if (network_state_ == tabs::TabNetworkState::kWaiting) {
++      elvind::tabs::PaintThrobberWaiting(canvas, bounds, elapsed, &elvind_arc_);
++    } else {
++      elvind::tabs::PaintThrobberLoading(canvas, bounds, elapsed, &elvind_arc_);
++    }
++    return;
++  }
++
+   gfx::PaintThrobberSpinningWithSweepEasedIn(
+       canvas, bounds, spinning_color,
+       current_time - loading_animation_start_time_,
+@@ -376,6 +397,19 @@ void TabIcon::MaybePaintFavicon(gfx::Canvas* canvas,
+     return;
+   }
+ 
++  // Elvind: no site icon inside the arc while it turns; when the load ends
++  // the icon comes into focus once the arc has closed.
++  if (elvind_done_animation_.is_animating()) {
++    elvind::tabs::PaintFaviconDone(
++        canvas, icon, bounds,
++        elvind::tabs::kThrobberDoneDuration *
++            elvind_done_animation_.GetCurrentValue());
++    return;
++  }
++  if (GetShowingLoadingAnimation() && elvind::motion::ShouldAnimate()) {
++    return;
++  }
++
+   if (GetShowingLoadingAnimation()) {
+     // Never paint the favicon during the waiting animation.
+     if (network_state_ == tabs::TabNetworkState::kWaiting) {
+@@ -505,6 +539,21 @@ void TabIcon::SetNetworkState(tabs::TabNetworkState network_state) {
+   if (was_animated != is_animated) {
+     favicon_size_animation_.SetSlideDuration(
+         gfx::Animation::RichAnimationDuration(base::Milliseconds(250)));
++    // Elvind: the arc closes into a ring and the site icon comes into focus,
++    // instead of Chromium's growing icon.
++    if (was_animated && elvind_painted_loading_ &&
++        elvind::motion::ShouldAnimate()) {
++      elvind_painted_loading_ = false;
++      favicon_size_animation_.Reset(1.0);
++      elvind_done_animation_.SetDuration(elvind::tabs::kThrobberDoneDuration);
++      elvind_done_animation_.Start();
++      UpdateThrobber();
++      return;
++    }
++    elvind_painted_loading_ = false;
++    if (is_animated) {
++      elvind_done_animation_.Stop();
++    }
+     if (was_animated && GetNonDefaultFavicon()) {
+       favicon_size_animation_.Show();
+     } else {
+@@ -559,7 +608,8 @@ void TabIcon::UpdateThrobber() {
+   bool should_paint_to_layer =
+       can_paint_to_layer_ &&
+       (GetShowingLoadingAnimation() || favicon_size_animation_.is_animating() ||
+-       tab_discard_animation_.is_animating());
++       tab_discard_animation_.is_animating() ||
++       elvind_done_animation_.is_animating());
+   // SetData() can update loading state before layout assigns icon bounds. Avoid
+   // allocating compositor resources for a layer that cannot paint while still
+   // updating the lifecycle of an existing layer.

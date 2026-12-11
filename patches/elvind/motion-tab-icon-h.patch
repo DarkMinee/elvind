@@ -1,0 +1,29 @@
+Elvind: the tab icon keeps the state of its loading arc (ADR 10); see
+motion-tab-icon.patch.
+
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_icon.h b/chrome/browser/ui/views/tabs/tab/tab_icon.h
+index c4a7652ded..b375257e91 100644
+--- a/chrome/browser/ui/views/tabs/tab/tab_icon.h
++++ b/chrome/browser/ui/views/tabs/tab/tab_icon.h
+@@ -20,6 +20,7 @@
+ #include "ui/gfx/paint_throbber.h"
+ #include "ui/views/animation/animation_delegate_views.h"
+ #include "ui/views/view.h"
++#include "elvind/tabs/throbber.h"
+ 
+ namespace base {
+ class TickClock;
+@@ -194,6 +195,13 @@ class TabIcon : public views::View, public views::AnimationDelegateViews {
+   // fade out
+   gfx::LinearAnimation tab_discard_animation_;
+ 
++  // Elvind (ADR 10, "respiro"): where the loading arc was last painted, and
++  // when the load ended, while the arc closes and the site icon comes into
++  // focus.
++  elvind::tabs::ArcState elvind_arc_;
++  gfx::LinearAnimation elvind_done_animation_{this};
++  bool elvind_painted_loading_ = false;
++
+   // The discard indicator will be shown only if the tab is discarded and the
+   // discard ring treatment pref is enabled. Keep track of both of the component
+   // booleans, in order to determine if the discard indicator is shown/unshown
