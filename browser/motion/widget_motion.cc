@@ -152,10 +152,12 @@ class MistEffect : public ::ui::LayerDelegate,
                    public ::ui::LayerObserver,
                    public gfx::AnimationDelegate {
  public:
-  // Rises for 420 ms, stays a moment, clears in 560 ms.
-  static constexpr double kRise = 0.42;
-  static constexpr double kHold = 0.10;
-  static constexpr double kClear = 0.56;
+  // A new window is shown already under the mist (otherwise it would show
+  // bare for a moment first): the mist swells for 250 ms and clears in
+  // 600 ms.
+  static constexpr double kRise = 0.25;
+  static constexpr double kHold = 0.0;
+  static constexpr double kClear = 0.60;
 
   explicit MistEffect(views::Widget* widget)
       : layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)) {
@@ -209,6 +211,7 @@ class MistEffect : public ::ui::LayerDelegate,
       return;
     }
     started_ = true;
+    layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
     animation_.Start();
   }
 
@@ -220,8 +223,10 @@ class MistEffect : public ::ui::LayerDelegate,
     const float w = layer_->size().width();
     const float h = layer_->size().height();
     // How far the mist has risen (0 to 1) and how thick it still is.
-    const double rise = gfx::Tween::CalculateValue(
-        kSoftTween, std::min(1.0, s / kRise));
+    // Thick from the first frame; it only swells a little more.
+    const double rise =
+        0.85 + 0.15 * gfx::Tween::CalculateValue(kSoftTween,
+                                                 std::min(1.0, s / kRise));
     const double clear =
         s < kRise + kHold
             ? 0
@@ -229,8 +234,9 @@ class MistEffect : public ::ui::LayerDelegate,
                   gfx::Tween::EASE_IN_OUT,
                   std::min(1.0, (s - kRise - kHold) / kClear));
     const float alpha = static_cast<float>(1 - clear);
-    // The top edge of the mist, soft over 30% of the window.
-    const float top = static_cast<float>(h * (1.3 - 1.3 * rise));
+    // The soft top edge of the mist sits above the window: all of it is
+    // covered.
+    const float top = static_cast<float>(-h * 0.3 * rise);
     constexpr SkColor kDeep = SkColorSetRGB(0x16, 0x0D, 0x2B);
     constexpr SkColor kViolet = SkColorSetRGB(0x3B, 0x22, 0x6E);
     {
