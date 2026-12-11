@@ -1,0 +1,32 @@
+Elvind (ADR 10, "Goccia che segue il mouse"): the tab preview falls from
+the tab as a drop and widens into its card (elvind/motion/widget_motion.h),
+instead of Chromium's fade and slide.
+
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
+@@ -31,6 +31,8 @@
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/widget_motion.h"
+ #include "ui/events/event.h"
+ #include "ui/events/event_observer.h"
+ #include "ui/events/types/event_type.h"
+@@ -726,6 +728,15 @@ void TabHoverCardController::ShowHoverCard(
+     return;
+   }
+ 
++  // Elvind (ADR 10, "Goccia"): the card falls from the tab as a drop and
++  // widens into its shape.
++  if (elvind::motion::ShouldAnimate()) {
++    OnCardFullyVisible();
++    GetCardWidget()->Show();
++    elvind::motion::DropIn(GetCardWidget());
++    return;
++  }
++
+   fade_animator_->FadeIn(GetLayoutConstant(LayoutConstant::kTabStripPadding),
+                          ComputeSlideDirection(browser_window_interface_));
+ }

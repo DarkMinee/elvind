@@ -27,6 +27,7 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/view.h"
@@ -222,6 +223,47 @@ class MistEffect : public ::ui::LayerDelegate,
 };
 
 }  // namespace
+
+void DropIn(views::Widget* widget) {
+  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
+    return;
+  }
+  ::ui::Layer* layer = widget->GetLayer();
+  const gfx::Size size = layer->bounds().size();
+  if (size.IsEmpty()) {
+    return;
+  }
+  // A drop: narrow and round, hanging from the middle of the top edge.
+  constexpr float kDropWidth = 0.10f;
+  constexpr float kDropHeight = 0.16f;
+  gfx::Transform drop;
+  drop.Translate(size.width() / 2.0f, -6);
+  drop.Scale(kDropWidth, kDropHeight);
+  drop.Translate(-size.width() / 2.0f, 0);
+  layer->SetTransform(drop);
+  // Rounded in the layer's own space, so that once scaled it is round.
+  const float radius = std::min(size.width() * kDropWidth,
+                                size.height() * kDropHeight) /
+                       2;
+  layer->SetRoundedCornerRadius(gfx::RoundedCornersF(
+      radius / kDropWidth > size.height() / 2.0f ? size.height() / 2.0f
+                                                  : radius / kDropWidth));
+  layer->SetOpacity(0.5f);
+  views::AnimationBuilder()
+      .OnEnded(base::BindOnce(
+          [](base::WeakPtr<views::Widget> widget) {
+            if (widget && widget->GetLayer()) {
+              widget->GetLayer()->SetRoundedCornerRadius(
+                  gfx::RoundedCornersF());
+            }
+          },
+          widget->GetWeakPtr()))
+      .Once()
+      .SetDuration(kMedium)
+      .SetTransform(layer, gfx::Transform(), kSoftTween)
+      .SetRoundedCorners(layer, gfx::RoundedCornersF(12), kSoftTween)
+      .SetOpacity(layer, 1.0f, kSoftTween);
+}
 
 void Mist(views::Widget* widget) {
   if (!widget || !widget->GetLayer() || !ShouldAnimate()) {

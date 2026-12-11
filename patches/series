@@ -152,3 +152,5 @@ elvind/motion-incognito-mist.patch
 elvind/motion-tab-group-count-h.patch
 elvind/motion-tab-group-count.patch
 elvind/motion-tab-drag.patch
+elvind/motion-hovercard-gn.patch
+elvind/motion-hovercard.patch

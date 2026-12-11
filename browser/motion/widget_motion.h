@@ -25,6 +25,11 @@ void Unroll(views::Widget* widget, views::View* rows = nullptr);
 // is shown.
 void Mist(views::Widget* widget);
 
+// "Goccia" (ADR 10, tab preview): a small window starts as a drop at the
+// middle of its top edge, falls a little and widens into its full shape.
+// Call right after the widget is shown.
+void DropIn(views::Widget* widget);
+
 }  // namespace elvind::motion
 
 #endif  // ELVIND_MOTION_WIDGET_MOTION_H_
