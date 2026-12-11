@@ -7,7 +7,7 @@ the page is loading its settings, nor with reduced motion. Its focus uses
 the shared ring.
 
 diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
-index b4fb61e6ca..184f559ba9 100644
+index b4fb61e6ca..acbe08adb4 100644
 --- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
 +++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
 @@ -20,6 +20,9 @@ import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -169,7 +169,7 @@ index b4fb61e6ca..184f559ba9 100644
      if (e.key === 'Enter') {
        this.toggleState_(/* fromKeyboard= */ true);
      }
-@@ -217,6 +286,162 @@ export class CrToggleElement extends CrToggleElementBase {
+@@ -217,6 +286,163 @@ export class CrToggleElement extends CrToggleElementBase {
      }
    }
  
@@ -224,10 +224,11 @@ index b4fb61e6ca..184f559ba9 100644
 +
 +  // Dragged, the drop stretches toward the pointer, by up to 10 px.
 +  private stretchKnob_(stretch: number) {
++    // The release decides by this, also when nothing moves on screen.
++    this.dragStretch_ = stretch;
 +    if (!this.animates_()) {
 +      return;
 +    }
-+    this.dragStretch_ = stretch;
 +    this.clearKnob_();
 +    const width = kKnob + stretch;
 +    const left = this.checked ? kOn - stretch : kOff;
