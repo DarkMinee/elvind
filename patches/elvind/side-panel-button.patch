@@ -1,0 +1,123 @@
+Elvind: a side panel button in the toolbar, left of the shield. It opens
+the side panel on the section used last and closes it again. Hidden by
+default; Settings > Appearance has the switch.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -348,6 +348,9 @@
+     <message name="IDS_SETTINGS_TAB_STRIP_POSITION" desc="Title for the side panel section. Allows the user to toggle which side the tab strip is displayed on.">
+       Tab position
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON" desc="Label of the switch that shows a toolbar button opening and closing the side panel.">
++      Show the side panel button
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH" desc="Label of the drop-down menu that chooses how wide tabs are in the tab strip.">
+       Tab width
+     </message>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10873,6 +10873,7 @@
+ <translation id="998747458861718449">I&amp;speziona</translation>
+ <translation id="998852291477823323">L'azione non è stata consentita dalle policy configurate.</translation>
+ <translation id="8716974325970139516">Larghezza delle schede</translation>
++<translation id="4740096595290421765">Mostra il pulsante del pannello laterale</translation>
+ <translation id="3204071318248580474">Standard</translation>
+ <translation id="4854100640144375732">Adattiva (in base al titolo)</translation>
+ <translation id="4544265794200353612">Solo icone</translation>
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -314,6 +314,8 @@
+       settings_api::PrefType::kNumber;
+   (*s_allowlist)[elvind::toolbar::kAddressBarCornerRadiusPref] =
+       settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kSidePanelButtonPref] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[elvind::toolbar::kIconCornerRadiusPref] =
+       settings_api::PrefType::kNumber;
+   // Elvind: ad and tracker blocking (ADR 9).
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -320,6 +320,11 @@
+             this.elvindTabWidthModePref_?.value === 2}">
+     </settings-toggle-button>
+ 
++    <settings-toggle-button class="hr" id="elvindSidePanelButton"
++        pref-key="elvind.toolbar.side_panel_button"
++        label="$i18n{elvindSidePanelButton}">
++    </settings-toggle-button>
++
+     <settings-toggle-button class="hr" id="showSavedTabGroups"
+         pref-key="bookmark_bar.show_tab_groups"
+         label="$i18n{showTabGroupsInBookmarksBar}"
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -645,6 +645,7 @@
+       {"elvindAddressBarFocusedWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH},
+       {"elvindAddressBarCornerRadius", IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS},
+       {"elvindIconCornerRadius", IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS},
++      {"elvindSidePanelButton", IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON},
+       {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
+       {"showVerticalTabsExpandOnHover",
+        IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER},
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -406,6 +406,8 @@
+   sources += [
+     "//elvind/adblock/ui/shield_button.cc",
+     "//elvind/adblock/ui/shield_button.h",
++    "//elvind/toolbar/side_panel_button.cc",
++    "//elvind/toolbar/side_panel_button.h",
+   ]
+   deps += [ "//elvind/adblock:engine" ]
+ }
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -73,6 +73,9 @@
+ namespace elvind::adblock {
+ class ShieldButton;
+ }
++namespace elvind::toolbar {
++class SidePanelButton;
++}
+ 
+ namespace views {
+ class FlexLayout;
+@@ -443,6 +446,9 @@
+   // Elvind: the ad blocker shield and the bar at its left (ADR 9).
+   raw_ptr<ToolbarDivider> elvind_shield_divider_ = nullptr;
+   raw_ptr<elvind::adblock::ShieldButton> elvind_shield_ = nullptr;
++  // Elvind: the side panel button, off by default (Settings > Appearance).
++  raw_ptr<elvind::toolbar::SidePanelButton> elvind_side_panel_button_ =
++      nullptr;
+   base::CallbackListSubscription elvind_shield_visible_subscription_;
+   raw_ptr<BatterySaverButton> battery_saver_button_ = nullptr;
+   raw_ptr<PerformanceInterventionButton> performance_intervention_button_ =
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -174,6 +174,7 @@
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/toolbar/address_bar_width.h"
+ #include "elvind/toolbar/icon_corner_radius.h"
++#include "elvind/toolbar/side_panel_button.h"
+ #include "ui/views/layout/proposed_layout.h"
+ #include "ui/views/mouse_watcher.h"
+ #include "ui/views/mouse_watcher_view_host.h"
+@@ -637,6 +638,10 @@
+   // Elvind: the ad blocker shield, at the far right before the menu, with a
+   // bar that keeps it apart from the extensions (ADR 9). The bar follows the
+   // shield, which the user can hide while blocking goes on.
++  // Elvind: the side panel button, left of the shield; hidden until it is
++  // turned on in Settings > Appearance.
++  elvind_side_panel_button_ = AddChildView(
++      std::make_unique<elvind::toolbar::SidePanelButton>(browser_));
+   elvind_shield_divider_ = AddChildView(std::make_unique<ToolbarDivider>());
+   elvind_shield_divider_->SetProperty(
+       views::kMarginsKey,
