@@ -15,7 +15,25 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
  #include "ui/events/event.h"
  #include "ui/events/event_observer.h"
  #include "ui/events/types/event_type.h"
-@@ -720,17 +723,62 @@
+@@ -657,7 +660,16 @@
+ 
+     // If widget is already visible and anchored to the correct tab we should
+     // not try to reset the anchor view or reshow.
+-    if (!UseAnimations() ||
++    if (elvind::motion::ShouldAnimate() && GetCardWidget()->IsVisible()) {
++      // Elvind: the card follows the pointer, so moving to the next tab
++      // must not pull it to that tab's centre first: it changes anchor
++      // where it is and keeps following.
++      const int x = GetCardWidget()->GetWindowBoundsInScreen().x();
++      slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
++      gfx::Rect bounds = GetCardWidget()->GetWindowBoundsInScreen();
++      bounds.set_x(x);
++      GetCardWidget()->SetBounds(bounds);
++    } else if (!UseAnimations() ||
+         (hover_card_->IsSameAnchor(anchor_target->GetAnchor()) &&
+          !slide_animator_->is_animating())) {
+       slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
+@@ -720,17 +732,62 @@
    MaybeStartThumbnailObservation(target_tab_, is_initial);
    GetCardWidget()->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelHoverable);
  

@@ -5,6 +5,15 @@
 #include "elvind/tabs/tab_motion.h"
 
 #include <algorithm>
+#include "ui/views/paint_info.h"
+#include "ui/gfx/scoped_canvas.h"
+#include "ui/compositor/paint_context.h"
+#include "cc/paint/display_item_list.h"
+#include "ui/gfx/geometry/vector2d_f.h"
+#include "ui/compositor/compositor.h"
+#include "components/viz/common/frame_timing_details.h"
+#include "base/memory/weak_ptr.h"
+#include <cmath>
 #include <map>
 #include <memory>
 #include <vector>
@@ -42,116 +51,150 @@ namespace elvind::tabs {
 
 namespace {
 
-// The dust of a closing tab: grains of its colours, each released when the
-// eroded edge reaches it and blown to the right. A layer of its own, next to
-// the tab's, so that it outlives the tab.
+// The dust of a closing tab, as in the preview ("Polvere", E1): the tab is
+// wiped away from the left in 450 ms and, where the edge passes, turns into
+// tiny grains of its colours that the wind carries up and to the right,
+// wobbling, for 400-650 ms each; one second in all.
+//
+// Chromium deletes the tab when its slot has closed (260 ms), before the
+// wipe is over: the dust keeps the tab's last frame (its old layer) and
+// wipes that, so the effect is never cut short.
 class DustBurst : public ::ui::LayerDelegate,
                   public ::ui::LayerObserver,
                   public gfx::AnimationDelegate {
  public:
-  static constexpr int kGrains = 420;
-  static constexpr base::TimeDelta kDuration = base::Milliseconds(720);
-  // The tab's erosion lasts 240 ms of the 720.
-  static constexpr double kErosionShare = 240.0 / 720.0;
+  static constexpr base::TimeDelta kDuration = base::Milliseconds(1000);
+  // The wipe lasts this share of the second.
+  static constexpr float kSweep = 0.45f;
 
-  static void Start(::ui::Layer* tab_layer,
-                    SkColor background,
-                    SkColor foreground) {
-    if (!tab_layer || !tab_layer->parent() || tab_layer->bounds().IsEmpty()) {
+  static void Start(views::View* view, SkColor background, SkColor foreground) {
+    if (!view || !motion::ShouldAnimate() || view->bounds().IsEmpty()) {
       return;
     }
-    new DustBurst(tab_layer, background, foreground);
+    new DustBurst(view, background, foreground);
   }
 
   DustBurst(const DustBurst&) = delete;
   DustBurst& operator=(const DustBurst&) = delete;
-  ~DustBurst() override {
-    if (parent_) {
-      parent_->RemoveObserver(this);
-      parent_->Remove(layer_.get());
-    }
-  }
+  ~DustBurst() override { Detach(); }
 
  private:
   struct Grain {
-    float x, y;    // In the tab, at the start.
-    float release;  // When it leaves, 0 to 1 of the effect.
-    float vx, vy;   // DIP per second.
+    float x, y;     // In the tab.
+    float delay;    // Seconds before it leaves.
+    float life;     // Seconds it flies.
+    float vx, vy;   // DIP over its whole life.
+    float phase;
     float size;
     SkColor color;
   };
 
-  DustBurst(::ui::Layer* tab_layer, SkColor background, SkColor foreground)
-      : layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)), animation_(this) {
-    const gfx::Rect tab = tab_layer->bounds();
-    // Room for the grains to fly to the right.
-    constexpr int kReach = 170;
-    layer_->SetBounds(gfx::Rect(tab.x(), tab.y() - 8, tab.width() + kReach,
-                               tab.height() + 16));
-    layer_->SetFillsBoundsOpaquely(false);
-    layer_->set_delegate(this);
+  DustBurst(views::View* view, SkColor background, SkColor foreground)
+      : background_(background),
+        foreground_(foreground),
+        animation_(this) {
+    // Where the tab is: its own layer gives the place in the layer tree.
+    if (!view->layer()) {
+      view->SetPaintToLayer();
+      view->layer()->SetFillsBoundsOpaquely(false);
+    }
+    ::ui::Layer* tab_layer = view->layer();
     parent_ = tab_layer->parent();
-    parent_->Add(layer_.get());
-    parent_->StackAbove(layer_.get(), tab_layer);
+    const gfx::Rect tab = tab_layer->bounds();
+    if (!parent_ || tab.IsEmpty()) {
+      base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                                this);
+      return;
+    }
+    // The tab as it is now, at its full width: kept and wiped by us, while
+    // the tab itself (closing its slot) is no longer drawn.
+    {
+      auto list = base::MakeRefCounted<cc::DisplayItemList>();
+      ::ui::PaintContext context(list.get(), 1.0f, gfx::Rect(tab.size()),
+                                 /*is_pixel_canvas=*/false);
+      view->Paint(views::PaintInfo::CreateRootPaintInfo(context, tab.size()));
+      list->Finalize();
+      tab_record_ = list->paint_op_buffer().DeepCopyAsRecord();
+    }
+    tab_width_ = tab.width();
+    tab_layer->SetOpacity(0);
     parent_->AddObserver(this);
 
-    grains_.reserve(kGrains);
-    for (int i = 0; i < kGrains; ++i) {
-      Grain grain;
-      grain.x = static_cast<float>(base::RandDouble() * tab.width());
-      grain.y = static_cast<float>(8 + base::RandDouble() * tab.height());
-      // The edge of the tab's erosion (see TabEffect) reaches fraction f at
-      // t = (f + 0.15) / 1.3 of the erosion.
-      const double f = grain.x / std::max(1, tab.width());
-      grain.release = static_cast<float>((f + 0.15) / 1.3 * kErosionShare);
-      grain.vx = static_cast<float>(160 + base::RandDouble() * 260);
-      grain.vy = static_cast<float>((base::RandDouble() - 0.6) * 90);
-      grain.size = static_cast<float>(1.6 + base::RandDouble() * 2.2);
-      const double shade = base::RandDouble();
-      // Its colours, with enough contrast to be seen over the tab strip:
-      // the text colour, and the tab's background made lighter or darker.
-      const SkColor contrast = color_utils::IsDark(background)
-                                   ? SK_ColorWHITE
-                                   : SK_ColorBLACK;
-      grain.color = shade < 0.45
-                        ? foreground
-                        : color_utils::AlphaBlend(
-                              contrast, background,
-                              static_cast<float>(
-                                  0.2 + 0.25 * base::RandDouble()));
-      grains_.push_back(grain);
+    // Room for the grains: up to 170 DIP to the right, 34 up.
+    constexpr int kRight = 175, kUp = 34, kDown = 6;
+    origin_ = gfx::Vector2dF(0, kUp);
+    layer_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
+    layer_->SetBounds(gfx::Rect(tab.x(), tab.y() - kUp, tab.width() + kRight,
+                                tab.height() + kUp + kDown));
+    layer_->SetFillsBoundsOpaquely(false);
+    layer_->set_delegate(this);
+    parent_->Add(layer_.get());
+    parent_->StackAtTop(layer_.get());
+
+    const float w = tab.width(), h = tab.height();
+    const int count = std::clamp(static_cast<int>(w * h / 5), 200, 2400);
+    grains_.reserve(count);
+    for (int n = 0; n < count; ++n) {
+      Grain g;
+      g.x = static_cast<float>(base::RandDouble() * w);
+      g.y = static_cast<float>(base::RandDouble() * h);
+      g.color = background_;
+      const bool icon = g.x > 10 && g.x < 26 && std::abs(g.y - h / 2) < 8;
+      const bool text = g.x > 32 && g.x < w - 22 &&
+                        std::abs(g.y - h / 2) < 5 && base::RandDouble() < .45;
+      if (icon || text) {
+        g.color = foreground_;
+      }
+      g.delay = g.x / w * kSweep + static_cast<float>(base::RandDouble()) * .03f;
+      g.life = .4f + static_cast<float>(base::RandDouble()) * .25f;
+      g.vx = 50 + static_cast<float>(base::RandDouble()) * 110;
+      g.vy = -6 - static_cast<float>(base::RandDouble()) * 22;
+      g.phase = static_cast<float>(base::RandDouble() * 6.3);
+      g.size = .8f + static_cast<float>(base::RandDouble()) * 1.2f;
+      grains_.push_back(g);
     }
     animation_.SetDuration(kDuration);
     animation_.Start();
+  }
+
+  void Detach() {
+    if (parent_) {
+      parent_->RemoveObserver(this);
+      if (layer_) {
+        parent_->Remove(layer_.get());
+      }
+      parent_ = nullptr;
+    }
   }
 
   // ::ui::LayerDelegate:
   void OnPaintLayer(const ::ui::PaintContext& context) override {
     ::ui::PaintRecorder recorder(context, layer_->size());
     gfx::Canvas* canvas = recorder.canvas();
-    const double t = animation_.GetCurrentValue();
-    const float seconds = static_cast<float>(t * kDuration.InSecondsF());
+    const float t = static_cast<float>(animation_.GetCurrentValue() *
+                                       kDuration.InSecondsF());
+    // The tab, wiped from the left at an even pace.
+    const float cut = tab_width_ * std::min(1.0f, t / kSweep);
+    if (cut < tab_width_) {
+      gfx::ScopedCanvas scoped(canvas);
+      canvas->Translate(gfx::Vector2d(0, static_cast<int>(origin_.y())));
+      canvas->ClipRect(gfx::RectF(cut, 0, tab_width_ - cut,
+                                  layer_->size().height()));
+      canvas->sk_canvas()->drawPicture(tab_record_);
+    }
     cc::PaintFlags flags;
-    flags.setAntiAlias(true);
-    for (const Grain& grain : grains_) {
-      const float since = seconds - grain.release *
-                                        static_cast<float>(
-                                            kDuration.InSecondsF());
-      if (since <= 0) {
+    for (const Grain& g : grains_) {
+      const float k = (t - g.delay) / g.life;
+      if (k <= 0 || k >= 1) {
         continue;
       }
-      // Life after release: 420 ms, fading.
-      const float life = std::min(1.0f, since / 0.42f);
-      if (life >= 1) {
-        continue;
-      }
-      // Blown: fast at first, slowing down.
-      const float ease = 1 - (1 - life) * (1 - life);
-      const float x = grain.x + grain.vx * 0.42f * ease;
-      const float y = grain.y + grain.vy * 0.42f * ease;
-      flags.setColor(SkColorSetA(grain.color,
-                                 static_cast<U8CPU>(255 * (1 - life))));
-      canvas->DrawRect(gfx::RectF(x, y, grain.size, grain.size), flags);
+      const float e = std::pow(k, 1.3f);
+      flags.setColor(
+          SkColorSetA(g.color, static_cast<U8CPU>(255 * (1 - k) * .95f)));
+      const float x = g.x + g.vx * e + std::sin(k * 7 + g.phase) * 4 * k;
+      const float y = g.y + g.vy * e + std::cos(k * 6 + g.phase) * 3 * k;
+      canvas->DrawRect(
+          gfx::RectF(x + origin_.x(), y + origin_.y(), g.size, g.size), flags);
     }
   }
   void OnDeviceScaleFactorChanged(float old_device_scale_factor,
@@ -171,17 +214,18 @@ class DustBurst : public ::ui::LayerDelegate,
     layer_->SchedulePaint(gfx::Rect(layer_->size()));
   }
   void AnimationEnded(const gfx::Animation* animation) override {
-    if (parent_) {
-      parent_->RemoveObserver(this);
-      parent_->Remove(layer_.get());
-      parent_ = nullptr;
-    }
+    Detach();
     base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
                                                               this);
   }
 
+  const SkColor background_;
+  const SkColor foreground_;
+  cc::PaintRecord tab_record_;
+  int tab_width_ = 0;
   std::unique_ptr<::ui::Layer> layer_;
   raw_ptr<::ui::Layer> parent_ = nullptr;
+  gfx::Vector2dF origin_;
   std::vector<Grain> grains_;
   gfx::LinearAnimation animation_;
 };
@@ -189,7 +233,7 @@ class DustBurst : public ::ui::LayerDelegate,
 // Lives while its effect runs, or until the view goes away.
 class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
  public:
-  enum class Kind { kFocusIn, kDissolve };
+  enum class Kind { kFocusIn, kNone };
 
   static void Start(views::View* view,
                     Kind kind,
@@ -202,11 +246,10 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
     if (auto it = Running().find(view); it != Running().end()) {
       it->second->Finish();
     }
-    auto* effect = new TabEffect(view, kind);
-    if (kind == Kind::kDissolve && view->layer()) {
-      DustBurst::Start(view->layer(), background, foreground);
+    if (kind == Kind::kNone) {
+      return;
     }
-    (void)effect;
+    new TabEffect(view, kind);
   }
 
   TabEffect(const TabEffect&) = delete;
@@ -223,8 +266,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
       view->SetPaintToLayer();
       view->layer()->SetFillsBoundsOpaquely(false);
     }
-    animation_.SetDuration(kind == Kind::kFocusIn ? base::Milliseconds(400)
-                                                  : base::Milliseconds(240));
+    animation_.SetDuration(base::Milliseconds(400));
     Apply(0);
     animation_.Start();
   }
@@ -252,28 +294,6 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
       transform.Translate(w / 2, h / 2);
       transform.Scale(s, s);
       transform.Translate(-w / 2, -h / 2);
-      layer->SetTransform(transform);
-    } else {
-      const double e = gfx::Tween::CalculateValue(motion::kExitTween, t);
-      // The eroded edge runs from before the left side to past the right.
-      const float edge = static_cast<float>(-0.3 + 1.3 * t);
-      gfx::LinearGradient gradient(0);
-      const float a = std::clamp(edge, 0.0f, 1.0f);
-      const float b = std::clamp(edge + 0.3f, 0.0f, 1.0f);
-      if (a > 0) {
-        gradient.AddStep(0, 0);
-      }
-      if (b > a) {
-        gradient.AddStep(a, 0);
-        gradient.AddStep(b, 255);
-      }
-      if (b < 1) {
-        gradient.AddStep(1, 255);
-      }
-      layer->SetGradientMask(gradient);
-      layer->SetLayerBlur(static_cast<float>(3 * e));
-      gfx::Transform transform;
-      transform.Translate(static_cast<float>(14 * e), 0);
       layer->SetTransform(transform);
     }
   }
@@ -455,7 +475,9 @@ void FocusIn(views::View* view) {
 }
 
 void Dissolve(views::View* view, SkColor background, SkColor foreground) {
-  TabEffect::Start(view, TabEffect::Kind::kDissolve, background, foreground);
+  // A tab closed while it opens: the opening stops where it is.
+  TabEffect::Start(view, TabEffect::Kind::kNone);
+  DustBurst::Start(view, background, foreground);
 }
 
 }  // namespace elvind::tabs

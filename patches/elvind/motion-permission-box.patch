@@ -102,7 +102,17 @@ diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_v
  void PermissionPromptBubbleBaseView::CreateExtraTextLabel(
      const std::u16string& extra_text) {
    auto extra_text_label = views::Builder<views::Label>()
-@@ -225,6 +294,10 @@
+@@ -208,7 +277,8 @@
+ 
+   views::Widget* widget = views::BubbleDialogDelegateView::CreateBubble(this);
+ 
+-  if (!is_one_time_permission_) {
++  // Elvind: with its own stacked buttons the dialog has no OK/Cancel.
++  if (!is_one_time_permission_ && GetCancelButton() && GetOkButton()) {
+     GetCancelButton()->SetProperty(views::kElementIdentifierKey,
+                                    kBlockButtonElementId);
+     GetOkButton()->SetProperty(views::kElementIdentifierKey,
+@@ -225,6 +295,10 @@
        GetNativeWindow()
            ? views::Widget::GetWidgetForNativeWindow(GetNativeWindow())
            : nullptr;

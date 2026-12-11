@@ -13,6 +13,7 @@ source_set("tab_motion") {
     "//base",
     "//skia",
     "//cc/paint",
+    "//components/viz/common",
     "//elvind/motion",
     "//ui/compositor",
     "//ui/gfx",

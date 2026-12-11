@@ -116,22 +116,16 @@ void LoadLineView::OnPaint(gfx::Canvas* canvas) {
   flags.setShader(cc::PaintShader::MakeLinearGradient(points, colors, nullptr,
                                                       2, SkTileMode::kClamp));
   flags.setAlphaf(static_cast<float>(opacity_));
-  // The line runs along the whole bottom edge of the bar, following its
-  // rounded ends: the bottom half of the bar's outline, filled from the left
-  // up to the progress.
+  // A straight line along the whole bottom edge of the bar, cut by its
+  // rounded ends (it does not climb up the corners).
   const float h = static_cast<float>(height());
   const float radius = std::min(static_cast<float>(corner_radius_), h / 2);
-  SkPath outer = SkPath::RRect(SkRRect::MakeRectXY(
-      SkRect::MakeWH(w, h), radius, radius));
-  SkPath inner = SkPath::RRect(SkRRect::MakeRectXY(
-      SkRect::MakeLTRB(kThickness, kThickness, w - kThickness, h - kThickness),
-      std::max(0.0f, radius - kThickness),
-      std::max(0.0f, radius - kThickness)));
+  const SkPath outer = SkPath::RRect(
+      SkRRect::MakeRectXY(SkRect::MakeWH(w, h), radius, radius));
   gfx::ScopedCanvas scoped(canvas);
   canvas->ClipPath(outer, /*do_anti_alias=*/true);
-  canvas->sk_canvas()->clipPath(inner, SkClipOp::kDifference,
-                                /*do_anti_alias=*/true);
-  canvas->DrawRect(gfx::RectF(0, h / 2, w * static_cast<float>(shown_), h / 2),
+  canvas->DrawRect(gfx::RectF(0, h - kThickness,
+                              w * static_cast<float>(shown_), kThickness),
                    flags);
 }
 

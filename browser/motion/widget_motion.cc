@@ -83,7 +83,10 @@ void StartUnroll(base::WeakPtr<views::Widget> widget,
       .SetClipRect(layer, full, kSoftTween)
       .SetOpacity(layer, 1.0f, kSoftTween);
 
-  constexpr int kMaxStaggered = 8;
+  // 35 ms apart, closer in a long list: the last row starts within 280 ms.
+  const base::TimeDelta step =
+      std::min(kStagger, base::Milliseconds(280) /
+                             std::max<int>(1, static_cast<int>(rows.size()) - 1));
   int index = 0;
   for (auto& tracker : rows) {
     views::View* child = tracker->view();
@@ -108,7 +111,7 @@ void StartUnroll(base::WeakPtr<views::Widget> widget,
         .OnAborted(base::BindOnce(
             destroy_layer, std::make_unique<views::ViewTracker>(child)))
         .Once()
-        .Offset(kStagger * std::min(index, kMaxStaggered))
+        .Offset(base::Milliseconds(40) + step * index)
         .SetDuration(base::Milliseconds(220))
         .SetOpacity(child->layer(), 1.0f, kSoftTween)
         .SetTransform(child->layer(), gfx::Transform(), kSoftTween);
@@ -118,10 +121,21 @@ void StartUnroll(base::WeakPtr<views::Widget> widget,
 
 }  // namespace
 
+// No fade from Windows on top of our own animation, when the window is
+// really there (never for a closing widget or one without its window).
+void NoSystemFade(views::Widget* widget) {
+  if (!widget || widget->IsClosed() || !widget->GetNativeWindow()) {
+    return;
+  }
+  widget->SetVisibilityChangedAnimationsEnabled(false);
+}
+
 void Unroll(views::Widget* widget, views::View* rows) {
   if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
     return;
   }
+  // No fade from Windows on top of the unrolling.
+  NoSystemFade(widget);
   // Folded from the first frame; it unrolls once it is on screen.
   ::ui::Layer* layer = widget->GetLayer();
   layer->SetClipRect(gfx::Rect(layer->bounds().width(), 1));
@@ -322,6 +336,7 @@ void DropIn(views::Widget* widget) {
   if (size.IsEmpty()) {
     return;
   }
+  NoSystemFade(widget);
   // A drop: narrow and round, hanging from the middle of the top edge.
   constexpr float kDropWidth = 0.10f;
   constexpr float kDropHeight = 0.16f;
