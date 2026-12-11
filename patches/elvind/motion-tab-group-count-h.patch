@@ -1,0 +1,49 @@
+Elvind: see motion-tab-group-count.patch.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
+--- a/chrome/browser/ui/views/tabs/tab_group_header.h
++++ b/chrome/browser/ui/views/tabs/tab_group_header.h
+@@ -14,6 +14,7 @@
+ #include "base/memory/raw_ref.h"
+ #include "base/scoped_observation.h"
+ #include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
+ #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_tracker.h"
+ #include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
+@@ -26,6 +27,7 @@
+ #include "ui/views/view_observer.h"
+ #include "ui/views/view_targeter_delegate.h"
+ 
++class TabGroup;
+ class TabSlotController;
+ class TabGroupStyleViews;
+ struct TabSizeInfo;
+@@ -142,6 +144,13 @@ class TabGroupHeader : public TabSlotView,
+   void UpdateAttentionIndicatorView();
+   void UpdateIsCollapsed();
+ 
++  // Elvind (ADR 10, "Pulita col numero che cresce"): a collapsed group shows
++  // how many tabs it holds; collapsing, the number counts up one tab at a
++  // time while the chip grows a little, then eases back.
++  void ElvindUpdateCount(const TabGroup* tab_group);
++  void ElvindCountStep();
++  std::u16string ElvindTitleWithCount(int count) const;
++
+   // Creates a squircle (cross between a square and a circle).
+   void CreateHeaderWithoutTitle();
+   // Creates a round rect, similar to the shape of a tab when hovered but not
+@@ -198,6 +207,13 @@ class TabGroupHeader : public TabSlotView,
+   // for collaboration messaging.
+   bool needs_attention_ = false;
+   bool is_ephemeral_ = false;
++
++  // Elvind: the group's title without the count, the count and the number
++  // shown while it counts up.
++  std::u16string elvind_base_title_;
++  int elvind_count_ = 0;
++  int elvind_shown_ = 0;
++  base::RepeatingTimer elvind_count_timer_;
+   bool is_title_chip_hovered_ = false;
+ 
+   TabGroupEditorBubbleTracker editor_bubble_tracker_;

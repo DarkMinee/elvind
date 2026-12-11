@@ -149,3 +149,5 @@ elvind/motion-permission-box.patch
 elvind/motion-permission-chip.patch
 elvind/motion-frame-gn.patch
 elvind/motion-incognito-mist.patch
+elvind/motion-tab-group-count-h.patch
+elvind/motion-tab-group-count.patch

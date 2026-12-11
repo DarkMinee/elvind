@@ -4,7 +4,15 @@ Elvind: the tab strip uses //elvind/motion and //elvind/tabs:tab_motion
 diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
 --- a/chrome/browser/ui/views/tabs/BUILD.gn
 +++ b/chrome/browser/ui/views/tabs/BUILD.gn
-@@ -219,6 +219,8 @@
+@@ -87,6 +87,7 @@ source_set("tab_group_impl") {
+   ]
+ 
+   deps = [
++    "//elvind/motion",
+     ":base",
+     ":tab",
+     ":tab_group",
+@@ -219,6 +220,8 @@ source_set("tab_container_impl") {
      "//chrome/browser/ui/views/tabs/shared",
      "//components/split_tabs",
      "//components/tab_groups",

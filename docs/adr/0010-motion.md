@@ -13,7 +13,9 @@ download ring (open at the bottom, Elio, never back, sheen), and the
 bookmark star's flight to its new button, and the permission request's
 motion (violet label out of the padlock, box that unrolls, label back in),
 the incognito mist on opening (not yet on closing) and the shield's ring
-of light; the rest not yet. Not yet: in
+of light, and the tab group's count (shown when collapsed, counting up
+while the chip grows and eases back; the tabs still fold together, not
+one by one); the rest not yet. Not yet: in
 the address bar, the list folding up into the bar on Enter; for the star,
 the squash and fill in the address bar, the slot opening in the bar and
 the hidden-bar mode; for downloads, the number and tick inside the ring
