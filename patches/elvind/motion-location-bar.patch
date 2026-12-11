@@ -6,16 +6,72 @@ elvind/toolbar/load_line_view.h) runs along its bottom edge.
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-@@ -139,6 +139,8 @@
+@@ -139,6 +139,9 @@
  #include "ui/compositor/paint_recorder.h"
  #include "ui/events/event.h"
  #include "ui/gfx/animation/slide_animation.h"
++#include "base/strings/string_number_conversions.h"
 +#include "elvind/motion/motion_tokens.h"
 +#include "elvind/toolbar/load_line_view.h"
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/color_utils.h"
  #include "ui/gfx/geometry/skia_conversions.h"
-@@ -526,6 +528,12 @@
+@@ -219,6 +222,42 @@
+ 
+ // LocationBarView -----------------------------------------------------------
+ 
++namespace {
++
++// Elvind (ADR 10): the order of the permissions in the capsule, most
++// important first; -1 for the icons that are not permissions.
++int ElvindPermissionRank(ContentSettingImageModel::ImageType type) {
++  using Type = ContentSettingImageModel::ImageType;
++  switch (type) {
++    case Type::kMediaStream:
++      return 0;
++    case Type::kGeolocation:
++      return 1;
++    case Type::kNotifications:
++      return 2;
++    case Type::kClipboardReadWrite:
++      return 3;
++    case Type::kMidiSysex:
++      return 4;
++    case Type::kPopups:
++    case Type::kFramebust:
++      return 5;
++    case Type::kAutomaticDownloads:
++      return 6;
++    case Type::kSound:
++      return 7;
++    case Type::kSensors:
++      return 8;
++    case Type::kStorageAccess:
++    case Type::kProtocolHandlers:
++      return 9;
++    default:
++      return -1;
++  }
++}
++
++}  // namespace
++
+ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+                                  Profile* profile,
+                                  CommandUpdater* command_updater,
+@@ -483,6 +522,11 @@
+     image_view->SetVisible(false);
+     content_setting_views_.push_back(AddChildView(std::move(image_view)));
+   }
++  elvind_more_label_ = AddChildView(std::make_unique<views::Label>(
++      std::u16string(), views::style::CONTEXT_LABEL,
++      views::style::STYLE_SECONDARY));
++  elvind_more_label_->SetVisible(false);
++  elvind_more_label_->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(0, 4)));
+ 
+   std::vector<actions::ActionItem*> page_action_items = {};
+   if (browser_) {
+@@ -526,6 +570,12 @@
    ai_mode_hint_label->SetVisible(false);
    ai_mode_hint_label_ = AddChildView(std::move(ai_mode_hint_label));
  
@@ -28,7 +84,93 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    // Initialize the location entry. We do this to avoid a black flash which is
    // visible when the location entry has just been initialized.
    Update(nullptr);
-@@ -1045,6 +1053,13 @@
+@@ -898,6 +948,50 @@
+     location_icon_view_->SetVisible(false);
+   }
+ 
++  // Elvind (ADR 10, "Etichetta nella barra"): the site's permissions sit in
++  // a capsule next to the padlock, the most important two shown and the rest
++  // counted in "+N".
++  std::vector<ContentSettingImageView*> elvind_capsule;
++  for (ContentSettingImageView* view : content_setting_views_) {
++    if (view->GetVisible() &&
++        ElvindPermissionRank(view->content_setting_image_model()
++                                 ->image_type()) >= 0) {
++      elvind_capsule.push_back(view);
++    }
++  }
++  std::stable_sort(elvind_capsule.begin(), elvind_capsule.end(),
++                   [](ContentSettingImageView* a, ContentSettingImageView* b) {
++                     return ElvindPermissionRank(
++                                a->content_setting_image_model()
++                                    ->image_type()) <
++                            ElvindPermissionRank(
++                                b->content_setting_image_model()
++                                    ->image_type());
++                   });
++  constexpr size_t kElvindCapsuleShown = 2;
++  const bool show_capsule =
++      !elvind_capsule.empty() && !ShouldShowKeywordBubble();
++  if (show_capsule) {
++    for (size_t i = 0;
++         i < std::min(kElvindCapsuleShown, elvind_capsule.size()); ++i) {
++      leading_decorations.AddDecoration(
++          vertical_padding, location_height, false, 0,
++          /*intra_item_padding=*/0, /*edge_padding=*/i == 0 ? 6 : 0,
++          elvind_capsule[i]);
++    }
++  }
++  const size_t elvind_more =
++      show_capsule && elvind_capsule.size() > kElvindCapsuleShown
++          ? elvind_capsule.size() - kElvindCapsuleShown
++          : 0;
++  elvind_more_label_->SetVisible(elvind_more > 0);
++  if (elvind_more > 0) {
++    elvind_more_label_->SetText(u"+" + base::NumberToString16(elvind_more));
++    leading_decorations.AddDecoration(
++        vertical_padding, location_height, false, 0,
++        /*intra_item_padding=*/0, /*edge_padding=*/0, elvind_more_label_);
++  }
++
+   auto add_trailing_decoration = [&](View* view, int intra_item_padding,
+                                      int edge_padding) {
+     if (view->GetVisible()) {
+@@ -941,6 +1035,9 @@
+                           /*edge_padding=*/trailing_decorations_edge_padding);
+   for (ContentSettingImageView* view :
+        std::views::reverse(content_setting_views_)) {
++    if (std::ranges::find(elvind_capsule, view) != elvind_capsule.end()) {
++      continue;
++    }
+     int intra_item_padding = kContentSettingIntraItemPadding;
+     add_trailing_decoration(view, intra_item_padding,
+                             /*edge_padding=*/trailing_decorations_edge_padding);
+@@ -979,6 +1076,24 @@
+   leading_decorations.LayoutPass3(&location_bounds, &available_width);
+   trailing_decorations.LayoutPass3(&location_bounds, &available_width);
+ 
++  // Elvind: the permissions counted in "+N" are not drawn, and the capsule
++  // wraps the ones that are.
++  elvind_capsule_bounds_ = gfx::Rect();
++  for (size_t i = 0; i < elvind_capsule.size(); ++i) {
++    if (!show_capsule || i >= kElvindCapsuleShown) {
++      elvind_capsule[i]->SetBoundsRect(gfx::Rect());
++    } else {
++      elvind_capsule_bounds_.Union(elvind_capsule[i]->bounds());
++    }
++  }
++  if (elvind_more_label_->GetVisible()) {
++    elvind_capsule_bounds_.Union(elvind_more_label_->bounds());
++  }
++  if (!elvind_capsule_bounds_.IsEmpty()) {
++    elvind_capsule_bounds_.Inset(gfx::Insets::VH(2, -3));
++  }
++  SchedulePaint();
++
+   // |omnibox_view_| has an opaque background, so ensure it doesn't paint atop
+   // the rounded ends.
+   location_bounds.Intersect(GetLocalBoundsWithoutEndcaps());
+@@ -1045,6 +1160,13 @@
    }
  
    LayoutSuperclass<View>(this);
@@ -42,7 +184,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  }
  
  void LocationBarView::OnThemeChanged() {
-@@ -1077,6 +1092,10 @@
+@@ -1077,6 +1199,10 @@
  void LocationBarView::Update(WebContents* contents) {
    TRACE_EVENT("omnibox", "LocationBarView::Update");
  
@@ -53,7 +195,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    RefreshContentSettingViews();
    RefreshPageActionIconViews();
    location_icon_view_->Update(/*suppress_animations=*/contents,
-@@ -1469,12 +1488,18 @@
+@@ -1469,12 +1595,18 @@
      // applied.
      border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
    }
@@ -73,7 +215,29 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        border_color = SK_ColorTRANSPARENT;
      }
      SetBackground(CreateBackgroundFromPainter(
-@@ -2190,6 +2215,7 @@
+@@ -1819,6 +1951,21 @@
+ 
+ void LocationBarView::OnPaintBorder(gfx::Canvas* canvas) {
+   if (!is_popup_mode_) {
++    // Elvind: the permission capsule, under its icons.
++    if (!elvind_capsule_bounds_.IsEmpty()) {
++      const gfx::RectF capsule(elvind_capsule_bounds_);
++      const float radius = capsule.height() / 2;
++      cc::PaintFlags flags;
++      flags.setAntiAlias(true);
++      flags.setColor(SkColorSetA(elvind::motion::kElioViolet, 0x2E));
++      canvas->DrawRoundRect(capsule, radius, flags);
++      flags.setStyle(cc::PaintFlags::kStroke_Style);
++      flags.setStrokeWidth(1);
++      flags.setColor(SkColorSetA(elvind::motion::kElioViolet, 0x66));
++      gfx::RectF ring = capsule;
++      ring.Inset(0.5f);
++      canvas->DrawRoundRect(ring, radius - 0.5f, flags);
++    }
+     return;  // The border is painted by our Background.
+   }
+ 
+@@ -2190,6 +2337,7 @@
        (omnibox_view_->is_user_initiated_focus() || elvind_typed_since_focus_);
    if (wide != elvind_wide_address_bar_) {
      elvind_wide_address_bar_ = wide;

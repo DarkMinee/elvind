@@ -17,6 +17,8 @@
 #include "base/rand_util.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
+#include "components/viz/common/frame_timing_details.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_delegate.h"
 #include "ui/compositor/layer_observer.h"
@@ -126,7 +128,26 @@ class MistEffect : public ::ui::LayerDelegate,
       puff.drift = static_cast<float>((base::RandDouble() - 0.5) * 0.12);
     }
     animation_.SetDuration(base::Seconds(kRise + kHold + kClear));
-    animation_.Start();
+    // A new window takes a while to show its first frame: the mist starts
+    // once it is on screen, otherwise it would be over before it is seen.
+    if (::ui::Compositor* compositor = widget->GetCompositor()) {
+      compositor->RequestSuccessfulPresentationTimeForNextFrame(
+          base::BindOnce(
+              [](base::WeakPtr<MistEffect> mist,
+                 const viz::FrameTimingDetails&) {
+                if (mist) {
+                  mist->Start();
+                }
+              },
+              weak_factory_.GetWeakPtr()));
+      // In case no frame is ever presented (a hidden window).
+      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+          FROM_HERE,
+          base::BindOnce(&MistEffect::Start, weak_factory_.GetWeakPtr()),
+          base::Milliseconds(400));
+    } else {
+      Start();
+    }
   }
 
   MistEffect(const MistEffect&) = delete;
@@ -137,6 +158,14 @@ class MistEffect : public ::ui::LayerDelegate,
   struct Puff {
     float x, y, r, drift;
   };
+
+  void Start() {
+    if (started_ || !parent_) {
+      return;
+    }
+    started_ = true;
+    animation_.Start();
+  }
 
   // ::ui::LayerDelegate:
   void OnPaintLayer(const ::ui::PaintContext& context) override {
@@ -200,6 +229,13 @@ class MistEffect : public ::ui::LayerDelegate,
 
   // gfx::AnimationDelegate:
   void AnimationProgressed(const gfx::Animation* animation) override {
+    // The window may still be growing to its final size (maximized).
+    if (parent_ && layer_->bounds().size() != parent_->bounds().size()) {
+      layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
+    }
+    if (parent_) {
+      parent_->StackAtTop(layer_.get());
+    }
     layer_->SchedulePaint(gfx::Rect(layer_->size()));
   }
   void AnimationEnded(const gfx::Animation* animation) override {
@@ -219,7 +255,9 @@ class MistEffect : public ::ui::LayerDelegate,
   std::unique_ptr<::ui::Layer> layer_;
   raw_ptr<::ui::Layer> parent_ = nullptr;
   Puff puffs_[6];
+  bool started_ = false;
   gfx::LinearAnimation animation_{this};
+  base::WeakPtrFactory<MistEffect> weak_factory_{this};
 };
 
 }  // namespace

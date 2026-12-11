@@ -15,12 +15,15 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/b
  /////////////////////////////////////////////////////////////////////////////
  //
  // LocationBarView class
-@@ -648,6 +652,8 @@
+@@ -648,6 +652,11 @@
    bool elvind_omnibox_focused_ = false;
    bool elvind_typed_since_focus_ = false;
    bool elvind_wide_address_bar_ = false;
 +  // Elvind: the loading line at the bottom of the address bar (ADR 10).
 +  raw_ptr<elvind::toolbar::LoadLineView> elvind_load_line_ = nullptr;
++  // Elvind (ADR 10): the permission capsule.
++  raw_ptr<views::Label> elvind_more_label_ = nullptr;
++  gfx::Rect elvind_capsule_bounds_;
  
    SkColor background_color_ = gfx::kPlaceholderColor;
  
