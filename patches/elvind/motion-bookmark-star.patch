@@ -1,0 +1,95 @@
+Elvind (ADR 10, "Stella cometa"): when the page in the active tab is
+bookmarked into the bookmarks bar, a star flies from the address bar to
+its new button, which appears there calmly (fade, 0.92 to 1).
+
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -49,6 +49,14 @@
+ #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
+ #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_ui_controller.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "content/public/browser/web_contents.h"
++#include "elvind/motion/flight.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "ui/views/animation/animation_builder.h"
++#include "ui/views/interaction/element_tracker_views.h"
++#include "ui/views/view_tracker.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -1221,6 +1229,72 @@ void BookmarkBarView::BookmarkNodeAdded(const BookmarkParentFolder& parent,
+   }
+ 
+   drop_weak_ptr_factory_.InvalidateWeakPtrs();
++
++  ElvindFlyStarToNewBookmark(parent, index);
++}
++
++void BookmarkBarView::ElvindFlyStarToNewBookmark(
++    const BookmarkParentFolder& parent,
++    size_t index) {
++  if (!elvind::motion::ShouldAnimate() || !GetWidget() || !IsDrawn() ||
++      parent.as_permanent_folder() != PermanentFolderType::kBookmarkBarNode) {
++    return;
++  }
++  // Where the new button goes.
++  GetWidget()->LayoutRootViewIfNecessary();
++  if (index >= bookmark_buttons_.size()) {
++    return;
++  }
++  views::LabelButton* button = bookmark_buttons_[index].first;
++  const bookmarks::BookmarkNode* node = bookmark_buttons_[index].second;
++  if (!button || !button->IsDrawn() || !node || !node->is_url()) {
++    return;
++  }
++  // Only for the page in the active tab (the star), not for imports, sync
++  // or the bookmark manager.
++  content::WebContents* contents =
++      browser_->GetTabStripModel()->GetActiveWebContents();
++  if (!contents || contents->GetLastCommittedURL() != node->url()) {
++    return;
++  }
++  views::View* star =
++      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
++          kBookmarkStarViewElementId,
++          views::ElementTrackerViews::GetContextForView(this));
++  if (!star) {
++    return;
++  }
++
++  // The button waits, invisible, for the star.
++  button->SetPaintToLayer();
++  button->layer()->SetFillsBoundsOpaquely(false);
++  button->layer()->SetOpacity(0);
++  auto tracker = std::make_unique<views::ViewTracker>(button);
++  elvind::motion::Fly(
++      GetWidget(), elvind::motion::FlightKind::kStar,
++      star->GetBoundsInScreen().CenterPoint(),
++      button->GetBoundsInScreen().CenterPoint(),
++      base::BindOnce(
++          [](std::unique_ptr<views::ViewTracker> tracker) {
++            views::View* view = tracker->view();
++            if (!view || !view->layer()) {
++              return;
++            }
++            // Lands calmly: fade in, 0.92 to 1.
++            const gfx::Rect bounds(view->size());
++            gfx::Transform from;
++            from.Translate(bounds.width() * 0.04f, bounds.height() * 0.04f);
++            from.Scale(0.92f, 0.92f);
++            view->layer()->SetTransform(from);
++            views::AnimationBuilder()
++                .Once()
++                .SetDuration(base::Milliseconds(220))
++                .SetOpacity(view->layer(), 1.0f,
++                            elvind::motion::kSoftTween)
++                .SetTransform(view->layer(), gfx::Transform(),
++                              elvind::motion::kSoftTween);
++          },
++          std::move(tracker)));
+ }
+ 
+ void BookmarkBarView::BookmarkNodesRemoved(

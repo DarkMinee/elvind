@@ -1,0 +1,49 @@
+Elvind (ADR 10, "Cometa"): when a download starts, a small comet flies
+from the point that was clicked (or from the address bar) to the download
+icon, on a slightly curved path that the mouse pointer pushes aside
+(elvind/motion/flight.h), instead of Chromium's arrow.
+
+diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+@@ -36,6 +36,7 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+ #include "chrome/browser/ui/views/download/bubble/download_bubble_contents_view.h"
+ #include "chrome/browser/ui/views/download/bubble/download_bubble_started_animation_views.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+ #include "chrome/browser/ui/views/toolbar/download_button.h"
+ #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+@@ -58,6 +59,9 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+ #include "ui/gfx/animation/animation.h"
+ #include "ui/gfx/paint_vector_icon.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/display/screen.h"
++#include "elvind/motion/flight.h"
++#include "elvind/motion/motion.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/image_view.h"
+@@ -513,6 +517,22 @@ void DownloadToolbarUIController::ShowPendingDownloadStartedAnimation() {
+       !platform_util::IsVisible(web_contents->GetNativeView())) {
+     return;
+   }
++  // Elvind (ADR 10, "Cometa"): a small comet flies from the point that was
++  // clicked (or from the address bar) to the download icon.
++  if (auto* button = GetDownloadsButton(browser_view_);
++      button && browser_view_->GetWidget() &&
++      elvind::motion::ShouldAnimate()) {
++    gfx::Point from = display::Screen::Get()->GetCursorScreenPoint();
++    if (!web_contents->GetContainerBounds().Contains(from)) {
++      LocationBarView* location_bar = browser_view_->GetLocationBarView();
++      from = location_bar ? location_bar->GetBoundsInScreen().CenterPoint()
++                          : web_contents->GetContainerBounds().top_center();
++    }
++    elvind::motion::Fly(browser_view_->GetWidget(),
++                        elvind::motion::FlightKind::kComet, from,
++                        button->GetBoundsInScreen().CenterPoint());
++    return;
++  }
+   // Animation cleans itself up after it's done.
+   if (auto* button = GetDownloadsButton(browser_view_)) {
+     new DownloadBubbleStartedAnimationViews(

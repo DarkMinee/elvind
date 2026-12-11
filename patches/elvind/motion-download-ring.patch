@@ -1,0 +1,64 @@
+Elvind (ADR 10, "Cometa, numero nell'icona"): the ring of the download
+icon is open at the bottom, in the Elio gradient, never goes back when a
+file is added and has a sheen (elvind/toolbar/download_ring.h).
+
+diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/browser/ui/views/toolbar/download_button_views.cc
+--- a/chrome/browser/ui/views/toolbar/download_button_views.cc
++++ b/chrome/browser/ui/views/toolbar/download_button_views.cc
+@@ -46,6 +46,8 @@
+ #include "ui/views/controls/progress_ring_utils.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
++#include "elvind/motion/motion.h"
++#include "elvind/toolbar/download_ring.h"
+ 
+ namespace {
+ 
+@@ -77,12 +79,14 @@ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+ 
+   void SetIdle() {
+     status_ = ActionItemProgressRingStatus::kIdle;
++    elvind_ring_.Reset();
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+ 
+   void SetDormant() {
+     status_ = ActionItemProgressRingStatus::kDormant;
++    elvind_ring_.Rest();
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+@@ -96,6 +100,7 @@ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+   void SetDownloading(int progress_percentage) {
+     status_ = ActionItemProgressRingStatus::kDownloading;
+     download_progress_percentage_ = progress_percentage;
++    elvind_ring_.SetProgress(progress_percentage);
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+@@ -167,6 +172,15 @@ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+       return;
+     }
+ 
++    // Elvind (ADR 10): an Elio ring open at the bottom, that never goes back
++    // and has a sheen.
++    if (status_ == ActionItemProgressRingStatus::kDownloading &&
++        elvind::motion::ShouldAnimate()) {
++      elvind_ring_.Paint(canvas, ring_bounds, kProgressRingStrokeWidth,
++                         background_color_);
++      return;
++    }
++
+     if (status_ == ActionItemProgressRingStatus::kDownloading) {
+       views::DrawProgressRing(
+           canvas, gfx::RectFToSkRect(ring_bounds), background_color_,
+@@ -180,6 +194,8 @@ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+   SkColor background_color_ = SK_ColorBLACK;
+   SkColor progress_color_ = SK_ColorBLACK;
+   gfx::SlideAnimation scanning_animation_{this};
++  elvind::toolbar::DownloadRing elvind_ring_{base::BindRepeating(
++      &DownloadProgressRing::SchedulePaint, base::Unretained(this))};
+ };
+ BEGIN_METADATA(DownloadProgressRing)
+ END_METADATA

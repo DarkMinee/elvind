@@ -18,3 +18,24 @@ component("motion") {
     "//ui/gfx/animation",
   ]
 }
+
+# The download comet and the bookmark star (ADR 10). Above //ui/views, so
+# not part of the component.
+source_set("flight") {
+  sources = [
+    "flight.cc",
+    "flight.h",
+  ]
+  deps = [
+    ":motion",
+    "//base",
+    "//cc/paint",
+    "//skia",
+    "//ui/compositor",
+    "//ui/display",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}

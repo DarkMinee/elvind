@@ -136,3 +136,10 @@ elvind/motion-tab-icon.patch
 elvind/motion-tab-icon-h.patch
 elvind/motion-find-smooth.patch
 elvind/motion-elastic-overscroll.patch
+elvind/motion-download-gn.patch
+elvind/motion-download-comet.patch
+elvind/motion-download-ring-gn.patch
+elvind/motion-download-ring.patch
+elvind/motion-bookmark-gn.patch
+elvind/motion-bookmark-star-h.patch
+elvind/motion-bookmark-star.patch

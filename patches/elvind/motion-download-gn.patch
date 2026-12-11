@@ -1,0 +1,17 @@
+Elvind: the download UI uses //elvind/motion:flight (ADR 10).
+
+diff --git a/chrome/browser/ui/views/download/BUILD.gn b/chrome/browser/ui/views/download/BUILD.gn
+--- a/chrome/browser/ui/views/download/BUILD.gn
++++ b/chrome/browser/ui/views/download/BUILD.gn
+@@ -95,8 +95,11 @@ source_set("download") {
+       "//chrome/browser/ui/immersive:immersive_mode_controller",
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/views/controls",
++      "//chrome/browser/ui/views/location_bar",
+       "//chrome/browser/ui/views/toolbar",
+       "//components/autofill/content/browser",
++      "//elvind/motion",
++      "//elvind/motion:flight",
+       "//components/constrained_window",
+       "//components/feature_engagement/public:feature_constants",
+       "//components/safe_browsing/core/common:features",

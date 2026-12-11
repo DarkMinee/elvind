@@ -15,8 +15,11 @@ overwritten at every run.
   springs, the Elio colours) and `ShouldAnimate()` (feature `ElvindMotion`
   and Windows "Show animations"), used by Views. The pages of the browser use the same values from
   `elvind_motion.ts` (`patches/elvind/motion-webui-tokens.patch`);
-  `scripts/check-motion-tokens.py` checks that the two agree.
+  `scripts/check-motion-tokens.py` checks that the two agree. `flight.h`:
+  the small objects that fly over the window (download comet, bookmark
+  star).
 - `tabs/`: tab appearance settings (width, close button, icon, title,
   corner radius); how a tab arrives and leaves (ADR 10).
 - `toolbar/`: address bar width (normal and while in use) and corner radius;
-  icon corner radius; the loading line under the address bar (ADR 10).
+  icon corner radius; the loading line under the address bar and the
+  ring of the download icon (ADR 10).

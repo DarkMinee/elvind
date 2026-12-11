@@ -8,8 +8,13 @@ gliding highlight, loading line), and the tabs' opening (slot, "A fuoco")
 and closing (eroded and blown right into fine dust of its colours), the
 loading icon ("respiro"), smooth scrolling in find in page (Blink's smooth
 scroll, centred; not yet the spring nor a third down) and the elastic end
-of scrolling on Windows (Chromium's tuning); the rest not yet. Not yet in the address
-bar: the list folding up into the bar on Enter.
+of scrolling on Windows (Chromium's tuning), the download comet and the
+download ring (open at the bottom, Elio, never back, sheen), and the
+bookmark star's flight to its new button; the rest not yet. Not yet: in
+the address bar, the list folding up into the bar on Enter; for the star,
+the squash and fill in the address bar, the slot opening in the bar and
+the hidden-bar mode; for downloads, the number and tick inside the ring
+and the "file scaricato" card.
 
 ## Context
 

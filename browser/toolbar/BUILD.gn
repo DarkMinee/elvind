@@ -21,3 +21,21 @@ source_set("load_line") {
     "//ui/views",
   ]
 }
+
+# The ring of the download icon (ADR 10).
+source_set("download_ring") {
+  sources = [
+    "download_ring.cc",
+    "download_ring.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//elvind/motion",
+    "//skia",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/gfx/geometry:geometry_skia",
+  ]
+}

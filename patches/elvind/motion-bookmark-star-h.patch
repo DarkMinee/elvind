@@ -1,0 +1,18 @@
+Elvind: see motion-bookmark-star.patch.
+
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -361,6 +361,12 @@ class BookmarkBarView : public views::AccessiblePaneView,
+   // model is mutated and a drop is in progress.
+   void InvalidateDrop();
+ 
++  // Elvind (ADR 10, "Stella cometa"): when the page in the active tab has
++  // just been bookmarked into the bar, a star flies from the address bar to
++  // its new button, which appears where the star lands.
++  void ElvindFlyStarToNewBookmark(const BookmarkParentFolder& parent,
++                                  size_t index);
++
+   // Shows a menu for the provided folder.
+   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);
+ 
