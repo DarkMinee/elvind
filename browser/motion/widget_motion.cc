@@ -13,7 +13,19 @@
 #include "base/task/sequenced_task_runner.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
+#include "base/memory/raw_ptr.h"
+#include "base/rand_util.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/paint_shader.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_delegate.h"
+#include "ui/compositor/layer_observer.h"
+#include "ui/compositor/paint_recorder.h"
+#include "ui/gfx/animation/animation_delegate.h"
+#include "ui/gfx/animation/linear_animation.h"
+#include "ui/gfx/animation/tween.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/animation/animation_builder.h"
@@ -83,6 +95,140 @@ void Unroll(views::Widget* widget, views::View* rows) {
         .SetTransform(child->layer(), gfx::Transform(), kSoftTween);
     ++index;
   }
+}
+
+namespace {
+
+// The mist: a layer over the whole window, painted for about a second.
+class MistEffect : public ::ui::LayerDelegate,
+                   public ::ui::LayerObserver,
+                   public gfx::AnimationDelegate {
+ public:
+  // Rises for 420 ms, stays a moment, clears in 560 ms.
+  static constexpr double kRise = 0.42;
+  static constexpr double kHold = 0.10;
+  static constexpr double kClear = 0.56;
+
+  explicit MistEffect(views::Widget* widget)
+      : layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)) {
+    parent_ = widget->GetLayer();
+    layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
+    layer_->SetFillsBoundsOpaquely(false);
+    layer_->set_delegate(this);
+    parent_->Add(layer_.get());
+    parent_->StackAtTop(layer_.get());
+    parent_->AddObserver(this);
+    for (Puff& puff : puffs_) {
+      puff.x = static_cast<float>(base::RandDouble());
+      puff.y = static_cast<float>(0.2 + base::RandDouble() * 0.8);
+      puff.r = static_cast<float>(0.25 + base::RandDouble() * 0.35);
+      puff.drift = static_cast<float>((base::RandDouble() - 0.5) * 0.12);
+    }
+    animation_.SetDuration(base::Seconds(kRise + kHold + kClear));
+    animation_.Start();
+  }
+
+  MistEffect(const MistEffect&) = delete;
+  MistEffect& operator=(const MistEffect&) = delete;
+  ~MistEffect() override { Detach(); }
+
+ private:
+  struct Puff {
+    float x, y, r, drift;
+  };
+
+  // ::ui::LayerDelegate:
+  void OnPaintLayer(const ::ui::PaintContext& context) override {
+    ::ui::PaintRecorder recorder(context, layer_->size());
+    gfx::Canvas* canvas = recorder.canvas();
+    const double s = animation_.GetCurrentValue() * (kRise + kHold + kClear);
+    const float w = layer_->size().width();
+    const float h = layer_->size().height();
+    // How far the mist has risen (0 to 1) and how thick it still is.
+    const double rise = gfx::Tween::CalculateValue(
+        kSoftTween, std::min(1.0, s / kRise));
+    const double clear =
+        s < kRise + kHold
+            ? 0
+            : gfx::Tween::CalculateValue(
+                  gfx::Tween::EASE_IN_OUT,
+                  std::min(1.0, (s - kRise - kHold) / kClear));
+    const float alpha = static_cast<float>(1 - clear);
+    // The top edge of the mist, soft over 30% of the window.
+    const float top = static_cast<float>(h * (1.3 - 1.3 * rise));
+    constexpr SkColor kDeep = SkColorSetRGB(0x16, 0x0D, 0x2B);
+    constexpr SkColor kViolet = SkColorSetRGB(0x3B, 0x22, 0x6E);
+    {
+      const SkColor4f colors[] = {SkColor4f::FromColor(SkColorSetA(kDeep, 0)),
+                                  SkColor4f::FromColor(kDeep)};
+      const SkPoint points[] = {SkPoint::Make(0, top),
+                                SkPoint::Make(0, top + h * 0.3f)};
+      cc::PaintFlags flags;
+      flags.setShader(cc::PaintShader::MakeLinearGradient(
+          points, colors, nullptr, 2, SkTileMode::kClamp));
+      flags.setAlphaf(alpha);
+      canvas->DrawRect(gfx::RectF(0, top, w, h - top + 1), flags);
+    }
+    // Slow violet puffs inside the mist.
+    for (const Puff& puff : puffs_) {
+      const float cx = (puff.x + puff.drift * static_cast<float>(s)) * w;
+      const float cy = top + puff.y * (h - top) + h * 0.15f;
+      const float r = puff.r * std::max(w, h) * 0.5f;
+      const SkColor4f colors[] = {
+          SkColor4f::FromColor(SkColorSetA(kViolet, 150)),
+          SkColor4f::FromColor(SkColorSetA(kViolet, 0))};
+      cc::PaintFlags flags;
+      flags.setAntiAlias(true);
+      flags.setShader(cc::PaintShader::MakeRadialGradient(
+          SkPoint::Make(cx, cy), r, colors, nullptr, 2, SkTileMode::kClamp));
+      flags.setAlphaf(alpha * static_cast<float>(rise));
+      canvas->DrawCircle(gfx::PointF(cx, cy), r, flags);
+    }
+  }
+  void OnDeviceScaleFactorChanged(float old_device_scale_factor,
+                                  float new_device_scale_factor) override {}
+
+  // ::ui::LayerObserver:
+  void LayerDestroyed(::ui::Layer* layer) override {
+    parent_ = nullptr;
+    animation_.set_delegate(nullptr);
+    animation_.Stop();
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  // gfx::AnimationDelegate:
+  void AnimationProgressed(const gfx::Animation* animation) override {
+    layer_->SchedulePaint(gfx::Rect(layer_->size()));
+  }
+  void AnimationEnded(const gfx::Animation* animation) override {
+    Detach();
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  void Detach() {
+    if (parent_) {
+      parent_->RemoveObserver(this);
+      parent_->Remove(layer_.get());
+      parent_ = nullptr;
+    }
+  }
+
+  std::unique_ptr<::ui::Layer> layer_;
+  raw_ptr<::ui::Layer> parent_ = nullptr;
+  Puff puffs_[6];
+  gfx::LinearAnimation animation_{this};
+};
+
+}  // namespace
+
+void Mist(views::Widget* widget) {
+  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
+    return;
+  }
+  // Owns itself; see LayerDestroyed() and AnimationEnded().
+  new MistEffect(widget);
 }
 
 }  // namespace elvind::motion

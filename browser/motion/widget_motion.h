@@ -20,6 +20,11 @@ namespace elvind::motion {
 // children arrive one after another (35 ms apart, at most 8).
 void Unroll(views::Widget* widget, views::View* rows = nullptr);
 
+// "Nebbia" (ADR 10): a dark violet mist rises from the bottom and fills a
+// new incognito window, then clears to show it. Call right after the window
+// is shown.
+void Mist(views::Widget* widget);
+
 }  // namespace elvind::motion
 
 #endif  // ELVIND_MOTION_WIDGET_MOTION_H_

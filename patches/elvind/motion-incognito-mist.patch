@@ -1,0 +1,28 @@
+Elvind (ADR 10, "Nebbia"): a new incognito window fills with a dark
+violet mist rising from the bottom, which clears to show it
+(elvind/motion/widget_motion.h).
+
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -350,6 +350,7 @@
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/gfx/scrollbar_size.h"
++#include "elvind/motion/widget_motion.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/accessibility/view_accessibility_utils.h"
+ #include "ui/views/animation/compositor_animation_runner.h"
+@@ -1679,6 +1680,12 @@ void BrowserView::Show() {
+     return;
+   }
+ 
++  // Elvind (ADR 10, "Nebbia"): a new incognito window fills with a dark
++  // violet mist that clears to show it.
++  if (browser_->GetProfile()->IsIncognitoProfile()) {
++    elvind::motion::Mist(browser_widget_.get());
++  }
++
+   OnWindowDidShow();
+ 
+   // The fullscreen transition clears out focus, but there are some cases (for

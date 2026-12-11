@@ -20,6 +20,7 @@
 #include "elvind/adblock/adblock_tab_helper.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/gfx/animation/linear_animation.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/widget/widget.h"
 
@@ -67,6 +68,10 @@ class ShieldButton : public ToolbarButton,
   // ui::SimpleMenuModel::Delegate:
   void ExecuteCommand(int command_id, int event_flags) override;
 
+  // views::AnimationDelegateViews (through ToolbarButton):
+  void AnimationProgressed(const gfx::Animation* animation) override;
+  void AnimationEnded(const gfx::Animation* animation) override;
+
  private:
   AdblockTabHelper* GetActiveHelper();
   void ObserveActiveTab();
@@ -78,6 +83,11 @@ class ShieldButton : public ToolbarButton,
   raw_ptr<BrowserWindowInterface> browser_;
   bool blocking_on_ = true;
   int count_ = 0;
+  // "Lampo d'elio" (ADR 10): when the page in the active tab has its first
+  // blocked item, a ring of light leaves the shield, once per page.
+  raw_ptr<const AdblockTabHelper> flash_helper_ = nullptr;
+  int flash_count_ = 0;
+  gfx::LinearAnimation flash_{this};
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>
       helper_observation_{this};
   PrefChangeRegistrar pref_change_registrar_;

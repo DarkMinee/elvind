@@ -4,6 +4,7 @@
 
 #include "elvind/adblock/ui/shield_button.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -20,6 +21,8 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"
+#include "elvind/motion/motion.h"
+#include "elvind/motion/motion_tokens.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "cc/paint/paint_flags.h"
@@ -29,7 +32,9 @@
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/paint_recorder.h"
+#include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/image/canvas_image_source.h"
 #include "ui/gfx/text_utils.h"
@@ -228,6 +233,15 @@ void ShieldButton::Update() {
   count_ = (helper && blocking_on_ && prefs->GetBoolean(kShowCountPref))
                ? helper->blocked_count()
                : 0;
+  // The first block on a page: the ring of light (not when switching tabs).
+  const int blocked = (helper && blocking_on_) ? helper->blocked_count() : 0;
+  if (helper == flash_helper_ && flash_count_ == 0 && blocked > 0 &&
+      GetVisible() && elvind::motion::ShouldAnimate()) {
+    flash_.SetDuration(base::Milliseconds(600));
+    flash_.Start();
+  }
+  flash_helper_ = helper;
+  flash_count_ = blocked;
   UpdateIcon();
   SchedulePaint();
 }
@@ -247,7 +261,7 @@ void ShieldButton::UpdateIcon() {
 
 void ShieldButton::PaintChildren(const views::PaintInfo& paint_info) {
   ToolbarButton::PaintChildren(paint_info);
-  if (count_ <= 0) {
+  if (count_ <= 0 && !flash_.is_animating()) {
     return;
   }
   ui::PaintRecorder recorder(paint_info.context(),
@@ -255,6 +269,33 @@ void ShieldButton::PaintChildren(const views::PaintInfo& paint_info) {
                              paint_info.paint_recording_scale_x(),
                              paint_info.paint_recording_scale_y(), nullptr);
   gfx::Canvas* canvas = recorder.canvas();
+
+  if (flash_.is_animating()) {
+    // A ring of light that leaves the shield and fades.
+    const double t = flash_.GetCurrentValue();
+    const double e = gfx::Tween::CalculateValue(elvind::motion::kSoftTween, t);
+    const gfx::RectF icon(image_container_view()->bounds());
+    const gfx::PointF c = icon.CenterPoint();
+    const float from = icon.width() / 2;
+    const float to = std::min(width(), height()) / 2.0f - 1;
+    const float r = static_cast<float>(from + (to - from) * e);
+    cc::PaintFlags ring;
+    ring.setAntiAlias(true);
+    ring.setStyle(cc::PaintFlags::kStroke_Style);
+    ring.setStrokeWidth(static_cast<float>(2 - 1.2 * e));
+    const SkColor4f colors[] = {
+        SkColor4f::FromColor(elvind::motion::kElioViolet),
+        SkColor4f::FromColor(elvind::motion::kElioPeach)};
+    const SkPoint points[] = {SkPoint::Make(c.x() - r, c.y() - r),
+                              SkPoint::Make(c.x() + r, c.y() + r)};
+    ring.setShader(cc::PaintShader::MakeLinearGradient(
+        points, colors, nullptr, 2, SkTileMode::kClamp));
+    ring.setAlphaf(static_cast<float>(1 - t));
+    canvas->DrawCircle(c, r, ring);
+  }
+  if (count_ <= 0) {
+    return;
+  }
 
   std::u16string text =
       count_ > 99 ? u"99+" : base::NumberToString16(count_);
@@ -273,6 +314,22 @@ void ShieldButton::PaintChildren(const views::PaintInfo& paint_info) {
   canvas->DrawRoundRect(badge, height / 2, flags);
   canvas->DrawStringRectWithFlags(text, font, SK_ColorWHITE, badge,
                                   gfx::Canvas::TEXT_ALIGN_CENTER);
+}
+
+void ShieldButton::AnimationProgressed(const gfx::Animation* animation) {
+  if (animation != &flash_) {
+    ToolbarButton::AnimationProgressed(animation);
+    return;
+  }
+  SchedulePaint();
+}
+
+void ShieldButton::AnimationEnded(const gfx::Animation* animation) {
+  if (animation != &flash_) {
+    ToolbarButton::AnimationEnded(animation);
+    return;
+  }
+  SchedulePaint();
 }
 
 void ShieldButton::OnAdblockStateChanged() {
