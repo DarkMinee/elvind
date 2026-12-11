@@ -1,0 +1,57 @@
+Elvind: the motion tokens (ADR 10) for the pages of the browser, the same
+values as elvind/motion/motion_tokens.h (scripts/check-motion-tokens.py
+checks that they agree), and whether Windows asks for reduced motion.
+
+diff --git a/ui/webui/resources/cr_elements/elvind_motion.ts b/ui/webui/resources/cr_elements/elvind_motion.ts
+new file mode 100644
+index 0000000000..97d721b486
+--- /dev/null
++++ b/ui/webui/resources/cr_elements/elvind_motion.ts
+@@ -0,0 +1,47 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++/**
++ * @fileoverview Elvind's motion tokens for the pages of the browser (ADR 10,
++ * section 1). The same values as elvind/motion/motion_tokens.h: the CI
++ * (scripts/check-motion-tokens.py) fails when the two disagree.
++ */
++
++// Durations, in milliseconds.
++export const kInstant: number = 0;
++export const kQuick: number = 90;
++export const kStagger: number = 35;
++export const kShort: number = 200;
++export const kMedium: number = 300;
++export const kLong: number = 380;
++export const kExtraLong: number = 560;
++export const kReducedFade: number = 100;
++
++// Curves.
++export const kSoft: string = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
++export const kStandard: string = 'cubic-bezier(0.2, 0, 0, 1)';
++export const kExit: string = 'cubic-bezier(0.4, 0, 1, 1)';
++export const kDrop: string = 'cubic-bezier(0.3, 0.7, 0.3, 1)';
++
++// The Elio gradient.
++export const kElioViolet: string = '#8B5CF6';
++export const kElioPeach: string = '#FFA985';
++
++// The switch's drop: from the press to the other side (ADR 10, "Switches and
++// check boxes"). Not a token of its own: kLong plus a little, as chosen on
++// the preview (sw-goccia3).
++export const kDropTravel: number = 400;
++
++const reducedQuery: MediaQueryList|null =
++    typeof window !== 'undefined' && window.matchMedia ?
++    window.matchMedia('(prefers-reduced-motion: reduce)') :
++    null;
++
++/**
++ * Whether movement must be instant: Windows "Show animations" is off (Chromium
++ * turns it into prefers-reduced-motion). Fades up to kReducedFade remain.
++ */
++export function prefersReducedMotion(): boolean {
++  return !!reducedQuery && reducedQuery.matches;
++}

@@ -101,3 +101,15 @@ elvind/adblock-installer.patch
 # Passwords the import from Chromium browsers had to skip (ADR 6). Last: it
 # appends to the Italian translations after the ad blocker ones.
 elvind/import-password-notice.patch
+
+# Motion (ADR 10): tokens for the pages of the browser, the drop switch and
+# check box, the shared keyboard focus ring; tokens in browser/motion.
+elvind/motion-webui-tokens.patch
+elvind/motion-focus-ring.patch
+elvind/motion-webui-build-gn.patch
+elvind/motion-toggle.patch
+elvind/motion-toggle-css.patch
+elvind/motion-toggle-html.patch
+elvind/motion-checkbox.patch
+elvind/motion-checkbox-css.patch
+elvind/motion-checkbox-html.patch

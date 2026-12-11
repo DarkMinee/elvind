@@ -1,0 +1,199 @@
+Elvind: one keyboard focus ring per page, shared by switches and check
+boxes, that glides from one to the next when Tab moves the focus (ADR 10,
+preview sw-goccia3).
+
+diff --git a/ui/webui/resources/cr_elements/elvind_focus_ring.ts b/ui/webui/resources/cr_elements/elvind_focus_ring.ts
+new file mode 100644
+index 0000000000..ecfc7beb75
+--- /dev/null
++++ b/ui/webui/resources/cr_elements/elvind_focus_ring.ts
+@@ -0,0 +1,189 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++/**
++ * @fileoverview One keyboard focus ring per page, shared by the switches and
++ * check boxes (ADR 10, "Switches and check boxes"): when Tab moves the focus
++ * from one of them to the next, the violet ring glides from one to the other
++ * instead of disappearing and reappearing.
++ *
++ * The ring is a fixed element in document.body that follows its control every
++ * frame while it is shown, so scrolling and layout changes keep it in place.
++ * Controls inside an open <dialog> keep their own outline: the dialog is in
++ * the top layer, above anything in the body.
++ */
++
++import {kElioViolet, kQuick, kShort, kSoft, prefersReducedMotion} from './elvind_motion.js';
++
++// Distance between the control and the ring, and the ring's thickness.
++const kGap = 2;
++const kWidth = 2;
++
++interface Box {
++  left: number;
++  top: number;
++  width: number;
++  height: number;
++  radius: number;
++}
++
++let ring: HTMLElement|null = null;
++let owner: HTMLElement|null = null;
++let target: HTMLElement|null = null;
++let targetRadius = 0;
++let shown: Box|null = null;
++let glideFrom: Box|null = null;
++let glideStart = 0;
++let frame = 0;
++let hideTimer = 0;
++
++// cubic-bezier(x1, y1, x2, y2) as a function of time, solved by bisection.
++function bezier(css: string): (t: number) => number {
++  const n = css.match(/[\d.]+/g)!.map(Number);
++  const [x1, y1, x2, y2] = [n[0]!, n[1]!, n[2]!, n[3]!];
++  const at = (a: number, b: number, s: number) =>
++      3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
++  return (t: number) => {
++    let lo = 0;
++    let hi = 1;
++    for (let i = 0; i < 20; i++) {
++      const mid = (lo + hi) / 2;
++      if (at(x1, x2, mid) < t) {
++        lo = mid;
++      } else {
++        hi = mid;
++      }
++    }
++    return at(y1, y2, (lo + hi) / 2);
++  };
++}
++const ease = bezier(kSoft);
++
++function inOpenDialog(el: Node): boolean {
++  let node: Node|null = el;
++  while (node) {
++    if (node instanceof HTMLDialogElement && node.open) {
++      return true;
++    }
++    node = node.parentNode || (node instanceof ShadowRoot ? node.host : null);
++  }
++  return false;
++}
++
++function boxOf(el: HTMLElement, radius: number): Box {
++  const r = el.getBoundingClientRect();
++  const out = kGap + kWidth;
++  return {
++    left: r.left - out,
++    top: r.top - out,
++    width: r.width + 2 * out,
++    height: r.height + 2 * out,
++    radius: radius + out,
++  };
++}
++
++function place(box: Box) {
++  const style = ring!.style;
++  style.transform = `translate(${box.left}px, ${box.top}px)`;
++  style.width = `${box.width}px`;
++  style.height = `${box.height}px`;
++  style.borderRadius = `${box.radius}px`;
++  shown = box;
++}
++
++function tick(now: number) {
++  frame = 0;
++  if (!ring || !target) {
++    return;
++  }
++  const to = boxOf(target, targetRadius);
++  if (glideFrom) {
++    const t = Math.min(1, (now - glideStart) / kShort);
++    const k = ease(t);
++    const mix = (a: number, b: number) => a + (b - a) * k;
++    place({
++      left: mix(glideFrom.left, to.left),
++      top: mix(glideFrom.top, to.top),
++      width: mix(glideFrom.width, to.width),
++      height: mix(glideFrom.height, to.height),
++      radius: mix(glideFrom.radius, to.radius),
++    });
++    if (t >= 1) {
++      glideFrom = null;
++    }
++  } else {
++    place(to);
++  }
++  frame = requestAnimationFrame(tick);
++}
++
++function ensureRing(): HTMLElement {
++  if (!ring) {
++    ring = document.createElement('div');
++    ring.setAttribute('aria-hidden', 'true');
++    ring.style.cssText = `position: fixed; left: 0; top: 0;
++        box-sizing: border-box; border: ${kWidth}px solid ${kElioViolet};
++        pointer-events: none; z-index: 2147483647; opacity: 0;
++        contain: strict;`;
++  }
++  if (!ring.isConnected) {
++    document.body.appendChild(ring);
++  }
++  return ring;
++}
++
++/**
++ * Shows the ring around `focused`, a part of `control` (a cr-toggle or
++ * cr-checkbox), with the corner radius of `focused`. Returns false when the
++ * control has to draw its own outline instead (inside a dialog).
++ */
++export function showFocusRing(
++    control: HTMLElement, focused: HTMLElement, radius: number): boolean {
++  if (inOpenDialog(control) || !document.body) {
++    return false;
++  }
++  window.clearTimeout(hideTimer);
++  const el = ensureRing();
++  const wasShown = !!shown && el.style.opacity === '1';
++  owner = control;
++  target = focused;
++  targetRadius = radius;
++  if (wasShown && !prefersReducedMotion()) {
++    glideFrom = shown;
++    glideStart = performance.now();
++  } else {
++    glideFrom = null;
++    place(boxOf(focused, radius));
++    el.animate([{opacity: 0}, {opacity: 1}], {duration: kQuick});
++  }
++  el.style.opacity = '1';
++  if (!frame) {
++    frame = requestAnimationFrame(tick);
++  }
++  return true;
++}
++
++/**
++ * Hides the ring if `control` has it. Waits a moment, so that a focus moving
++ * to the next control glides instead of hiding and showing again.
++ */
++export function hideFocusRing(control: HTMLElement) {
++  if (owner !== control) {
++    return;
++  }
++  window.clearTimeout(hideTimer);
++  hideTimer = window.setTimeout(() => {
++    if (owner !== control || !ring) {
++      return;
++    }
++    owner = null;
++    target = null;
++    glideFrom = null;
++    shown = null;
++    cancelAnimationFrame(frame);
++    frame = 0;
++    ring.animate([{opacity: 1}, {opacity: 0}], {duration: kQuick});
++    ring.style.opacity = '0';
++  }, 0);
++}

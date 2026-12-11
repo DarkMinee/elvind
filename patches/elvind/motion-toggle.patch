@@ -1,0 +1,334 @@
+Elvind: the switch's knob is a drop (ADR 10, preview sw-goccia3). Pressed,
+it flattens; it then travels with its front edge first and its back edge
+following, round again on arrival, without bouncing, and the Elio gradient
+fills the track behind it. A drag stretches it toward the pointer and the
+release decides; a new click starts from where it is. Not animated while
+the page is loading its settings, nor with reduced motion. Its focus uses
+the shared ring.
+
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
+index b4fb61e6ca..184f559ba9 100644
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.ts
+@@ -20,6 +20,9 @@ import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+ import {assert} from '//resources/js/assert.js';
+ import {isMac} from '//resources/js/platform.js';
+ 
++import {hideFocusRing, showFocusRing} from '../elvind_focus_ring.js';
++import {kDrop, kDropTravel, kQuick, kReducedFade, kShort, kSoft, prefersReducedMotion} from '../elvind_motion.js';
++
+ import {getCss} from './cr_toggle.css.js';
+ import {getHtml} from './cr_toggle.html.js';
+ 
+@@ -27,10 +30,36 @@ const CrToggleElementBase = CrRippleMixin(CrLitElement);
+ 
+ export interface CrToggleElement {
+   $: {
++    bar: HTMLElement,
++    fill: HTMLElement,
+     knob: HTMLElement,
+   };
+ }
+ 
++// Elvind (ADR 10): the knob is a drop. Geometry in px, left to right (the
++// track is mirrored in right-to-left pages): a 36 x 20 track, a 16 px knob
++// 2 px from the edges.
++const kTrack = 36;
++const kKnob = 16;
++const kOff = 2;
++const kOn = kTrack - kKnob - kOff;
++// While the drop travels: how far its front and back edges have gone at 30%
++// and 60% of the time (the front leaves first), and how flat it gets.
++const kFrontAt = [0.75, 0.94];
++const kBackAt = [0.125, 0.625];
++const kFlatten = 3;
++// A drag that stretches the drop this far toggles the switch on release.
++const kDragToggle = 6;
++// Changes made this soon after the switch appears (the page loading its
++// settings) are not animated.
++const kSettleMs = 400;
++
++interface KnobBox {
++  left: number;
++  width: number;
++  height: number;
++}
++
+ export class CrToggleElement extends CrToggleElementBase {
+   static get is() {
+     return 'cr-toggle';
+@@ -69,9 +98,15 @@ export class CrToggleElement extends CrToggleElementBase {
+    */
+   private handledInPointerMove_: boolean = false;
+   private pointerDownX_: number = 0;
++  // Elvind: where the knob was when `checked` changed, to start from there.
++  private knobFrom_: KnobBox|null = null;
++  private fillFrom_: string = '';
++  private connectedAt_: number = 0;
++  private dragStretch_: number = 0;
+ 
+   override connectedCallback() {
+     super.connectedCallback();
++    this.connectedAt_ = performance.now();
+ 
+     const direction =
+         this.matches(':host-context([dir=rtl]) cr-toggle') ? -1 : 1;
+@@ -81,20 +116,26 @@ export class CrToggleElement extends CrToggleElementBase {
+       e.preventDefault();
+ 
+       const diff = e.clientX - this.pointerDownX_;
+-      if (Math.abs(diff) < MOVE_THRESHOLD_PX) {
++      if (Math.abs(diff) < MOVE_THRESHOLD_PX && !this.handledInPointerMove_) {
+         return;
+       }
+ 
+       this.handledInPointerMove_ = true;
+ 
+-      const shouldToggle = (diff * direction < 0 && this.checked) ||
+-          (diff * direction > 0 && !this.checked);
+-      if (shouldToggle) {
+-        this.toggleState_(/* fromKeyboard= */ false);
+-      }
++      // Elvind: the drop stretches toward the pointer; the release decides.
++      const toward = this.checked ? -diff * direction : diff * direction;
++      this.stretchKnob_(Math.max(0, Math.min(toward - MOVE_THRESHOLD_PX, 10)));
+     };
+   }
+ 
++  override willUpdate(changedProperties: PropertyValues<this>) {
++    super.willUpdate(changedProperties);
++    if (this.hasUpdated && changedProperties.has('checked')) {
++      this.knobFrom_ = this.knobBox_();
++      this.fillFrom_ = getComputedStyle(this.$.fill).clipPath;
++    }
++  }
++
+   override firstUpdated() {
+     if (!this.hasAttribute('role')) {
+       this.setAttribute('role', 'switch');
+@@ -110,11 +151,19 @@ export class CrToggleElement extends CrToggleElementBase {
+     this.addEventListener('keyup', this.onKeyUp_.bind(this));
+     this.addEventListener('pointerdown', this.onPointerDown_.bind(this));
+     this.addEventListener('pointerup', this.onPointerUp_.bind(this));
++    this.addEventListener('pointercancel', this.onPointerCancel_.bind(this));
++    this.addEventListener('focus', this.onFocus_.bind(this));
++    this.addEventListener('blur', this.onBlur_.bind(this));
+   }
+ 
+   override updated(changedProperties: PropertyValues<this>) {
+     super.updated(changedProperties);
+ 
++    if (changedProperties.has('checked') && this.knobFrom_) {
++      this.animateKnob_(this.knobFrom_);
++      this.knobFrom_ = null;
++    }
++
+     if (changedProperties.has('checked')) {
+       this.setAttribute('aria-checked', this.checked ? 'true' : 'false');
+     }
+@@ -133,6 +182,20 @@ export class CrToggleElement extends CrToggleElementBase {
+     assert(this.boundPointerMove_);
+     this.removeEventListener('pointermove', this.boundPointerMove_);
+     this.hideRipple_();
++    if (this.handledInPointerMove_) {
++      if (this.dragStretch_ >= kDragToggle) {
++        this.toggleState_(/* fromKeyboard= */ false);
++      } else {
++        this.settleKnob_();
++      }
++    }
++  }
++
++  private onPointerCancel_() {
++    assert(this.boundPointerMove_);
++    this.removeEventListener('pointermove', this.boundPointerMove_);
++    this.hideRipple_();
++    this.settleKnob_();
+   }
+ 
+   private onPointerDown_(e: PointerEvent) {
+@@ -146,8 +209,10 @@ export class CrToggleElement extends CrToggleElementBase {
+     this.setPointerCapture(e.pointerId);
+     this.pointerDownX_ = e.clientX;
+     this.handledInPointerMove_ = false;
++    this.dragStretch_ = 0;
+     assert(this.boundPointerMove_);
+     this.addEventListener('pointermove', this.boundPointerMove_);
++    this.pressKnob_();
+   }
+ 
+   private onClick_(e: Event) {
+@@ -199,6 +264,10 @@ export class CrToggleElement extends CrToggleElementBase {
+       return;
+     }
+ 
++    if (e.key === ' ') {
++      this.pressKnob_();
++    }
++
+     if (e.key === 'Enter') {
+       this.toggleState_(/* fromKeyboard= */ true);
+     }
+@@ -217,6 +286,162 @@ export class CrToggleElement extends CrToggleElementBase {
+     }
+   }
+ 
++  // Elvind: the switch's drop (ADR 10, preview sw-goccia3).
++
++  private animates_(): boolean {
++    return !prefersReducedMotion() && this.getClientRects().length > 0 &&
++        performance.now() - this.connectedAt_ > kSettleMs;
++  }
++
++  private knobBox_(): KnobBox {
++    const style = getComputedStyle(this.$.knob);
++    return {
++      left: parseFloat(style.left),
++      width: parseFloat(style.width),
++      height: parseFloat(style.height),
++    };
++  }
++
++  private clearKnob_() {
++    for (const el of [this.$.knob, this.$.fill]) {
++      el.getAnimations().forEach(a => a.cancel());
++    }
++    this.$.knob.style.cssText = '';
++  }
++
++  private static knobFrame_(box: KnobBox, offset?: number): Keyframe {
++    const frame: Keyframe = {
++      left: `${box.left}px`,
++      width: `${box.width}px`,
++      height: `${box.height}px`,
++      top: `${(20 - box.height) / 2}px`,
++    };
++    if (offset !== undefined) {
++      frame.offset = offset;
++    }
++    return frame;
++  }
++
++  // Pressed, the drop flattens a little before it moves.
++  private pressKnob_() {
++    if (this.disabled || !this.animates_()) {
++      return;
++    }
++    const from = this.knobBox_();
++    this.clearKnob_();
++    const to = {left: from.left - 1, width: kKnob + 2, height: kKnob - 2};
++    this.$.knob.animate(
++        [CrToggleElement.knobFrame_(from), CrToggleElement.knobFrame_(to)],
++        {duration: kQuick, easing: kSoft, fill: 'forwards'});
++  }
++
++  // Dragged, the drop stretches toward the pointer, by up to 10 px.
++  private stretchKnob_(stretch: number) {
++    if (!this.animates_()) {
++      return;
++    }
++    this.dragStretch_ = stretch;
++    this.clearKnob_();
++    const width = kKnob + stretch;
++    const left = this.checked ? kOn - stretch : kOff;
++    Object.assign(this.$.knob.style, {
++      left: `${left}px`,
++      width: `${width}px`,
++      height: `${kKnob - 2}px`,
++      top: '3px',
++    });
++  }
++
++  // Released without toggling: back to round, where it was.
++  private settleKnob_() {
++    const from = this.knobBox_();
++    this.clearKnob_();
++    if (!this.animates_()) {
++      return;
++    }
++    const to = {left: this.checked ? kOn : kOff, width: kKnob, height: kKnob};
++    this.$.knob.animate(
++        [CrToggleElement.knobFrame_(from), CrToggleElement.knobFrame_(to)],
++        {duration: kShort, easing: kSoft});
++  }
++
++  // The drop goes to the other side from wherever it is now: its front edge
++  // leaves first and its back edge follows, it flattens a little on the way
++  // and is round again on arrival, without bouncing. The gradient fills the
++  // track behind its back edge.
++  private animateKnob_(from: KnobBox) {
++    this.clearKnob_();
++    const on = this.checked;
++    const fill = this.$.fill;
++    if (!this.animates_()) {
++      if (!prefersReducedMotion()) {
++        return;
++      }
++      fill.animate(
++          [{opacity: on ? 0 : 1}, {opacity: 1}],
++          {duration: kReducedFade, easing: 'linear'});
++      return;
++    }
++
++    const end = on ? kOn : kOff;
++    const distance = Math.abs(end - from.left);
++    if (distance < 0.5 && Math.abs(from.width - kKnob) < 0.5) {
++      return;
++    }
++    // Front and back edges, at the start and at the end.
++    const front0 = on ? from.left + from.width : from.left;
++    const back0 = on ? from.left : from.left + from.width;
++    const front1 = on ? end + kKnob : end;
++    const back1 = on ? end : end + kKnob;
++    const mid = (a: number, b: number, k: number) => a + (b - a) * k;
++    const flat = kKnob - kFlatten * Math.min(1, distance / (kOn - kOff));
++
++    const frames: Keyframe[] = [CrToggleElement.knobFrame_(from, 0)];
++    const clips: Keyframe[] = [{
++      offset: 0,
++      clipPath: this.fillFrom_,
++    }];
++    [0.3, 0.6].forEach((offset, i) => {
++      const front = mid(front0, front1, kFrontAt[i]!);
++      const back = mid(back0, back1, kBackAt[i]!);
++      const left = Math.min(front, back);
++      frames.push(CrToggleElement.knobFrame_(
++          {
++            left,
++            width: Math.abs(front - back),
++            height: i === 0 ? flat : (flat + kKnob) / 2,
++          },
++          offset));
++      // The fill reaches the middle of the drop's back end.
++      const edge = on ? back + kKnob / 2 : back - kKnob / 2;
++      const inset = Math.max(0, Math.min(kTrack, kTrack - edge));
++      clips.push({offset, clipPath: `inset(0 ${inset}px 0 0 round 10px)`});
++    });
++    frames.push(CrToggleElement.knobFrame_(
++        {left: end, width: kKnob, height: kKnob}, 1));
++    clips.push({
++      offset: 1,
++      clipPath: `inset(0 ${on ? 0 : kTrack}px 0 0 round 10px)`,
++    });
++
++    const duration =
++        Math.max(kShort, kDropTravel * Math.min(1, distance / (kOn - kOff)));
++    this.$.knob.animate(frames, {duration, easing: kDrop});
++    fill.animate(clips, {duration, easing: kDrop});
++  }
++
++  private onFocus_() {
++    if (this.matches(':focus-visible')) {
++      this.toggleAttribute(
++          'elvind-ring', showFocusRing(this, this.$.bar, kTrack / 2));
++    }
++  }
++
++  private onBlur_() {
++    hideFocusRing(this);
++    this.removeAttribute('elvind-ring');
++  }
++
+   // Overridden from CrRippleMixin
+   override createRipple() {
+     this.rippleContainer = this.$.knob;

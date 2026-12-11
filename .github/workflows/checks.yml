@@ -29,3 +29,7 @@ jobs:
           $issues = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error,Warning
           $issues | Format-Table -AutoSize
           if ($issues | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer found errors.' }
+
+      - name: Check that the motion tokens agree (ADR 10)
+        shell: pwsh
+        run: python scripts/check-motion-tokens.py

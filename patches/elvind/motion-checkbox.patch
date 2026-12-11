@@ -1,0 +1,126 @@
+Elvind: checking, the colour falls into the box like a drop and spreads,
+then the tick draws itself (ADR 10, preview sw-goccia3); its focus uses
+the shared ring.
+
+diff --git a/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.ts b/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.ts
+index 11daf20415..e6be11eb68 100644
+--- a/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.ts
++++ b/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.ts
+@@ -30,6 +30,8 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {CrRippleMixin} from '../cr_ripple/cr_ripple_mixin.js';
++import {hideFocusRing, showFocusRing} from '../elvind_focus_ring.js';
++import {kDrop, kReducedFade, kShort, kSoft, prefersReducedMotion} from '../elvind_motion.js';
+ 
+ import {getCss} from './cr_checkbox.css.js';
+ import {getHtml} from './cr_checkbox.html.js';
+@@ -39,10 +41,21 @@ const CrCheckboxElementBase = CrRippleMixin(CrLitElement);
+ export interface CrCheckboxElement {
+   $: {
+     checkbox: HTMLElement,
++    fill: HTMLElement,
+     labelContainer: HTMLElement,
+   };
+ }
+ 
++// Elvind (ADR 10): checking, the colour falls into the box like a drop and
++// spreads, then the tick draws itself. Changes made this soon after the box
++// appears (the page loading its settings) are not animated.
++const kSettleMs = 400;
++const kDropFill = 320;
++const kTickDraw = 260;
++const kTickDelay = 90;
++const kTickErase = 140;
++const kTickLength = 11;
++
+ export class CrCheckboxElement extends CrCheckboxElementBase {
+   static get is() {
+     return 'cr-checkbox';
+@@ -80,6 +93,12 @@ export class CrCheckboxElement extends CrCheckboxElementBase {
+   override accessor ariaDescription: string|null = null;
+   accessor ariaLabelOverride: string|undefined;
+   override accessor tabIndex: number = 0;
++  private connectedAt_: number = 0;
++
++  override connectedCallback() {
++    super.connectedCallback();
++    this.connectedAt_ = performance.now();
++  }
+ 
+   override willUpdate(changedProperties: PropertyValues<this>) {
+     super.willUpdate(changedProperties);
+@@ -114,6 +133,73 @@ export class CrCheckboxElement extends CrCheckboxElementBase {
+       // :host shouldn't have a tabindex because it's set on #checkbox.
+       this.removeAttribute('tabindex');
+     }
++
++    if (changedProperties.has('checked') &&
++        changedProperties.get('checked') !== undefined) {
++      this.animateCheck_();
++    }
++  }
++
++  private animateCheck_() {
++    const fill = this.$.fill;
++    const tick =
++        this.shadowRoot.querySelector<SVGPathElement>('#checkmark path')!;
++    fill.getAnimations().forEach(a => a.cancel());
++    tick.getAnimations().forEach(a => a.cancel());
++    if (this.getClientRects().length === 0 ||
++        performance.now() - this.connectedAt_ < kSettleMs) {
++      return;
++    }
++    const on = this.checked;
++    if (prefersReducedMotion()) {
++      fill.animate(
++          [{opacity: on ? 0 : 1}, {opacity: on ? 1 : 0}],
++          {duration: kReducedFade, easing: 'linear'});
++      return;
++    }
++    if (on) {
++      fill.animate(
++          [
++            {opacity: 1, transform: 'scale(.25, .35)', borderRadius: '50%'},
++            {
++              opacity: 1,
++              transform: 'scale(1, .85)',
++              borderRadius: '40%',
++              offset: .5,
++            },
++            {opacity: 1, transform: 'none', borderRadius: '4px'},
++          ],
++          {duration: kDropFill, easing: kDrop});
++      tick.animate(
++          [{strokeDashoffset: kTickLength}, {strokeDashoffset: 0}], {
++            duration: kTickDraw,
++            delay: kTickDelay,
++            easing: kSoft,
++            fill: 'backwards',
++          });
++    } else {
++      fill.animate(
++          [
++            {opacity: 1, transform: 'none', borderRadius: '4px'},
++            {opacity: 0, transform: 'scale(.3)', borderRadius: '50%'},
++          ],
++          {duration: kShort, easing: kDrop});
++      tick.animate(
++          [{strokeDashoffset: 0}, {strokeDashoffset: kTickLength}],
++          {duration: kTickErase, easing: kSoft});
++    }
++  }
++
++  protected onCheckboxFocus_() {
++    if (this.$.checkbox.matches(':focus-visible')) {
++      this.toggleAttribute(
++          'elvind-ring', showFocusRing(this, this.$.checkbox, 4));
++    }
++  }
++
++  protected onCheckboxBlur_() {
++    hideFocusRing(this);
++    this.removeAttribute('elvind-ring');
+   }
+ 
+   override focus() {
