@@ -51,7 +51,7 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
  #if defined(USE_AURA)
    std::unique_ptr<aura::Window::ScopedDeleteBlocker> delete_blocker;
    if (GetNativeWindow()) {
-@@ -215,6 +224,13 @@
+@@ -215,6 +224,18 @@
          std::make_unique<aura::Window::ScopedDeleteBlocker>(GetNativeWindow());
    }
  #endif
@@ -59,24 +59,51 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
 +  // menu (it would show at once and then unroll on top of itself).
 +  const bool elvind_unroll = !was_visible && ShouldElvindAnimate();
 +  if (elvind_unroll && GetLayer()) {
-+    GetLayer()->SetClipRect(gfx::Rect(GetLayer()->bounds().width(), 0));
++    GetLayer()->SetClipRect(gfx::Rect(GetLayer()->bounds().width(), 1));
 +    GetLayer()->SetOpacity(0.6f);
++    for (View* child : submenu_->children()) {
++      if (child->GetVisible()) {
++        ElvindPrepareRow(child);
++      }
++    }
 +  }
    ShowInactive();
  
    // ShowInactive() can trigger events that cause the menu to be destroyed
-@@ -224,6 +240,10 @@
+@@ -224,6 +245,32 @@
      return;
    }
  
 +  if (elvind_unroll) {
-+    ElvindUnroll();
++    // A new menu window takes a moment to show its first frame: unroll from
++    // then, not from now, or the unrolling is over before it is seen.
++    elvind_unroll_pending_ = true;
++    auto run = [](base::WeakPtr<Widget> widget) {
++      if (!widget) {
++        return;
++      }
++      auto* host = static_cast<MenuHost*>(widget.get());
++      if (!host->elvind_unroll_pending_) {
++        return;
++      }
++      host->elvind_unroll_pending_ = false;
++      host->ElvindUnroll();
++    };
++    if (GetCompositor()) {
++      GetCompositor()->RequestSuccessfulPresentationTimeForNextFrame(
++          base::BindOnce(
++              [](decltype(run) run, base::WeakPtr<Widget> widget,
++                 const viz::FrameTimingDetails&) { run(widget); },
++              run, GetWeakPtr()));
++    }
++    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE, base::BindOnce(run, GetWeakPtr()), base::Milliseconds(150));
 +  }
 +
    if (do_capture) {
      MenuController* menu_controller =
          submenu_->GetMenuItem()->GetMenuController();
-@@ -283,17 +303,122 @@
+@@ -283,17 +330,130 @@
      menu_controller->DeferWidgetDestruction(GetWeakPtr());
    }
  
@@ -112,7 +139,7 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
 +void MenuHost::ElvindUnroll() {
 +  ui::Layer* layer = GetLayer();
 +  const gfx::Rect full(layer->bounds().size());
-+  layer->SetClipRect(gfx::Rect(full.width(), 0));
++  layer->SetClipRect(gfx::Rect(full.width(), 1));
 +  layer->SetOpacity(0.6f);
 +  AnimationBuilder()
 +      .OnEnded(base::BindOnce(
@@ -133,15 +160,14 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
 +  const base::TimeDelta kItem = base::Milliseconds(220);
 +  int index = 0;
 +  for (View* child : submenu_->children()) {
-+    if (!child->GetVisible() || !child->IsDrawn()) {
++    if (!child->GetVisible()) {
 +      continue;
 +    }
++    // Waiting, hidden and 6 px up (also when the rows were not prepared
++    // before the menu was shown).
++    ElvindPrepareRow(child);
 +    const base::TimeDelta delay =
 +        elvind::motion::kStagger * std::min(index++, kMaxStaggered);
-+    child->SetPaintToLayer();
-+    child->layer()->SetFillsBoundsOpaquely(false);
-+    gfx::Transform start;
-+    start.Translate(0, -6);
 +    auto destroy_layer = [](std::unique_ptr<ViewTracker> tracker) {
 +      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
 +          FROM_HERE, base::BindOnce(
@@ -158,15 +184,24 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
 +        .OnEnded(base::BindOnce(destroy_layer, std::move(tracker_ended)))
 +        .OnAborted(base::BindOnce(destroy_layer, std::move(tracker_aborted)))
 +        .Once()
-+        .SetDuration(delay)
-+        .SetOpacity(child->layer(), 0.0f)
-+        .SetTransform(child->layer(), start)
-+        .Then()
++        .Offset(delay)
 +        .SetDuration(kItem)
 +        .SetOpacity(child->layer(), 1.0f, elvind::motion::kSoftTween)
 +        .SetTransform(child->layer(), gfx::Transform(),
 +                      elvind::motion::kSoftTween);
 +  }
++}
++
++// static
++void MenuHost::ElvindPrepareRow(View* row) {
++  if (!row->layer()) {
++    row->SetPaintToLayer();
++    row->layer()->SetFillsBoundsOpaquely(false);
++  }
++  row->layer()->SetOpacity(0);
++  gfx::Transform start;
++  start.Translate(0, -6);
++  row->layer()->SetTransform(start);
 +}
 +
 +void MenuHost::ElvindFoldUpAndClose() {
@@ -193,7 +228,7 @@ diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_h
 +      .OnAborted(base::BindOnce(close, GetWeakPtr()))
 +      .Once()
 +      .SetDuration(elvind::motion::kShort)
-+      .SetClipRect(layer, gfx::Rect(full.width(), 0),
++      .SetClipRect(layer, gfx::Rect(full.width(), 1),
 +                   elvind::motion::kExitTween)
 +      .SetOpacity(layer, 0.4f, elvind::motion::kExitTween);
 +}

@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "elvind/motion/motion.h"
@@ -38,14 +40,36 @@
 
 namespace elvind::motion {
 
-void Unroll(views::Widget* widget, views::View* rows) {
-  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
+namespace {
+
+// Runs `start` once the widget's next frame is on screen (a new window takes
+// a moment to show), or after 150 ms if no frame comes; never twice.
+void WhenOnScreen(views::Widget* widget, base::OnceClosure start) {
+  auto once = base::MakeRefCounted<base::RefCountedData<base::OnceClosure>>(
+      std::move(start));
+  auto run = [](scoped_refptr<base::RefCountedData<base::OnceClosure>> once) {
+    if (once->data) {
+      std::move(once->data).Run();
+    }
+  };
+  if (::ui::Compositor* compositor = widget->GetCompositor()) {
+    compositor->RequestSuccessfulPresentationTimeForNextFrame(base::BindOnce(
+        [](decltype(run) run,
+           scoped_refptr<base::RefCountedData<base::OnceClosure>> once,
+           const viz::FrameTimingDetails&) { run(once); },
+        run, once));
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, base::BindOnce(run, once), base::Milliseconds(150));
+}
+
+void StartUnroll(base::WeakPtr<views::Widget> widget,
+                 std::vector<std::unique_ptr<views::ViewTracker>> rows) {
+  if (!widget || !widget->GetLayer()) {
     return;
   }
   ::ui::Layer* layer = widget->GetLayer();
   const gfx::Rect full(layer->bounds().size());
-  layer->SetClipRect(gfx::Rect(full.width(), 0));
-  layer->SetOpacity(0.6f);
   views::AnimationBuilder()
       .OnEnded(base::BindOnce(
           [](base::WeakPtr<views::Widget> widget) {
@@ -53,27 +77,19 @@ void Unroll(views::Widget* widget, views::View* rows) {
               widget->GetLayer()->SetClipRect(gfx::Rect());
             }
           },
-          widget->GetWeakPtr()))
+          widget))
       .Once()
       .SetDuration(kMedium)
       .SetClipRect(layer, full, kSoftTween)
       .SetOpacity(layer, 1.0f, kSoftTween);
 
-  if (!rows) {
-    return;
-  }
   constexpr int kMaxStaggered = 8;
   int index = 0;
-  for (views::View* child : rows->children()) {
-    if (!child->GetVisible() || child->layer()) {
+  for (auto& tracker : rows) {
+    views::View* child = tracker->view();
+    if (!child || !child->layer()) {
       continue;
     }
-    child->SetPaintToLayer();
-    child->layer()->SetFillsBoundsOpaquely(false);
-    child->layer()->SetOpacity(0);
-    gfx::Transform from;
-    from.Translate(0, -6);
-    child->layer()->SetTransform(from);
     // The row's own layer goes once it has arrived (later, not while the
     // animation is ending).
     auto destroy_layer = [](std::unique_ptr<views::ViewTracker> tracker) {
@@ -98,6 +114,35 @@ void Unroll(views::Widget* widget, views::View* rows) {
         .SetTransform(child->layer(), gfx::Transform(), kSoftTween);
     ++index;
   }
+}
+
+}  // namespace
+
+void Unroll(views::Widget* widget, views::View* rows) {
+  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
+    return;
+  }
+  // Folded from the first frame; it unrolls once it is on screen.
+  ::ui::Layer* layer = widget->GetLayer();
+  layer->SetClipRect(gfx::Rect(layer->bounds().width(), 1));
+  layer->SetOpacity(0.6f);
+  std::vector<std::unique_ptr<views::ViewTracker>> trackers;
+  if (rows) {
+    for (views::View* child : rows->children()) {
+      if (!child->GetVisible() || child->layer()) {
+        continue;
+      }
+      child->SetPaintToLayer();
+      child->layer()->SetFillsBoundsOpaquely(false);
+      child->layer()->SetOpacity(0);
+      gfx::Transform from;
+      from.Translate(0, -6);
+      child->layer()->SetTransform(from);
+      trackers.push_back(std::make_unique<views::ViewTracker>(child));
+    }
+  }
+  WhenOnScreen(widget, base::BindOnce(&StartUnroll, widget->GetWeakPtr(),
+                                      std::move(trackers)));
 }
 
 namespace {
@@ -287,20 +332,30 @@ void DropIn(views::Widget* widget) {
       radius / kDropWidth > size.height() / 2.0f ? size.height() / 2.0f
                                                   : radius / kDropWidth));
   layer->SetOpacity(0.5f);
-  views::AnimationBuilder()
-      .OnEnded(base::BindOnce(
+  WhenOnScreen(
+      widget,
+      base::BindOnce(
           [](base::WeakPtr<views::Widget> widget) {
-            if (widget && widget->GetLayer()) {
-              widget->GetLayer()->SetRoundedCornerRadius(
-                  gfx::RoundedCornersF());
+            if (!widget || !widget->GetLayer()) {
+              return;
             }
+            ::ui::Layer* layer = widget->GetLayer();
+            views::AnimationBuilder()
+                .OnEnded(base::BindOnce(
+                    [](base::WeakPtr<views::Widget> widget) {
+                      if (widget && widget->GetLayer()) {
+                        widget->GetLayer()->SetRoundedCornerRadius(
+                            gfx::RoundedCornersF());
+                      }
+                    },
+                    widget))
+                .Once()
+                .SetDuration(kMedium)
+                .SetTransform(layer, gfx::Transform(), kSoftTween)
+                .SetRoundedCorners(layer, gfx::RoundedCornersF(12), kSoftTween)
+                .SetOpacity(layer, 1.0f, kSoftTween);
           },
-          widget->GetWeakPtr()))
-      .Once()
-      .SetDuration(kMedium)
-      .SetTransform(layer, gfx::Transform(), kSoftTween)
-      .SetRoundedCorners(layer, gfx::RoundedCornersF(12), kSoftTween)
-      .SetOpacity(layer, 1.0f, kSoftTween);
+          widget->GetWeakPtr()));
 }
 
 void Mist(views::Widget* widget) {

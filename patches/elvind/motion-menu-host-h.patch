@@ -2,10 +2,9 @@ Elvind: the app menu unrolls when it opens and folds up when it closes
 (ADR 10); see motion-menu-host.patch.
 
 diff --git a/ui/views/controls/menu/menu_host.h b/ui/views/controls/menu/menu_host.h
-index 1b0dd04e1d..872c71655b 100644
 --- a/ui/views/controls/menu/menu_host.h
 +++ b/ui/views/controls/menu/menu_host.h
-@@ -113,6 +113,12 @@ class MenuHost : public Widget, public WidgetObserver {
+@@ -113,6 +113,14 @@
    // Returns the parent of the MenuHost widget.
    Widget* GetOwner();
  
@@ -13,6 +12,8 @@ index 1b0dd04e1d..872c71655b 100644
 +  // its items arriving one after another, and folds up when it closes.
 +  bool ShouldElvindAnimate();
 +  void ElvindUnroll();
++  bool elvind_unroll_pending_ = false;
++  static void ElvindPrepareRow(View* row);
 +  void ElvindFoldUpAndClose();
 +
    base::ScopedObservation<Widget, WidgetObserver> owner_observation_{this};
