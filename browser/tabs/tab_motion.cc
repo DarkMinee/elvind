@@ -470,7 +470,31 @@ void Lift(views::View* view, bool lifted) {
   new LiftEffect(view);
 }
 
+namespace {
+std::map<const views::View*, base::TimeTicks>& JustOpened() {
+  static base::NoDestructor<std::map<const views::View*, base::TimeTicks>>
+      opened;
+  return *opened;
+}
+}  // namespace
+
+bool WasJustOpened(const views::View* view) {
+  auto it = JustOpened().find(view);
+  if (it == JustOpened().end()) {
+    return false;
+  }
+  const bool recent = base::TimeTicks::Now() - it->second < base::Seconds(1);
+  JustOpened().erase(it);
+  return recent;
+}
+
 void FocusIn(views::View* view) {
+  if (view && motion::ShouldAnimate()) {
+    std::erase_if(JustOpened(), [](const auto& entry) {
+      return base::TimeTicks::Now() - entry.second > base::Seconds(1);
+    });
+    JustOpened()[view] = base::TimeTicks::Now();
+  }
   TabEffect::Start(view, TabEffect::Kind::kFocusIn);
 }
 

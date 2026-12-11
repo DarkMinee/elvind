@@ -9,6 +9,12 @@
 #ifndef ELVIND_MOTION_WIDGET_MOTION_H_
 #define ELVIND_MOTION_WIDGET_MOTION_H_
 
+#include "ui/gfx/geometry/point.h"
+
+namespace ui {
+class Layer;
+}  // namespace ui
+
 namespace views {
 class View;
 class Widget;
@@ -29,6 +35,10 @@ void Mist(views::Widget* widget);
 // middle of its top edge, falls a little and widens into its full shape.
 // Call right before the widget is shown.
 void DropIn(views::Widget* widget);
+
+// The page of a newly opened tab grows as a circle from `center` (in the
+// layer's coordinates, under the tab) to the whole layer, in 420 ms.
+void CircleReveal(::ui::Layer* layer, const gfx::Point& center);
 
 }  // namespace elvind::motion
 

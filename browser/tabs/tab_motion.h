@@ -22,6 +22,10 @@ namespace elvind::tabs {
 // 0 to 1, in 360 ms after 40 ms. Nothing with reduced motion.
 void FocusIn(views::View* view);
 
+// Whether `view` was opened (FocusIn) in the last second: its page then
+// grows as a circle from under it ("A fuoco").
+bool WasJustOpened(const views::View* view);
+
 // The tab `view` dissolves into fine dust of its own colours (`background`,
 // `foreground`): eroded from left to right, the grains blown to the right,
 // in 240 ms while its slot closes; the last grains fade by 720 ms. Nothing

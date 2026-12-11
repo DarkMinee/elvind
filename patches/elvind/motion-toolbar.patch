@@ -1,5 +1,5 @@
 Elvind (ADR 10): the address bar widens in 380 ms on the soft curve and
-shrinks back in 300 ms; at once with reduced motion or
+shrinks back in 360 ms; at once with reduced motion or
 --disable-features=ElvindMotion.
 
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
@@ -25,7 +25,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
        elvind_address_bar_animation_.Show();
      } else {
 +      elvind_address_bar_animation_.SetSlideDuration(
-+          animate ? elvind::motion::kMedium : base::TimeDelta());
++          animate ? base::Milliseconds(360) : base::TimeDelta());
        elvind_address_bar_animation_.Hide();
      }
    }
@@ -36,7 +36,7 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 -    elvind_address_bar_animation_.SetSlideDuration(base::Milliseconds(220));
 -    elvind_address_bar_animation_.SetTweenType(gfx::Tween::EASE_OUT_3);
 +    // ADR 10: the bar widens in 380 ms on the soft curve and shrinks back
-+    // faster, in 300 ms; with reduced motion, at once (see
++    // in 360 ms; with reduced motion, at once (see
 +    // ChildPreferredSizeChanged()).
 +    elvind_address_bar_animation_.SetSlideDuration(elvind::motion::kLong);
 +    elvind_address_bar_animation_.SetTweenType(elvind::motion::kSoftTween);

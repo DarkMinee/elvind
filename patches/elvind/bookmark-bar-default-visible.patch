@@ -1,0 +1,24 @@
+Elvind: the bookmarks bar is visible on every page by default.
+
+diff --git a/components/bookmarks/browser/bookmark_utils.cc b/components/bookmarks/browser/bookmark_utils.cc
+--- a/components/bookmarks/browser/bookmark_utils.cc
++++ b/components/bookmarks/browser/bookmark_utils.cc
+@@ -450,14 +450,16 @@
+ }
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
++  // Elvind: the bookmarks bar is always visible by default (David,
++  // 2026-12-11); "only on the New Tab page" stays a choice in Settings.
+   registry->RegisterBooleanPref(
+-      prefs::kShowBookmarkBar, false,
++      prefs::kShowBookmarkBar, true,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   // `BookmarkBarVisibilityState::kOnlyShowOnNtp` is equivalent to
+   // `kShowBookmarkBar` set to false.
+   registry->RegisterIntegerPref(
+       prefs::kBookmarkBarVisibilityState,
+-      static_cast<int>(BookmarkBarVisibilityState::kOnlyShowOnNtp),
++      static_cast<int>(BookmarkBarVisibilityState::kAlwaysShow),
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(prefs::kEditBookmarksEnabled, true);
+   registry->RegisterBooleanPref(

@@ -3,11 +3,12 @@ Elvind: the browser window uses //elvind/motion:flight (ADR 10).
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -753,6 +753,7 @@ source_set("browser_view") {
+@@ -753,6 +753,8 @@
    sources = [ "browser_view.cc" ]
    public_deps = [ ":browser_view_header" ]
    deps = [
 +    "//elvind/motion:flight",
++    "//elvind/tabs:tab_motion",
      ":app_menu_button",
      ":browser_frame_view",
      ":browser_native_widget",

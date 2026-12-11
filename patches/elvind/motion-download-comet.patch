@@ -6,7 +6,7 @@ icon, on a slightly curved path that the mouse pointer pushes aside
 diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
 --- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
 +++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
-@@ -36,6 +36,7 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+@@ -36,6 +36,7 @@
  #include "chrome/browser/ui/views/download/bubble/download_bubble_contents_view.h"
  #include "chrome/browser/ui/views/download/bubble/download_bubble_started_animation_views.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -14,7 +14,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  #include "chrome/browser/ui/views/toolbar/download_button.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-@@ -58,6 +59,9 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+@@ -58,6 +59,9 @@
  #include "ui/gfx/animation/animation.h"
  #include "ui/gfx/paint_vector_icon.h"
  #include "ui/views/accessibility/view_accessibility.h"
@@ -24,7 +24,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/button.h"
  #include "ui/views/controls/image_view.h"
-@@ -513,6 +517,22 @@ void DownloadToolbarUIController::ShowPendingDownloadStartedAnimation() {
+@@ -513,6 +517,28 @@
        !platform_util::IsVisible(web_contents->GetNativeView())) {
      return;
    }
@@ -39,9 +39,15 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
 +      from = location_bar ? location_bar->GetBoundsInScreen().CenterPoint()
 +                          : web_contents->GetContainerBounds().top_center();
 +    }
-+    elvind::motion::Fly(browser_view_->GetWidget(),
-+                        elvind::motion::FlightKind::kComet, from,
-+                        button->GetBoundsInScreen().CenterPoint());
++    // The icon has only just been shown: lay it out first, or the comet would
++    // aim at a button that has no place yet (the window's corner).
++    browser_view_->GetWidget()->LayoutRootViewIfNecessary();
++    if (button->IsShowing() && button->GetBoundsInScreen().x() >
++                                    browser_view_->GetBoundsInScreen().x()) {
++      elvind::motion::Fly(browser_view_->GetWidget(),
++                          elvind::motion::FlightKind::kComet, from,
++                          button->GetBoundsInScreen().CenterPoint());
++    }
 +    return;
 +  }
    // Animation cleans itself up after it's done.

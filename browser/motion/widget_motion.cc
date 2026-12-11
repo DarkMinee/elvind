@@ -387,4 +387,92 @@ void Mist(views::Widget* widget) {
   new MistEffect(widget);
 }
 
+namespace {
+
+// A mask on the page's layer: a circle that grows from under the tab.
+class CircleMask : public ::ui::LayerDelegate,
+                   public ::ui::LayerObserver,
+                   public gfx::AnimationDelegate {
+ public:
+  CircleMask(::ui::Layer* layer, const gfx::Point& center)
+      : layer_(layer), center_(center), animation_(this) {
+    mask_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
+    mask_->set_delegate(this);
+    mask_->SetFillsBoundsOpaquely(false);
+    mask_->SetBounds(gfx::Rect(layer->bounds().size()));
+    layer_->SetMaskLayer(mask_->AsTextured());
+    layer_->AddObserver(this);
+    animation_.SetDuration(base::Milliseconds(420));
+    animation_.Start();
+  }
+  ~CircleMask() override { Detach(); }
+
+ private:
+  void Detach() {
+    if (layer_) {
+      layer_->RemoveObserver(this);
+      layer_->SetMaskLayer(nullptr);
+      layer_ = nullptr;
+    }
+  }
+  void Done() {
+    animation_.set_delegate(nullptr);
+    Detach();
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  // ::ui::LayerDelegate:
+  void OnPaintLayer(const ::ui::PaintContext& context) override {
+    ::ui::PaintRecorder recorder(context, mask_->size());
+    const gfx::Size size = mask_->size();
+    // To the farthest corner, and a little past it.
+    float far = 0;
+    for (const gfx::Point& corner :
+         {gfx::Point(0, 0), gfx::Point(size.width(), 0),
+          gfx::Point(0, size.height()),
+          gfx::Point(size.width(), size.height())}) {
+      far = std::max(far, static_cast<float>(
+                              (corner - center_).Length()));
+    }
+    const double e = gfx::Tween::CalculateValue(
+        gfx::Tween::ACCEL_20_DECEL_100, animation_.GetCurrentValue());
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setColor(SK_ColorBLACK);
+    recorder.canvas()->DrawCircle(gfx::PointF(center_),
+                                  static_cast<float>(far * 1.05 * e), flags);
+  }
+  void OnDeviceScaleFactorChanged(float, float) override {}
+
+  // ::ui::LayerObserver:
+  void LayerDestroyed(::ui::Layer* layer) override {
+    layer_ = nullptr;
+    Done();
+  }
+
+  // gfx::AnimationDelegate:
+  void AnimationProgressed(const gfx::Animation* animation) override {
+    if (layer_) {
+      mask_->SetBounds(gfx::Rect(layer_->bounds().size()));
+    }
+    mask_->SchedulePaint(gfx::Rect(mask_->size()));
+  }
+  void AnimationEnded(const gfx::Animation* animation) override { Done(); }
+
+  raw_ptr<::ui::Layer> layer_;
+  const gfx::Point center_;
+  std::unique_ptr<::ui::Layer> mask_;
+  gfx::LinearAnimation animation_;
+};
+
+}  // namespace
+
+void CircleReveal(::ui::Layer* layer, const gfx::Point& center) {
+  if (!layer || layer->bounds().IsEmpty() || !ShouldAnimate()) {
+    return;
+  }
+  new CircleMask(layer, center);
+}
+
 }  // namespace elvind::motion
