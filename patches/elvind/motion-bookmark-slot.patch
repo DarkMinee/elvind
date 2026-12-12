@@ -1,10 +1,41 @@
 Elvind (ADR 10): the bookmarks bar opens a place with a dashed outline just
 before the star of the new bookmark leaves; the star lands in it.
 
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -377,6 +377,19 @@
+   // Shows the waiting button again, without a flight.
+   void ElvindRevealPending();
+   int64_t elvind_pending_id_ = -1;
++  // Its place on the bar: closed while the bubble is open, then it opens just
++  // before the star leaves, with a dashed outline until the star lands.
++  void ElvindCloseSlotState();
++  int64_t elvind_slot_id_ = -1;
++  bool elvind_slot_outline_ = false;
++  gfx::SlideAnimation elvind_slot_animation_{this};
++  // A deleted bookmark turns to dust like a closed tab, while the next ones
++  // close its place: before the button `elvind_gap_index_`, `elvind_gap_` DIP
++  // wide at the start of the animation.
++  void ElvindDissolveButton(size_t index);
++  size_t elvind_gap_index_ = 0;
++  int elvind_gap_ = 0;
++  gfx::SlideAnimation elvind_gap_animation_{this};
+ 
+   // Shows a menu for the provided folder.
+   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 +++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
-@@ -115,6 +115,9 @@
+@@ -58,6 +58,7 @@
+ #include "elvind/motion/flight.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/view_tracker.h"
+@@ -115,10 +116,14 @@
  #include "ui/base/window_open_disposition_utils.h"
  #include "ui/color/color_id.h"
  #include "ui/color/color_provider.h"
@@ -14,7 +45,31 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  #include "ui/compositor/paint_recorder.h"
  #include "ui/events/event_constants.h"
  #include "ui/events/types/event_type.h"
-@@ -862,8 +865,17 @@
+ #include "ui/gfx/animation/slide_animation.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -855,6 +860,18 @@
+       }
+       views::View* child = bookmark_buttons_[i].first;
+ 
++      // Elvind: the place of a bookmark just deleted closes, once its name has
++      // crumbled (or the next one would show through it).
++      if (elvind_gap_animation_.is_animating() && i == elvind_gap_index_) {
++        constexpr double kWait = 0.58;
++        const double t = std::max(
++            0.0, (elvind_gap_animation_.GetCurrentValue() - kWait) /
++                     (1 - kWait));
++        x += base::ClampRound(
++            elvind_gap_ *
++            (1 - gfx::Tween::CalculateValue(elvind::motion::kSoftTween, t)));
++      }
++
+       // If the child view can fit in the bookmarks comfortably, make it visible
+       // and set its bounds.
+       gfx::Size pref = child->GetPreferredSize();
+@@ -862,8 +879,17 @@
        can_render_button_bounds = next_x < max_x;
        child->SetVisible(can_render_button_bounds);
        // Only need to set bounds if the view is actually visible.
@@ -33,7 +88,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
        }
        x = next_x;
      }
-@@ -931,6 +943,26 @@
+@@ -931,6 +957,26 @@
  void BookmarkBarView::PaintChildren(const views::PaintInfo& paint_info) {
    View::PaintChildren(paint_info);
  
@@ -60,29 +115,31 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
    if (drop_info_ && drop_info_->valid &&
        drop_info_->location.operation != DragOperation::kNone &&
        drop_info_->location.index.has_value() &&
-@@ -1124,6 +1156,10 @@
+@@ -1124,6 +1170,11 @@
  }
  
  void BookmarkBarView::AnimationProgressed(const gfx::Animation* animation) {
-+  if (animation == &elvind_slot_animation_) {
++  if (animation == &elvind_slot_animation_ ||
++      animation == &elvind_gap_animation_) {
 +    LayoutAndPaint();
 +    return;
 +  }
    // |browser_view_| can be null during tests.
    if (browser_view_) {
      browser_view_->ToolbarSizeChanged(true);
-@@ -1131,6 +1167,10 @@
+@@ -1131,6 +1182,11 @@
  }
  
  void BookmarkBarView::AnimationEnded(const gfx::Animation* animation) {
-+  if (animation == &elvind_slot_animation_) {
++  if (animation == &elvind_slot_animation_ ||
++      animation == &elvind_gap_animation_) {
 +    LayoutAndPaint();
 +    return;
 +  }
    // |browser_view_| can be null during tests.
    if (browser_view_) {
      browser_view_->ToolbarSizeChanged(false);
-@@ -1262,6 +1302,9 @@
+@@ -1262,6 +1318,9 @@
    // then its new button waits, invisible.
    ElvindRevealPending();
    elvind_pending_id_ = node->id();
@@ -92,7 +149,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
    // A button at the end of the bar is only created by the next layout: see
    // CreateBookmarkButton().
    if (views::View* button = ElvindButtonFor(node)) {
-@@ -1310,6 +1353,7 @@
+@@ -1310,6 +1369,7 @@
  void BookmarkBarView::ElvindRevealPending() {
    const bookmarks::BookmarkNode* node = ElvindPendingNode();
    elvind_pending_id_ = -1;
@@ -100,7 +157,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
    if (views::View* button = node ? ElvindButtonFor(node) : nullptr;
        button && button->layer()) {
      button->layer()->SetOpacity(1);
-@@ -1330,7 +1374,7 @@
+@@ -1330,7 +1390,7 @@
  void BookmarkBarView::ElvindFlyStarNow() {
    const bookmarks::BookmarkNode* node = ElvindPendingNode();
    if (!node) {
@@ -109,7 +166,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
      return;
    }
    views::View* star =
-@@ -1372,6 +1416,7 @@
+@@ -1372,6 +1432,7 @@
    }
    elvind_pending_id_ = -1;
    if (!is_new_button) {
@@ -117,7 +174,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
      if (views::View* hidden = ElvindButtonFor(node); hidden && hidden->layer()) {
        hidden->layer()->SetOpacity(1);
      }
-@@ -1386,13 +1431,34 @@
+@@ -1386,13 +1447,34 @@
    button->SetPaintToLayer();
    button->layer()->SetFillsBoundsOpaquely(false);
    button->layer()->SetOpacity(0);
@@ -157,7 +214,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
              views::View* view = tracker->view();
              if (!view || !view->layer()) {
                return;
-@@ -1411,7 +1477,19 @@
+@@ -1411,7 +1493,19 @@
                  .SetTransform(view->layer(), gfx::Transform(),
                                elvind::motion::kSoftTween);
            },
@@ -178,19 +235,42 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  }
  
  void BookmarkBarView::BookmarkNodesRemoved(
-diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
---- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-+++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-@@ -377,6 +377,12 @@
-   // Shows the waiting button again, without a flight.
-   void ElvindRevealPending();
-   int64_t elvind_pending_id_ = -1;
-+  // Its place on the bar: closed while the bubble is open, then it opens just
-+  // before the star leaves, with a dashed outline until the star lands.
-+  void ElvindCloseSlotState();
-+  int64_t elvind_slot_id_ = -1;
-+  bool elvind_slot_outline_ = false;
-+  gfx::SlideAnimation elvind_slot_animation_{this};
+@@ -1434,6 +1528,14 @@
  
-   // Shows a menu for the provided folder.
-   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);
+   bool needs_layout = UpdateOtherAndManagedButtonsVisibility();
+   if (parent == BookmarkParentFolder::BookmarkBarFolder()) {
++    if (nodes.size() == 1) {
++      for (size_t i = 0; i < bookmark_buttons_.size(); ++i) {
++        if (nodes.contains(bookmark_buttons_[i].second)) {
++          ElvindDissolveButton(i);
++          break;
++        }
++      }
++    }
+     size_t index = 0;
+     size_t button_count = bookmark_buttons_.size();
+     while (index < bookmark_buttons_.size()) {
+@@ -1454,6 +1556,23 @@
+   drop_weak_ptr_factory_.InvalidateWeakPtrs();
+ }
+ 
++void BookmarkBarView::ElvindDissolveButton(size_t index) {
++  views::View* const button = bookmark_buttons_[index].first;
++  // A bookmark removed from its own bubble has not appeared yet.
++  if (!elvind::motion::ShouldAnimate() || !button->IsDrawn() ||
++      bookmark_buttons_[index].second->id() == elvind_pending_id_) {
++    return;
++  }
++  elvind_gap_index_ = index;
++  elvind_gap_ = button->width() +
++                GetLayoutConstant(LayoutConstant::kBookmarkBarButtonPadding);
++  elvind_gap_animation_.Reset(0);
++  elvind_gap_animation_.SetSlideDuration(base::Milliseconds(620));
++  elvind_gap_animation_.SetTweenType(gfx::Tween::LINEAR);
++  elvind_gap_animation_.Show();
++  elvind::tabs::Dissolve(button);
++}
++
+ void BookmarkBarView::BookmarkAllUserNodesRemoved() {
+   // See comment in BookmarkNodeMoved() for details on this.
+   InvalidateDrop();

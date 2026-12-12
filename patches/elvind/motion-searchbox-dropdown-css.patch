@@ -13,7 +13,7 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css b
    background-color: var(--color-searchbox-results-background);
    border-radius: calc(0.5 * var(--cr-searchbox-height));
    box-shadow: var(--cr-searchbox-shadow);
-@@ -36,6 +38,17 @@
+@@ -36,6 +38,33 @@
    display: contents;
  }
  
@@ -28,10 +28,26 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.css b
 +  z-index: 0;
 +}
 +
++/* Elvind: the same for the row under the mouse, whose own background is then
++ * transparent. */
++#elvindHover {
++  background-color: var(--color-searchbox-results-background-hovered);
++  pointer-events: none;
++  position: absolute;
++  transform-origin: top;
++  z-index: 0;
++}
++
++@media not (forced-colors: active) {
++  .primary-side cr-searchbox-match {
++    --color-searchbox-results-background-hovered: transparent;
++  }
++}
++
  cr-searchbox-match {
    color: var(--color-searchbox-results-foreground);
  }
-@@ -85,6 +98,9 @@
+@@ -85,6 +114,9 @@
  .primary-side {
    flex: 1;
    min-width: 0;

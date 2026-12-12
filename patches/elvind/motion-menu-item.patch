@@ -30,7 +30,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  #include "ui/views/controls/menu/menu_controller.h"
  #include "ui/views/controls/menu/menu_scroll_view_container.h"
  #include "ui/views/controls/menu/menu_separator.h"
-@@ -132,6 +140,113 @@
+@@ -132,6 +140,120 @@
                     Type::kSubMenu,
                     delegate) {}
  
@@ -108,6 +108,13 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
 +      }
 +    }
 +  }
++  // The selection is where there is no highlight: the next one starts anew.
++  void Forget(View* menu) {
++    if (menu_.view() == menu) {
++      Stop(menu);
++      menu_.SetView(nullptr);
++    }
++  }
 +  bool MovingIn(const View* menu) const {
 +    return animation_.is_animating() && menu_.view() == menu;
 +  }
@@ -144,14 +151,16 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  MenuItemView::~MenuItemView() {
    SetAnchorView(nullptr);
    // Only the root item holds `controller_`, so walk up to the root to also
-@@ -701,6 +816,20 @@
+@@ -701,6 +823,22 @@
    }
  
    selected_ = selected;
 +  // Elvind: the highlight glides to the item selected. Quicker under the
 +  // mouse, so that it keeps up with the pointer (David, 2026-12-12).
 +  if (ShouldElvindAnimate() && parent_menu_item_ && parent()) {
-+    if (selected) {
++    if (selected && !ElvindTakesHighlight()) {
++      Glider().Forget(parent());
++    } else if (selected) {
 +      const bool by_mouse =
 +          GetWidget() && GetBoundsInScreen().Contains(
 +                             display::Screen::Get()->GetCursorScreenPoint());
@@ -165,10 +174,15 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
    if (anchor_view_) {
      if (Button* anchor_button = Button::AsButton(anchor_view_)) {
        anchor_button->SetHotTracked(selected);
-@@ -716,6 +845,11 @@
+@@ -716,6 +854,16 @@
    OnPropertyChanged(&selected_, PropertyEffects::kPaint);
  }
  
++bool MenuItemView::ElvindTakesHighlight() const {
++  return GetEnabled() && (NonIconChildViewsCount() == 0 ||
++                          highlight_when_selected_with_child_views_);
++}
++
 +bool MenuItemView::ShouldElvindAnimate() const {
 +  const MenuItemView* root = GetRootMenuItem();
 +  return root && root->elvind_motion_ && elvind::motion::ShouldAnimate();
@@ -177,13 +191,14 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  base::CallbackListSubscription MenuItemView::AddSelectedChangedCallback(
      PropertyChangedCallback callback) {
    return AddPropertyChangedCallback(&selected_, std::move(callback));
-@@ -1479,9 +1613,25 @@
+@@ -1479,9 +1627,26 @@
        rounded_rect.setRectRadii(gfx::RectFToSkRect(highlight_bounds), radii);
        canvas->sk_canvas()->drawRRect(rounded_rect, flags);
      }
 -  } else if (paint_as_selected) {
 +  } else if (const bool elvind_gliding =
-+                 parent_menu_item_ && Glider().MovingIn(parent());
++                 parent_menu_item_ && ElvindTakesHighlight() &&
++                 Glider().MovingIn(parent());
 +             elvind_gliding || paint_as_selected) {
      gfx::Rect item_bounds = GetLocalBounds();
      item_bounds.Inset(GetHighlightInsets());

@@ -1,30 +1,6 @@
 Elvind (ADR 10): all the permissions of a site in one capsule next to the
 padlock: what is in use first, at most two other icons, then "+N".
 
-diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
---- a/chrome/browser/ui/views/location_bar/BUILD.gn
-+++ b/chrome/browser/ui/views/location_bar/BUILD.gn
-@@ -73,6 +73,7 @@
-   deps = [
-     ":icon_label_bubble",
-     ":location_bar",
-+    "//elvind/motion",
-     "//elvind/toolbar:load_line",
-     "//chrome/browser:defaults",
-     "//chrome/browser/ui:browser_command_controller",
-@@ -103,6 +104,12 @@
-       "zoom_bubble_coordinator.cc",
-       "zoom_bubble_manager_views.cc",
-       "zoom_bubble_view.cc",
-+
-+      # Elvind: the permission capsule (ADR 10).
-+      "//elvind/toolbar/permission_capsule.cc",
-+      "//elvind/toolbar/permission_capsule.h",
-+      "//elvind/toolbar/permission_capsule_model.cc",
-+      "//elvind/toolbar/permission_capsule_model.h",
-     ]
- 
-     deps += [
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
@@ -95,8 +71,15 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
  }
  
-@@ -522,11 +528,16 @@
+@@ -520,13 +526,23 @@
+         std::move(model), this, this, browser_, page_action_font_list);
+     image_view->SetIconColor(icon_color);
      image_view->SetVisible(false);
++    if (!web_app::AppBrowserController::IsWebApp(browser_) &&
++        ElvindCapsuleType(image_view->GetType()) !=
++            ContentSettingsType::DEFAULT) {
++      image_view->SetElvindInCapsule();
++    }
      content_setting_views_.push_back(AddChildView(std::move(image_view)));
    }
 -  elvind_more_label_ = AddChildView(std::make_unique<views::Label>(
@@ -117,7 +100,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    std::vector<actions::ActionItem*> page_action_items = {};
    if (browser_) {
-@@ -919,18 +930,6 @@
+@@ -919,18 +935,6 @@
    // label/chip.
    const double kLeadingDecorationMaxFraction = 0.5;
  
@@ -136,7 +119,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    if (ShouldShowKeywordBubble()) {
      location_icon_view_->SetVisible(false);
      leading_decorations.AddDecoration(
-@@ -952,48 +951,37 @@
+@@ -952,48 +956,37 @@
      location_icon_view_->SetVisible(false);
    }
  
@@ -192,15 +175,15 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
 +  const int elvind_capsule_y = (height() - elvind_capsule_height) / 2;
 +  constexpr int kElvindCapsuleMargin = 8;
 +  if (elvind_show_chip) {
-+    leading_decorations.AddDecoration(
+     leading_decorations.AddDecoration(
+-        vertical_padding, location_height, false, 0,
+-        /*intra_item_padding=*/0, /*edge_padding=*/0, elvind_more_label_);
 +        elvind_capsule_y, elvind_capsule_height, false, 0,
 +        /*intra_item_padding=*/0, kElvindCapsuleMargin,
 +        permission_dashboard_view_);
 +  }
 +  if (elvind_show_capsule) {
-     leading_decorations.AddDecoration(
--        vertical_padding, location_height, false, 0,
--        /*intra_item_padding=*/0, /*edge_padding=*/0, elvind_more_label_);
++    leading_decorations.AddDecoration(
 +        elvind_capsule_y, elvind_capsule_height, false, 0,
 +        /*intra_item_padding=*/0,
 +        /*edge_padding=*/elvind_show_chip ? 0 : kElvindCapsuleMargin,
@@ -215,7 +198,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
  
    auto add_trailing_decoration = [&](View* view, int intra_item_padding,
-@@ -1039,7 +1027,10 @@
+@@ -1039,7 +1032,10 @@
                            /*edge_padding=*/trailing_decorations_edge_padding);
    for (ContentSettingImageView* view :
         std::views::reverse(content_setting_views_)) {
@@ -227,7 +210,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        continue;
      }
      int intra_item_padding = kContentSettingIntraItemPadding;
-@@ -1080,30 +1071,16 @@
+@@ -1080,30 +1076,16 @@
    leading_decorations.LayoutPass3(&location_bounds, &available_width);
    trailing_decorations.LayoutPass3(&location_bounds, &available_width);
  
@@ -266,7 +249,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
    SchedulePaint();
  
-@@ -1671,7 +1648,12 @@
+@@ -1671,7 +1653,12 @@
          !web_app::AppBrowserController::IsWebApp(browser_) &&
          ContentSettingImageModel::IsLeftHandSideIndicatorEnabled(v->GetType());
  
@@ -280,7 +263,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        // Prioritize Media Stream (kMediaStream) over Sensors (kSensors) by
        // selecting the first visible model. `kMediaStream` is always evaluated
        // first because of the ordering in
-@@ -1691,9 +1673,71 @@
+@@ -1691,9 +1678,71 @@
      }
    }
  
@@ -336,7 +319,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
 +                            types[0] ==
 +                                ContentSettingsType::AUTOMATIC_DOWNLOADS)) {
 +    for (ContentSettingImageView* view : content_setting_views_) {
-+      if (view->GetVisible() &&
++      if (view->content_setting_image_model()->is_visible() &&
 +          ElvindCapsuleType(view->GetType()) == types[0]) {
 +        view->ShowBubbleImpl();
 +        return;
@@ -352,7 +335,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  void LocationBarView::RefreshPageActionIconViews() {
    if (web_app::AppBrowserController::IsWebApp(browser_)) {
      // For web apps, the location bar is normally hidden and icons appear in
-@@ -1766,6 +1810,9 @@
+@@ -1766,6 +1815,9 @@
      views::Widget::ClosedReason closed_reason,
      bool reload_prompt) {
    location_icon_view_->MaybeAnimateIcon(false);
@@ -362,7 +345,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    // If we're closing the bubble because the user pressed ESC or because the
    // user clicked Close (rather than the user clicking directly on something
-@@ -1964,13 +2011,13 @@
+@@ -1964,13 +2016,13 @@
  
  void LocationBarView::OnPaintBorder(gfx::Canvas* canvas) {
    if (!is_popup_mode_) {
@@ -378,7 +361,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        canvas->DrawRoundRect(capsule, radius, flags);
      }
      return;  // The border is painted by our Background.
-@@ -2429,9 +2476,8 @@
+@@ -2429,9 +2481,8 @@
  }
  
  bool LocationBarView::ShouldChipOverrideLocationIcon() {
@@ -390,6 +373,30 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  }
  
  bool LocationBarView::IsEditingOrEmpty() const {
+diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -73,6 +73,7 @@
+   deps = [
+     ":icon_label_bubble",
+     ":location_bar",
++    "//elvind/motion",
+     "//elvind/toolbar:load_line",
+     "//chrome/browser:defaults",
+     "//chrome/browser/ui:browser_command_controller",
+@@ -103,6 +104,12 @@
+       "zoom_bubble_coordinator.cc",
+       "zoom_bubble_manager_views.cc",
+       "zoom_bubble_view.cc",
++
++      # Elvind: the permission capsule (ADR 10).
++      "//elvind/toolbar/permission_capsule.cc",
++      "//elvind/toolbar/permission_capsule.h",
++      "//elvind/toolbar/permission_capsule_model.cc",
++      "//elvind/toolbar/permission_capsule_model.h",
+     ]
+ 
+     deps += [
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.h
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.h

@@ -51,11 +51,11 @@ bool SplitOff(views::View* source,
 // grows as a circle from under it ("A fuoco").
 bool WasJustOpened(const views::View* view);
 
-// The tab `view` dissolves into fine dust of its own colours (`background`,
-// `foreground`): eroded from left to right, the grains blown to the right,
-// in 240 ms while its slot closes; the last grains fade by 720 ms. Nothing
-// with reduced motion.
-void Dissolve(views::View* view, SkColor background, SkColor foreground);
+// `view` (a closed tab, a deleted bookmark) turns to dust: wiped from left to
+// right while its slot closes, each grain with the colour of the pixel it
+// comes from, blown to the right. `view` may go away at once. Nothing with
+// reduced motion.
+void Dissolve(views::View* view);
 
 // "Trascina" (ADR 10): a dragged tab lifts 4 px (3% larger) over a shadow
 // (`lifted`), and settles back when it is dropped. No tilt, no bounce.

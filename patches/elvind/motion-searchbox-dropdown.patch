@@ -17,7 +17,7 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/
  import {loadTimeData} from '//resources/js/load_time_data.js';
  import {MetricsReporterImpl} from '//resources/js/metrics_reporter/metrics_reporter.js';
  import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-@@ -128,6 +130,27 @@
+@@ -128,6 +130,29 @@
    /** The list of selectable match elements. */
    private selectableMatchElements_: SearchboxMatchElement[] = [];
  
@@ -26,6 +26,8 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/
 +  private elvindUnrollNext_: boolean = true;
 +  private elvindSelected_: SearchboxMatchElement|null = null;
 +  private elvindHighlight_: HTMLElement|null = null;
++  private elvindHoverRow_: SearchboxMatchElement|null = null;
++  private elvindHover_: HTMLElement|null = null;
 +  private elvindOnVisibility_ = () => {
 +    if (document.hidden) {
 +      this.elvindUnrollNext_ = true;
@@ -45,7 +47,28 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/
  
    override willUpdate(changedProperties: PropertyValues<this>) {
      super.willUpdate(changedProperties);
-@@ -164,6 +187,105 @@
+@@ -156,6 +181,20 @@
+     }
+   }
+ 
++  override firstUpdated(changedProperties: PropertyValues<this>) {
++    super.firstUpdated(changedProperties);
++    this.$.content.addEventListener('mouseover', (e: Event) => {
++      const row = (e.target as HTMLElement)
++                      .closest<SearchboxMatchElement>(
++                          '.primary-side cr-searchbox-match');
++      if (row !== this.elvindHoverRow_) {
++        this.elvindUpdateHover_(row, true);
++      }
++    });
++    this.$.content.addEventListener(
++        'mouseleave', () => this.elvindUpdateHover_(null, false));
++  }
++
+   override updated(changedProperties: PropertyValues<this>) {
+     super.updated(changedProperties);
+ 
+@@ -164,6 +203,158 @@
      // Update the list of selectable match elements.
      this.selectableMatchElements_ =
          [...this.shadowRoot.querySelectorAll('cr-searchbox-match')];
@@ -59,7 +82,13 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/
 +    }
 +    // The rows render after this element: measure them once they have.
 +    const mayGlide = !changedProperties.has('result');
-+    requestAnimationFrame(() => this.elvindUpdateHighlight_(mayGlide));
++    requestAnimationFrame(() => {
++      this.elvindUpdateHighlight_(mayGlide);
++      this.elvindUpdateHover_(
++          this.shadowRoot.querySelector<SearchboxMatchElement>(
++              '.primary-side cr-searchbox-match:hover'),
++          false);
++    });
 +  }
 +
 +  /**
@@ -147,6 +176,53 @@ diff --git a/ui/webui/resources/cr_components/searchbox/searchbox_dropdown.ts b/
 +            {transform: 'none'},
 +          ],
 +          {duration: kShort, easing: kSoft});
++    }
++  }
++
++  /**
++   * Elvind: the highlight of the row under the mouse glides from row to row
++   * like that of the arrow keys, quicker so that it keeps up with the pointer.
++   * It sets off from the selected row, and lies under its highlight there.
++   */
++  private elvindUpdateHover_(row: SearchboxMatchElement|null, glide: boolean) {
++    const content = this.$.content;
++    const container = row?.shadowRoot?.querySelector<HTMLElement>(
++        '.container:not(.actions)');
++    this.elvindHoverRow_ = row;
++    if (!row || !container) {
++      this.elvindHover_?.remove();
++      this.elvindHover_ = null;
++      return;
++    }
++    const source = this.elvindHover_ || this.elvindHighlight_;
++    const from = source?.isConnected ? source.getBoundingClientRect() : null;
++    if (!this.elvindHover_) {
++      this.elvindHover_ = document.createElement('div');
++      this.elvindHover_.id = 'elvindHover';
++      content.prepend(this.elvindHover_);
++    }
++    const hover = this.elvindHover_;
++    hover.getAnimations().forEach(animation => animation.cancel());
++    const base = content.getBoundingClientRect();
++    const to = container.getBoundingClientRect();
++    // Without the row's own arrival movement, if it is still arriving.
++    const top =
++        to.top - new DOMMatrixReadOnly(getComputedStyle(row).transform).m42;
++    hover.style.left = `${to.left - base.left}px`;
++    hover.style.top = `${top - base.top + content.scrollTop}px`;
++    hover.style.width = `${to.width}px`;
++    hover.style.height = `${to.height}px`;
++    hover.style.borderRadius = getComputedStyle(container).borderRadius;
++    if (glide && from && from.height > 0 && !prefersReducedMotion()) {
++      hover.animate(
++          [
++            {
++              transform: `translateY(${from.top - top}px) scaleY(${
++                  from.height / to.height})`,
++            },
++            {transform: 'none'},
++          ],
++          {duration: 110, easing: kSoft});
 +    }
    }
  

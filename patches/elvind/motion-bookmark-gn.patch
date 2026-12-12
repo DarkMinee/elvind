@@ -3,12 +3,13 @@ Elvind: the bookmarks bar uses //elvind/motion:flight (ADR 10).
 diff --git a/chrome/browser/ui/views/bookmarks/BUILD.gn b/chrome/browser/ui/views/bookmarks/BUILD.gn
 --- a/chrome/browser/ui/views/bookmarks/BUILD.gn
 +++ b/chrome/browser/ui/views/bookmarks/BUILD.gn
-@@ -89,6 +89,8 @@ source_set("impl") {
+@@ -89,6 +89,9 @@
  
    deps = [
      ":bookmarks",
 +    "//elvind/motion",
 +    "//elvind/motion:flight",
++    "//elvind/tabs:tab_motion",
      "//chrome/app:command_ids",
      "//chrome/app/vector_icons",
      "//chrome/browser:browser_features",

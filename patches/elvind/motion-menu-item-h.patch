@@ -3,10 +3,9 @@ Elvind: the app menu's highlight glides from item to item (ADR 10,
 way.
 
 diff --git a/ui/views/controls/menu/menu_item_view.h b/ui/views/controls/menu/menu_item_view.h
-index c752be3c33..4c1cb79c8b 100644
 --- a/ui/views/controls/menu/menu_item_view.h
 +++ b/ui/views/controls/menu/menu_item_view.h
-@@ -56,6 +56,7 @@ class MenuSeparator;
+@@ -56,6 +56,7 @@
  class Separator;
  class SubmenuView;
  class TestMenuItemView;
@@ -14,7 +13,7 @@ index c752be3c33..4c1cb79c8b 100644
  
  // MenuItemView --------------------------------------------------------------
  
-@@ -362,6 +363,14 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
+@@ -362,6 +363,17 @@
  
    // Returns true if the item is selected.
    bool IsSelected() const { return selected_; }
@@ -26,10 +25,13 @@ index c752be3c33..4c1cb79c8b 100644
 +  // Whether this item's menu moves that way now (also false with reduced
 +  // motion or --disable-features=ElvindMotion).
 +  bool ShouldElvindAnimate() const;
++  // Elvind: whether the highlight can stop on this item, and so be seen when
++  // it glides over it: not on a row of controls (Zoom) nor a disabled item.
++  bool ElvindTakesHighlight() const;
    void SetIsPinned(bool is_pinned);
    bool IsPinned() const { return is_pinned_; }
  
-@@ -752,6 +761,12 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
+@@ -752,6 +764,12 @@
    // Whether we're selected.
    bool selected_ = false;
  

@@ -14,10 +14,51 @@ diff --git a/chrome/browser/ui/views/location_bar/content_setting_image_view.h b
    // IconLabelBubbleView:
    bool OnMousePressed(const ui::MouseEvent& event) override;
    bool OnKeyPressed(const ui::KeyEvent& event) override;
+@@ -111,6 +114,10 @@
+     return keep_label_expanded_;
+   }
+ 
++  // Elvind: the permission capsule shows this one; the icon itself is never
++  // drawn and its bubble opens next to the padlock.
++  void SetElvindInCapsule() { elvind_in_capsule_ = true; }
++
+   gfx::SlideAnimation& slide_animation_for_testing() {
+     return slide_animation_;
+   }
+@@ -145,6 +152,7 @@
+   base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+       this};
+   bool can_animate_ = true;
++  bool elvind_in_capsule_ = false;
+ 
+   // True while the explanatory label should stay expanded until the user has
+   // opened and closed the bubble, rather than animating back out on its own.
 diff --git a/chrome/browser/ui/views/location_bar/content_setting_image_view.cc b/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
 --- a/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
 +++ b/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
-@@ -267,6 +267,10 @@
+@@ -152,8 +152,8 @@
+   }
+   CHECK(web_contents, base::NotFatalUntil::M162);
+   UpdateImage();
+-  SetVisible(true);
+-  GetViewAccessibility().SetIsIgnored(false);
++  SetVisible(!elvind_in_capsule_);
++  GetViewAccessibility().SetIsIgnored(elvind_in_capsule_);
+   GetViewAccessibility().SetRole(ax::mojom::Role::kButton);
+ 
+   if (content_setting_image_model_->ShouldNotifyAccessibility(web_contents)) {
+@@ -194,6 +194,10 @@
+     ShowBubbleImpl();
+   }
+ 
++  if (elvind_in_capsule_) {
++    return;
++  }
++
+   // If the content usage or blockage should be indicated to the user, start the
+   // animation and record that the icon has been shown. `can_animate_` only
+   // suppresses transient in-out animations; labels with `keep_label_expanded_`
+@@ -267,6 +271,10 @@
    IconLabelBubbleView::OnThemeChanged();
  }
  
@@ -28,3 +69,13 @@ diff --git a/chrome/browser/ui/views/location_bar/content_setting_image_view.cc 
  bool ContentSettingImageView::ShouldShowSeparator() const {
    return false;
  }
+@@ -301,7 +309,8 @@
+     views::View* const anchor = parent();
+     bubble_view_ = new ContentSettingBubbleContents(
+         std::move(bubble_model), web_contents, views::BubbleAnchor(anchor),
+-        views::BubbleBorder::TOP_RIGHT);
++        elvind_in_capsule_ ? views::BubbleBorder::TOP_LEFT
++                           : views::BubbleBorder::TOP_RIGHT);
+     bubble_view_->SetHighlightedElement(
+         content_setting_image_model_->GetElementIdentifier());
+     views::Widget* bubble_widget =

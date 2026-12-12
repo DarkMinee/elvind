@@ -26,6 +26,8 @@
 #include "base/time/time.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
 #include "base/rand_util.h"
 #include "cc/paint/color_filter.h"
 #include "cc/paint/paint_filter.h"
@@ -71,11 +73,11 @@ class DustBurst : public ::ui::LayerDelegate,
   // The wipe lasts this share of the second.
   static constexpr float kSweep = 0.45f;
 
-  static void Start(views::View* view, SkColor background, SkColor foreground) {
+  static void Start(views::View* view) {
     if (!view || !motion::ShouldAnimate() || view->bounds().IsEmpty()) {
       return;
     }
-    new DustBurst(view, background, foreground);
+    new DustBurst(view);
   }
 
   DustBurst(const DustBurst&) = delete;
@@ -93,10 +95,7 @@ class DustBurst : public ::ui::LayerDelegate,
     SkColor color;
   };
 
-  DustBurst(views::View* view, SkColor background, SkColor foreground)
-      : background_(background),
-        foreground_(foreground),
-        animation_(this) {
+  explicit DustBurst(views::View* view) : animation_(this) {
     // Where the tab is: its own layer gives the place in the layer tree.
     if (!view->layer()) {
       view->SetPaintToLayer();
@@ -136,18 +135,28 @@ class DustBurst : public ::ui::LayerDelegate,
     parent_->StackAtTop(layer_.get());
 
     const float w = tab.width(), h = tab.height();
+    // The tab as a picture: each grain takes the colour of its pixel.
+    SkBitmap pixels;
+    pixels.allocN32Pixels(tab.width(), tab.height());
+    pixels.eraseColor(SK_ColorTRANSPARENT);
+    SkCanvas pixel_canvas(pixels);
+    tab_record_.Playback(&pixel_canvas);
     const int count = std::clamp(static_cast<int>(w * h / 5), 200, 2400);
     grains_.reserve(count);
     for (int n = 0; n < count; ++n) {
       Grain g;
-      g.x = static_cast<float>(base::RandDouble() * w);
-      g.y = static_cast<float>(base::RandDouble() * h);
-      g.color = background_;
-      const bool icon = g.x > 10 && g.x < 26 && std::abs(g.y - h / 2) < 8;
-      const bool text = g.x > 32 && g.x < w - 22 &&
-                        std::abs(g.y - h / 2) < 5 && base::RandDouble() < .45;
-      if (icon || text) {
-        g.color = foreground_;
+      // Where there is nothing (around the icon and the title of a tab that
+      // is not the active one) no grain leaves.
+      int tries = 0;
+      do {
+        g.x = static_cast<float>(base::RandDouble() * w);
+        g.y = static_cast<float>(base::RandDouble() * h);
+        g.color =
+            pixels.getColor(std::min(static_cast<int>(g.x), tab.width() - 1),
+                            std::min(static_cast<int>(g.y), tab.height() - 1));
+      } while (SkColorGetA(g.color) < 40 && ++tries < 4);
+      if (SkColorGetA(g.color) < 40) {
+        continue;
       }
       g.delay = g.x / w * kSweep + static_cast<float>(base::RandDouble()) * .03f;
       g.life = .4f + static_cast<float>(base::RandDouble()) * .25f;
@@ -194,7 +203,8 @@ class DustBurst : public ::ui::LayerDelegate,
       }
       const float e = std::pow(k, 1.3f);
       flags.setColor(
-          SkColorSetA(g.color, static_cast<U8CPU>(255 * (1 - k) * .95f)));
+          SkColorSetA(g.color, static_cast<U8CPU>(SkColorGetA(g.color) *
+                                                  (1 - k) * .95f)));
       const float x = g.x + g.vx * e + std::sin(k * 7 + g.phase) * 4 * k;
       const float y = g.y + g.vy * e + std::cos(k * 6 + g.phase) * 3 * k;
       canvas->DrawRect(
@@ -223,8 +233,6 @@ class DustBurst : public ::ui::LayerDelegate,
                                                               this);
   }
 
-  const SkColor background_;
-  const SkColor foreground_;
   cc::PaintRecord tab_record_;
   int tab_width_ = 0;
   std::unique_ptr<::ui::Layer> layer_;
@@ -815,10 +823,10 @@ void FocusIn(views::View* view, base::TimeDelta delay) {
   TabEffect::Start(view, TabEffect::Kind::kFocusIn, delay);
 }
 
-void Dissolve(views::View* view, SkColor background, SkColor foreground) {
+void Dissolve(views::View* view) {
   // A tab closed while it opens: the opening stops where it is.
   TabEffect::Start(view, TabEffect::Kind::kNone);
-  DustBurst::Start(view, background, foreground);
+  DustBurst::Start(view);
 }
 
 }  // namespace elvind::tabs
