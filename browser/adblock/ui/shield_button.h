@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -94,6 +95,7 @@ class ShieldButton : public ToolbarButton,
   // The panel; the delegate outlives its widget.
   std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate_;
   std::unique_ptr<views::Widget> bubble_widget_;
+  base::TimeTicks bubble_closed_at_;
   base::WeakPtrFactory<ShieldButton> weak_factory_{this};
 };
 

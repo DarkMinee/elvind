@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
@@ -352,6 +353,12 @@ void ShieldButton::OnPressed() {
     bubble_widget_->Close();
     return;
   }
+  // A click on the shield while the panel is open first closes the panel
+  // (it loses focus on the mouse press); that same click must not open it
+  // again.
+  if (base::TimeTicks::Now() - bubble_closed_at_ < base::Milliseconds(400)) {
+    return;
+  }
   auto bubble = std::make_unique<views::BubbleDialogDelegate>(
       this, views::BubbleBorder::TOP_RIGHT);
   bubble->SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
@@ -369,6 +376,7 @@ void ShieldButton::OnPressed() {
 }
 
 void ShieldButton::OnBubbleClosed(views::Widget::ClosedReason reason) {
+  bubble_closed_at_ = base::TimeTicks::Now();
   // The widget is still on the stack: delete it, then its delegate, later.
   base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
       FROM_HERE, std::move(bubble_widget_));
