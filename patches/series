@@ -162,3 +162,5 @@ elvind/bookmark-bar-default-visible.patch
 elvind/side-panel-button.patch
 elvind/motion-omnibox-fold.patch
 elvind/motion-bookmark-star-bubble.patch
+elvind/motion-download-card.patch
+elvind/download-card-strings.patch

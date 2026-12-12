@@ -39,3 +39,26 @@ source_set("download_ring") {
     "//ui/gfx/geometry:geometry_skia",
   ]
 }
+
+# The card of a finished download (ADR 10).
+source_set("download_card") {
+  sources = [
+    "download_card.cc",
+    "download_card.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//elvind/motion",
+    "//elvind/motion:flight",
+    "//skia",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/events",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}

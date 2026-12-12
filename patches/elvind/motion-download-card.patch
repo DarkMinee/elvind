@@ -1,0 +1,121 @@
+Elvind (ADR 10, "Cometa, numero nell'icona"): each finished download
+shows at once in a small card that grows out of the icon (type, name, size,
+"Open", count), also while other downloads go on. Warnings, failures and
+screen readers keep the list of Chromium.
+
+diff --git a/chrome/browser/ui/download/download_display.h b/chrome/browser/ui/download/download_display.h
+--- a/chrome/browser/ui/download/download_display.h
++++ b/chrome/browser/ui/download/download_display.h
+@@ -80,6 +80,11 @@
+   // dialog or partial view, essentially anything other than the main view.
+   virtual void ShowDetails() = 0;
+ 
++  // Elvind (ADR 10): shows the card of the files that have just finished, also
++  // while other downloads go on. Returns false when something else finished
++  // (a warning, an interrupted download), which is for ShowDetails().
++  virtual bool ElvindShowFinished();
++
+   // Hide the detailed information on the download display.
+   virtual void HideDetails() = 0;
+ 
+diff --git a/chrome/browser/ui/download/download_display.cc b/chrome/browser/ui/download/download_display.cc
+--- a/chrome/browser/ui/download/download_display.cc
++++ b/chrome/browser/ui/download/download_display.cc
+@@ -11,3 +11,7 @@
+   return std::tie(download_count, progress_certain) ==
+          std::tie(other.download_count, other.progress_certain);
+ }
++
++bool DownloadDisplay::ElvindShowFinished() {
++  return false;
++}
+diff --git a/chrome/browser/download/bubble/download_display_controller.cc b/chrome/browser/download/bubble/download_display_controller.cc
+--- a/chrome/browser/download/bubble/download_display_controller.cc
++++ b/chrome/browser/download/bubble/download_display_controller.cc
+@@ -159,6 +159,13 @@
+   if (is_done) {
+     ScheduleToolbarDisappearance(kToolbarIconVisibilityTimeInterval);
+   }
++  // Elvind (ADR 10): each finished file shows in the card at once, without
++  // waiting for the other downloads.
++  if (is_done && may_show_details &&
++      !display_->IsFullscreenWithParentViewHidden() &&
++      display_->ElvindShowFinished()) {
++    return;
++  }
+   if (will_show_details && display_->IsFullscreenWithParentViewHidden()) {
+     // If we would show the details, but the user is in fullscreen (and is
+     // capable of exiting), we should instead show the details once the user
+diff --git a/chrome/browser/download/bubble/download_bubble_ui_controller.h b/chrome/browser/download/bubble/download_bubble_ui_controller.h
+--- a/chrome/browser/download/bubble/download_bubble_ui_controller.h
++++ b/chrome/browser/download/bubble/download_bubble_ui_controller.h
+@@ -72,6 +72,10 @@
+   // Virtual for testing.
+   virtual std::vector<DownloadUIModel::DownloadUIModelPtr> GetMainView();
+ 
++  // Elvind (ADR 10): the downloads not seen yet by the user, for the card of
++  // the finished files (not limited in time like GetPartialView()).
++  std::vector<DownloadUIModel::DownloadUIModelPtr> ElvindGetUnseen();
++
+   // Get the entries for the partial view of the Download Bubble. The partial
+   // view contains in-progress and uninteracted downloads, meant to capture the
+   // user's recent tasks. This can only be opened by the browser in the event of
+diff --git a/chrome/browser/download/bubble/download_bubble_ui_controller.cc b/chrome/browser/download/bubble/download_bubble_ui_controller.cc
+--- a/chrome/browser/download/bubble/download_bubble_ui_controller.cc
++++ b/chrome/browser/download/bubble/download_bubble_ui_controller.cc
+@@ -242,6 +242,13 @@
+   last_partial_view_shown_time_ = time;
+ }
+ 
++std::vector<DownloadUIModelPtr> DownloadBubbleUIController::ElvindGetUnseen() {
++  if (!download::IsDownloadBubblePartialViewEnabled(profile_)) {
++    return {};
++  }
++  return GetDownloadUIModels(/*is_main_view=*/false);
++}
++
+ std::vector<DownloadUIModelPtr> DownloadBubbleUIController::GetPartialView() {
+   base::Time now = base::Time::Now();
+   if (last_partial_view_shown_time_.has_value() &&
+diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h
+@@ -31,6 +31,10 @@
+ struct ContentId;
+ }
+ 
++namespace elvind {
++class DownloadCard;
++}  // namespace elvind
++
+ namespace views {
+ class EventMonitor;
+ class Widget;
+@@ -77,6 +81,7 @@
+   void Disable() override;
+   void UpdateDownloadIcon(const IconUpdateInfo& updates) override;
+   void ShowDetails() override;
++  bool ElvindShowFinished() override;
+   void HideDetails() override;
+   bool IsShowingDetails() const override;
+   void AnnounceAccessibleAlertNow(const std::u16string& alert_text) override;
+@@ -230,6 +235,19 @@
+   // DownloadBubbleRowListViewInfoObserver:
+   void OnAnyRowRemoved() override;
+ 
++  // Elvind (ADR 10): the card of the files that have just finished.
++  // Takes the finished downloads not shown yet, oldest first; `mark` notes
++  // them as shown. `other` tells whether something else ended too.
++  std::vector<DownloadUIModel::DownloadUIModelPtr> ElvindTakeFinished(
++      bool mark,
++      bool* other);
++  // `icon` is where it grows from; not needed if it is open.
++  void ElvindShowCard(views::View* icon);
++  void ElvindOpenFile(const offline_items_collection::ContentId& id);
++
++  std::unique_ptr<elvind::DownloadCard> elvind_card_;
++  int elvind_card_count_ = 0;
++
+   raw_ptr<BrowserView> browser_view_;
+   DownloadBubbleMode primary_view_mode_ = DownloadBubbleMode::kComplete;
+   raw_ptr<actions::ActionItem> action_item_ = nullptr;

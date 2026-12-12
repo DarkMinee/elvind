@@ -14,18 +14,204 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  #include "chrome/browser/ui/views/toolbar/download_button.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-@@ -58,6 +59,10 @@
+@@ -58,6 +59,16 @@
  #include "ui/gfx/animation/animation.h"
  #include "ui/gfx/paint_vector_icon.h"
  #include "ui/views/accessibility/view_accessibility.h"
 +#include "ui/display/screen.h"
++#include "base/containers/flat_set.h"
++#include "base/no_destructor.h"
++#include "base/byte_size.h"
++#include "chrome/browser/download/bubble/download_bubble_utils.h"
 +#include "elvind/motion/flight.h"
 +#include "elvind/motion/widget_motion.h"
 +#include "elvind/motion/motion.h"
++#include "elvind/toolbar/download_card.h"
++#include "ui/base/text/bytes_formatting.h"
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/button.h"
  #include "ui/views/controls/image_view.h"
-@@ -513,6 +518,28 @@
+@@ -138,6 +149,7 @@
+ 
+ void DownloadToolbarUIController::TearDownPreBrowserWindowDestruction() {
+   immersive_revealed_lock_.reset();
++  elvind_card_.reset();
+   // DownloadDisplayController depends on BrowserView.
+   controller_.reset();
+   browser_view_ = nullptr;
+@@ -152,6 +164,9 @@
+ }
+ 
+ void DownloadToolbarUIController::Hide() {
++  if (elvind_card_) {
++    elvind_card_->Close(/*into_icon=*/false);
++  }
+   HideDetails();
+   auto* container = GetPinnedToolbarActions(browser_view_);
+   if (!container) {
+@@ -286,7 +301,7 @@
+ // we do not show the partial view. If the partial view is already showing,
+ // there is nothing to do here, the controller should update the partial view.
+ void DownloadToolbarUIController::ShowDetails() {
+-  if (bubble_delegate_ || pending_bubble_) {
++  if (bubble_delegate_ || pending_bubble_ || ElvindShowFinished()) {
+     return;
+   }
+   base::TimeDelta delay = GetAutoCloseDelay();
+@@ -299,6 +314,142 @@
+   ShowBubble(DownloadBubbleMode::kPartial);
+ }
+ 
++namespace {
++
++// The ended downloads already shown to the user, in any window: which ones,
++// and whether they had finished well.
++base::flat_set<std::pair<ContentId, bool>>& ElvindShown() {
++  static base::NoDestructor<base::flat_set<std::pair<ContentId, bool>>> shown;
++  return *shown;
++}
++
++bool ElvindFinishedWell(const DownloadUIModel& model) {
++  return model.GetState() == download::DownloadItem::COMPLETE &&
++         !model.IsDangerous() && !model.IsInsecure();
++}
++
++}  // namespace
++
++std::vector<DownloadUIModel::DownloadUIModelPtr>
++DownloadToolbarUIController::ElvindTakeFinished(bool mark, bool* other) {
++  std::vector<DownloadUIModel::DownloadUIModelPtr> finished;
++  *other = false;
++  for (auto& model : bubble_controller_->ElvindGetUnseen()) {
++    if (IsModelInProgress(model.get()) ||
++        model->GetState() == download::DownloadItem::CANCELLED) {
++      continue;
++    }
++    const bool well = ElvindFinishedWell(*model);
++    const std::pair<ContentId, bool> key(model->GetContentId(), well);
++    if (ElvindShown().contains(key)) {
++      continue;
++    }
++    if (!well) {
++      *other = true;
++      continue;
++    }
++    if (mark) {
++      ElvindShown().insert(key);
++    }
++    finished.push_back(std::move(model));
++  }
++  std::ranges::sort(finished, {}, [](const auto& model) {
++    return model->GetEndTime();
++  });
++  return finished;
++}
++
++bool DownloadToolbarUIController::ElvindShowFinished() {
++  // A screen reader user keeps Chromium's list, which stays open and takes
++  // the focus.
++  if (!browser_view_ ||
++      !base::FeatureList::IsEnabled(elvind::motion::kElvindMotion) ||
++      GetAutoCloseDelay().is_max()) {
++    return false;
++  }
++  bool other = false;
++  const bool any = !ElvindTakeFinished(/*mark=*/false, &other).empty();
++  if (other) {
++    // A warning or a failure: Chromium's list says what to do about it.
++    return false;
++  }
++  if (!any) {
++    return true;
++  }
++  if (bubble_delegate_ || pending_bubble_) {
++    // The list is open and shows them.
++    ElvindTakeFinished(/*mark=*/true, &other);
++    return true;
++  }
++  if (elvind_card_ && elvind_card_->IsOpen()) {
++    ElvindShowCard(nullptr);
++    return true;
++  }
++  auto* container = GetPinnedToolbarActions(browser_view_);
++  if (!container) {
++    return false;
++  }
++  // Once the icon is in its place.
++  container->GetBubbleAnchorAsync(
++      kActionShowDownloads,
++      base::BindOnce(
++          [](base::WeakPtr<DownloadToolbarUIController> self,
++             base::expected<views::BubbleAnchor, GetAnchorFailureReason>
++                 anchor) {
++            if (self && anchor.has_value() && anchor.value().GetIfView()) {
++              self->ElvindShowCard(anchor.value().GetIfView());
++            }
++          },
++          weak_factory_.GetWeakPtr()));
++  return true;
++}
++
++void DownloadToolbarUIController::ElvindShowCard(views::View* icon) {
++  auto* button = browser_view_ ? GetDownloadsButton(browser_view_) : nullptr;
++  if (!button || !button->IsShowing() || !browser_view_->GetWidget()) {
++    return;
++  }
++  browser_view_->GetWidget()->LayoutRootViewIfNecessary();
++  bool other = false;
++  auto finished = ElvindTakeFinished(/*mark=*/true, &other);
++  const bool open = elvind_card_ && elvind_card_->IsOpen();
++  if (finished.empty() || bubble_delegate_ || (!open && !icon)) {
++    return;
++  }
++  elvind_card_count_ =
++      (open ? elvind_card_count_ : 0) + static_cast<int>(finished.size());
++  if (!open) {
++    CloseAutofillPopup();
++    elvind_card_ = std::make_unique<elvind::DownloadCard>(icon);
++  }
++  const DownloadUIModel& model = *finished.back();
++  elvind::DownloadCardFile file;
++  file.name = model.GetFileNameToReportUser().LossyDisplayName();
++  file.details = l10n_util::GetStringFUTF16(
++      IDS_ELVIND_DOWNLOAD_CARD_DONE,
++      ui::FormatBytes(base::ByteSize(
++          static_cast<uint64_t>(std::max<int64_t>(0, model.GetCompletedBytes())))));
++  file.open_label = l10n_util::GetStringUTF16(IDS_ELVIND_DOWNLOAD_CARD_OPEN);
++  file.open = base::BindRepeating(&DownloadToolbarUIController::ElvindOpenFile,
++                                  weak_factory_.GetWeakPtr(),
++                                  model.GetContentId());
++  elvind_card_->Show(
++      file, elvind_card_count_ > 1
++                ? l10n_util::GetPluralStringFUTF16(
++                      IDS_ELVIND_DOWNLOAD_CARD_COUNT, elvind_card_count_)
++                : std::u16string());
++}
++
++void DownloadToolbarUIController::ElvindOpenFile(const ContentId& id) {
++  for (auto& model : bubble_controller_->ElvindGetUnseen()) {
++    if (model->GetContentId() == id && ElvindFinishedWell(*model)) {
++      model->SetActionedOn(true);
++      model->OpenDownload();
++      return;
++    }
++  }
++}
++
+ void DownloadToolbarUIController::HideDetails() {
+   if (IsShowingDetails()) {
+     CloseDialog(views::Widget::ClosedReason::kUnspecified);
+@@ -488,6 +639,9 @@
+ }
+ 
+ void DownloadToolbarUIController::InvokeUI() {
++  if (elvind_card_) {
++    elvind_card_->Close(/*into_icon=*/false);
++  }
+   if (!bubble_delegate_ && !bubble_controller_->GetMainView().empty()) {
+     button_click_time_ = base::TimeTicks::Now();
+     ShowBubble(DownloadBubbleMode::kComplete);
+@@ -513,6 +667,28 @@
        !platform_util::IsVisible(web_contents->GetNativeView())) {
      return;
    }
@@ -54,7 +240,20 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    // Animation cleans itself up after it's done.
    if (auto* button = GetDownloadsButton(browser_view_)) {
      new DownloadBubbleStartedAnimationViews(
-@@ -700,6 +727,14 @@
+@@ -634,6 +810,12 @@
+   if (primary_view_models.empty()) {
+     return;
+   }
++  // Elvind: what this list shows does not come back in the card.
++  for (const auto& model : primary_view_models) {
++    if (!IsModelInProgress(model.get())) {
++      ElvindShown().insert({model->GetContentId(), ElvindFinishedWell(*model)});
++    }
++  }
+ 
+   // If we are in immersive fullscreen, reveal the toolbar to show the bubble.
+   if (browser_view_) {
+@@ -700,6 +882,14 @@
    }
  
    CloseAutofillPopup();
@@ -69,7 +268,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    if (ShouldShowBubbleAsInactive()) {
      CHECK(anchor.has_value());
      bubble_widget->ShowInactive();
-@@ -786,6 +821,12 @@
+@@ -786,6 +976,12 @@
    if (bubble_contents_->IsMouseHovered()) {
      return;
    }
