@@ -173,3 +173,5 @@ elvind/motion-hovercard-pointer.patch
 elvind/motion-permission-round-icons.patch
 elvind/motion-widget-fade.patch
 elvind/motion-label-icon-center.patch
+elvind/incognito-page.patch
+elvind/incognito-page-strings.patch

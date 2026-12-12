@@ -1,0 +1,71 @@
+Elvind: texts of the incognito page, in English and Italian (the ids are the
+grit fingerprints of the English text; other languages show the English).
+
+diff --git a/components/new_or_sad_tab_strings.grdp b/components/new_or_sad_tab_strings.grdp
+--- a/components/new_or_sad_tab_strings.grdp
++++ b/components/new_or_sad_tab_strings.grdp
+@@ -119,6 +119,42 @@
+                desc="Title of the new incognito tab page, not to be confused with the action of opening a new incognito tab.">
+         New Incognito Tab
+       </message>
++      <message name="IDS_ELVIND_INCOGNITO_HEADING" desc="Title of the incognito new tab page of Elvind.">
++        You’re in Incognito
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_SUBTITLE" desc="Under the title: other people who use this computer later do not see the sites visited in Incognito.">
++        Whoever uses this computer after you won’t see the sites you visited here.
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_NOT_SAVED" desc="Heading of a list: what the browser does not save in Incognito.">
++        Elvind doesn’t save
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_HISTORY" desc="List item under &quot;Elvind does not save&quot;: the browsing history.">
++        Your browsing history
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_COOKIES" desc="List item under &quot;Elvind does not save&quot;: cookies and site data.">
++        Cookies and data of sites
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_FORMS" desc="List item under &quot;Elvind does not save&quot;: text typed in forms.">
++        What you type in forms
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_VISIBLE" desc="Heading of a list: who can still see the activity in Incognito.">
++        Can still see you
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_SITES" desc="List item under &quot;Can still see you&quot;.">
++        The sites you visit
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_WORK" desc="List item under &quot;Can still see you&quot;.">
++        Your work or your school
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_PROVIDER" desc="List item under &quot;Can still see you&quot;.">
++        Your internet provider
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_KEPT" desc="Below the lists: these are kept after the Incognito window is closed.">
++        Downloads, bookmarks and the reading list are saved.
++      </message>
++      <message name="IDS_ELVIND_INCOGNITO_THIRD_PARTY" desc="Below the lists, after the sentence about what is saved.">
++        Third-party cookies are blocked.
++      </message>
+       <message name="IDS_NEW_ISOLATED_TAB_TITLE"
+                desc="Title of the new isolated tab page, not to be confused with the action of opening a new isolated tab.">
+         New Isolated Tab
+diff --git a/components/strings/components_strings_it.xtb b/components/strings/components_strings_it.xtb
+--- a/components/strings/components_strings_it.xtb
++++ b/components/strings/components_strings_it.xtb
+@@ -107,6 +107,18 @@
+ <translation id="1177548198167638471">Non chiedermelo più</translation>
+ <translation id="1177863135347784049">Personalizzati</translation>
+ <translation id="1178581264944972037">Pausa</translation>
++<translation id="8756481033190562957">Sei in incognito</translation>
++<translation id="695643589854210524">Chi usa questo computer dopo di te non vedrà i siti che hai visitato qui.</translation>
++<translation id="5475832824750186171">Elvind non salva</translation>
++<translation id="1384617406392001144">La cronologia</translation>
++<translation id="1872716324676474871">I cookie e i dati dei siti</translation>
++<translation id="2436002562941573943">Quello che scrivi nei moduli</translation>
++<translation id="1836226127914906299">Possono ancora vederti</translation>
++<translation id="1410988094506235901">I siti che visiti</translation>
++<translation id="2014691763904998743">Il tuo lavoro o la tua scuola</translation>
++<translation id="2440144620078944508">Il tuo provider internet</translation>
++<translation id="4362569407703597396">Download, preferiti ed elenco di lettura vengono salvati.</translation>
++<translation id="5031470966152258705">I cookie di terze parti sono bloccati.</translation>
+ <translation id="1178821169867863726">12 x 16 in</translation>
+ <translation id="1181037720776840403">Rimuovi</translation>
+ <translation id="1185331130467528132"><ph name="URL" /> vuole accedere ad altri dispositivi connessi alla rete locale</translation>
