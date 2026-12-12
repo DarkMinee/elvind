@@ -73,7 +73,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
    void UpdateColors(SkColor background_color, SkColor progress_color) {
      background_color_ = background_color;
      progress_color_ = progress_color;
-@@ -122,6 +147,84 @@
+@@ -122,6 +147,85 @@
    void AnimationProgressed(const gfx::Animation* animation) override {
      SchedulePaint();
    }
@@ -102,12 +102,13 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
 +        GetColorProvider() ? GetColorProvider()->GetColor(kColorToolbar)
 +                           : SK_ColorWHITE;
 +    flags.setColor(SkColorSetA(toolbar, static_cast<U8CPU>(255 * opacity)));
-+    const float inner = ring.width() / 2 - kProgressRingStrokeWidth;
++    // Up to the middle of the ring's line: the whole arrow is covered, and
++    // the ring is painted over the cover.
++    const float inner = ring.width() / 2 - kProgressRingStrokeWidth / 2;
 +    canvas->DrawCircle(ring.CenterPoint(), inner, flags);
 +  }
 +
 +  void ElvindPaintNumber(gfx::Canvas* canvas, const gfx::RectF& ring) {
-+    ElvindPaintCenter(canvas, ring, 1);
 +    const std::u16string text =
 +        elvind_count_ > 9 ? u"9+" : base::NumberToString16(elvind_count_);
 +    const gfx::FontList font = gfx::FontList().DeriveWithSizeDelta(
@@ -158,7 +159,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
  
    // View:
    void Layout(PassKey) override {
-@@ -131,11 +234,6 @@
+@@ -131,11 +235,6 @@
    }
  
    void OnPaint(gfx::Canvas* canvas) override {
@@ -170,7 +171,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      int ring_radius = ui::TouchUiController::Get()->touch_ui()
                            ? kProgressRingRadiusTouchMode
                            : kProgressRingRadius;
-@@ -144,6 +242,20 @@
+@@ -144,6 +243,20 @@
      int diameter = 2 * ring_radius;
      gfx::RectF ring_bounds(x, y, /*width=*/diameter, /*height=*/diameter);
  
@@ -191,7 +192,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      if (status_ == ActionItemProgressRingStatus::kDormant) {
        // Draw a static solid ring.
        views::DrawProgressRing(canvas, gfx::RectFToSkRect(ring_bounds),
-@@ -167,6 +279,18 @@
+@@ -167,6 +280,21 @@
        return;
      }
  
@@ -199,6 +200,9 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
 +    // and has a sheen.
 +    if (status_ == ActionItemProgressRingStatus::kDownloading &&
 +        elvind::motion::ShouldAnimate()) {
++      if (elvind_count_ > 0) {
++        ElvindPaintCenter(canvas, ring_bounds, 1);
++      }
 +      elvind_ring_.Paint(canvas, ring_bounds, kProgressRingStrokeWidth,
 +                         background_color_);
 +      if (elvind_count_ > 0) {
@@ -210,7 +214,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      if (status_ == ActionItemProgressRingStatus::kDownloading) {
        views::DrawProgressRing(
            canvas, gfx::RectFToSkRect(ring_bounds), background_color_,
-@@ -180,6 +304,10 @@
+@@ -180,6 +308,10 @@
    SkColor background_color_ = SK_ColorBLACK;
    SkColor progress_color_ = SK_ColorBLACK;
    gfx::SlideAnimation scanning_animation_{this};
@@ -221,7 +225,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
  };
  BEGIN_METADATA(DownloadProgressRing)
  END_METADATA
-@@ -401,6 +529,12 @@
+@@ -401,6 +533,12 @@
                                        int progress_download_count,
                                        SkColor text_color,
                                        SkColor background_color) {
