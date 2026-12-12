@@ -39,6 +39,8 @@ source_set("flight") {
     "//ui/gfx",
     "//ui/gfx/animation",
     "//ui/gfx/geometry",
+    "//ui/aura",
     "//ui/views",
+    "//ui/wm",
   ]
 }

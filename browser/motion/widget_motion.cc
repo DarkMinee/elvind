@@ -40,6 +40,9 @@
 #include "ui/views/view.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
+#include "ui/aura/window.h"
+#include "ui/wm/core/window_util.h"
+#include "base/functional/callback_helpers.h"
 
 namespace elvind::motion {
 
@@ -516,6 +519,51 @@ void CircleReveal(::ui::Layer* layer,
     return;
   }
   new CircleMask(layer, center, std::move(below), std::move(ready));
+}
+
+void FoldUp(views::Widget* widget) {
+  if (!widget || !widget->IsVisible() || !ShouldAnimate()) {
+    return;
+  }
+  views::Widget* host = widget->parent();
+  if (!host) {
+    return;
+  }
+  host = host->GetTopLevelWidget();
+  aura::Window* from = widget->GetNativeWindow();
+  aura::Window* to = host ? host->GetNativeWindow() : nullptr;
+  if (!from || !to || !from->layer() || !to->layer()) {
+    return;
+  }
+  const gfx::Rect bounds = from->GetBoundsInScreen();
+  const gfx::Rect host_bounds = to->GetBoundsInScreen();
+  // The widget keeps new layers; the copy, with the content shown now,
+  // moves over the parent window and folds up there.
+  std::unique_ptr<::ui::LayerTreeOwner> copy = wm::RecreateLayers(from);
+  if (!copy || !copy->root()) {
+    return;
+  }
+  ::ui::Layer* layer = copy->root();
+  if (layer->parent()) {
+    layer->parent()->Remove(layer);
+  }
+  to->layer()->Add(layer);
+  to->layer()->StackAtTop(layer);
+  layer->SetBounds(gfx::Rect(bounds.origin() - host_bounds.OffsetFromOrigin(),
+                             bounds.size()));
+  layer->SetVisible(true);
+  layer->SetOpacity(1.0f);
+  layer->SetClipRect(gfx::Rect(bounds.size()));
+  auto [on_ended, on_aborted] = base::SplitOnceCallback(base::BindOnce(
+      [](std::unique_ptr<::ui::LayerTreeOwner>) {}, std::move(copy)));
+  views::AnimationBuilder()
+      .OnEnded(std::move(on_ended))
+      .OnAborted(std::move(on_aborted))
+      .Once()
+      .SetDuration(base::Milliseconds(220))
+      // (An empty clip rect means no clip: keep one row, then fade it out.)
+      .SetClipRect(layer, gfx::Rect(bounds.width(), 1), kSoftTween)
+      .SetOpacity(layer, 0.0f, gfx::Tween::EASE_IN);
 }
 
 }  // namespace elvind::motion

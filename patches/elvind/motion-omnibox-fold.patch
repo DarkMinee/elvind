@@ -1,0 +1,37 @@
+Elvind (ADR 10, "Barra curata"): the suggestions dropdown folds up toward
+the address bar as it closes (220 ms): a copy of what it shows folds over
+the browser window while the popup itself hides at once.
+
+diff --git a/chrome/browser/ui/views/omnibox/BUILD.gn b/chrome/browser/ui/views/omnibox/BUILD.gn
+--- a/chrome/browser/ui/views/omnibox/BUILD.gn
++++ b/chrome/browser/ui/views/omnibox/BUILD.gn
+@@ -125,6 +125,7 @@ source_set("impl") {
+     ":omnibox",
+     "//chrome/app:command_ids",
+     "//chrome/app/vector_icons",
++    "//elvind/motion:flight",
+     "//chrome/browser:file_select_helper",
+     "//chrome/browser/autocomplete:aim_eligibility_service",
+     "//chrome/browser/external_protocol",
+diff --git a/chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.cc b/chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.cc
+--- a/chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <optional>
+ 
++#include "elvind/motion/widget_motion.h"
+ #include "base/auto_reset.h"
+ #include "base/check_is_test.h"
+ #include "base/check_op.h"
+@@ -319,6 +320,10 @@ void OmniboxPopupPresenterBase::Hide() {
+     // we need to destroy the widget to prevent the external code from
+     // re-showing the widget.
+     const bool hidden_externally = is_open_ && !widget_->IsVisible();
++    // Elvind (ADR 10, "Barra curata"): the dropdown folds up as it closes.
++    if (is_open_ && !hidden_externally) {
++      elvind::motion::FoldUp(widget_.get());
++    }
+     is_open_ = false;
+     widget_->Hide();
+     if (auto* content = GetWebUIContent()) {

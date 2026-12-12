@@ -40,6 +40,11 @@ void Mist(views::Widget* widget);
 // Call right before the widget is shown.
 void DropIn(views::Widget* widget);
 
+// The suggestions dropdown (or another popup over a window) folds up toward
+// its top edge in 220 ms as it closes. Call right before the widget is
+// hidden: a copy of what it shows folds up over its parent window.
+void FoldUp(views::Widget* widget);
+
 // The page of a newly opened tab grows as a circle from `center` (in the
 // layer's coordinates, under the tab) to the whole layer, in 420 ms.
 // `below`, if given, is a copy of the page that was shown before: it stays
