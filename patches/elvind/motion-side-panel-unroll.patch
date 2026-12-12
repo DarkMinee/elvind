@@ -1,0 +1,316 @@
+Elvind: the content of the side panel unrolls from the top; changing
+section folds the old one first (ADR 10).
+
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.h b/chrome/browser/ui/views/side_panel/side_panel.h
+--- a/chrome/browser/ui/views/side_panel/side_panel.h
++++ b/chrome/browser/ui/views/side_panel/side_panel.h
+@@ -9,13 +9,17 @@
+ #include <optional>
+ 
+ #include "base/callback_list.h"
++#include "base/functional/callback.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/time/time.h"
+ #include "chrome/browser/ui/animation/browser_animation_types.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+ #include "components/prefs/pref_change_registrar.h"
+ #include "ui/base/interaction/element_tracker.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/linear_animation.h"
+ #include "ui/gfx/animation/slide_animation.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/accessible_pane_view.h"
+@@ -26,7 +30,8 @@
+ class BrowserView;
+ 
+ class SidePanel : public views::AccessiblePaneView,
+-                  public views::ResizeAreaDelegate {
++                  public views::ResizeAreaDelegate,
++                  public gfx::AnimationDelegate {
+   METADATA_HEADER(SidePanel, views::AccessiblePaneView)
+ 
+  public:
+@@ -128,6 +133,14 @@
+   void SetClipToVisibleArea(
+       const std::optional<gfx::Rect>& clip_to_visible_area);
+ 
++  // Elvind (ADR 10, "Side panel: si srotola"): the content unrolls from the
++  // top, like the menus (300 ms), or folds up before another section takes
++  // its place (200 ms), then `folded` runs. ElvindShowAll() shows it at once.
++  void ElvindUnroll();
++  void ElvindFold(base::OnceClosure folded);
++  void ElvindShowAll();
++  bool ElvindCanFold() const;
++
+  private:
+   // This method is the shared implementation of Open/Close.
+   void UpdateVisibility(bool should_be_open, bool animated);
+@@ -137,6 +150,11 @@
+   bool ShouldShowAnimation() const;
+   void AnnounceResize();
+ 
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override;
++  void AnimationEnded(const gfx::Animation* animation) override;
++  void ElvindApplyClip();
++
+   // views::View:
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+ 
+@@ -176,6 +194,19 @@
+ 
+   State state_ = State::kClosed;
+ 
++  // Elvind: how much of the content is unrolled (0 to 1), what the layout
++  // wants clipped, and what comes after a fold.
++  gfx::LinearAnimation elvind_animation_{this};
++  // Its own clock: a slow frame does not skip a part of the movement.
++  void ElvindStart();
++  base::TimeDelta elvind_delay_;
++  base::TimeDelta elvind_run_;
++  base::TimeTicks elvind_last_;
++  bool elvind_folding_ = false;
++  double elvind_shown_ = 1.0;
++  std::optional<gfx::Rect> elvind_layout_clip_;
++  base::OnceClosure elvind_folded_;
++
+   // Subscription for animation updates.
+   base::CallbackListSubscription animation_subscription_;
+ };
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -36,6 +36,8 @@
+ #include "components/lens/lens_features.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/prefs/scoped_user_pref_update.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/interaction/element_tracker.h"
+@@ -588,7 +590,114 @@
+   // Clip this view, through its grandchildren; this should catch any
+   // `NativeViewHost` parented to a `WebView`. (This is an optimization; all
+   // descendants could be clipped).
++  elvind_layout_clip_ = clip_to_visible_area;
+   SetClipToVisibleAreaRecursive(*this, clip_to_visible_area, 2);
++  if (elvind_shown_ < 1.0) {
++    ElvindApplyClip();
++  }
++}
++
++void SidePanel::ElvindApplyClip() {
++  // Only the content: the panel's own background stays.
++  std::optional<gfx::Rect> clip;
++  if (elvind_layout_clip_) {
++    clip = views::View::ConvertRectToTarget(this, content_parent_view_.get(),
++                                            *elvind_layout_clip_);
++  }
++  if (elvind_shown_ < 1.0) {
++    const gfx::Size size = content_parent_view_->size();
++    // (An empty rect would mean no clip.)
++    gfx::Rect unrolled(
++        size.width(),
++        std::max(1, static_cast<int>(size.height() * elvind_shown_)));
++    if (clip) {
++      unrolled.Intersect(*clip);
++      if (unrolled.IsEmpty()) {
++        unrolled = gfx::Rect(1, 1);
++      }
++    }
++    clip = unrolled;
++  }
++  SetClipToVisibleAreaRecursive(*content_parent_view_, clip, 1);
++  content_parent_view_->SchedulePaint();
++}
++
++void SidePanel::ElvindUnroll() {
++  if (!elvind::motion::ShouldAnimate() || !ShouldShowAnimation()) {
++    ElvindShowAll();
++    return;
++  }
++  elvind_folded_.Reset();
++  elvind_folding_ = false;
++  elvind_shown_ = 0;
++  ElvindApplyClip();
++  // While the panel itself opens, its content waits until there is room to see
++  // it unroll.
++  elvind_delay_ = state_ == State::kOpening ? base::Milliseconds(140)
++                                            : base::TimeDelta();
++  ElvindStart();
++}
++
++void SidePanel::ElvindFold(base::OnceClosure folded) {
++  elvind_folded_ = std::move(folded);
++  elvind_folding_ = true;
++  elvind_delay_ = base::TimeDelta();
++  ElvindStart();
++}
++
++void SidePanel::ElvindStart() {
++  elvind_run_ = base::TimeDelta();
++  elvind_last_ = base::TimeTicks::Now();
++  // Ended in AnimationProgressed().
++  elvind_animation_.SetDuration(base::Seconds(10));
++  elvind_animation_.Start();
++}
++
++void SidePanel::ElvindShowAll() {
++  elvind_folded_.Reset();
++  elvind_folding_ = false;
++  elvind_animation_.Stop();
++  if (elvind_shown_ < 1.0) {
++    elvind_shown_ = 1.0;
++    ElvindApplyClip();
++  }
++}
++
++bool SidePanel::ElvindCanFold() const {
++  return state_ == State::kOpen && GetVisible() &&
++         elvind::motion::ShouldAnimate() && ShouldShowAnimation() &&
++         !content_starting_bounds_.has_value();
++}
++
++void SidePanel::AnimationProgressed(const gfx::Animation* animation) {
++  const base::TimeTicks now = base::TimeTicks::Now();
++  elvind_run_ += std::min(base::Milliseconds(20), now - elvind_last_);
++  elvind_last_ = now;
++  const base::TimeDelta length =
++      elvind_folding_ ? elvind::motion::kShort : elvind::motion::kMedium;
++  const double t =
++      std::clamp((elvind_run_ - elvind_delay_) / length, 0.0, 1.0);
++  if (t >= 1.0) {
++    // Ends it: see AnimationEnded().
++    elvind_animation_.End();
++    return;
++  }
++  elvind_shown_ =
++      elvind_folding_
++          ? 1 - gfx::Tween::CalculateValue(elvind::motion::kExitTween, t)
++          : gfx::Tween::CalculateValue(elvind::motion::kSoftTween, t);
++  ElvindApplyClip();
++}
++
++void SidePanel::AnimationEnded(const gfx::Animation* animation) {
++  if (elvind_folding_) {
++    if (elvind_folded_) {
++      std::move(elvind_folded_).Run();
++    }
++    return;
++  }
++  elvind_shown_ = 1.0;
++  ElvindApplyClip();
+ }
+ 
+ void SidePanel::UpdateVisibility(bool should_be_open, bool animate_transition) {
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
+--- a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
++++ b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
+@@ -10,6 +10,7 @@
+ 
+ #include "base/callback_list.h"
+ #include "base/memory/raw_ref.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/observer_list.h"
+ #include "base/scoped_observation.h"
+ #include "base/time/time.h"
+@@ -108,6 +109,13 @@
+ 
+   SidePanel* GetSidePanel();
+ 
++  // Elvind (ADR 10): the second half of PopulateSidePanel(), once the content
++  // it replaces has folded up.
++  void ElvindPopulateFolded(const UniqueKey& unique_key,
++                            std::optional<SidePanelOpenTrigger> open_trigger,
++                            std::optional<SidePanelNativeView> content_view);
++  bool elvind_folded_ = false;
++
+   const raw_ref<BrowserWindowInterface> browser_;
+ 
+   std::unique_ptr<SidePanelToolbarPinningController>
+@@ -117,6 +125,9 @@
+       side_panel_observation_{this};
+ 
+   ui::ScopedUnownedUserData<SidePanelCoordinator> scoped_unowned_user_data_;
++
++  // Elvind: for a content that waits for the one before it to fold up.
++  base::WeakPtrFactory<SidePanelCoordinator> elvind_switch_factory_{this};
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_SIDE_PANEL_COORDINATOR_H_
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
+@@ -214,6 +214,10 @@
+     return;
+   }
+ 
++  // Elvind: no section waits for this one to fold up any more.
++  elvind_switch_factory_.InvalidateWeakPtrs();
++  side_panel->ElvindShowAll();
++
+   // If focus is currently inside the side panel (e.g. close button),
+   // shift focus back to the main web contents before closing.
+   views::FocusManager* focus_manager = side_panel->GetFocusManager();
+@@ -262,6 +266,23 @@
+   SidePanel* side_panel = GetSidePanel();
+   CHECK(side_panel);
+ 
++  // Elvind (ADR 10, "Side panel: si srotola"): choosing another section, the
++  // old content folds up first. A newer request takes the place of one that
++  // is still waiting.
++  elvind_switch_factory_.InvalidateWeakPtrs();
++  const bool elvind_from_user =
++      !suppress_animations &&
++      open_trigger != SidePanelOpenTrigger::kTabChanged;
++  const bool elvind_was_showing =
++      IsSidePanelShowing() && side_panel->ElvindCanFold();
++  if (!elvind_folded_ && elvind_from_user && elvind_was_showing) {
++    side_panel->ElvindFold(
++        base::BindOnce(&SidePanelCoordinator::ElvindPopulateFolded,
++                       elvind_switch_factory_.GetWeakPtr(), unique_key,
++                       open_trigger, std::move(content_view)));
++    return;
++  }
++
+   side_panel->SetCurrentEntryType(entry->type());
+ 
+   entry->set_last_open_trigger(open_trigger);
+@@ -318,6 +339,11 @@
+     contextual_registry->ResetActiveEntry();
+   }
+   side_panel->Open(/*animated=*/!suppress_animations);
++  if (elvind_from_user) {
++    side_panel->ElvindUnroll();
++  } else {
++    side_panel->ElvindShowAll();
++  }
+   SetCurrentKey(unique_key);
+ 
+   auto* toolbar_button_provider = ToolbarButtonProvider::From(&*browser_);
+@@ -348,6 +374,22 @@
+   NotifyShownCallbacks();
+ }
+ 
++void SidePanelCoordinator::ElvindPopulateFolded(
++    const UniqueKey& unique_key,
++    std::optional<SidePanelOpenTrigger> open_trigger,
++    std::optional<SidePanelNativeView> content_view) {
++  SidePanelEntry* entry = GetEntryForUniqueKey(unique_key);
++  if (!entry) {
++    // The new section went away meanwhile: the old one comes back.
++    GetSidePanel()->ElvindUnroll();
++    return;
++  }
++  elvind_folded_ = true;
++  PopulateSidePanel(/*suppress_animations=*/false, unique_key, open_trigger,
++                    entry, std::move(content_view));
++  elvind_folded_ = false;
++}
++
+ void SidePanelCoordinator::ClearCachedEntryViews() {
+   SidePanelRegistry::From(browser())->ClearCachedEntryViews();
+   TabStripModel* model = browser_->GetTabStripModel();

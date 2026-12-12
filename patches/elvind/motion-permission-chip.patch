@@ -5,7 +5,7 @@ and back in (200 ms) with Elvind's soft curve.
 diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
 --- a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
 +++ b/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc
-@@ -16,12 +16,16 @@
+@@ -16,12 +16,18 @@
  #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
  #include "components/permissions/permission_uma_util.h"
  #include "third_party/skia/include/core/SkColor.h"
@@ -18,11 +18,13 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
  #include "ui/gfx/animation/animation.h"
  #include "ui/gfx/vector_icon_types.h"
  #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/compositor/layer.h"
++#include "ui/views/animation/animation_builder.h"
 +#include "ui/views/animation/ink_drop.h"
  #include "ui/views/background.h"
  #include "ui/views/controls/button/button_controller.h"
  #include "ui/views/controls/highlight_path_generator.h"
-@@ -50,6 +54,9 @@
+@@ -50,6 +56,9 @@
    label()->SetTextStyle(views::style::STYLE_BODY_4_EMPHASIS);
    SetCornerRadius(GetCornerRadius());
    animation_ = std::make_unique<gfx::SlideAnimation>(this);
@@ -32,7 +34,7 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    SetProperty(views::kElementIdentifierKey,
                role == Role::kIndicatorChip ? kIndicatorChipElementId
                                             : kPermissionRequestChipElementId);
-@@ -65,14 +72,26 @@
+@@ -65,14 +74,26 @@
                      is_visible);
  }
  
@@ -59,7 +61,23 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    animation_->SetSlideDuration(duration);
    ForceAnimateExpand();
  }
-@@ -248,9 +267,18 @@
+@@ -233,6 +254,15 @@
+ }
+ 
+ SkColor PermissionChipView::GetForegroundColor() const {
++  // Elvind (ADR 10): what is in use is in the same violet capsule as a
++  // request, with a dot, not in a green one.
++  if (theme() == PermissionChipTheme::kInUseActivityIndicator &&
++      base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    return color_utils::IsDark(
++               GetColorProvider()->GetColor(kColorOmniboxChipBackground))
++               ? SkColorSetRGB(0xC9, 0xA7, 0xFF)
++               : elvind::motion::kElioViolet;
++  }
+   if (theme() == PermissionChipTheme::kInUseActivityIndicator) {
+     return GetColorProvider()->GetColor(
+         kColorOmniboxChipInUseActivityIndicatorForeground);
+@@ -248,9 +278,18 @@
          kColorOmniboxChipOnSystemBlockedActivityIndicatorForeground);
    }
  
@@ -79,7 +97,20 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
  
    // 2. Then update the color if the quiet chip is showing.
    if (GetPermissionPromptStyle() == PermissionPromptStyle::kQuietChip) {
-@@ -304,6 +332,12 @@
+@@ -289,6 +328,12 @@
+ }
+ 
+ SkColor PermissionChipView::GetBackgroundColor() const {
++  if (theme() == PermissionChipTheme::kInUseActivityIndicator &&
++      base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    return color_utils::AlphaBlend(
++        elvind::motion::kElioViolet,
++        GetColorProvider()->GetColor(kColorOmniboxChipBackground), 0.18f);
++  }
+   if (theme() == PermissionChipTheme::kInUseActivityIndicator) {
+     return GetColorProvider()->GetColor(
+         kColorOmniboxChipInUseActivityIndicatorBackground);
+@@ -304,6 +349,12 @@
          kColorOmniboxChipOnSystemBlockedActivityIndicatorBackground);
    }
  
@@ -92,13 +123,48 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    return GetColorProvider()->GetColor(kColorOmniboxChipBackground);
  }
  
-@@ -325,6 +359,10 @@
+@@ -325,6 +376,45 @@
  
    ConfigureInkDropForRefresh2023(this, kColorOmniboxChipInkDropHover,
                                   kColorOmniboxChipInkDropRipple);
 +  // Elvind: hovering or opening the box tints the capsule violet, not grey.
 +  if (base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
 +    views::InkDrop::Get(this)->SetBaseColor(elvind::motion::kElioViolet);
++  }
++  ElvindUpdateInUseDot();
++}
++
++void PermissionChipView::ElvindUpdateInUseDot() {
++  const bool in_use = theme() == PermissionChipTheme::kInUseActivityIndicator &&
++                      base::FeatureList::IsEnabled(elvind::motion::kElvindMotion);
++  if (!in_use) {
++    if (elvind_dot_) {
++      RemoveChildViewT(elvind_dot_.ExtractAsDangling());
++    }
++    return;
++  }
++  if (elvind_dot_) {
++    return;
++  }
++  constexpr int kDot = 4;
++  elvind_dot_ = AddChildView(std::make_unique<views::View>());
++  elvind_dot_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++  elvind_dot_->SetCanProcessEventsWithinSubtree(false);
++  elvind_dot_->SetBackground(views::CreateRoundedRectBackground(
++      SkColorSetRGB(0xFF, 0x8A, 0x7A), kDot / 2));
++  // At the top right corner of the (first) icon.
++  elvind_dot_->SetBounds(GetPadding().left() + GetIconSize() - 2,
++                         GetPadding().top() - 1, kDot, kDot);
++  elvind_dot_->SetPaintToLayer();
++  elvind_dot_->layer()->SetFillsBoundsOpaquely(false);
++  if (elvind::motion::ShouldAnimate()) {
++    views::AnimationBuilder()
++        .Repeatedly()
++        .SetDuration(base::Milliseconds(1200))
++        .SetOpacity(elvind_dot_->layer(), 0.35f, gfx::Tween::EASE_IN_OUT)
++        .Then()
++        .SetDuration(base::Milliseconds(1200))
++        .SetOpacity(elvind_dot_->layer(), 1.0f, gfx::Tween::EASE_IN_OUT);
 +  }
  }
  

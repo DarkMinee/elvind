@@ -17,13 +17,14 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  #include "base/callback_list.h"
  #include "base/check_op.h"
  #include "base/containers/to_vector.h"
-@@ -49,6 +51,15 @@
+@@ -49,6 +51,16 @@
  #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
  #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_ui_controller.h"
  #include "chrome/browser/ui/browser_element_identifiers.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model.h"
 +#include "content/public/browser/web_contents.h"
 +#include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
++#include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 +#include "elvind/motion/flight.h"
 +#include "elvind/motion/motion.h"
 +#include "elvind/motion/motion_tokens.h"
@@ -33,7 +34,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/color/chrome_color_id.h"
  #include "chrome/browser/ui/layout_constants.h"
-@@ -694,18 +705,13 @@
+@@ -694,18 +706,13 @@
    const int button_height =
        GetLayoutConstant(LayoutConstant::kBookmarkBarButtonHeight);
  
@@ -57,7 +58,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
      const int top_margin = (total_height - height) / 2;
      // Calculate the top inset in the bookmarks bar itself (not counting the
      // space in the toolbar) but do not allow the buttons to leave the bookmarks
-@@ -1221,6 +1227,180 @@
+@@ -1221,6 +1228,190 @@
    }
  
    drop_weak_ptr_factory_.InvalidateWeakPtrs();
@@ -80,6 +81,16 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
 +  if (!contents || !node || !node->is_url() ||
 +      contents->GetLastCommittedURL() != node->url()) {
 +    return;
++  }
++  // The star in the address bar is squashed while it fills.
++  if (GetWidget()) {
++    if (auto* star = views::AsViewClass<IconLabelBubbleView>(
++            views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
++                kBookmarkStarViewElementId,
++                views::ElementTrackerViews::GetContextForView(this)));
++        star && star->IsDrawn()) {
++      elvind::motion::Squash(star->GetImageContainerView());
++    }
 +  }
 +  // The star flies once the bookmark is confirmed in its bubble; until
 +  // then its new button waits, invisible.
@@ -238,7 +249,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  }
  
  void BookmarkBarView::BookmarkNodesRemoved(
-@@ -1636,6 +1816,10 @@
+@@ -1636,6 +1827,10 @@
          BookmarkParentFolder::FromFolderNode(node), node->GetTitle());
    }
    ConfigureButton(node, button.get());

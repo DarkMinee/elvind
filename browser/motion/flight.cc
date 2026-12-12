@@ -10,7 +10,9 @@
 #include <numbers>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/rand_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -35,6 +37,13 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/vector2d_f.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/image/canvas_image_source.h"
+#include "ui/gfx/paint_vector_icon.h"
+#include "ui/gfx/vector_icon_types.h"
+#include "ui/views/animation/animation_builder.h"
+#include "ui/views/view.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 
 namespace elvind::motion {
@@ -352,6 +361,83 @@ void Fly(views::Widget* widget,
   }
   // Owns itself; see LayerDestroyed() and AnimationEnded().
   new Flight(widget, kind, from, to, std::move(on_landed));
+}
+
+namespace {
+
+class ElioIconSource : public gfx::CanvasImageSource {
+ public:
+  ElioIconSource(const gfx::VectorIcon& icon, int size)
+      : gfx::CanvasImageSource(gfx::Size(size, size)), icon_(icon) {}
+
+  // gfx::CanvasImageSource:
+  void Draw(gfx::Canvas* canvas) override {
+    const int size = this->size().width();
+    canvas->SaveLayerAlpha(255);
+    gfx::PaintVectorIcon(canvas, *icon_, size, SK_ColorWHITE);
+    // The gradient only where the icon is.
+    cc::PaintFlags flags;
+    const SkColor4f colors[] = {SkColor4f::FromColor(kElioViolet),
+                                SkColor4f::FromColor(kElioPeach)};
+    const SkPoint points[] = {SkPoint::Make(size * 0.15f, size * 0.15f),
+                              SkPoint::Make(size * 0.85f, size * 0.85f)};
+    flags.setShader(cc::PaintShader::MakeLinearGradient(
+        points, colors, nullptr, 2, SkTileMode::kClamp));
+    flags.setBlendMode(SkBlendMode::kSrcIn);
+    canvas->DrawRect(gfx::RectF(size, size), flags);
+    canvas->Restore();
+  }
+
+ private:
+  const raw_ref<const gfx::VectorIcon> icon_;
+};
+
+}  // namespace
+
+gfx::ImageSkia ElioIcon(const gfx::VectorIcon& icon, int size) {
+  return gfx::CanvasImageSource::MakeImageSkia<ElioIconSource>(icon, size);
+}
+
+void Squash(views::View* icon) {
+  if (!icon || !ShouldAnimate()) {
+    return;
+  }
+  // (An icon over a ripple already has a layer.)
+  const bool had_layer = !!icon->layer();
+  if (!had_layer) {
+    icon->SetPaintToLayer();
+    icon->layer()->SetFillsBoundsOpaquely(false);
+  }
+  const float cx = icon->width() / 2.0f, cy = icon->height() / 2.0f;
+  gfx::Transform squashed;
+  squashed.Translate(cx, cy);
+  squashed.Scale(0.7f, 1.2f);
+  squashed.Translate(-cx, -cy);
+  // The layer goes once it is over (later, not while the animation ends).
+  auto [on_ended, on_aborted] = base::SplitOnceCallback(base::BindOnce(
+      [](bool had_layer, std::unique_ptr<views::ViewTracker> tracker) {
+        if (had_layer) {
+          return;
+        }
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(
+                           [](std::unique_ptr<views::ViewTracker> tracker) {
+                             if (tracker->view()) {
+                               tracker->view()->DestroyLayer();
+                             }
+                           },
+                           std::move(tracker)));
+      },
+      had_layer, std::make_unique<views::ViewTracker>(icon)));
+  views::AnimationBuilder()
+      .OnEnded(std::move(on_ended))
+      .OnAborted(std::move(on_aborted))
+      .Once()
+      .SetDuration(base::Milliseconds(160))
+      .SetTransform(icon->layer(), squashed, gfx::Tween::EASE_OUT)
+      .Then()
+      .SetDuration(base::Milliseconds(290))
+      .SetTransform(icon->layer(), gfx::Transform(), gfx::Tween::EASE_IN_OUT);
 }
 
 }  // namespace elvind::motion

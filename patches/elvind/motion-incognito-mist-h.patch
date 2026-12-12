@@ -1,0 +1,19 @@
+Elvind: the mist also covers an incognito window when it closes (ADR 10).
+
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -1411,6 +1411,13 @@
+   base::EnumSet<TabStripAndWebAppViewsReparentedState>
+       tab_strip_web_apps_reparented_state_;
+ 
++  // Elvind (ADR 10, "Nebbia"): an incognito window closes once the mist has
++  // covered it.
++  enum class ElvindMist { kNone, kRising, kCovered };
++  void ElvindCloseUnderMist();
++  views::CloseRequestResult ElvindFinishCloseRequest();
++  ElvindMist elvind_mist_ = ElvindMist::kNone;
++
+   mutable base::WeakPtrFactory<BrowserView> weak_ptr_factory_{this};
+ };
+ 

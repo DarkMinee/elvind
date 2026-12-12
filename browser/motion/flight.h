@@ -12,8 +12,14 @@
 
 #include "base/functional/callback.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/image/image_skia.h"
+
+namespace gfx {
+struct VectorIcon;
+}  // namespace gfx
 
 namespace views {
+class View;
 class Widget;
 }  // namespace views
 
@@ -36,6 +42,14 @@ void Fly(views::Widget* widget,
          const gfx::Point& from,
          const gfx::Point& to,
          base::OnceClosure on_landed = base::OnceClosure());
+
+// `icon` filled with the Elio gradient, from violet (top left) to peach: the
+// star of a bookmarked page.
+gfx::ImageSkia ElioIcon(const gfx::VectorIcon& icon, int size);
+
+// A small icon is squashed for a moment, narrower and taller, and is itself
+// again (450 ms, no bounce): the star when the page is bookmarked.
+void Squash(views::View* icon);
 
 }  // namespace elvind::motion
 

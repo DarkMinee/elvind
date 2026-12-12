@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -43,6 +45,11 @@
 #include "ui/aura/window.h"
 #include "ui/wm/core/window_util.h"
 #include "base/functional/callback_helpers.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/display/screen.h"
+#include "cc/paint/paint_filter.h"
+#include "cc/paint/color_filter.h"
 
 namespace elvind::motion {
 
@@ -179,8 +186,14 @@ class MistEffect : public ::ui::LayerDelegate,
   static constexpr double kHold = 0.0;
   static constexpr double kClear = 0.60;
 
-  explicit MistEffect(views::Widget* widget)
-      : layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)) {
+  // Closing: from the bottom edge up to over the top one.
+  static constexpr double kCover = 0.32;
+
+  explicit MistEffect(views::Widget* widget,
+                      base::OnceClosure covered = base::OnceClosure())
+      : covered_(std::move(covered)),
+        closing_(!covered_.is_null()),
+        layer_(::ui::Layer::Create(::ui::LAYER_TEXTURED)) {
     parent_ = widget->GetLayer();
     layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
     layer_->SetFillsBoundsOpaquely(false);
@@ -194,7 +207,11 @@ class MistEffect : public ::ui::LayerDelegate,
       puff.r = static_cast<float>(0.25 + base::RandDouble() * 0.35);
       puff.drift = static_cast<float>((base::RandDouble() - 0.5) * 0.12);
     }
-    animation_.SetDuration(base::Seconds(kRise + kHold + kClear));
+    animation_.SetDuration(base::Seconds(Length()));
+    if (closing_) {
+      Start();
+      return;
+    }
     // A new window takes a while to show its first frame: the mist starts
     // once it is on screen, otherwise it would be over before it is seen.
     if (::ui::Compositor* compositor = widget->GetCompositor()) {
@@ -226,6 +243,10 @@ class MistEffect : public ::ui::LayerDelegate,
     float x, y, r, drift;
   };
 
+  double Length() const {
+    return closing_ ? kCover : kRise + kHold + kClear;
+  }
+
   void Start() {
     if (started_ || !parent_) {
       return;
@@ -239,16 +260,18 @@ class MistEffect : public ::ui::LayerDelegate,
   void OnPaintLayer(const ::ui::PaintContext& context) override {
     ::ui::PaintRecorder recorder(context, layer_->size());
     gfx::Canvas* canvas = recorder.canvas();
-    const double s = animation_.GetCurrentValue() * (kRise + kHold + kClear);
+    const double s = animation_.GetCurrentValue() * Length();
     const float w = layer_->size().width();
     const float h = layer_->size().height();
     // How far the mist has risen (0 to 1) and how thick it still is.
     // Thick from the first frame; it only swells a little more.
     const double rise =
-        0.85 + 0.15 * gfx::Tween::CalculateValue(kSoftTween,
-                                                 std::min(1.0, s / kRise));
+        closing_ ? gfx::Tween::CalculateValue(gfx::Tween::EASE_OUT,
+                                              std::min(1.0, s / kCover))
+                 : 0.85 + 0.15 * gfx::Tween::CalculateValue(
+                                     kSoftTween, std::min(1.0, s / kRise));
     const double clear =
-        s < kRise + kHold
+        closing_ || s < kRise + kHold
             ? 0
             : gfx::Tween::CalculateValue(
                   gfx::Tween::EASE_IN_OUT,
@@ -256,7 +279,8 @@ class MistEffect : public ::ui::LayerDelegate,
     const float alpha = static_cast<float>(1 - clear);
     // The soft top edge of the mist sits above the window: all of it is
     // covered.
-    const float top = static_cast<float>(-h * 0.3 * rise);
+    const float top = static_cast<float>(
+        closing_ ? h * (1 - 1.3 * rise) : -h * 0.3 * rise);
     constexpr SkColor kDeep = SkColorSetRGB(0x16, 0x0D, 0x2B);
     constexpr SkColor kViolet = SkColorSetRGB(0x3B, 0x22, 0x6E);
     {
@@ -273,7 +297,8 @@ class MistEffect : public ::ui::LayerDelegate,
     // Slow violet puffs inside the mist.
     for (const Puff& puff : puffs_) {
       const float cx = (puff.x + puff.drift * static_cast<float>(s)) * w;
-      const float cy = top + puff.y * (h - top) + h * 0.15f;
+      const float cy =
+          top + puff.y * (closing_ ? 1.3f * h : h - top) + h * 0.15f;
       const float r = puff.r * std::max(w, h) * 0.5f;
       const SkColor4f colors[] = {
           SkColor4f::FromColor(SkColorSetA(kViolet, 150)),
@@ -294,6 +319,7 @@ class MistEffect : public ::ui::LayerDelegate,
     parent_ = nullptr;
     animation_.set_delegate(nullptr);
     animation_.Stop();
+    covered_.Reset();
     base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
                                                               this);
   }
@@ -310,6 +336,14 @@ class MistEffect : public ::ui::LayerDelegate,
     layer_->SchedulePaint(gfx::Rect(layer_->size()));
   }
   void AnimationEnded(const gfx::Animation* animation) override {
+    if (closing_) {
+      // The mist stays until the window is gone (LayerDestroyed).
+      if (covered_) {
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, std::move(covered_));
+      }
+      return;
+    }
     Detach();
     base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
                                                               this);
@@ -323,6 +357,8 @@ class MistEffect : public ::ui::LayerDelegate,
     }
   }
 
+  base::OnceClosure covered_;
+  const bool closing_;
   std::unique_ptr<::ui::Layer> layer_;
   raw_ptr<::ui::Layer> parent_ = nullptr;
   Puff puffs_[6];
@@ -333,64 +369,22 @@ class MistEffect : public ::ui::LayerDelegate,
 
 }  // namespace
 
-void DropIn(views::Widget* widget) {
-  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
-    return;
-  }
-  ::ui::Layer* layer = widget->GetLayer();
-  const gfx::Size size = layer->bounds().size();
-  if (size.IsEmpty()) {
-    return;
-  }
-  NoSystemFade(widget);
-  // A drop: narrow and round, hanging from the middle of the top edge.
-  constexpr float kDropWidth = 0.10f;
-  constexpr float kDropHeight = 0.16f;
-  gfx::Transform drop;
-  drop.Translate(size.width() / 2.0f, -6);
-  drop.Scale(kDropWidth, kDropHeight);
-  drop.Translate(-size.width() / 2.0f, 0);
-  layer->SetTransform(drop);
-  // Rounded in the layer's own space, so that once scaled it is round.
-  const float radius = std::min(size.width() * kDropWidth,
-                                size.height() * kDropHeight) /
-                       2;
-  layer->SetRoundedCornerRadius(gfx::RoundedCornersF(
-      radius / kDropWidth > size.height() / 2.0f ? size.height() / 2.0f
-                                                  : radius / kDropWidth));
-  layer->SetOpacity(0.5f);
-  WhenOnScreen(
-      widget,
-      base::BindOnce(
-          [](base::WeakPtr<views::Widget> widget) {
-            if (!widget || !widget->GetLayer()) {
-              return;
-            }
-            ::ui::Layer* layer = widget->GetLayer();
-            views::AnimationBuilder()
-                .OnEnded(base::BindOnce(
-                    [](base::WeakPtr<views::Widget> widget) {
-                      if (widget && widget->GetLayer()) {
-                        widget->GetLayer()->SetRoundedCornerRadius(
-                            gfx::RoundedCornersF());
-                      }
-                    },
-                    widget))
-                .Once()
-                .SetDuration(kMedium)
-                .SetTransform(layer, gfx::Transform(), kSoftTween)
-                .SetRoundedCorners(layer, gfx::RoundedCornersF(12), kSoftTween)
-                .SetOpacity(layer, 1.0f, kSoftTween);
-          },
-          widget->GetWeakPtr()));
-}
-
 void Mist(views::Widget* widget) {
   if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
     return;
   }
   // Owns itself; see LayerDestroyed() and AnimationEnded().
   new MistEffect(widget);
+}
+
+bool MistOut(views::Widget* widget, base::OnceClosure done) {
+  if (!widget || !widget->GetLayer() || !widget->IsVisible() ||
+      widget->IsMinimized() || !ShouldAnimate()) {
+    return false;
+  }
+  // Owns itself until the window is gone.
+  new MistEffect(widget, std::move(done));
+  return true;
 }
 
 namespace {
@@ -644,6 +638,285 @@ void ShrinkInto(views::Widget* widget, const gfx::Point& screen_point) {
       .SetDuration(base::Milliseconds(240))
       .SetTransform(layer, ScaleAround(pivot, 0.08f), kSoftTween)
       .SetOpacity(layer, 0.0f, gfx::Tween::EASE_IN);
+}
+
+namespace {
+
+// The drop of the tab preview, as in its preview ("pv-goccia2"): shapes of
+// the card's colour, blurred and cut at a threshold so that close ones flow
+// together, in a layer on top of the browser window, under the card's own
+// window.
+class DropEffect : public ::ui::LayerDelegate,
+                   public ::ui::LayerObserver,
+                   public gfx::AnimationDelegate {
+ public:
+  // There is one tab preview at a time.
+  static DropEffect*& Current() {
+    static DropEffect* current = nullptr;
+    return current;
+  }
+
+  DropEffect(views::Widget* host, double grown) : grown_(grown) {
+    parent_ = host->GetLayer();
+    origin_ = host->GetWindowBoundsInScreen().OffsetFromOrigin();
+    parent_->AddObserver(this);
+    layer_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
+    layer_->SetFillsBoundsOpaquely(false);
+    layer_->set_delegate(this);
+    parent_->Add(layer_.get());
+    Current() = this;
+    // Ended by Step(), not by its length.
+    animation_.SetDuration(base::Seconds(10));
+  }
+
+  DropEffect(const DropEffect&) = delete;
+  DropEffect& operator=(const DropEffect&) = delete;
+  ~DropEffect() override = default;
+
+  ::ui::Layer* parent() { return parent_; }
+
+  void Run(bool out,
+           views::View* card,
+           const gfx::Rect& tab,
+           SkColor color,
+           float radius) {
+    out_ = out;
+    tab_ = gfx::RectF(tab - origin_);
+    color_ = color;
+    radius_ = radius;
+    card_.SetView(card);
+    ReadCard();
+    if (!out) {
+      // Its window is closing.
+      card_.SetView(nullptr);
+    }
+    if (!root_x_) {
+      root_x_ = RootTarget();
+    }
+    last_ = base::TimeTicks::Now();
+    Paint();
+    if (!animation_.is_animating()) {
+      animation_.Start();
+    }
+  }
+
+  // Waits for the window of the card to be there before it starts.
+  void Hold() { last_ = base::TimeTicks::Now() + base::Milliseconds(16); }
+
+ private:
+  static float Mix(float a, float b, float t) { return a + (b - a) * t; }
+
+  float RootTarget() const {
+    const gfx::PointF cursor(
+        display::Screen::Get()->GetCursorScreenPoint() - origin_);
+    if (!tab_.Contains(cursor)) {
+      // The pointer has left the tab, or the card was opened from the
+      // keyboard.
+      return root_x_.value_or(tab_.CenterPoint().x());
+    }
+    const float pointer = cursor.x();
+    const float left = tab_.x() + 14, right = tab_.right() - 14;
+    return left < right ? std::clamp(pointer, left, right)
+                        : tab_.CenterPoint().x();
+  }
+
+  void ReadCard() {
+    if (views::View* card = card_.view()) {
+      card_rect_ = gfx::RectF(card->GetBoundsInScreen() - origin_);
+    }
+  }
+
+  void Paint() {
+    // From inside the tab to under the card, with room for the blur.
+    gfx::RectF all = card_rect_;
+    all.Union(tab_);
+    gfx::Rect bounds = gfx::ToEnclosingRect(all);
+    bounds.Outset(20);
+    if (layer_->bounds() != bounds) {
+      layer_->SetBounds(bounds);
+    }
+    parent_->StackAtTop(layer_.get());
+    layer_->SchedulePaint(gfx::Rect(layer_->size()));
+  }
+
+  void Finish() {
+    if (Current() == this) {
+      Current() = nullptr;
+    }
+    animation_.set_delegate(nullptr);
+    animation_.Stop();
+    if (parent_) {
+      parent_->RemoveObserver(this);
+      parent_->Remove(layer_.get());
+      parent_ = nullptr;
+    }
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  // ::ui::LayerDelegate:
+  void OnPaintLayer(const ::ui::PaintContext& context) override {
+    ::ui::PaintRecorder recorder(context, layer_->size());
+    if (grown_ <= 0) {
+      return;
+    }
+    gfx::Canvas* canvas = recorder.canvas();
+    const float g = static_cast<float>(grown_);
+    const float e = g < 0.5f ? 2 * g * g : 1 - std::pow(2 - 2 * g, 2.0f) / 2;
+    const float root = *root_x_;
+    static constexpr float kThreshold[20] = {1, 0, 0, 0, 0,   //
+                                             0, 1, 0, 0, 0,   //
+                                             0, 0, 1, 0, 0,   //
+                                             0, 0, 0, 22, -9};
+    cc::PaintFlags goo;
+    goo.setImageFilter(sk_make_sp<cc::ColorFilterPaintFilter>(
+        cc::ColorFilter::MakeMatrix(kThreshold),
+        sk_make_sp<cc::BlurPaintFilter>(5.0f, 5.0f, SkTileMode::kDecal,
+                                        nullptr)));
+    canvas->sk_canvas()->saveLayer(goo);
+    canvas->Translate(-layer_->bounds().OffsetFromOrigin());
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setColor(SkColorSetA(color_, SK_AlphaOPAQUE));
+    // The card, from a small drop under the pointer.
+    const float w = Mix(24, card_rect_.width(), e);
+    const float h = Mix(14, card_rect_.height(), e);
+    const float cx = Mix(root, card_rect_.CenterPoint().x(), e);
+    const float y = card_rect_.y() - 4 * (1 - e);
+    canvas->DrawRoundRect(gfx::RectF(cx - w / 2, y, w, h),
+                          std::min({13.0f, h / 2, std::max(radius_, 8.0f)}),
+                          flags);
+    if (g < 1) {
+      // Where it comes from, at the bottom of the tab, and its neck.
+      canvas->DrawRoundRect(
+          gfx::RectF(root - tab_.width() * 0.2f, tab_.bottom() - 10,
+                     tab_.width() * 0.4f, 10),
+          6, flags);
+      const float neck = 9 * (1 - e * 1.2f);
+      if (neck > 0) {
+        canvas->DrawCircle(gfx::PointF(root, tab_.bottom() + 2), neck, flags);
+      }
+    }
+    canvas->sk_canvas()->restore();
+  }
+  void OnDeviceScaleFactorChanged(float old_device_scale_factor,
+                                  float new_device_scale_factor) override {}
+
+  // ::ui::LayerObserver:
+  void LayerDestroyed(::ui::Layer* layer) override {
+    parent_ = nullptr;
+    Finish();
+  }
+
+  // gfx::AnimationDelegate:
+  void AnimationProgressed(const gfx::Animation* animation) override {
+    const base::TimeTicks now = base::TimeTicks::Now();
+    if (now <= last_) {
+      return;
+    }
+    // A slow frame does not skip the drop.
+    const double dt = std::min(0.05, (now - last_).InSecondsF());
+    last_ = now;
+    grown_ = std::clamp(grown_ + (out_ ? dt / 0.45 : -dt / 0.32), 0.0, 1.0);
+    root_x_ = *root_x_ + (RootTarget() - *root_x_) *
+                             static_cast<float>(std::min(1.0, dt * 16));
+    ReadCard();
+    if (out_) {
+      views::View* card = card_.view();
+      views::Widget* widget = card ? card->GetWidget() : nullptr;
+      if (!widget || widget->IsClosed()) {
+        // Gone without DropBack().
+        Finish();
+        return;
+      }
+      widget->SetOpacity(
+          static_cast<float>(std::max(0.0, (grown_ - 0.75) / 0.25)));
+    }
+    if (grown_ <= 0 || (out_ && grown_ >= 1)) {
+      Finish();
+      return;
+    }
+    Paint();
+  }
+  void AnimationEnded(const gfx::Animation* animation) override { Finish(); }
+
+  double grown_;
+  bool out_ = true;
+  views::ViewTracker card_;
+  gfx::RectF card_rect_;
+  gfx::RectF tab_;
+  gfx::Vector2d origin_;
+  SkColor color_ = SK_ColorBLACK;
+  float radius_ = 8;
+  std::optional<float> root_x_;
+  base::TimeTicks last_;
+  std::unique_ptr<::ui::Layer> layer_;
+  raw_ptr<::ui::Layer> parent_ = nullptr;
+  gfx::LinearAnimation animation_{this};
+};
+
+// The effect for `card`: the one that is running on the same window, or a new
+// one.
+DropEffect* DropFor(views::View* card, double grown) {
+  views::Widget* widget = card ? card->GetWidget() : nullptr;
+  views::Widget* host =
+      widget && widget->parent() ? widget->parent()->GetTopLevelWidget()
+                                 : nullptr;
+  if (!host || !host->GetLayer() || !ShouldAnimate()) {
+    return nullptr;
+  }
+  if (DropEffect* current = DropEffect::Current();
+      current && current->parent() == host->GetLayer()) {
+    return current;
+  }
+  // Owns itself; see Finish().
+  return new DropEffect(host, grown);
+}
+
+}  // namespace
+
+void DropOut(views::View* card,
+             const gfx::Rect& tab,
+             SkColor color,
+             float radius) {
+  DropEffect* effect = DropFor(card, 0);
+  if (!effect) {
+    return;
+  }
+  NoSystemFade(card->GetWidget());
+  card->GetWidget()->SetOpacity(0);
+  effect->Run(/*out=*/true, card, tab, color, radius);
+  effect->Hold();
+}
+
+void DropBack(views::View* card,
+              const gfx::Rect& tab,
+              SkColor color,
+              float radius) {
+  DropEffect* effect = DropFor(card, 1);
+  if (!effect) {
+    return;
+  }
+  // What the card shows fades at once (80 ms) over the drop.
+  gfx::Rect bounds;
+  const float opacity =
+      card->GetWidget()->GetLayer() ? card->GetWidget()->GetLayer()->opacity()
+                                    : 1.0f;
+  std::unique_ptr<::ui::LayerTreeOwner> copy =
+      CopyOverParent(card->GetWidget(), &bounds);
+  effect->Run(/*out=*/false, card, tab, color, radius);
+  if (copy) {
+    ::ui::Layer* layer = copy->root();
+    layer->parent()->StackAtTop(layer);
+    layer->SetOpacity(opacity);
+    auto [on_ended, on_aborted] = DeleteWhenDone(std::move(copy));
+    views::AnimationBuilder()
+        .OnEnded(std::move(on_ended))
+        .OnAborted(std::move(on_aborted))
+        .Once()
+        .SetDuration(base::Milliseconds(80))
+        .SetOpacity(layer, 0.0f, gfx::Tween::LINEAR);
+  }
 }
 
 }  // namespace elvind::motion

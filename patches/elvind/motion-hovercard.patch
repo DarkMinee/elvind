@@ -5,17 +5,18 @@ instead of Chromium's fade and slide.
 diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 --- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
-@@ -31,6 +31,9 @@
+@@ -31,6 +31,10 @@
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_service.h"
 +#include "elvind/motion/motion.h"
 +#include "ui/display/screen.h"
++#include "chrome/browser/ui/views/chrome_layout_provider.h"
 +#include "elvind/motion/widget_motion.h"
  #include "ui/events/event.h"
  #include "ui/events/event_observer.h"
  #include "ui/events/types/event_type.h"
-@@ -657,7 +660,16 @@
+@@ -657,7 +661,17 @@
  
      // If widget is already visible and anchored to the correct tab we should
      // not try to reset the anchor view or reshow.
@@ -24,6 +25,7 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +      // Elvind: the card follows the pointer, so moving to the next tab
 +      // must not pull it to that tab's centre first: it changes anchor
 +      // where it is and keeps following.
++      elvind_tab_bounds_ = anchor_target->GetView()->GetBoundsInScreen();
 +      const int x = GetCardWidget()->GetWindowBoundsInScreen().x();
 +      slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
 +      gfx::Rect bounds = GetCardWidget()->GetWindowBoundsInScreen();
@@ -33,7 +35,7 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
          (hover_card_->IsSameAnchor(anchor_target->GetAnchor()) &&
           !slide_animator_->is_animating())) {
        slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
-@@ -720,17 +732,62 @@
+@@ -720,6 +734,30 @@
    MaybeStartThumbnailObservation(target_tab_, is_initial);
    GetCardWidget()->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelHoverable);
  
@@ -46,22 +48,25 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +                            base::Unretained(this)));
 +  }
 +
-   if (!is_initial || !UseAnimations()) {
-     OnCardFullyVisible();
-     GetCardWidget()->Show();
-     return;
-   }
- 
-+  // Elvind (ADR 10, "Goccia"): the card falls from the tab as a drop and
++  // Elvind (ADR 10, "Goccia"): the card comes out of the tab as a drop and
 +  // widens into its shape.
-+  if (elvind::motion::ShouldAnimate()) {
++  elvind_tab_bounds_ = intended_target->GetView()->GetBoundsInScreen();
++  if (UseAnimations() && elvind::motion::ShouldAnimate()) {
 +    OnCardFullyVisible();
-+    elvind::motion::DropIn(GetCardWidget());
++    elvind::motion::DropOut(
++        hover_card_, elvind_tab_bounds_,
++        hover_card_->background_color().ResolveToSkColor(
++            hover_card_->GetColorProvider()),
++        ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
++            views::Emphasis::kHigh));
 +    GetCardWidget()->Show();
 +    return;
 +  }
 +
-   fade_animator_->FadeIn(GetLayoutConstant(LayoutConstant::kTabStripPadding),
+   if (!is_initial || !UseAnimations()) {
+     OnCardFullyVisible();
+     GetCardWidget()->Show();
+@@ -730,7 +768,45 @@
                           ComputeSlideDirection(browser_window_interface_));
  }
  
@@ -75,8 +80,19 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +  if (slide_animator_->is_animating()) {
 +    return;
 +  }
++  // Opened from the keyboard, the card stays at its tab: the pointer is
++  // somewhere else.
++  if (views::View* tab = hover_card_->GetAnchorView()) {
++    elvind_tab_bounds_ = tab->GetBoundsInScreen();
++  }
++  const gfx::Point cursor = display::Screen::Get()->GetCursorScreenPoint();
++  gfx::Rect near_tab = elvind_tab_bounds_;
++  near_tab.Outset(gfx::Outsets::VH(4, 20));
++  if (!near_tab.Contains(cursor)) {
++    return;
++  }
 +  gfx::Rect card = GetCardWidget()->GetWindowBoundsInScreen();
-+  const int pointer = display::Screen::Get()->GetCursorScreenPoint().x();
++  const int pointer = cursor.x();
 +  int target = pointer - card.width() / 2;
 +  if (views::Widget* parent = GetCardWidget()->parent()) {
 +    const gfx::Rect window = parent->GetWindowBoundsInScreen();
@@ -96,3 +112,22 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
    if (!hover_card_ || GetCardWidget()->IsClosed()) {
      return;
    }
+@@ -753,6 +829,18 @@
+ 
+   // This needs to be called whether we're doing a fade or a pop out.
+   slide_animator_->StopAnimation();
++  // Elvind: the drop is drawn back into the tab.
++  if (UseAnimations() && elvind::motion::ShouldAnimate() &&
++      GetCardWidget()->IsVisible()) {
++    elvind::motion::DropBack(
++        hover_card_, elvind_tab_bounds_,
++        hover_card_->background_color().ResolveToSkColor(
++            hover_card_->GetColorProvider()),
++        ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
++            views::Emphasis::kHigh));
++    CloseCardWidget();
++    return;
++  }
+   if (!UseAnimations()) {
+     CloseCardWidget();
+     return;

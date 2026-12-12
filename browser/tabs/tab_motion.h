@@ -10,7 +10,10 @@
 #ifndef ELVIND_TABS_TAB_MOTION_H_
 #define ELVIND_TABS_TAB_MOTION_H_
 
+#include "base/functional/callback.h"
+#include "base/time/time.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 namespace views {
 class View;
@@ -19,8 +22,30 @@ class View;
 namespace elvind::tabs {
 
 // The tab `view` comes into focus: blur 10 px to 0, scale 0.94 to 1, opacity
-// 0 to 1, in 360 ms after 40 ms. Nothing with reduced motion.
-void FocusIn(views::View* view);
+// 0 to 1, in 360 ms after 40 ms (and after `delay`). Nothing with reduced
+// motion.
+void FocusIn(views::View* view, base::TimeDelta delay = base::TimeDelta());
+
+// "Si stacca un pezzo" (ADR 10, "Duplicate a tab"). The command says which
+// tab it is about to copy; the tab strip asks, when the copy is inserted.
+enum class Duplicated { kNone, kActiveTab, kOtherTab };
+void SetDuplicating(Duplicated what);
+Duplicated TakeDuplicating();
+
+// A piece swells out of the right side of `source`, whose visible shape is
+// `body` (in the view), then slides into the slot of `copy`, its neck
+// snapping, and blurs into the cloud the copy comes into focus from.
+// `color` gives the colour of the active tab. `swollen` runs once the piece
+// has swollen out (170 ms): the slot opens and the copy comes into focus then.
+// It does not run if either tab goes away first. Returns false, without
+// keeping `swollen`, if there is nothing to animate.
+bool SplitOff(views::View* source,
+              views::View* copy,
+              const gfx::RectF& body,
+              float radius,
+              Duplicated what,
+              base::RepeatingCallback<SkColor()> color,
+              base::OnceClosure swollen);
 
 // Whether `view` was opened (FocusIn) in the last second: its page then
 // grows as a circle from under it ("A fuoco").

@@ -7,17 +7,29 @@ no effect with reduced motion or --disable-features=ElvindMotion.
 diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
 --- a/chrome/browser/ui/views/tabs/tab_container.cc
 +++ b/chrome/browser/ui/views/tabs/tab_container.cc
-@@ -38,6 +38,9 @@
+@@ -38,6 +38,11 @@
  #include "ui/views/mouse_watcher_view_host.h"
  #include "ui/views/rect_based_targeting_utils.h"
  #include "ui/views/view_utils.h"
 +#include "elvind/motion/motion.h"
 +#include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_appearance.h"
 +#include "elvind/tabs/tab_motion.h"
++#include "ui/gfx/geometry/skia_conversions.h"
  
  namespace {
  // When the window has a top drag handle, a thin strip at the top of
-@@ -1181,8 +1184,13 @@
+@@ -896,7 +901,8 @@
+   // If the tab strip is not currently animating, directly snap all tabs and
+   // group headers to their ideal bounds. This avoids unnecessary animations
+   // and ensures a steady state for the layout.
+-  if (!controller_->IsAnimatingInTabStrip()) {
++  if (!controller_->IsAnimatingInTabStrip() &&
++      !elvind_piece_timer_.IsRunning()) {
+     SnapToIdealBounds();
+   }
+ 
+@@ -1181,8 +1187,13 @@
      View* view,
      const gfx::Rect& target,
      std::unique_ptr<gfx::AnimationDelegate> delegate) {
@@ -33,17 +45,57 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
    bounds_animator_.AnimateViewTo(view, target, std::move(delegate));
  }
  
-@@ -1280,6 +1288,9 @@
+@@ -1278,8 +1289,49 @@
+   bounds.set_width(tab_overlap);
+   GetTabAtModelIndex(model_index)->SetBoundsRect(bounds);
  
++  // Elvind: the new tab comes into focus (ADR 10, "A fuoco"). A copy of the
++  // tab beside it is a piece that comes off it: its slot opens once the piece
++  // has swollen out.
++  Tab* const new_tab = GetTabAtModelIndex(model_index);
++  const elvind::tabs::Duplicated duplicated = elvind::tabs::TakeDuplicating();
++  if (duplicated != elvind::tabs::Duplicated::kNone && model_index > 0 &&
++      elvind::motion::ShouldAnimate()) {
++    Tab* const source = GetTabAtModelIndex(model_index - 1);
++    const gfx::RectF body = gfx::SkRectToRectF(
++        source->tab_style_views()
++            ->GetPath(TabStyle::PathType::kHighlight, 1.0f, {})
++            .getBounds());
++    auto open_slot = [](TabContainer* self, Tab* tab) {
++      self->elvind_piece_timer_.Stop();
++      self->AnimateToIdealBounds();
++      elvind::tabs::FocusIn(tab);
++    };
++    if (elvind::tabs::SplitOff(
++            source, new_tab, body, elvind::tabs::kDefaultCornerRadius,
++            duplicated,
++            base::BindRepeating(
++                [](Tab* tab) {
++                  return tab->tab_style_views()
++                      ->CalculateTargetColors()
++                      .background_color;
++                },
++                base::Unretained(new_tab)),
++            base::BindOnce(open_slot, base::Unretained(this),
++                           base::Unretained(new_tab)))) {
++      // Invisible until its slot opens. The timer is for when it never does
++      // (the source tab is closed meanwhile).
++      elvind::tabs::FocusIn(new_tab, base::Seconds(2));
++      elvind_piece_timer_.Start(
++          FROM_HERE, base::Milliseconds(800),
++          base::BindOnce(&TabContainer::AnimateToIdealBounds,
++                         base::Unretained(this)));
++      return;
++    }
++  }
++
    // Animate in to the full width.
    AnimateToIdealBounds();
-+
-+  // Elvind: the new tab comes into focus (ADR 10, "A fuoco").
-+  elvind::tabs::FocusIn(GetTabAtModelIndex(model_index));
++  elvind::tabs::FocusIn(new_tab);
  }
  
  void TabContainer::StartRemoveTabAnimation(Tab* tab, int former_model_index) {
-@@ -1329,6 +1340,12 @@
+@@ -1329,6 +1381,12 @@
  
    AnimateViewTo(tab, target_bounds,
                  std::make_unique<RemoveTabDelegate>(this, tab));

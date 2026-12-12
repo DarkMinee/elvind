@@ -165,3 +165,8 @@ elvind/motion-bookmark-star-bubble.patch
 elvind/motion-download-card.patch
 elvind/download-card-strings.patch
 elvind/motion-single-ripple.patch
+elvind/motion-duplicate.patch
+elvind/motion-side-panel-unroll.patch
+elvind/motion-incognito-mist-h.patch
+elvind/motion-permission-chip-dot.patch
+elvind/motion-bookmark-star-fill.patch

@@ -1,0 +1,64 @@
+Elvind: the permission capsule carries only the permission's name, and a
+pulsing dot while the camera or microphone is in use (ADR 10).
+
+diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.h b/chrome/browser/ui/views/permissions/chip/permission_chip_view.h
+--- a/chrome/browser/ui/views/permissions/chip/permission_chip_view.h
++++ b/chrome/browser/ui/views/permissions/chip/permission_chip_view.h
+@@ -168,6 +168,11 @@
+   bool fully_collapsed_ = false;
+   bool is_divider_visible_ = false;
+ 
++  // Elvind (ADR 10): the small dot by the icon of what is in use now, fading
++  // slowly in and out.
++  void ElvindUpdateInUseDot();
++  raw_ptr<views::View> elvind_dot_ = nullptr;
++
+   raw_ptr<const gfx::VectorIcon> icon_ = &gfx::VectorIcon::EmptyIcon();
+ 
+   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.
+diff --git a/chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.cc b/chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.cc
+--- a/chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.cc
++++ b/chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.cc
+@@ -6,11 +6,15 @@
+ 
+ #include <algorithm>
+ 
++#include "base/feature_list.h"
++#include "base/strings/strcat.h"
+ #include "chrome/grit/generated_resources.h"
++#include "components/page_info/page_info_ui.h"
+ #include "components/permissions/permission_request_manager.h"
+ #include "components/permissions/permission_util.h"
+ #include "components/permissions/request_type.h"
+ #include "components/strings/grit/components_strings.h"
++#include "elvind/motion/motion.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/gfx/vector_icon_types.h"
+ 
+@@ -81,6 +85,26 @@
+ std::u16string GetLoudPermissionMessage(
+     permissions::PermissionPrompt::Delegate* delegate) {
+   const auto& requests = delegate->Requests();
++  // Elvind (ADR 10, "Etichetta nella barra"): only the name of the permission
++  // ("Location"), as the site settings call it: the box asks the question.
++  if (base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
++    if (IsMicAndCameraRequest(requests)) {
++      return base::StrCat({l10n_util::GetStringUTF16(
++                               IDS_SITE_SETTINGS_TYPE_CAMERA),
++                           u" \u00B7 ",
++                           l10n_util::GetStringUTF16(
++                               IDS_SITE_SETTINGS_TYPE_MIC)});
++    }
++    const std::u16string name =
++        requests.size() == 1 && PageInfoUI::ContentSettingsTypeInPageInfo(
++                                   requests[0]->GetContentSettingsType())
++                             ? PageInfoUI::PermissionTypeToUIString(
++                                   requests[0]->GetContentSettingsType())
++                             : std::u16string();
++    if (!name.empty()) {
++      return name;
++    }
++  }
+   if (IsMicAndCameraRequest(requests)) {
+     return l10n_util::GetStringUTF16(
+         IDS_MEDIA_CAPTURE_VIDEO_AND_AUDIO_PERMISSION_CHIP);

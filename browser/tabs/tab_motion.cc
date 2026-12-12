@@ -16,6 +16,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -26,6 +27,8 @@
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "base/rand_util.h"
+#include "cc/paint/color_filter.h"
+#include "cc/paint/paint_filter.h"
 #include "cc/paint/paint_flags.h"
 #include "base/functional/bind.h"
 #include "ui/compositor/layer.h"
@@ -46,6 +49,7 @@
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/widget/widget.h"
 
 namespace elvind::tabs {
 
@@ -237,8 +241,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
 
   static void Start(views::View* view,
                     Kind kind,
-                    SkColor background = SK_ColorTRANSPARENT,
-                    SkColor foreground = SK_ColorTRANSPARENT) {
+                    base::TimeDelta delay = base::TimeDelta()) {
     if (!view || !motion::ShouldAnimate()) {
       return;
     }
@@ -249,7 +252,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
     if (kind == Kind::kNone) {
       return;
     }
-    new TabEffect(view, kind);
+    new TabEffect(view, kind, delay);
   }
 
   TabEffect(const TabEffect&) = delete;
@@ -257,8 +260,11 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
   ~TabEffect() override = default;
 
  private:
-  TabEffect(views::View* view, Kind kind)
-      : view_(view), kind_(kind), animation_(this) {
+  TabEffect(views::View* view, Kind kind, base::TimeDelta delay)
+      : view_(view),
+        kind_(kind),
+        delay_ms_(delay.InMillisecondsF() + 40),
+        animation_(this) {
     observation_.Observe(view);
     Running()[view] = this;
     had_layer_ = !!view->layer();
@@ -266,7 +272,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
       view->SetPaintToLayer();
       view->layer()->SetFillsBoundsOpaquely(false);
     }
-    animation_.SetDuration(base::Milliseconds(400));
+    animation_.SetDuration(base::Milliseconds(delay_ms_ + 360));
     Apply(0);
     animation_.Start();
   }
@@ -285,7 +291,8 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
     const float h = view_->height();
     if (kind_ == Kind::kFocusIn) {
       // 40 ms of nothing, then 360 ms.
-      const double local = std::clamp((t * 400 - 40) / 360, 0.0, 1.0);
+      const double local =
+          std::clamp((t * (delay_ms_ + 360) - delay_ms_) / 360, 0.0, 1.0);
       const double e = gfx::Tween::CalculateValue(motion::kSoftTween, local);
       layer->SetOpacity(static_cast<float>(e));
       layer->SetLayerBlur(static_cast<float>(10 * (1 - e)));
@@ -342,6 +349,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
 
   const raw_ptr<views::View> view_;
   const Kind kind_;
+  const double delay_ms_;
   bool had_layer_ = false;
   bool finished_ = false;
   gfx::LinearAnimation animation_;
@@ -450,7 +458,304 @@ class LiftEffect : public views::ViewObserver {
       this};
 };
 
+// The piece that comes off a tab being duplicated, as in the preview
+// ("dup-goccia"): shapes of one colour, blurred and cut at a threshold, so
+// that close ones flow together like drops. It is drawn on top of the window
+// (the strip would cut it), with a picture of the tab as it was: the tab is
+// no longer the active one at once, here it fades to that.
+class PieceEffect : public ::ui::LayerDelegate,
+                    public ::ui::LayerObserver,
+                    public gfx::AnimationDelegate {
+ public:
+  static constexpr float kSwell = 170;
+  static constexpr float kSlide = 440;
+
+  PieceEffect(views::View* source,
+              views::View* copy,
+              const gfx::RectF& body,
+              float radius,
+              Duplicated what,
+              base::RepeatingCallback<SkColor()> color,
+              base::OnceClosure swollen)
+      : source_(source),
+        copy_(copy),
+        body_(body),
+        radius_(radius),
+        what_(what),
+        color_callback_(std::move(color)),
+        swollen_(std::move(swollen)),
+        source_width_(source->width()) {
+    source_observation_.Observe(source);
+    copy_observation_.Observe(copy);
+    record_ = RecordContents(source);
+    parent_ = source->GetWidget() ? source->GetWidget()->GetLayer() : nullptr;
+    if (!parent_) {
+      Finish();
+      return;
+    }
+    parent_->AddObserver(this);
+    layer_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
+    layer_->SetFillsBoundsOpaquely(false);
+    layer_->set_delegate(this);
+    parent_->Add(layer_.get());
+    Place();
+    // Ended by its own clock, see AnimationProgressed().
+    animation_.SetDuration(base::Seconds(10));
+    last_ = base::TimeTicks::Now();
+    animation_.Start();
+  }
+
+  PieceEffect(const PieceEffect&) = delete;
+  PieceEffect& operator=(const PieceEffect&) = delete;
+  ~PieceEffect() override = default;
+
+ private:
+  static float Smooth(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3 - 2 * x);
+  }
+  static float Mix(float a, float b, float t) { return a + (b - a) * t; }
+
+  // The icon, title and button of the tab (not its background: it is no
+  // longer drawn as the active tab).
+  static cc::PaintRecord RecordContents(views::View* view) {
+    auto list = base::MakeRefCounted<cc::DisplayItemList>();
+    ::ui::PaintContext context(list.get(), 1.0f, gfx::Rect(view->size()),
+                               /*is_pixel_canvas=*/false);
+    const views::PaintInfo info =
+        views::PaintInfo::CreateRootPaintInfo(context, view->size());
+    for (views::View* child : view->children()) {
+      if (child->GetVisible() && !child->layer()) {
+        child->Paint(info);
+      }
+    }
+    list->Finalize();
+    return list->paint_op_buffer().DeepCopyAsRecord();
+  }
+
+  // On top of the window, over the tab and the slot of its copy.
+  void Place() {
+    if (!source_ || !parent_) {
+      return;
+    }
+    gfx::Rect tab = source_->ConvertRectToWidget(source_->GetLocalBounds());
+    tab.set_width(source_width_ * 2 + 80);
+    layer_->SetBounds(tab);
+    parent_->StackAtTop(layer_.get());
+  }
+
+  void Finish() {
+    if (finished_) {
+      return;
+    }
+    finished_ = true;
+    animation_.set_delegate(nullptr);
+    animation_.Stop();
+    if (parent_) {
+      parent_->RemoveObserver(this);
+      if (layer_) {
+        parent_->Remove(layer_.get());
+      }
+      parent_ = nullptr;
+    }
+    source_observation_.Reset();
+    copy_observation_.Reset();
+    copy_ = nullptr;
+    swollen_.Reset();
+    source_ = nullptr;
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
+                                                              this);
+  }
+
+  // ::ui::LayerDelegate:
+  void OnPaintLayer(const ::ui::PaintContext& context) override {
+    ::ui::PaintRecorder recorder(context, layer_->size());
+    if (!source_ || !copy_) {
+      return;
+    }
+    gfx::Canvas* canvas = recorder.canvas();
+    const SkColor color = color_callback_.Run();
+    const float ms = ms_;
+    const float h = body_.height();
+    // The tab narrows while the slot opens, when the strip is full.
+    const float ex = body_.right() + source_->width() - source_width_;
+    const float cy = body_.CenterPoint().y();
+
+    // The tab as it was, until the piece has swollen; then it fades (250 ms).
+    // One that was not the active tab lights up first.
+    const float lit =
+        (what_ == Duplicated::kActiveTab ? 1.0f : Smooth(ms / 110)) *
+        (1 - Smooth((ms - kSwell) / 250));
+    if (lit > 0) {
+      gfx::ScopedCanvas scoped(canvas);
+      const gfx::RectF tab(body_.x(), body_.y(), ex - body_.x(), h);
+      canvas->ClipRect(tab);
+      canvas->SaveLayerAlpha(static_cast<uint8_t>(255 * lit));
+      cc::PaintFlags tab_flags;
+      tab_flags.setAntiAlias(true);
+      tab_flags.setColor(color);
+      canvas->DrawRoundRect(tab, radius_, tab_flags);
+      canvas->sk_canvas()->drawPicture(record_);
+      canvas->Restore();
+    }
+
+    // The piece: where it is, how thick its neck still is (`pinch`).
+    float lobe_x, lobe_w, lobe_h, pinch;
+    float blur = 0, opacity = 1;
+    if (ms < kSwell) {
+      const float q = ms / kSwell * 0.7f;
+      const float grown = Smooth(q / 0.6f);
+      pinch = 1 - Smooth((q - 0.45f) / 0.55f);
+      lobe_w = 12 + 16 * grown;
+      lobe_h = h * (0.5f + 0.25f * grown);
+      lobe_x = ex - 8 + 16 * grown;
+    } else {
+      const float q = (ms - kSwell) / kSlide;
+      const float e = 1 - std::pow(1 - q, 3.0f);
+      const float margin = body_.x();
+      const float slot_x = copy_->x() - source_->x() + margin;
+      const float slot_w = std::max(28.0f, copy_->width() - 2 * margin);
+      lobe_w = Mix(28, slot_w, e);
+      lobe_h = Mix(h * 0.75f, h, e);
+      lobe_x = Mix(ex + 8, slot_x, e);
+      pinch = (1 - Smooth((0.7f - 0.45f) / 0.55f)) * (1 - Smooth(q / 0.3f));
+      blur = 10 * Smooth(q / 0.6f);
+      opacity = 1 - Smooth((q - 0.35f) / 0.65f);
+    }
+    if (opacity <= 0) {
+      return;
+    }
+    // Blur, then keep only what is dense enough: the shapes flow together.
+    static constexpr float kThreshold[20] = {1, 0, 0, 0, 0,   //
+                                             0, 1, 0, 0, 0,   //
+                                             0, 0, 1, 0, 0,   //
+                                             0, 0, 0, 22, -9};
+    sk_sp<cc::PaintFilter> filter = sk_make_sp<cc::ColorFilterPaintFilter>(
+        cc::ColorFilter::MakeMatrix(kThreshold),
+        sk_make_sp<cc::BlurPaintFilter>(4.5f, 4.5f, SkTileMode::kDecal,
+                                        nullptr));
+    if (blur > 0.1f) {
+      filter = sk_make_sp<cc::BlurPaintFilter>(blur, blur, SkTileMode::kDecal,
+                                               std::move(filter));
+    }
+    cc::PaintFlags goo;
+    goo.setImageFilter(std::move(filter));
+    goo.setAlphaf(opacity);
+    canvas->sk_canvas()->saveLayer(goo);
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setColor(SkColorSetA(color, SK_AlphaOPAQUE));
+    const float anchor_h = (h - 8) * (0.35f + 0.65f * pinch);
+    canvas->DrawRoundRect(
+        gfx::RectF(ex - 16, cy - anchor_h / 2, 14 * pinch + 2, anchor_h), 6,
+        flags);
+    canvas->DrawRoundRect(gfx::RectF(lobe_x, cy - lobe_h / 2, lobe_w, lobe_h),
+                          std::max(radius_, 9.0f), flags);
+    for (int i = 1; i <= 3; ++i) {
+      const float k = i / 4.0f;
+      const float r = (4.5f + 6 * std::abs(k - 0.5f)) * pinch;
+      if (r > 0) {
+        canvas->DrawCircle(gfx::PointF(Mix(ex - 2, lobe_x, k), cy), r, flags);
+      }
+    }
+    canvas->sk_canvas()->restore();
+  }
+  void OnDeviceScaleFactorChanged(float old_device_scale_factor,
+                                  float new_device_scale_factor) override {}
+
+  // ::ui::LayerObserver:
+  void LayerDestroyed(::ui::Layer* layer) override {
+    parent_ = nullptr;
+    Finish();
+  }
+
+  // gfx::AnimationDelegate:
+  void AnimationProgressed(const gfx::Animation* animation) override {
+    // Creating the copy keeps the browser busy for a moment: a slow frame
+    // does not skip a part of the movement.
+    const base::TimeTicks now = base::TimeTicks::Now();
+    ms_ += static_cast<float>(
+        std::min(20.0, (now - last_).InMillisecondsF()));
+    last_ = now;
+    if (ms_ >= kSwell && swollen_) {
+      std::move(swollen_).Run();
+    }
+    if (finished_) {
+      return;
+    }
+    if (ms_ >= kSwell + kSlide) {
+      Finish();
+      return;
+    }
+    Place();
+    layer_->SchedulePaint(gfx::Rect(layer_->size()));
+  }
+  void AnimationEnded(const gfx::Animation* animation) override { Finish(); }
+
+  // Either tab goes away: so does the piece.
+  class Watcher : public views::ViewObserver {
+   public:
+    explicit Watcher(PieceEffect* effect) : effect_(effect) {}
+    void OnViewIsDeleting(views::View* view) override {
+      if (effect_->source_ == view) {
+        effect_->source_ = nullptr;
+      }
+      effect_->Finish();
+    }
+
+   private:
+    const raw_ptr<PieceEffect> effect_;
+  };
+
+  raw_ptr<views::View> source_;
+  raw_ptr<views::View> copy_;
+  const gfx::RectF body_;
+  const float radius_;
+  const Duplicated what_;
+  const base::RepeatingCallback<SkColor()> color_callback_;
+  base::OnceClosure swollen_;
+  const int source_width_;
+  float ms_ = 0;
+  base::TimeTicks last_;
+  cc::PaintRecord record_;
+  bool finished_ = false;
+  std::unique_ptr<::ui::Layer> layer_;
+  raw_ptr<::ui::Layer> parent_ = nullptr;
+  gfx::LinearAnimation animation_{this};
+  Watcher watcher_{this};
+  base::ScopedObservation<views::View, views::ViewObserver>
+      source_observation_{&watcher_};
+  base::ScopedObservation<views::View, views::ViewObserver>
+      copy_observation_{&watcher_};
+};
+
+Duplicated g_duplicating = Duplicated::kNone;
+
 }  // namespace
+
+void SetDuplicating(Duplicated what) {
+  g_duplicating = what;
+}
+
+Duplicated TakeDuplicating() {
+  return std::exchange(g_duplicating, Duplicated::kNone);
+}
+
+bool SplitOff(views::View* source,
+              views::View* copy,
+              const gfx::RectF& body,
+              float radius,
+              Duplicated what,
+              base::RepeatingCallback<SkColor()> color,
+              base::OnceClosure swollen) {
+  if (!source || !copy || !source->GetWidget() || !motion::ShouldAnimate()) {
+    return false;
+  }
+  // Owns itself; see Finish().
+  new PieceEffect(source, copy, body, radius, what, std::move(color),
+                  std::move(swollen));
+  return true;
+}
 
 void Lift(views::View* view, bool lifted) {
   if (!view) {
@@ -488,14 +793,14 @@ bool WasJustOpened(const views::View* view) {
   return recent;
 }
 
-void FocusIn(views::View* view) {
+void FocusIn(views::View* view, base::TimeDelta delay) {
   if (view && motion::ShouldAnimate()) {
     std::erase_if(JustOpened(), [](const auto& entry) {
       return base::TimeTicks::Now() - entry.second > base::Seconds(1);
     });
     JustOpened()[view] = base::TimeTicks::Now();
   }
-  TabEffect::Start(view, TabEffect::Kind::kFocusIn);
+  TabEffect::Start(view, TabEffect::Kind::kFocusIn, delay);
 }
 
 void Dissolve(views::View* view, SkColor background, SkColor foreground) {

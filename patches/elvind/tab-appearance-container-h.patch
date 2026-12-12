@@ -4,7 +4,7 @@ follows its title gets a new title (declaration).
 diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
 --- a/chrome/browser/ui/views/tabs/tab_container.h
 +++ b/chrome/browser/ui/views/tabs/tab_container.h
-@@ -209,6 +209,8 @@ class TabContainer : public views::View,
+@@ -209,6 +209,8 @@
    gfx::Size CalculatePreferredSize(
        const views::SizeBounds& available_size) const override;
    views::View* GetTooltipHandlerForPoint(const gfx::Point& point) override;
@@ -13,3 +13,14 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/vi
  
    // BrowserRootView::DropTarget:
    std::optional<BrowserRootView::DropIndex> GetDropIndex(
+@@ -438,6 +440,10 @@
+   // tab close comes from a touch device.
+   base::OneShotTimer resize_layout_timer_;
+ 
++  // Elvind: runs while a piece swells out of a duplicated tab (ADR 10). The
++  // slot of the copy opens when it ends.
++  base::OneShotTimer elvind_piece_timer_;
++
+   // Valid for the lifetime of a link drag over us.
+   std::unique_ptr<DropArrow> drop_arrow_;
+ 

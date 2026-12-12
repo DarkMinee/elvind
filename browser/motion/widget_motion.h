@@ -13,7 +13,9 @@
 
 #include "base/functional/callback.h"
 #include "ui/compositor/layer_tree_owner.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 
 namespace ui {
 class Layer;
@@ -35,10 +37,27 @@ void Unroll(views::Widget* widget, views::View* rows = nullptr);
 // window is shown.
 void Mist(views::Widget* widget);
 
-// "Goccia" (ADR 10, tab preview): a small window starts as a drop at the
-// middle of its top edge, falls a little and widens into its full shape.
-// Call right before the widget is shown.
-void DropIn(views::Widget* widget);
+// The same mist rises over an incognito window that is about to close, then
+// `done` runs (hide the window then: the mist goes away with it). Returns
+// false, without running `done`, when there is nothing to animate.
+bool MistOut(views::Widget* widget, base::OnceClosure done);
+
+// "Goccia che segue il mouse" (ADR 10, tab preview): a drop comes out of the
+// bottom of the tab (`tab`, in screen coordinates), hangs from it by a neck
+// and widens into `card`, whose neck disappears (450 ms); the window of
+// `card` fades in over it at the end. Call right before that window is
+// shown. Called again while the drop goes back, it comes out from there.
+void DropOut(views::View* card,
+             const gfx::Rect& tab,
+             SkColor color,
+             float radius);
+
+// The other way: the drop is drawn back into the tab (320 ms). Call right
+// before the window of `card` is closed.
+void DropBack(views::View* card,
+              const gfx::Rect& tab,
+              SkColor color,
+              float radius);
 
 // The suggestions dropdown (or another popup over a window) folds up toward
 // its top edge in 220 ms as it closes. Call right before the widget is
