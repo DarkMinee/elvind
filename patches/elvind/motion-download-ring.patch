@@ -5,7 +5,7 @@ file is added and has a sheen (elvind/toolbar/download_ring.h).
 diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/browser/ui/views/toolbar/download_button_views.cc
 --- a/chrome/browser/ui/views/toolbar/download_button_views.cc
 +++ b/chrome/browser/ui/views/toolbar/download_button_views.cc
-@@ -46,6 +46,17 @@
+@@ -46,14 +46,25 @@
  #include "ui/views/controls/progress_ring_utils.h"
  #include "ui/views/view.h"
  #include "ui/views/view_class_properties.h"
@@ -23,6 +23,17 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
  
  namespace {
  
+ using GetBadgeTextCallback = base::RepeatingCallback<gfx::RenderText&()>;
+ 
+-constexpr int kProgressRingRadius = 9;
+-constexpr int kProgressRingRadiusTouchMode = 12;
+-constexpr float kProgressRingStrokeWidth = 2.0f;
++constexpr int kProgressRingRadius = 13;  // Elvind: bigger (David, 2026-12-12).
++constexpr int kProgressRingRadiusTouchMode = 15;
++constexpr float kProgressRingStrokeWidth = 2.6f;
+ 
+ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+   METADATA_HEADER(DownloadProgressRing, views::View)
 @@ -76,13 +87,17 @@
    }
  
