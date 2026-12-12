@@ -30,7 +30,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  #include "ui/views/controls/menu/menu_controller.h"
  #include "ui/views/controls/menu/menu_scroll_view_container.h"
  #include "ui/views/controls/menu/menu_separator.h"
-@@ -132,6 +140,53 @@
+@@ -132,6 +140,113 @@
                     Type::kSubMenu,
                     delegate) {}
  
@@ -72,58 +72,100 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
 +};
 +
 +namespace {
-+// The item deselected last and when, so that the next item selected in the
-+// same menu knows where its highlight comes from.
-+ViewTracker& ElvindLastDeselected() {
-+  static base::NoDestructor<ViewTracker> item;
-+  return *item;
++// Elvind: one highlight per menu that glides to the item selected, from
++// wherever it is now (so a fast pointer never leaves pieces of highlight
++// behind). While it moves, every item it passes paints the part of it that
++// overlaps the item; when it stops, the selected item paints its own.
++class ElvindGlider : public gfx::AnimationDelegate {
++ public:
++  ElvindGlider() : animation_(this) {
++    animation_.SetTweenType(elvind::motion::kSoftTween);
++  }
++
++  void MoveTo(View* menu, int y, int height, bool quick) {
++    const bool continues =
++        menu_.view() == menu &&
++        base::TimeTicks::Now() - last_move_ < base::Seconds(1);
++    from_ = continues ? Current() : y;
++    to_ = y;
++    height_ = height;
++    menu_.SetView(menu);
++    last_move_ = base::TimeTicks::Now();
++    animation_.SetSlideDuration(quick ? base::Milliseconds(110)
++                                      : elvind::motion::kShort);
++    animation_.Reset(0);
++    if (from_ != to_) {
++      animation_.Show();
++    }
++  }
++  // The selection left the menu: no highlight to move.
++  void Stop(View* menu) {
++    if (menu_.view() == menu) {
++      animation_.Reset(0);
++      from_ = to_;
++      if (menu) {
++        menu->SchedulePaint();
++      }
++    }
++  }
++  bool MovingIn(const View* menu) const {
++    return animation_.is_animating() && menu_.view() == menu;
++  }
++  float Current() const {
++    return from_ + (to_ - from_) * animation_.GetCurrentValue();
++  }
++  int height() const { return height_; }
++
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    if (View* menu = menu_.view()) {
++      menu->SchedulePaint();
++    }
++  }
++  void AnimationEnded(const gfx::Animation* animation) override {
++    AnimationProgressed(animation);
++  }
++
++ private:
++  ViewTracker menu_;
++  float from_ = 0;
++  float to_ = 0;
++  int height_ = 0;
++  base::TimeTicks last_move_;
++  gfx::SlideAnimation animation_;
++};
++
++ElvindGlider& Glider() {
++  static base::NoDestructor<ElvindGlider> glider;
++  return *glider;
 +}
-+base::TimeTicks g_elvind_last_deselected_at;
 +}  // namespace
 +
  MenuItemView::~MenuItemView() {
    SetAnchorView(nullptr);
    // Only the root item holds `controller_`, so walk up to the root to also
-@@ -701,6 +756,38 @@
+@@ -701,6 +816,20 @@
    }
  
    selected_ = selected;
-+  // The glide is for the keyboard (arrow keys). With the mouse the highlight
-+  // follows the pointer at once: a glide behind a fast pointer shows items
-+  // only partly highlighted (David, 2026-12-12).
-+  const bool elvind_by_mouse =
-+      selected && GetWidget() &&
-+      GetBoundsInScreen().Contains(
-+          display::Screen::Get()->GetCursorScreenPoint());
-+  if (elvind_by_mouse) {
-+    elvind_glide_.reset();
-+    if (auto* other =
-+            static_cast<MenuItemView*>(ElvindLastDeselected().view())) {
-+      other->elvind_glide_.reset();
-+      other->SchedulePaint();
-+    }
-+    ElvindLastDeselected().SetView(nullptr);
-+  } else if (ShouldElvindAnimate() && parent_menu_item_) {
-+    if (!selected) {
-+      ElvindLastDeselected().SetView(this);
-+      g_elvind_last_deselected_at = base::TimeTicks::Now();
-+    } else if (auto* other =
-+                   static_cast<MenuItemView*>(ElvindLastDeselected().view());
-+               other && other->parent_menu_item_ == parent_menu_item_ &&
-+               base::TimeTicks::Now() - g_elvind_last_deselected_at <
-+                   base::Milliseconds(100)) {
-+      const int distance = other->y() - y();
-+      elvind_glide_ = std::make_unique<ElvindHighlightGlide>(
-+          this, distance, /*leaving=*/false);
-+      other->elvind_glide_ = std::make_unique<ElvindHighlightGlide>(
-+          other, -distance, /*leaving=*/true);
-+      ElvindLastDeselected().SetView(nullptr);
++  // Elvind: the highlight glides to the item selected. Quicker under the
++  // mouse, so that it keeps up with the pointer (David, 2026-12-12).
++  if (ShouldElvindAnimate() && parent_menu_item_ && parent()) {
++    if (selected) {
++      const bool by_mouse =
++          GetWidget() && GetBoundsInScreen().Contains(
++                             display::Screen::Get()->GetCursorScreenPoint());
++      const gfx::Insets insets = GetHighlightInsets();
++      Glider().MoveTo(parent(), y() + insets.top(),
++                      height() - insets.height(), by_mouse);
++    } else if (!Glider().MovingIn(parent())) {
++      Glider().Stop(nullptr);
 +    }
 +  }
    if (anchor_view_) {
      if (Button* anchor_button = Button::AsButton(anchor_view_)) {
        anchor_button->SetHotTracked(selected);
-@@ -716,6 +803,11 @@
+@@ -716,6 +845,11 @@
    OnPropertyChanged(&selected_, PropertyEffects::kPaint);
  }
  
@@ -135,19 +177,29 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  base::CallbackListSubscription MenuItemView::AddSelectedChangedCallback(
      PropertyChangedCallback callback) {
    return AddPropertyChangedCallback(&selected_, std::move(callback));
-@@ -1479,9 +1571,15 @@
+@@ -1479,9 +1613,25 @@
        rounded_rect.setRectRadii(gfx::RectFToSkRect(highlight_bounds), radii);
        canvas->sk_canvas()->drawRRect(rounded_rect, flags);
      }
 -  } else if (paint_as_selected) {
-+  } else if (paint_as_selected ||
-+             (elvind_glide_ && elvind_glide_->leaving() &&
-+              elvind_glide_->running())) {
++  } else if (const bool elvind_gliding =
++                 parent_menu_item_ && Glider().MovingIn(parent());
++             elvind_gliding || paint_as_selected) {
      gfx::Rect item_bounds = GetLocalBounds();
      item_bounds.Inset(GetHighlightInsets());
-+    // Elvind: while the highlight glides, it is offset toward the other item.
-+    if (elvind_glide_ && elvind_glide_->running()) {
-+      item_bounds.Offset(0, elvind_glide_->offset());
++    // Elvind: while the highlight glides, this item paints only the part of
++    // it that is over the item now (the selected item too).
++    std::optional<gfx::ScopedCanvas> elvind_clip;
++    if (elvind_gliding) {
++      const int top = static_cast<int>(Glider().Current()) - y();
++      const gfx::Rect glide(item_bounds.x(), top, item_bounds.width(),
++                            Glider().height());
++      if (!glide.Intersects(GetLocalBounds())) {
++        return;
++      }
++      item_bounds = glide;
++      elvind_clip.emplace(canvas);
++      canvas->ClipRect(GetLocalBounds());
 +    }
      if (type_ == Type::kActionableSubMenu) {
        if (submenu_area_of_actionable_submenu_selected_) {
