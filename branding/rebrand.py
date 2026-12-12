@@ -6,8 +6,8 @@
 
 Usage: rebrand.py <chromium/src> [<list of changed files to write>]
 
-Chromium's user-visible product name lives in chrome/app/chromium_strings.grd
-and components/components_chromium_strings.grd
+Chromium's user-visible product name lives in chrome/app/chromium_strings.grd,
+components/components_chromium_strings.grd and components/components_strings.grd
 (English, with the .grdp parts it includes) and in one .xtb file per language. A plain search-and-replace is not
 enough: each translation is matched to its English message by an id computed
 from the English text, so changing the text changes the id and every
@@ -28,6 +28,9 @@ import sys
 GRDS = [
     'chrome/app/chromium_strings.grd',
     'components/components_chromium_strings.grd',
+    # Shared with Chrome, but with "Chromium" in the texts of other builds: the
+    # incognito page, the password and payment messages, the security warnings.
+    'components/components_strings.grd',
 ]
 
 NEW_NAME = 'Elvind'

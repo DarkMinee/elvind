@@ -1,0 +1,91 @@
+Elvind: a fade can turn around, or start, from the opacity reached so far: the
+tab preview never jumps when the mouse leaves and comes back (ADR 10).
+
+diff --git a/ui/views/animation/widget_fade_animator.h b/ui/views/animation/widget_fade_animator.h
+--- a/ui/views/animation/widget_fade_animator.h
++++ b/ui/views/animation/widget_fade_animator.h
+@@ -107,6 +107,9 @@
+   // effect if the widget is not fading out.
+   void CancelFadeOut();
+ 
++  // Elvind: turns a fade-out around, from the opacity it has reached.
++  void ElvindFadeBackIn();
++
+   // Adds a listener for fade complete events.
+   base::CallbackListSubscription AddFadeCompleteCallback(
+       FadeCompleteCallback callback);
+@@ -130,6 +133,10 @@
+   gfx::LinearAnimation fade_animation_{this};
+   FadeType animation_type_ = FadeType::kNone;
+ 
++  // Elvind: the opacity now, and where the current fade started from.
++  float elvind_opacity_ = 1.0f;
++  float elvind_from_ = 0.0f;
++
+   gfx::Rect start_bounds_;
+   gfx::Rect target_bounds_;
+ 
+diff --git a/ui/views/animation/widget_fade_animator.cc b/ui/views/animation/widget_fade_animator.cc
+--- a/ui/views/animation/widget_fade_animator.cc
++++ b/ui/views/animation/widget_fade_animator.cc
+@@ -30,6 +30,7 @@
+ 
+   // Widgets cannot be shown when visible and fully transparent.
+   widget_->SetOpacity(0.01f);
++  elvind_opacity_ = elvind_from_ = 0.0f;
+ 
+   base::WeakPtr<WidgetFadeAnimator> weak_this = weak_factory_.GetWeakPtr();
+   switch (show_type_) {
+@@ -83,6 +84,7 @@
+   }
+ 
+   animation_type_ = FadeType::kFadeOut;
++  elvind_from_ = elvind_opacity_;
+   SetBoundsForSliding(slide_distance, slide_direction);
+   fade_animation_.SetDuration(fade_out_duration_);
+   fade_animation_.Start();
+@@ -96,10 +98,24 @@
+   fade_animation_.Stop();
+   animation_type_ = FadeType::kNone;
+   widget_->SetOpacity(1.0f);
++  elvind_opacity_ = 1.0f;
+ 
+   CancelSlide(false);
+ }
+ 
++void WidgetFadeAnimator::ElvindFadeBackIn() {
++  if (!IsFadingOut()) {
++    return;
++  }
++
++  fade_animation_.Stop();
++  CancelSlide(false);
++  animation_type_ = FadeType::kFadeIn;
++  elvind_from_ = elvind_opacity_;
++  fade_animation_.SetDuration(fade_in_duration_);
++  fade_animation_.Start();
++}
++
+ base::CallbackListSubscription WidgetFadeAnimator::AddFadeCompleteCallback(
+     FadeCompleteCallback callback) {
+   return fade_complete_callbacks_.Add(callback);
+@@ -118,9 +134,9 @@
+       gfx::Tween::CalculateValue(tween_type_, animation->GetCurrentValue());
+   float opacity = 0.0f;
+   if (IsFadingOut()) {
+-    opacity = gfx::Tween::FloatValueBetween(value, 1.0f, 0.0f);
++    opacity = gfx::Tween::FloatValueBetween(value, elvind_from_, 0.0f);
+   } else if (IsFadingIn()) {
+-    opacity = gfx::Tween::FloatValueBetween(value, 0.0f, 1.0f);
++    opacity = gfx::Tween::FloatValueBetween(value, elvind_from_, 1.0f);
+   }
+ 
+   if (IsFadingOut() && opacity == 0.0f) {
+@@ -131,6 +147,7 @@
+     }
+   } else {
+     widget_->SetOpacity(opacity);
++    elvind_opacity_ = opacity;
+   }
+   if (IsSliding()) {
+     widget_->SetBounds(

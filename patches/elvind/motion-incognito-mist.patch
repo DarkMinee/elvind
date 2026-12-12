@@ -5,16 +5,15 @@ violet mist rising from the bottom, which clears to show it
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -350,6 +350,8 @@
+@@ -350,6 +350,7 @@
  #include "ui/gfx/geometry/size.h"
  #include "ui/gfx/scoped_canvas.h"
  #include "ui/gfx/scrollbar_size.h"
 +#include "elvind/motion/widget_motion.h"
-+#include "chrome/browser/lifetime/browser_shutdown.h"
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/accessibility/view_accessibility_utils.h"
  #include "ui/views/animation/compositor_animation_runner.h"
-@@ -1674,6 +1676,11 @@
+@@ -1674,6 +1675,11 @@
  
    // Guard against destruction by platform event handlers called during Show().
    auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
@@ -26,53 +25,3 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
    browser_widget_->Show();
    if (!weak_ptr) {
      return;
-@@ -4615,6 +4622,11 @@
- // BrowserView, views::ClientView overrides:
- 
- views::CloseRequestResult BrowserView::OnWindowCloseRequested() {
-+  // Elvind: everything below has been asked before the mist rose.
-+  if (elvind_mist_ == ElvindMist::kClose) {
-+    return ElvindFinishCloseRequest();
-+  }
-+
-   // You cannot close a frame for which there is an active originating drag
-   // session.
-   if (tab_strip_view() && !tab_strip_view()->IsTabStripCloseable()) {
-@@ -4627,6 +4639,37 @@
-     return views::CloseRequestResult::kCannotClose;
-   }
- 
-+  // Elvind (ADR 10, "Nebbia"): the mist rises over an incognito window before
-+  // it closes; then this runs again and closes it.
-+  if (elvind_mist_ == ElvindMist::kRising) {
-+    return views::CloseRequestResult::kCannotClose;
-+  }
-+  if (elvind_mist_ == ElvindMist::kNone &&
-+      browser_->GetProfile()->IsIncognitoProfile() &&
-+      !browser_shutdown::IsTryingToQuit() &&
-+      elvind::motion::MistOut(
-+          browser_widget_.get(),
-+          base::BindOnce(&BrowserView::ElvindCloseUnderMist,
-+                         weak_ptr_factory_.GetWeakPtr()))) {
-+    elvind_mist_ = ElvindMist::kRising;
-+    return views::CloseRequestResult::kCannotClose;
-+  }
-+
-+  return ElvindFinishCloseRequest();
-+}
-+
-+void BrowserView::ElvindCloseUnderMist() {
-+  if (browser_->GetTabStripModel()->empty()) {
-+    // Its last tab was closed: nothing is left but the window.
-+    elvind_mist_ = ElvindMist::kClose;
-+    browser_widget_->Close();
-+    return;
-+  }
-+  elvind_mist_ = ElvindMist::kCovered;
-+  ElvindFinishCloseRequest();
-+}
-+
-+views::CloseRequestResult BrowserView::ElvindFinishCloseRequest() {
-   views::CloseRequestResult result = views::CloseRequestResult::kCanClose;
-   if (!browser_->GetTabStripModel()->empty()) {
-     // Tab strip isn't empty.  Hide the frame (so it appears to have closed

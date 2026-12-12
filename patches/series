@@ -167,8 +167,9 @@ elvind/download-card-strings.patch
 elvind/motion-single-ripple.patch
 elvind/motion-duplicate.patch
 elvind/motion-side-panel-unroll.patch
-elvind/motion-incognito-mist-h.patch
 elvind/motion-permission-chip-dot.patch
 elvind/motion-bookmark-star-fill.patch
 elvind/motion-hovercard-pointer.patch
 elvind/motion-permission-round-icons.patch
+elvind/motion-widget-fade.patch
+elvind/motion-label-icon-center.patch
