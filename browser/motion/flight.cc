@@ -70,6 +70,12 @@ class Flight : public ::ui::LayerDelegate,
     origin_ = widget->GetWindowBoundsInScreen().origin();
     from_ = gfx::PointF(from - origin_.OffsetFromOrigin());
     to_ = gfx::PointF(to - origin_.OffsetFromOrigin());
+    // The first paint can come before the first step: it draws the head where
+    // it starts (not in the window's corner), and the first step clears it.
+    head_ = from_;
+    gfx::RectF start(head_, gfx::SizeF());
+    start.Outset(34);
+    last_dirty_ = gfx::ToEnclosingRect(start);
     const float distance = (to_ - from_).Length();
     if (kind_ == FlightKind::kComet) {
       // A slight curve, different every time.

@@ -13,7 +13,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/brow
    void BookmarkNodeAdded(const BookmarkParentFolder& parent,
                           size_t index) override;
    void BookmarkNodesRemoved(
-@@ -361,6 +364,19 @@
+@@ -361,6 +364,20 @@
    // model is mutated and a drop is in progress.
    void InvalidateDrop();
  
@@ -24,6 +24,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/brow
 +  void ElvindFlyStarToNewBookmark(const BookmarkParentFolder& parent,
 +                                  size_t index);
 +  void ElvindFlyStarNow();
++  void ElvindHideButton(views::View* button);
 +  views::View* ElvindButtonFor(const bookmarks::BookmarkNode* node);
 +  const bookmarks::BookmarkNode* ElvindPendingNode();
 +  // Shows the waiting button again, without a flight.
