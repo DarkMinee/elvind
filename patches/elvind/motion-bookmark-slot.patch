@@ -1,0 +1,196 @@
+Elvind (ADR 10): the bookmarks bar opens a place with a dashed outline just
+before the star of the new bookmark leaves; the star lands in it.
+
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -115,6 +115,9 @@
+ #include "ui/base/window_open_disposition_utils.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
++#include "base/numerics/safe_conversions.h"
++#include "cc/paint/paint_flags.h"
++#include "cc/paint/path_effect.h"
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event_constants.h"
+ #include "ui/events/types/event_type.h"
+@@ -862,8 +865,17 @@
+       can_render_button_bounds = next_x < max_x;
+       child->SetVisible(can_render_button_bounds);
+       // Only need to set bounds if the view is actually visible.
++      // Elvind: the place of a new bookmark opens when its star leaves.
++      const double opened =
++          elvind_slot_id_ >= 0 &&
++                  bookmark_buttons_[i].second->id() == elvind_slot_id_
++              ? elvind_slot_animation_.GetCurrentValue()
++              : 1.0;
+       if (can_render_button_bounds) {
+-        child->SetBounds(x, y, pref.width(), button_height);
++        child->SetBounds(x, y, base::ClampRound(pref.width() * opened),
++                         button_height);
++        next_x = x + base::ClampRound(
++                         (pref.width() + bookmark_bar_button_padding) * opened);
+       }
+       x = next_x;
+     }
+@@ -931,6 +943,26 @@
+ void BookmarkBarView::PaintChildren(const views::PaintInfo& paint_info) {
+   View::PaintChildren(paint_info);
+ 
++  // Elvind: the open place that waits for the star.
++  if (elvind_slot_outline_) {
++    for (const auto& [button, node] : bookmark_buttons_) {
++      if (node->id() != elvind_slot_id_ || button->width() < 6) {
++        continue;
++      }
++      ui::PaintRecorder recorder(paint_info.context(), size());
++      cc::PaintFlags flags;
++      flags.setAntiAlias(true);
++      flags.setStyle(cc::PaintFlags::kStroke_Style);
++      flags.setStrokeWidth(1.5f);
++      flags.setColor(elvind::motion::kElioPeach);
++      const std::array<SkScalar, 2> dashes = {4, 3};
++      flags.setPathEffect(cc::PathEffect::MakeDash(dashes.data(), dashes.size(), 0));
++      gfx::RectF outline(button->GetMirroredBounds());
++      outline.Inset(0.75f);
++      recorder.canvas()->DrawRoundRect(outline, 6, flags);
++    }
++  }
++
+   if (drop_info_ && drop_info_->valid &&
+       drop_info_->location.operation != DragOperation::kNone &&
+       drop_info_->location.index.has_value() &&
+@@ -1124,6 +1156,10 @@
+ }
+ 
+ void BookmarkBarView::AnimationProgressed(const gfx::Animation* animation) {
++  if (animation == &elvind_slot_animation_) {
++    LayoutAndPaint();
++    return;
++  }
+   // |browser_view_| can be null during tests.
+   if (browser_view_) {
+     browser_view_->ToolbarSizeChanged(true);
+@@ -1131,6 +1167,10 @@
+ }
+ 
+ void BookmarkBarView::AnimationEnded(const gfx::Animation* animation) {
++  if (animation == &elvind_slot_animation_) {
++    LayoutAndPaint();
++    return;
++  }
+   // |browser_view_| can be null during tests.
+   if (browser_view_) {
+     browser_view_->ToolbarSizeChanged(false);
+@@ -1262,6 +1302,9 @@
+   // then its new button waits, invisible.
+   ElvindRevealPending();
+   elvind_pending_id_ = node->id();
++  elvind_slot_animation_.Reset(0);
++  elvind_slot_id_ = node->id();
++  LayoutAndPaint();
+   // A button at the end of the bar is only created by the next layout: see
+   // CreateBookmarkButton().
+   if (views::View* button = ElvindButtonFor(node)) {
+@@ -1310,6 +1353,7 @@
+ void BookmarkBarView::ElvindRevealPending() {
+   const bookmarks::BookmarkNode* node = ElvindPendingNode();
+   elvind_pending_id_ = -1;
++  ElvindCloseSlotState();
+   if (views::View* button = node ? ElvindButtonFor(node) : nullptr;
+       button && button->layer()) {
+     button->layer()->SetOpacity(1);
+@@ -1330,7 +1374,7 @@
+ void BookmarkBarView::ElvindFlyStarNow() {
+   const bookmarks::BookmarkNode* node = ElvindPendingNode();
+   if (!node) {
+-    elvind_pending_id_ = -1;
++    ElvindRevealPending();
+     return;
+   }
+   views::View* star =
+@@ -1372,6 +1416,7 @@
+   }
+   elvind_pending_id_ = -1;
+   if (!is_new_button) {
++    ElvindCloseSlotState();
+     if (views::View* hidden = ElvindButtonFor(node); hidden && hidden->layer()) {
+       hidden->layer()->SetOpacity(1);
+     }
+@@ -1386,13 +1431,34 @@
+   button->SetPaintToLayer();
+   button->layer()->SetFillsBoundsOpaquely(false);
+   button->layer()->SetOpacity(0);
++  // Its place opens, and the star leaves when it is mostly open.
++  const gfx::Point from = star->GetBoundsInScreen().CenterPoint();
++  gfx::Rect place(button->origin(), button->GetPreferredSize());
++  place.set_height(button->height());
++  place = GetMirroredRect(place);
++  views::View::ConvertRectToScreen(this, &place);
++  const gfx::Point to = place.CenterPoint();
++  elvind_slot_outline_ = true;
++  elvind_slot_animation_.SetSlideDuration(elvind::motion::kLong);
++  elvind_slot_animation_.SetTweenType(elvind::motion::kSoftTween);
++  elvind_slot_animation_.Show();
+   auto tracker = std::make_unique<views::ViewTracker>(button);
+-  elvind::motion::Fly(
+-      GetWidget(), elvind::motion::FlightKind::kStar,
+-      star->GetBoundsInScreen().CenterPoint(),
+-      button->GetBoundsInScreen().CenterPoint(),
++  base::OnceClosure fly = base::BindOnce(
++      [](base::WeakPtr<BookmarkBarView> bar, const gfx::Point& from,
++         const gfx::Point& to, base::OnceClosure landed) {
++        if (bar && bar->GetWidget()) {
++          elvind::motion::Fly(bar->GetWidget(),
++                              elvind::motion::FlightKind::kStar, from, to,
++                              std::move(landed));
++        }
++      },
++      weak_ptr_factory_.GetWeakPtr(), from, to,
+       base::BindOnce(
+-          [](std::unique_ptr<views::ViewTracker> tracker) {
++          [](base::WeakPtr<BookmarkBarView> bar, int64_t id,
++             std::unique_ptr<views::ViewTracker> tracker) {
++            if (bar && bar->elvind_slot_id_ == id) {
++              bar->ElvindCloseSlotState();
++            }
+             views::View* view = tracker->view();
+             if (!view || !view->layer()) {
+               return;
+@@ -1411,7 +1477,19 @@
+                 .SetTransform(view->layer(), gfx::Transform(),
+                               elvind::motion::kSoftTween);
+           },
+-          std::move(tracker)));
++          weak_ptr_factory_.GetWeakPtr(), node->id(), std::move(tracker)));
++  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++      FROM_HERE, std::move(fly), elvind::motion::kLong * 0.7);
++}
++
++void BookmarkBarView::ElvindCloseSlotState() {
++  if (elvind_slot_id_ < 0) {
++    return;
++  }
++  elvind_slot_id_ = -1;
++  elvind_slot_outline_ = false;
++  elvind_slot_animation_.Stop();
++  LayoutAndPaint();
+ }
+ 
+ void BookmarkBarView::BookmarkNodesRemoved(
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -377,6 +377,12 @@
+   // Shows the waiting button again, without a flight.
+   void ElvindRevealPending();
+   int64_t elvind_pending_id_ = -1;
++  // Its place on the bar: closed while the bubble is open, then it opens just
++  // before the star leaves, with a dashed outline until the star lands.
++  void ElvindCloseSlotState();
++  int64_t elvind_slot_id_ = -1;
++  bool elvind_slot_outline_ = false;
++  gfx::SlideAnimation elvind_slot_animation_{this};
+ 
+   // Shows a menu for the provided folder.
+   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);

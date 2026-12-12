@@ -1,0 +1,81 @@
+Elvind: the texts of the side panel sections and of the permission capsule.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -450,6 +450,51 @@
+         =1 {1 item blocked on this page}
+         other {# items blocked on this page}}
+     </message>
++    <message name="IDS_ELVIND_SIDE_PANEL_BOOKMARKS" desc="In the row of sections at the top of the side panel, short: the bookmarks.">
++      Bookmarks
++    </message>
++    <message name="IDS_ELVIND_SIDE_PANEL_HISTORY" desc="In the row of sections at the top of the side panel, short: the history.">
++      History
++    </message>
++    <message name="IDS_ELVIND_SIDE_PANEL_READING_LIST" desc="In the row of sections at the top of the side panel, short: the reading list.">
++      List
++    </message>
++    <message name="IDS_ELVIND_SIDE_PANEL_READER" desc="In the row of sections at the top of the side panel, short: the reading mode.">
++      Reading
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_CAMERA_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Camera blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_MICROPHONE_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Microphone blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_LOCATION_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Location blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_NOTIFICATIONS_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Notifications blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_CLIPBOARD_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Clipboard blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_MIDI_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      MIDI devices blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_POPUPS_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Pop-ups blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_DOWNLOADS_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
++      Automatic downloads blocked
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_COUNT" desc="Short label in the address bar, next to the padlock, while the list of the site's permissions is open.">
++      {COUNT, plural, =1 {1 permission} other {# permissions}}
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_IN_USE" desc="Tooltip of a permission icon in the address bar, when the site is using it now.">
++      <ph name="PERMISSION">$1<ex>Microphone</ex></ph> · in use
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_SCREEN" desc="Tooltip of the icon in the address bar while the site is capturing the screen, a window or a tab.">
++      Screen sharing
++    </message>
+     <message name="IDS_ELVIND_DOWNLOAD_CARD_DONE" desc="In the small card that appears when a download finishes, under the name of the file: its size, and that it is complete.">
+       <ph name="SIZE">$1<ex>12 MB</ex></ph> · Completed
+     </message>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10904,6 +10904,7 @@
+ <translation id="3475607865630780150">Mostra sullo scudo il numero di elementi bloccati</translation>
+ <translation id="2040565537880805250">Siti in cui il blocco è disattivato</translation>
+ <translation id="8461721339540750693">{COUNT,plural, =0{Nessun elemento bloccato in questa pagina}=1{1 elemento bloccato in questa pagina}other{# elementi bloccati in questa pagina}}</translation>
++<translation id="5684277895745049190">Elenco</translation>
+ <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
+ <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
+ <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
+@@ -10915,4 +10916,11 @@
+ <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
+ <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
+ <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
++<translation id="3179003069759963478">{COUNT, plural, =1 {1 permesso} other {# permessi}}</translation>
++<translation id="2212983734520077418"><ph name="PERMISSION" /> · in uso</translation>
++<translation id="7638375760718591087">Condivisione schermo</translation>
++<translation id="8949043073283662528">Appunti bloccati</translation>
++<translation id="718240920439497409">Dispositivi MIDI bloccati</translation>
++<translation id="7445682342344043969">Popup bloccati</translation>
++<translation id="7006318736076827253">Download automatici bloccati</translation>
+ </translationbundle>
+\ No newline at end of file

@@ -175,3 +175,9 @@ elvind/motion-widget-fade.patch
 elvind/motion-label-icon-center.patch
 elvind/incognito-page.patch
 elvind/incognito-page-strings.patch
+elvind/motion-group-fold.patch
+elvind/motion-bookmark-slot.patch
+elvind/motion-side-panel-sections.patch
+elvind/motion-tab-drop.patch
+elvind/motion-permission-capsule.patch
+elvind/motion-rest-strings.patch

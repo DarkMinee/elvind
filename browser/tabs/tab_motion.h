@@ -61,6 +61,19 @@ void Dissolve(views::View* view, SkColor background, SkColor foreground);
 // (`lifted`), and settles back when it is dropped. No tilt, no bounce.
 void Lift(views::View* view, bool lifted);
 
+// A lifted tab and its shadow are not drawn while something else is drawn in
+// their place (tab_hang.h).
+void HideLifted(views::View* view, bool hidden);
+
+// "Pulita col numero che cresce" (ADR 10): the tabs of a group that collapses
+// fold one at a time, this long after each other. A large group does not take
+// longer than one of seven tabs.
+inline constexpr base::TimeDelta GroupFoldStep(int tabs) {
+  return tabs <= 7 ? base::Milliseconds(130) : base::Milliseconds(780) / (tabs - 1);
+}
+// The first tab is folded, and counted, this long after the start.
+inline constexpr base::TimeDelta kGroupFoldFirst = base::Milliseconds(204);
+
 }  // namespace elvind::tabs
 
 #endif  // ELVIND_TABS_TAB_MOTION_H_

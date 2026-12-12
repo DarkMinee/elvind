@@ -404,6 +404,8 @@ class LiftEffect : public views::ViewObserver {
     }
   }
 
+  void Hide(bool hidden) { shadow_->SetOpacity(hidden ? 0 : 1); }
+
   // Settles back, then goes away.
   void Drop() {
     if (!view_ || !view_->layer()) {
@@ -773,6 +775,16 @@ void Lift(views::View* view, bool lifted) {
   }
   // Owns itself; see Drop() and Finish().
   new LiftEffect(view);
+}
+
+void HideLifted(views::View* view, bool hidden) {
+  if (view && view->layer()) {
+    view->layer()->SetOpacity(hidden ? 0 : 1);
+  }
+  auto it = LiftEffect::Lifted().find(view);
+  if (it != LiftEffect::Lifted().end()) {
+    it->second->Hide(hidden);
+  }
 }
 
 namespace {

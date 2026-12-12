@@ -1,0 +1,508 @@
+Elvind (ADR 10): all the permissions of a site in one capsule next to the
+padlock: what is in use first, at most two other icons, then "+N".
+
+diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -73,6 +73,7 @@
+   deps = [
+     ":icon_label_bubble",
+     ":location_bar",
++    "//elvind/motion",
+     "//elvind/toolbar:load_line",
+     "//chrome/browser:defaults",
+     "//chrome/browser/ui:browser_command_controller",
+@@ -103,6 +104,12 @@
+       "zoom_bubble_coordinator.cc",
+       "zoom_bubble_manager_views.cc",
+       "zoom_bubble_view.cc",
++
++      # Elvind: the permission capsule (ADR 10).
++      "//elvind/toolbar/permission_capsule.cc",
++      "//elvind/toolbar/permission_capsule.h",
++      "//elvind/toolbar/permission_capsule_model.cc",
++      "//elvind/toolbar/permission_capsule_model.h",
+     ]
+ 
+     deps += [
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -139,9 +139,13 @@
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event.h"
+ #include "ui/gfx/animation/slide_animation.h"
+-#include "base/strings/string_number_conversions.h"
++#include "base/containers/flat_map.h"
++#include "base/containers/flat_set.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/toolbar/load_line_view.h"
++#include "elvind/toolbar/permission_capsule.h"
++#include "elvind/toolbar/permission_capsule_model.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -224,35 +228,37 @@
+ 
+ namespace {
+ 
+-// Elvind (ADR 10): the order of the permissions in the capsule, most
+-// important first; -1 for the icons that are not permissions.
+-int ElvindPermissionRank(ContentSettingImageModel::ImageType type) {
++// Elvind (ADR 10): the permission an icon of Chromium tells about, for the
++// ones shown in the permission capsule instead; DEFAULT for the others.
++ContentSettingsType ElvindCapsuleType(
++    ContentSettingImageModel::ImageType type) {
+   using Type = ContentSettingImageModel::ImageType;
+   switch (type) {
+     case Type::kMediaStream:
+-      return 0;
++      return ContentSettingsType::MEDIASTREAM_CAMERA;
+     case Type::kGeolocation:
+-      return 1;
++      return ContentSettingsType::GEOLOCATION;
+     case Type::kNotifications:
+-      return 2;
++      return ContentSettingsType::NOTIFICATIONS;
+     case Type::kClipboardReadWrite:
+-      return 3;
++      return ContentSettingsType::CLIPBOARD_READ_WRITE;
+     case Type::kMidiSysex:
+-      return 4;
++      return ContentSettingsType::MIDI_SYSEX;
+     case Type::kPopups:
+     case Type::kFramebust:
+-      return 5;
++      return ContentSettingsType::POPUPS;
+     case Type::kAutomaticDownloads:
+-      return 6;
++      return ContentSettingsType::AUTOMATIC_DOWNLOADS;
+     case Type::kSound:
+-      return 7;
++      return ContentSettingsType::SOUND;
+     case Type::kSensors:
+-      return 8;
++      return ContentSettingsType::SENSORS;
+     case Type::kStorageAccess:
++      return ContentSettingsType::STORAGE_ACCESS;
+     case Type::kProtocolHandlers:
+-      return 9;
++      return ContentSettingsType::PROTOCOL_HANDLERS;
+     default:
+-      return -1;
++      return ContentSettingsType::DEFAULT;
+   }
+ }
+ 
+@@ -522,11 +528,16 @@
+     image_view->SetVisible(false);
+     content_setting_views_.push_back(AddChildView(std::move(image_view)));
+   }
+-  elvind_more_label_ = AddChildView(std::make_unique<views::Label>(
+-      std::u16string(), views::style::CONTEXT_LABEL,
+-      views::style::STYLE_SECONDARY));
+-  elvind_more_label_->SetVisible(false);
+-  elvind_more_label_->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(0, 4)));
++  if (!web_app::AppBrowserController::IsWebApp(browser_)) {
++    elvind_capsule_ =
++        AddChildView(std::make_unique<elvind::toolbar::PermissionCapsule>(
++            base::BindRepeating(&LocationBarView::ElvindOnCapsulePressed,
++                                base::Unretained(this))));
++    elvind_capsule_model_ =
++        std::make_unique<elvind::toolbar::PermissionCapsuleModel>(
++            base::BindRepeating(&LocationBarView::UpdateContentSettingsIcons,
++                                base::Unretained(this)));
++  }
+ 
+   std::vector<actions::ActionItem*> page_action_items = {};
+   if (browser_) {
+@@ -919,18 +930,6 @@
+   // label/chip.
+   const double kLeadingDecorationMaxFraction = 0.5;
+ 
+-  const bool show_overriding_permission_chip =
+-      permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
+-  if (show_overriding_permission_chip) {
+-    // Elvind: 24 px high, as wide as one icon with its padding, so that
+-    // without text the chip is a circle.
+-    const int chip_height = std::min(24, height());
+-    leading_decorations.AddDecoration((height() - chip_height) / 2,
+-                                      chip_height, false, 0,
+-                                      /*intra_item_padding=*/0, icon_left,
+-                                      permission_dashboard_view_);
+-  }
+-
+   if (ShouldShowKeywordBubble()) {
+     location_icon_view_->SetVisible(false);
+     leading_decorations.AddDecoration(
+@@ -952,48 +951,37 @@
+     location_icon_view_->SetVisible(false);
+   }
+ 
+-  // Elvind (ADR 10, "Etichetta nella barra"): the site's permissions sit in
+-  // a capsule next to the padlock, the most important two shown and the rest
+-  // counted in "+N".
+-  std::vector<ContentSettingImageView*> elvind_capsule;
+-  for (ContentSettingImageView* view : content_setting_views_) {
+-    if (view->GetVisible() &&
+-        ElvindPermissionRank(view->content_setting_image_model()
+-                                 ->image_type()) >= 0) {
+-      elvind_capsule.push_back(view);
+-    }
+-  }
+-  std::stable_sort(elvind_capsule.begin(), elvind_capsule.end(),
+-                   [](ContentSettingImageView* a, ContentSettingImageView* b) {
+-                     return ElvindPermissionRank(
+-                                a->content_setting_image_model()
+-                                    ->image_type()) <
+-                            ElvindPermissionRank(
+-                                b->content_setting_image_model()
+-                                    ->image_type());
+-                   });
+-  constexpr size_t kElvindCapsuleShown = 2;
+-  const bool show_capsule =
+-      !elvind_capsule.empty() && !ShouldShowKeywordBubble();
+-  if (show_capsule) {
+-    for (size_t i = 0;
+-         i < std::min(kElvindCapsuleShown, elvind_capsule.size()); ++i) {
+-      leading_decorations.AddDecoration(
+-          vertical_padding, location_height, false, 0,
+-          /*intra_item_padding=*/0, /*edge_padding=*/i == 0 ? 8 : 0,
+-          elvind_capsule[i]);
+-    }
+-  }
+-  const size_t elvind_more =
+-      show_capsule && elvind_capsule.size() > kElvindCapsuleShown
+-          ? elvind_capsule.size() - kElvindCapsuleShown
+-          : 0;
+-  elvind_more_label_->SetVisible(elvind_more > 0);
+-  if (elvind_more > 0) {
+-    elvind_more_label_->SetText(u"+" + base::NumberToString16(elvind_more));
++  // Elvind (ADR 10, "Etichetta nella barra"): next to the padlock, the request
++  // being answered and then the capsule of the site's permissions. 24 px high,
++  // as wide as one icon with its padding, so that one icon is in a circle.
++  const bool elvind_show_chip =
++      permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
++  const bool elvind_show_capsule = elvind_capsule_ &&
++                                   elvind_capsule_->GetVisible() &&
++                                   !ShouldShowKeywordBubble();
++  const int elvind_capsule_height =
++      std::min(elvind::toolbar::PermissionCapsule::kHeight, height());
++  const int elvind_capsule_y = (height() - elvind_capsule_height) / 2;
++  constexpr int kElvindCapsuleMargin = 8;
++  if (elvind_show_chip) {
++    leading_decorations.AddDecoration(
++        elvind_capsule_y, elvind_capsule_height, false, 0,
++        /*intra_item_padding=*/0, kElvindCapsuleMargin,
++        permission_dashboard_view_);
++  }
++  if (elvind_show_capsule) {
+     leading_decorations.AddDecoration(
+-        vertical_padding, location_height, false, 0,
+-        /*intra_item_padding=*/0, /*edge_padding=*/0, elvind_more_label_);
++        elvind_capsule_y, elvind_capsule_height, false, 0,
++        /*intra_item_padding=*/0,
++        /*edge_padding=*/elvind_show_chip ? 0 : kElvindCapsuleMargin,
++        elvind_capsule_);
++  }
++  if (elvind_show_chip != elvind_chip_shown_) {
++    // What is being asked is not in the capsule, and goes there once answered.
++    elvind_chip_shown_ = elvind_show_chip;
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&LocationBarView::UpdateContentSettingsIcons,
++                                  weak_factory_.GetWeakPtr()));
+   }
+ 
+   auto add_trailing_decoration = [&](View* view, int intra_item_padding,
+@@ -1039,7 +1027,10 @@
+                           /*edge_padding=*/trailing_decorations_edge_padding);
+   for (ContentSettingImageView* view :
+        std::views::reverse(content_setting_views_)) {
+-    if (std::ranges::find(elvind_capsule, view) != elvind_capsule.end()) {
++    // Elvind: in the capsule.
++    if (elvind_capsule_ &&
++        ElvindCapsuleType(view->GetType()) != ContentSettingsType::DEFAULT) {
++      view->SetBoundsRect(gfx::Rect());
+       continue;
+     }
+     int intra_item_padding = kContentSettingIntraItemPadding;
+@@ -1080,30 +1071,16 @@
+   leading_decorations.LayoutPass3(&location_bounds, &available_width);
+   trailing_decorations.LayoutPass3(&location_bounds, &available_width);
+ 
+-  // Elvind: the permissions counted in "+N" are not drawn, and the capsule
+-  // wraps the ones that are.
++  // Elvind: the request and the capsule are drawn as one.
+   elvind_capsule_bounds_ = gfx::Rect();
+-  for (size_t i = 0; i < elvind_capsule.size(); ++i) {
+-    if (!show_capsule || i >= kElvindCapsuleShown) {
+-      elvind_capsule[i]->SetBoundsRect(gfx::Rect());
+-    } else {
+-      elvind_capsule_bounds_.Union(elvind_capsule[i]->bounds());
++  if (elvind_capsule_) {
++    if (!elvind_show_capsule) {
++      elvind_capsule_->SetBoundsRect(gfx::Rect());
++    } else if (elvind_show_chip) {
++      elvind_capsule_bounds_ = gfx::UnionRects(
++          permission_dashboard_view_->bounds(), elvind_capsule_->bounds());
+     }
+-  }
+-  if (elvind_more_label_->GetVisible()) {
+-    elvind_capsule_bounds_.Union(elvind_more_label_->bounds());
+-  }
+-  if (!elvind_capsule_bounds_.IsEmpty()) {
+-    // Fully round and as high as one icon is wide (24 px): around one icon it
+-    // is a circle.
+-    const int capsule_height =
+-        std::min(elvind_capsule[0]->GetMinimumSize().width(), height());
+-    const int capsule_width =
+-        std::max(capsule_height, elvind_capsule_bounds_.width());
+-    elvind_capsule_bounds_ = gfx::Rect(
+-        elvind_capsule_bounds_.CenterPoint().x() - capsule_width / 2,
+-        elvind_capsule_bounds_.CenterPoint().y() - capsule_height / 2,
+-        capsule_width, capsule_height);
++    elvind_capsule_->SetJoined(!elvind_capsule_bounds_.IsEmpty());
+   }
+   SchedulePaint();
+ 
+@@ -1671,7 +1648,12 @@
+         !web_app::AppBrowserController::IsWebApp(browser_) &&
+         ContentSettingImageModel::IsLeftHandSideIndicatorEnabled(v->GetType());
+ 
+-    if (is_lhs_indicator) {
++    if (is_lhs_indicator && elvind_capsule_) {
++      // Elvind: the capsule shows it.
++      v->content_setting_image_model()->Update(
++          ShouldHideContentSettingImage() ? nullptr
++                                          : GetContentSettingWebContents());
++    } else if (is_lhs_indicator) {
+       // Prioritize Media Stream (kMediaStream) over Sensors (kSensors) by
+       // selecting the first visible model. `kMediaStream` is always evaluated
+       // first because of the ordering in
+@@ -1691,9 +1673,71 @@
+     }
+   }
+ 
++  ElvindRefreshCapsule();
+   return visibility_changed;
+ }
+ 
++void LocationBarView::ElvindRefreshCapsule() {
++  if (!elvind_capsule_) {
++    return;
++  }
++  WebContents* const contents = ShouldHideContentSettingImage()
++                                    ? nullptr
++                                    : GetContentSettingWebContents();
++  base::flat_map<ContentSettingsType, bool> indicated;
++  for (ContentSettingImageView* view : content_setting_views_) {
++    const ContentSettingImageModel* const model =
++        view->content_setting_image_model();
++    const ContentSettingsType type = ElvindCapsuleType(model->image_type());
++    if (contents && model->is_visible() &&
++        type != ContentSettingsType::DEFAULT) {
++      indicated[type] |= model->is_blocked() ||
++                         model->image_type() ==
++                             ContentSettingImageModel::ImageType::kFramebust;
++    }
++  }
++  base::flat_set<ContentSettingsType> asking;
++  if (contents && permission_dashboard_view_->GetRequestChip()->GetVisible()) {
++    if (auto* const manager =
++            permissions::PermissionRequestManager::FromWebContents(contents);
++        manager && manager->IsRequestInProgress()) {
++      for (const auto& request : manager->Requests()) {
++        asking.insert(request->GetContentSettingsType());
++      }
++    }
++  }
++  const bool same_tab = contents && contents == elvind_capsule_contents_.get();
++  elvind_capsule_contents_.reset();
++  if (contents) {
++    elvind_capsule_contents_ = contents->GetWeakPtr();
++  }
++  elvind_capsule_->SetEntries(
++      elvind_capsule_model_->Compute(contents, indicated, asking), same_tab);
++}
++
++void LocationBarView::ElvindOnCapsulePressed(
++    const std::vector<ContentSettingsType>& types) {
++  // What was blocked and can be opened from here (pop-ups...) has its own
++  // bubble.
++  if (types.size() == 1 && (types[0] == ContentSettingsType::POPUPS ||
++                            types[0] == ContentSettingsType::STORAGE_ACCESS ||
++                            types[0] == ContentSettingsType::PROTOCOL_HANDLERS ||
++                            types[0] ==
++                                ContentSettingsType::AUTOMATIC_DOWNLOADS)) {
++    for (ContentSettingImageView* view : content_setting_views_) {
++      if (view->GetVisible() &&
++          ElvindCapsuleType(view->GetType()) == types[0]) {
++        view->ShowBubbleImpl();
++        return;
++      }
++    }
++  }
++  // The list of the site's permissions.
++  if (ShowPageInfoDialog()) {
++    elvind_capsule_->SetListOpen(true);
++  }
++}
++
+ void LocationBarView::RefreshPageActionIconViews() {
+   if (web_app::AppBrowserController::IsWebApp(browser_)) {
+     // For web apps, the location bar is normally hidden and icons appear in
+@@ -1766,6 +1810,9 @@
+     views::Widget::ClosedReason closed_reason,
+     bool reload_prompt) {
+   location_icon_view_->MaybeAnimateIcon(false);
++  if (elvind_capsule_) {
++    elvind_capsule_->SetListOpen(false);
++  }
+ 
+   // If we're closing the bubble because the user pressed ESC or because the
+   // user clicked Close (rather than the user clicking directly on something
+@@ -1964,13 +2011,13 @@
+ 
+ void LocationBarView::OnPaintBorder(gfx::Canvas* canvas) {
+   if (!is_popup_mode_) {
+-    // Elvind: the permission capsule, under its icons.
++    // Elvind: the permission capsule, under the request and the icons.
+     if (!elvind_capsule_bounds_.IsEmpty()) {
+       const gfx::RectF capsule(elvind_capsule_bounds_);
+       const float radius = capsule.height() / 2;
+       cc::PaintFlags flags;
+       flags.setAntiAlias(true);
+-      flags.setColor(SkColorSetA(elvind::motion::kElioViolet, 0x2E));
++      flags.setColor(elvind_capsule_->GetCapsuleColor());
+       canvas->DrawRoundRect(capsule, radius, flags);
+     }
+     return;  // The border is painted by our Background.
+@@ -2429,9 +2476,8 @@
+ }
+ 
+ bool LocationBarView::ShouldChipOverrideLocationIcon() {
+-  return permission_dashboard_view_ &&
+-         (permission_dashboard_view_->GetIndicatorChip()->GetVisible() ||
+-          permission_dashboard_view_->GetRequestChip()->GetVisible());
++  // Elvind (ADR 10): the padlock stays, the request is next to it.
++  return false;
+ }
+ 
+ bool LocationBarView::IsEditingOrEmpty() const {
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -80,6 +80,8 @@
+ 
+ namespace elvind::toolbar {
+ class LoadLineView;
++class PermissionCapsule;
++class PermissionCapsuleModel;
+ }  // namespace elvind::toolbar
+ 
+ /////////////////////////////////////////////////////////////////////////////
+@@ -203,6 +205,10 @@
+   // Elvind: repaints the background after a change of the corner radius
+   // setting.
+   void ElvindRefreshBackground() { RefreshBackground(); }
++  // Elvind (ADR 10): what the permission capsule shows, and what its click
++  // opens.
++  void ElvindRefreshCapsule();
++  void ElvindOnCapsulePressed(const std::vector<ContentSettingsType>& types);
+ 
+   const OmniboxController* GetOmniboxController() const;
+ 
+@@ -655,8 +661,14 @@
+   // Elvind: the loading line at the bottom of the address bar (ADR 10).
+   raw_ptr<elvind::toolbar::LoadLineView> elvind_load_line_ = nullptr;
+   // Elvind (ADR 10): the permission capsule.
+-  raw_ptr<views::Label> elvind_more_label_ = nullptr;
++  raw_ptr<elvind::toolbar::PermissionCapsule> elvind_capsule_ = nullptr;
++  std::unique_ptr<elvind::toolbar::PermissionCapsuleModel>
++      elvind_capsule_model_;
++  // The tab whose permissions it shows.
++  base::WeakPtr<content::WebContents> elvind_capsule_contents_;
++  // The request and the capsule together, when both are shown.
+   gfx::Rect elvind_capsule_bounds_;
++  bool elvind_chip_shown_ = false;
+ 
+   SkColor background_color_ = gfx::kPlaceholderColor;
+ 
+diff --git a/components/content_settings/browser/page_specific_content_settings.cc b/components/content_settings/browser/page_specific_content_settings.cc
+--- a/components/content_settings/browser/page_specific_content_settings.cc
++++ b/components/content_settings/browser/page_specific_content_settings.cc
+@@ -985,6 +985,7 @@
+     return;
+   }
+ 
++  ElvindNoteRefusal(type);
+   ContentSettingsStatus& status = content_settings_status_[type];
+   if (!status.blocked) {
+     status.blocked = true;
+@@ -1000,6 +1001,20 @@
+   }
+ }
+ 
++void PageSpecificContentSettings::ElvindNoteRefusal(ContentSettingsType type) {
++  const base::TimeTicks now = base::TimeTicks::Now();
++  const base::TimeTicks last = std::exchange(elvind_refusals_[type], now);
++  if (!last.is_null() && now - last > base::Seconds(1)) {
++    MaybeUpdateLocationBar();
++  }
++}
++
++base::TimeTicks PageSpecificContentSettings::ElvindLastRefusal(
++    ContentSettingsType type) const {
++  const auto it = elvind_refusals_.find(type);
++  return it == elvind_refusals_.end() ? base::TimeTicks() : it->second;
++}
++
+ void PageSpecificContentSettings::OnContentAllowed(ContentSettingsType type) {
+   DCHECK(type != ContentSettingsType::MEDIASTREAM_MIC &&
+          type != ContentSettingsType::MEDIASTREAM_CAMERA)
+@@ -1298,6 +1313,9 @@
+     }
+     status.allowed = !mic_blocked;
+     status.blocked = mic_blocked;
++    if (mic_blocked) {
++      ElvindNoteRefusal(ContentSettingsType::MEDIASTREAM_MIC);
++    }
+   }
+ 
+   if (new_microphone_camera_state.Has(kCameraAccessed)) {
+@@ -1310,6 +1328,9 @@
+     }
+     status.allowed = !cam_blocked;
+     status.blocked = cam_blocked;
++    if (cam_blocked) {
++      ElvindNoteRefusal(ContentSettingsType::MEDIASTREAM_CAMERA);
++    }
+   }
+ 
+   if (microphone_camera_state_ != new_microphone_camera_state) {
+diff --git a/components/content_settings/browser/page_specific_content_settings.h b/components/content_settings/browser/page_specific_content_settings.h
+--- a/components/content_settings/browser/page_specific_content_settings.h
++++ b/components/content_settings/browser/page_specific_content_settings.h
+@@ -332,6 +332,9 @@
+   // page.
+   bool IsContentBlocked(ContentSettingsType content_type) const;
+ 
++  // Elvind (ADR 10): when the page was last refused `type`; null if never.
++  base::TimeTicks ElvindLastRefusal(ContentSettingsType type) const;
++
+   // Returns whether a particular kind of content has been allowed. Currently
+   // only tracks cookies.
+   bool IsContentAllowed(ContentSettingsType content_type) const;
+@@ -647,6 +650,11 @@
+   // Stores per-ContentSettingsType status, usage, and indicator state.
+   std::map<ContentSettingsType, ContentSettingsStatus> content_settings_status_;
+ 
++  // Elvind: see ElvindLastRefusal(). The location bar is told at most once per
++  // second when a page insists.
++  void ElvindNoteRefusal(ContentSettingsType type);
++  std::map<ContentSettingsType, base::TimeTicks> elvind_refusals_;
++
+   // Profile-bound, this will outlive this class (which is WebContents bound).
+   raw_ptr<HostContentSettingsMap> map_;
+ 

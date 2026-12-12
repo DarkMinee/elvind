@@ -62,3 +62,26 @@ source_set("download_card") {
     "//ui/views",
   ]
 }
+
+# The sections in the header of the side panel (ADR 10).
+source_set("side_panel_sections") {
+  sources = [
+    "side_panel_sections.cc",
+    "side_panel_sections.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//chrome/browser/ui/color:color_headers",
+    "//elvind/motion",
+    "//skia",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
