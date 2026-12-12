@@ -84,7 +84,21 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    // Initialize the location entry. We do this to avoid a black flash which is
    // visible when the location entry has just been initialized.
    Update(nullptr);
-@@ -898,6 +948,50 @@
+@@ -872,8 +922,11 @@
+   const bool show_overriding_permission_chip =
+       permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
+   if (show_overriding_permission_chip) {
+-    leading_decorations.AddDecoration(vertical_padding, location_height, false,
+-                                      0, /*intra_item_padding=*/0, icon_left,
++    // Elvind: 22 px high, like the capsule of the other permissions.
++    const int chip_height = std::min(22, height());
++    leading_decorations.AddDecoration((height() - chip_height) / 2,
++                                      chip_height, false, 0,
++                                      /*intra_item_padding=*/0, icon_left,
+                                       permission_dashboard_view_);
+   }
+ 
+@@ -898,6 +951,50 @@
      location_icon_view_->SetVisible(false);
    }
  
@@ -116,7 +130,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
 +         i < std::min(kElvindCapsuleShown, elvind_capsule.size()); ++i) {
 +      leading_decorations.AddDecoration(
 +          vertical_padding, location_height, false, 0,
-+          /*intra_item_padding=*/0, /*edge_padding=*/i == 0 ? 6 : 0,
++          /*intra_item_padding=*/0, /*edge_padding=*/i == 0 ? 8 : 0,
 +          elvind_capsule[i]);
 +    }
 +  }
@@ -135,7 +149,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    auto add_trailing_decoration = [&](View* view, int intra_item_padding,
                                       int edge_padding) {
      if (view->GetVisible()) {
-@@ -941,6 +1035,9 @@
+@@ -941,6 +1038,9 @@
                            /*edge_padding=*/trailing_decorations_edge_padding);
    for (ContentSettingImageView* view :
         std::views::reverse(content_setting_views_)) {
@@ -145,7 +159,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
      int intra_item_padding = kContentSettingIntraItemPadding;
      add_trailing_decoration(view, intra_item_padding,
                              /*edge_padding=*/trailing_decorations_edge_padding);
-@@ -979,6 +1076,29 @@
+@@ -979,6 +1079,32 @@
    leading_decorations.LayoutPass3(&location_bounds, &available_width);
    trailing_decorations.LayoutPass3(&location_bounds, &available_width);
  
@@ -163,19 +177,22 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
 +    elvind_capsule_bounds_.Union(elvind_more_label_->bounds());
 +  }
 +  if (!elvind_capsule_bounds_.IsEmpty()) {
-+    // 22 px high and fully round, like the preview's capsule.
++    // 22 px high and fully round, like the preview's capsule: around one icon
++    // it is a circle.
 +    const int capsule_height = 22;
++    const int capsule_width =
++        std::max(capsule_height, elvind_capsule_bounds_.width());
 +    elvind_capsule_bounds_ = gfx::Rect(
-+        elvind_capsule_bounds_.x() - 3,
++        elvind_capsule_bounds_.CenterPoint().x() - capsule_width / 2,
 +        elvind_capsule_bounds_.CenterPoint().y() - capsule_height / 2,
-+        elvind_capsule_bounds_.width() + 6, capsule_height);
++        capsule_width, capsule_height);
 +  }
 +  SchedulePaint();
 +
    // |omnibox_view_| has an opaque background, so ensure it doesn't paint atop
    // the rounded ends.
    location_bounds.Intersect(GetLocalBoundsWithoutEndcaps());
-@@ -1045,6 +1165,13 @@
+@@ -1045,6 +1171,13 @@
    }
  
    LayoutSuperclass<View>(this);
@@ -189,7 +206,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  }
  
  void LocationBarView::OnThemeChanged() {
-@@ -1077,6 +1204,10 @@
+@@ -1077,6 +1210,10 @@
  void LocationBarView::Update(WebContents* contents) {
    TRACE_EVENT("omnibox", "LocationBarView::Update");
  
@@ -200,7 +217,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    RefreshContentSettingViews();
    RefreshPageActionIconViews();
    location_icon_view_->Update(/*suppress_animations=*/contents,
-@@ -1469,12 +1600,18 @@
+@@ -1469,12 +1606,18 @@
      // applied.
      border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
    }
@@ -220,7 +237,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        border_color = SK_ColorTRANSPARENT;
      }
      SetBackground(CreateBackgroundFromPainter(
-@@ -1819,6 +1956,15 @@
+@@ -1819,6 +1962,15 @@
  
  void LocationBarView::OnPaintBorder(gfx::Canvas* canvas) {
    if (!is_popup_mode_) {
@@ -236,7 +253,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
      return;  // The border is painted by our Background.
    }
  
-@@ -2190,6 +2336,7 @@
+@@ -2190,6 +2342,7 @@
        (omnibox_view_->is_user_initiated_focus() || elvind_typed_since_focus_);
    if (wide != elvind_wide_address_bar_) {
      elvind_wide_address_bar_ = wide;

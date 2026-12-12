@@ -9,7 +9,7 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/vi
  
 +  // Elvind (ADR 10, "Nebbia"): an incognito window closes once the mist has
 +  // covered it.
-+  enum class ElvindMist { kNone, kRising, kCovered };
++  enum class ElvindMist { kNone, kRising, kCovered, kClose };
 +  void ElvindCloseUnderMist();
 +  views::CloseRequestResult ElvindFinishCloseRequest();
 +  ElvindMist elvind_mist_ = ElvindMist::kNone;

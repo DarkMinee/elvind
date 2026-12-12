@@ -16,7 +16,28 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
  #include "ui/events/event.h"
  #include "ui/events/event_observer.h"
  #include "ui/events/types/event_type.h"
-@@ -657,7 +661,17 @@
+@@ -445,6 +449,7 @@
+   params.show_memory_usage = hover_card_memory_usage_enabled_;
+   params.show_image_preview = hover_card_image_previews_enabled_;
+ 
++  elvind_center_.reset();
+   hover_card_ = new TabHoverCardBubbleView(anchor_target, params);
+   hover_card_observation_.Observe(hover_card_.get());
+   event_sniffer_ = std::make_unique<EventSniffer>(this);
+@@ -633,7 +638,11 @@
+                                      /* is_initial_show */ false);
+     }
+ 
+-    slide_animator_->UpdateTargetBounds(anchor_target->GetAnchor());
++    if (elvind::motion::ShouldAnimate()) {
++      ElvindAnchorTo(anchor_target);
++    } else {
++      slide_animator_->UpdateTargetBounds(anchor_target->GetAnchor());
++    }
+     return;
+   }
+ 
+@@ -657,7 +666,12 @@
  
      // If widget is already visible and anchored to the correct tab we should
      // not try to reset the anchor view or reshow.
@@ -25,17 +46,12 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +      // Elvind: the card follows the pointer, so moving to the next tab
 +      // must not pull it to that tab's centre first: it changes anchor
 +      // where it is and keeps following.
-+      elvind_tab_bounds_ = anchor_target->GetView()->GetBoundsInScreen();
-+      const int x = GetCardWidget()->GetWindowBoundsInScreen().x();
-+      slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
-+      gfx::Rect bounds = GetCardWidget()->GetWindowBoundsInScreen();
-+      bounds.set_x(x);
-+      GetCardWidget()->SetBounds(bounds);
++      ElvindAnchorTo(anchor_target);
 +    } else if (!UseAnimations() ||
          (hover_card_->IsSameAnchor(anchor_target->GetAnchor()) &&
           !slide_animator_->is_animating())) {
        slide_animator_->SnapToAnchor(anchor_target->GetAnchor());
-@@ -720,6 +734,30 @@
+@@ -720,6 +734,32 @@
    MaybeStartThumbnailObservation(target_tab_, is_initial);
    GetCardWidget()->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelHoverable);
  
@@ -50,7 +66,9 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +
 +  // Elvind (ADR 10, "Goccia"): the card comes out of the tab as a drop and
 +  // widens into its shape.
-+  elvind_tab_bounds_ = intended_target->GetView()->GetBoundsInScreen();
++  if (elvind::motion::ShouldAnimate()) {
++    ElvindAnchorTo(intended_target);
++  }
 +  if (UseAnimations() && elvind::motion::ShouldAnimate()) {
 +    OnCardFullyVisible();
 +    elvind::motion::DropOut(
@@ -66,7 +84,7 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
    if (!is_initial || !UseAnimations()) {
      OnCardFullyVisible();
      GetCardWidget()->Show();
-@@ -730,7 +768,45 @@
+@@ -730,7 +770,57 @@
                           ComputeSlideDirection(browser_window_interface_));
  }
  
@@ -80,31 +98,43 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +  if (slide_animator_->is_animating()) {
 +    return;
 +  }
-+  // Opened from the keyboard, the card stays at its tab: the pointer is
-+  // somewhere else.
 +  if (views::View* tab = hover_card_->GetAnchorView()) {
 +    elvind_tab_bounds_ = tab->GetBoundsInScreen();
 +  }
++  const std::optional<float> pointer = ElvindPointer();
++  if (!pointer) {
++    return;
++  }
++  const float center = elvind_center_.value_or(*pointer);
++  elvind_center_ = center + (*pointer - center) * 0.25f;
++  hover_card_->ElvindCenterOn(elvind_center_);
++}
++
++std::optional<float> TabHoverCardController::ElvindPointer() const {
++  // Opened from the keyboard, the card stays at its tab: the pointer is
++  // somewhere else.
 +  const gfx::Point cursor = display::Screen::Get()->GetCursorScreenPoint();
 +  gfx::Rect near_tab = elvind_tab_bounds_;
 +  near_tab.Outset(gfx::Outsets::VH(4, 20));
 +  if (!near_tab.Contains(cursor)) {
-+    return;
++    return std::nullopt;
 +  }
-+  gfx::Rect card = GetCardWidget()->GetWindowBoundsInScreen();
-+  const int pointer = cursor.x();
-+  int target = pointer - card.width() / 2;
-+  if (views::Widget* parent = GetCardWidget()->parent()) {
-+    const gfx::Rect window = parent->GetWindowBoundsInScreen();
-+    target = std::clamp(target, window.x(),
-+                        std::max(window.x(), window.right() - card.width()));
++  return cursor.x();
++}
++
++void TabHoverCardController::ElvindAnchorTo(HoverCardAnchorTarget* target) {
++  elvind_tab_bounds_ = target->GetView()->GetBoundsInScreen();
++  const std::optional<float> pointer = ElvindPointer();
++  // A card that just opens is under the pointer at once; one that is already
++  // there goes on from where it is.
++  if (!pointer || !elvind_center_) {
++    elvind_center_ = pointer;
 +  }
-+  const int step = (target - card.x()) / 5;
-+  if (step == 0) {
-+    return;
-+  }
-+  card.set_x(card.x() + step);
-+  GetCardWidget()->SetBounds(card);
++  slide_animator_->StopAnimation();
++  hover_card_->ElvindCenterOn(elvind_center_);
++  hover_card_->SetAnchor(target->GetAnchor());
++  hover_card_->ElvindCenterOn(elvind_center_);
++  OnSlideAnimationComplete(slide_animator_.get());
 +}
 +
  void TabHoverCardController::HideHoverCard() {
@@ -112,7 +142,7 @@ diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
    if (!hover_card_ || GetCardWidget()->IsClosed()) {
      return;
    }
-@@ -753,6 +829,18 @@
+@@ -753,6 +843,18 @@
  
    // This needs to be called whether we're doing a fade or a pop out.
    slide_animator_->StopAnimation();

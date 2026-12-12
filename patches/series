@@ -170,3 +170,5 @@ elvind/motion-side-panel-unroll.patch
 elvind/motion-incognito-mist-h.patch
 elvind/motion-permission-chip-dot.patch
 elvind/motion-bookmark-star-fill.patch
+elvind/motion-hovercard-pointer.patch
+elvind/motion-permission-round-icons.patch

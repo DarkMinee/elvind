@@ -179,15 +179,13 @@ class MistEffect : public ::ui::LayerDelegate,
                    public ::ui::LayerObserver,
                    public gfx::AnimationDelegate {
  public:
-  // A new window is shown already under the mist (otherwise it would show
-  // bare for a moment first): the mist swells for 250 ms and clears in
-  // 600 ms.
-  static constexpr double kRise = 0.25;
-  static constexpr double kHold = 0.0;
-  static constexpr double kClear = 0.60;
+  // A new window is shown already dark (otherwise it would show bare for a
+  // moment first): the mist rises through it from the bottom, then both
+  // clear.
+  static constexpr double kOpen = 1.5;
 
   // Closing: from the bottom edge up to over the top one.
-  static constexpr double kCover = 0.32;
+  static constexpr double kCover = 0.45;
 
   explicit MistEffect(views::Widget* widget,
                       base::OnceClosure covered = base::OnceClosure())
@@ -207,7 +205,14 @@ class MistEffect : public ::ui::LayerDelegate,
       puff.r = static_cast<float>(0.25 + base::RandDouble() * 0.35);
       puff.drift = static_cast<float>((base::RandDouble() - 0.5) * 0.12);
     }
-    animation_.SetDuration(base::Seconds(Length()));
+    for (Cloud& cloud : clouds_) {
+      cloud.x = static_cast<float>(base::RandDouble());
+      cloud.r = static_cast<float>(0.16 + base::RandDouble() * 0.27);
+      cloud.speed = static_cast<float>(0.6 + base::RandDouble() * 0.7);
+      cloud.delay = static_cast<float>(base::RandDouble() * 0.3);
+    }
+    // Ended by its own clock, see AnimationProgressed().
+    animation_.SetDuration(base::Seconds(20));
     if (closing_) {
       Start();
       return;
@@ -242,9 +247,43 @@ class MistEffect : public ::ui::LayerDelegate,
   struct Puff {
     float x, y, r, drift;
   };
+  struct Cloud {
+    float x, r, speed, delay;
+  };
 
-  double Length() const {
-    return closing_ ? kCover : kRise + kHold + kClear;
+  static constexpr SkColor kDeep = SkColorSetRGB(0x16, 0x0D, 0x2B);
+  static constexpr SkColor kViolet = SkColorSetRGB(0x3B, 0x22, 0x6E);
+
+  // Clouds that rise from under the bottom edge and slow down, each at its
+  // own pace, over the dark window; from the middle on everything clears.
+  void PaintOpening(gfx::Canvas* canvas, float w, float h) {
+    const float p = static_cast<float>(std::min(1.0, seconds_ / kOpen));
+    const float dark =
+        1 - static_cast<float>(gfx::Tween::CalculateValue(
+                gfx::Tween::EASE_IN_OUT,
+                std::clamp((p - 0.5) / 0.45, 0.0, 1.0)));
+    canvas->FillRect(gfx::Rect(layer_->size()),
+                     SkColorSetA(kDeep, static_cast<U8CPU>(255 * dark)));
+    const float alpha = p < 0.2f   ? p / 0.2f
+                        : p > 0.6f ? std::max(0.0f, (1 - p) / 0.4f)
+                                   : 1.0f;
+    for (const Cloud& cloud : clouds_) {
+      const float e =
+          std::clamp((p - cloud.delay) / (1 - cloud.delay), 0.0f, 1.0f);
+      const float r = cloud.r * h;
+      const float cx = cloud.x * w;
+      const float cy = h + r - (h + r * 1.5f) *
+                                   (1 - (1 - e) * (1 - e)) * cloud.speed;
+      const SkColor4f colors[] = {
+          SkColor4f::FromColor(SkColorSetA(kViolet, 190)),
+          SkColor4f::FromColor(SkColorSetA(kViolet, 0))};
+      cc::PaintFlags flags;
+      flags.setAntiAlias(true);
+      flags.setShader(cc::PaintShader::MakeRadialGradient(
+          SkPoint::Make(cx, cy), r, colors, nullptr, 2, SkTileMode::kClamp));
+      flags.setAlphaf(alpha);
+      canvas->DrawCircle(gfx::PointF(cx, cy), r, flags);
+    }
   }
 
   void Start() {
@@ -253,6 +292,7 @@ class MistEffect : public ::ui::LayerDelegate,
     }
     started_ = true;
     layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
+    last_ = base::TimeTicks::Now();
     animation_.Start();
   }
 
@@ -260,29 +300,18 @@ class MistEffect : public ::ui::LayerDelegate,
   void OnPaintLayer(const ::ui::PaintContext& context) override {
     ::ui::PaintRecorder recorder(context, layer_->size());
     gfx::Canvas* canvas = recorder.canvas();
-    const double s = animation_.GetCurrentValue() * Length();
     const float w = layer_->size().width();
     const float h = layer_->size().height();
-    // How far the mist has risen (0 to 1) and how thick it still is.
-    // Thick from the first frame; it only swells a little more.
-    const double rise =
-        closing_ ? gfx::Tween::CalculateValue(gfx::Tween::EASE_OUT,
-                                              std::min(1.0, s / kCover))
-                 : 0.85 + 0.15 * gfx::Tween::CalculateValue(
-                                     kSoftTween, std::min(1.0, s / kRise));
-    const double clear =
-        closing_ || s < kRise + kHold
-            ? 0
-            : gfx::Tween::CalculateValue(
-                  gfx::Tween::EASE_IN_OUT,
-                  std::min(1.0, (s - kRise - kHold) / kClear));
-    const float alpha = static_cast<float>(1 - clear);
-    // The soft top edge of the mist sits above the window: all of it is
+    if (!closing_) {
+      PaintOpening(canvas, w, h);
+      return;
+    }
+    // How far the mist has risen (0 to 1).
+    const double rise = gfx::Tween::CalculateValue(
+        gfx::Tween::EASE_OUT, std::min(1.0, seconds_ / kCover));
+    // At the end its soft top edge sits above the window: all of it is
     // covered.
-    const float top = static_cast<float>(
-        closing_ ? h * (1 - 1.3 * rise) : -h * 0.3 * rise);
-    constexpr SkColor kDeep = SkColorSetRGB(0x16, 0x0D, 0x2B);
-    constexpr SkColor kViolet = SkColorSetRGB(0x3B, 0x22, 0x6E);
+    const float top = static_cast<float>(h * (1 - 1.3 * rise));
     {
       const SkColor4f colors[] = {SkColor4f::FromColor(SkColorSetA(kDeep, 0)),
                                   SkColor4f::FromColor(kDeep)};
@@ -291,14 +320,13 @@ class MistEffect : public ::ui::LayerDelegate,
       cc::PaintFlags flags;
       flags.setShader(cc::PaintShader::MakeLinearGradient(
           points, colors, nullptr, 2, SkTileMode::kClamp));
-      flags.setAlphaf(alpha);
       canvas->DrawRect(gfx::RectF(0, top, w, h - top + 1), flags);
     }
     // Slow violet puffs inside the mist.
     for (const Puff& puff : puffs_) {
-      const float cx = (puff.x + puff.drift * static_cast<float>(s)) * w;
+      const float cx = (puff.x + puff.drift * static_cast<float>(seconds_)) * w;
       const float cy =
-          top + puff.y * (closing_ ? 1.3f * h : h - top) + h * 0.15f;
+          top + puff.y * 1.3f * h + h * 0.15f;
       const float r = puff.r * std::max(w, h) * 0.5f;
       const SkColor4f colors[] = {
           SkColor4f::FromColor(SkColorSetA(kViolet, 150)),
@@ -307,7 +335,7 @@ class MistEffect : public ::ui::LayerDelegate,
       flags.setAntiAlias(true);
       flags.setShader(cc::PaintShader::MakeRadialGradient(
           SkPoint::Make(cx, cy), r, colors, nullptr, 2, SkTileMode::kClamp));
-      flags.setAlphaf(alpha * static_cast<float>(rise));
+      flags.setAlphaf(static_cast<float>(rise));
       canvas->DrawCircle(gfx::PointF(cx, cy), r, flags);
     }
   }
@@ -326,6 +354,15 @@ class MistEffect : public ::ui::LayerDelegate,
 
   // gfx::AnimationDelegate:
   void AnimationProgressed(const gfx::Animation* animation) override {
+    // A window that opens or closes keeps the browser busy: a slow frame
+    // does not skip a part of the mist.
+    const base::TimeTicks now = base::TimeTicks::Now();
+    seconds_ += std::min(0.03, (now - last_).InSecondsF());
+    last_ = now;
+    if (seconds_ >= (closing_ ? kCover : kOpen)) {
+      animation_.End();
+      return;
+    }
     // The window may still be growing to its final size (maximized).
     if (parent_ && layer_->bounds().size() != parent_->bounds().size()) {
       layer_->SetBounds(gfx::Rect(parent_->bounds().size()));
@@ -362,6 +399,9 @@ class MistEffect : public ::ui::LayerDelegate,
   std::unique_ptr<::ui::Layer> layer_;
   raw_ptr<::ui::Layer> parent_ = nullptr;
   Puff puffs_[6];
+  Cloud clouds_[26];
+  double seconds_ = 0;
+  base::TimeTicks last_;
   bool started_ = false;
   gfx::LinearAnimation animation_{this};
   base::WeakPtrFactory<MistEffect> weak_factory_{this};
@@ -544,7 +584,7 @@ std::unique_ptr<::ui::LayerTreeOwner> CopyOverParent(views::Widget* widget,
   to->layer()->Add(layer);
   to->layer()->StackAtTop(layer);
   *bounds = gfx::Rect(
-      screen.origin() - to->GetBoundsInScreen().OffsetFromOrigin(),
+      screen.origin() - host->GetClientAreaBoundsInScreen().OffsetFromOrigin(),
       screen.size());
   layer->SetBounds(*bounds);
   layer->SetVisible(true);
@@ -596,7 +636,7 @@ void GrowFrom(views::Widget* widget, const gfx::Point& screen_point) {
   }
   ::ui::Layer* layer = widget->GetLayer();
   const gfx::Point pivot =
-      screen_point - widget->GetWindowBoundsInScreen().OffsetFromOrigin();
+      screen_point - widget->GetClientAreaBoundsInScreen().OffsetFromOrigin();
   // No fade from Windows on top; small at the icon from the first frame, it
   // grows once it is on screen.
   NoSystemFade(widget);
@@ -623,7 +663,7 @@ void ShrinkInto(views::Widget* widget, const gfx::Point& screen_point) {
     return;
   }
   const gfx::Point pivot =
-      screen_point - widget->GetWindowBoundsInScreen().OffsetFromOrigin();
+      screen_point - widget->GetClientAreaBoundsInScreen().OffsetFromOrigin();
   gfx::Rect bounds;
   std::unique_ptr<::ui::LayerTreeOwner> copy = CopyOverParent(widget, &bounds);
   if (!copy) {
@@ -658,7 +698,7 @@ class DropEffect : public ::ui::LayerDelegate,
 
   DropEffect(views::Widget* host, double grown) : grown_(grown) {
     parent_ = host->GetLayer();
-    origin_ = host->GetWindowBoundsInScreen().OffsetFromOrigin();
+    origin_ = host->GetClientAreaBoundsInScreen().OffsetFromOrigin();
     parent_->AddObserver(this);
     layer_ = ::ui::Layer::Create(::ui::LAYER_TEXTURED);
     layer_->SetFillsBoundsOpaquely(false);
@@ -704,6 +744,11 @@ class DropEffect : public ::ui::LayerDelegate,
   void Hold() { last_ = base::TimeTicks::Now() + base::Milliseconds(16); }
 
  private:
+  // Short (David, 2026-12-12: the 450 and 320 ms of the preview are too slow
+  // in use).
+  static constexpr double kOut = 0.20;
+  static constexpr double kBack = 0.13;
+
   static float Mix(float a, float b, float t) { return a + (b - a) * t; }
 
   float RootTarget() const {
@@ -762,7 +807,7 @@ class DropEffect : public ::ui::LayerDelegate,
     }
     gfx::Canvas* canvas = recorder.canvas();
     const float g = static_cast<float>(grown_);
-    const float e = g < 0.5f ? 2 * g * g : 1 - std::pow(2 - 2 * g, 2.0f) / 2;
+    const float e = 1 - (1 - g) * (1 - g);
     const float root = *root_x_;
     static constexpr float kThreshold[20] = {1, 0, 0, 0, 0,   //
                                              0, 1, 0, 0, 0,   //
@@ -817,7 +862,7 @@ class DropEffect : public ::ui::LayerDelegate,
     // A slow frame does not skip the drop.
     const double dt = std::min(0.05, (now - last_).InSecondsF());
     last_ = now;
-    grown_ = std::clamp(grown_ + (out_ ? dt / 0.45 : -dt / 0.32), 0.0, 1.0);
+    grown_ = std::clamp(grown_ + (out_ ? dt / kOut : -dt / kBack), 0.0, 1.0);
     root_x_ = *root_x_ + (RootTarget() - *root_x_) *
                              static_cast<float>(std::min(1.0, dt * 16));
     ReadCard();
@@ -830,7 +875,7 @@ class DropEffect : public ::ui::LayerDelegate,
         return;
       }
       widget->SetOpacity(
-          static_cast<float>(std::max(0.0, (grown_ - 0.75) / 0.25)));
+          static_cast<float>(std::max(0.0, (grown_ - 0.5) / 0.5)));
     }
     if (grown_ <= 0 || (out_ && grown_ >= 1)) {
       Finish();

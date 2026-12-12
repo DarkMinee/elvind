@@ -3,12 +3,25 @@ Elvind (ADR 10): the tab preview follows the pointer horizontally.
 diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
 --- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
 +++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
-@@ -206,6 +206,12 @@
+@@ -6,6 +6,7 @@
+ #define CHROME_BROWSER_UI_VIEWS_TABS_HOVERCARD_TAB_HOVER_CARD_CONTROLLER_H_
+ 
+ #include <memory>
++#include <optional>
+ 
+ #include "base/callback_list.h"
+ #include "base/gtest_prod_util.h"
+@@ -206,6 +207,17 @@
    // Used to animate the tab hover card's movement between tabs.
    std::unique_ptr<views::BubbleSlideAnimator> slide_animator_;
  
 +  // Elvind (ADR 10): the card follows the pointer horizontally.
 +  void ElvindFollowPointer();
++  // Where the pointer is, if it is over the card's tab.
++  std::optional<float> ElvindPointer() const;
++  // Gives the card a tab without going through the tab's centre.
++  void ElvindAnchorTo(HoverCardAnchorTarget* target);
++  std::optional<float> elvind_center_;
 +  base::RepeatingTimer elvind_follow_timer_;
 +  // The tab the card belongs to, on the screen: its drop goes back there.
 +  gfx::Rect elvind_tab_bounds_;

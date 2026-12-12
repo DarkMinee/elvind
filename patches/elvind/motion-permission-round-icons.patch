@@ -1,0 +1,30 @@
+Elvind: the permission icons are round, like the capsule they sit in
+(ADR 10).
+
+diff --git a/chrome/browser/ui/views/location_bar/content_setting_image_view.h b/chrome/browser/ui/views/location_bar/content_setting_image_view.h
+--- a/chrome/browser/ui/views/location_bar/content_setting_image_view.h
++++ b/chrome/browser/ui/views/location_bar/content_setting_image_view.h
+@@ -69,6 +69,9 @@
+ 
+   bool ShowBubbleImpl();
+ 
++  // Elvind (ADR 10): round, like the permission capsule it sits in.
++  gfx::RoundedCornersF GetCornerRadii() const override;
++
+   // IconLabelBubbleView:
+   bool OnMousePressed(const ui::MouseEvent& event) override;
+   bool OnKeyPressed(const ui::KeyEvent& event) override;
+diff --git a/chrome/browser/ui/views/location_bar/content_setting_image_view.cc b/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
+--- a/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
++++ b/chrome/browser/ui/views/location_bar/content_setting_image_view.cc
+@@ -267,6 +267,10 @@
+   IconLabelBubbleView::OnThemeChanged();
+ }
+ 
++gfx::RoundedCornersF ContentSettingImageView::GetCornerRadii() const {
++  return gfx::RoundedCornersF(GetPreferredSize().height() / 2);
++}
++
+ bool ContentSettingImageView::ShouldShowSeparator() const {
+   return false;
+ }

@@ -76,7 +76,9 @@ class Flight : public ::ui::LayerDelegate,
         animation_(this),
         on_landed_(std::move(on_landed)) {
     parent_ = widget->GetLayer();
-    origin_ = widget->GetWindowBoundsInScreen().origin();
+    // The layer covers the client area: in a window with invisible borders, or
+    // a maximized one, it does not start where the window does.
+    origin_ = widget->GetClientAreaBoundsInScreen().origin();
     from_ = gfx::PointF(from - origin_.OffsetFromOrigin());
     to_ = gfx::PointF(to - origin_.OffsetFromOrigin());
     // The first paint can come before the first step: it draws the head where

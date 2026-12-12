@@ -97,11 +97,15 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
  
    // 2. Then update the color if the quiet chip is showing.
    if (GetPermissionPromptStyle() == PermissionPromptStyle::kQuietChip) {
-@@ -289,6 +328,12 @@
+@@ -289,6 +328,16 @@
  }
  
  SkColor PermissionChipView::GetBackgroundColor() const {
-+  if (theme() == PermissionChipTheme::kInUseActivityIndicator &&
++  // Elvind: one violet capsule for every state; what is blocked is told by its
++  // grey, struck out icon.
++  if ((theme() == PermissionChipTheme::kInUseActivityIndicator ||
++       theme() == PermissionChipTheme::kBlockedActivityIndicator ||
++       theme() == PermissionChipTheme::kOnSystemBlockedActivityIndicator) &&
 +      base::FeatureList::IsEnabled(elvind::motion::kElvindMotion)) {
 +    return color_utils::AlphaBlend(
 +        elvind::motion::kElioViolet,
@@ -110,7 +114,7 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    if (theme() == PermissionChipTheme::kInUseActivityIndicator) {
      return GetColorProvider()->GetColor(
          kColorOmniboxChipInUseActivityIndicatorBackground);
-@@ -304,6 +349,12 @@
+@@ -304,6 +353,12 @@
          kColorOmniboxChipOnSystemBlockedActivityIndicatorBackground);
    }
  
@@ -123,7 +127,7 @@ diff --git a/chrome/browser/ui/views/permissions/chip/permission_chip_view.cc b/
    return GetColorProvider()->GetColor(kColorOmniboxChipBackground);
  }
  
-@@ -325,6 +376,45 @@
+@@ -325,6 +380,45 @@
  
    ConfigureInkDropForRefresh2023(this, kColorOmniboxChipInkDropHover,
                                   kColorOmniboxChipInkDropRipple);

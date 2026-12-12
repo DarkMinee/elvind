@@ -26,7 +26,19 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
    browser_widget_->Show();
    if (!weak_ptr) {
      return;
-@@ -4627,6 +4634,32 @@
+@@ -4615,6 +4622,11 @@
+ // BrowserView, views::ClientView overrides:
+ 
+ views::CloseRequestResult BrowserView::OnWindowCloseRequested() {
++  // Elvind: everything below has been asked before the mist rose.
++  if (elvind_mist_ == ElvindMist::kClose) {
++    return ElvindFinishCloseRequest();
++  }
++
+   // You cannot close a frame for which there is an active originating drag
+   // session.
+   if (tab_strip_view() && !tab_strip_view()->IsTabStripCloseable()) {
+@@ -4627,6 +4639,37 @@
      return views::CloseRequestResult::kCannotClose;
    }
  
@@ -37,7 +49,6 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
 +  }
 +  if (elvind_mist_ == ElvindMist::kNone &&
 +      browser_->GetProfile()->IsIncognitoProfile() &&
-+      !browser_->GetTabStripModel()->empty() &&
 +      !browser_shutdown::IsTryingToQuit() &&
 +      elvind::motion::MistOut(
 +          browser_widget_.get(),
@@ -51,6 +62,12 @@ diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/v
 +}
 +
 +void BrowserView::ElvindCloseUnderMist() {
++  if (browser_->GetTabStripModel()->empty()) {
++    // Its last tab was closed: nothing is left but the window.
++    elvind_mist_ = ElvindMist::kClose;
++    browser_widget_->Close();
++    return;
++  }
 +  elvind_mist_ = ElvindMist::kCovered;
 +  ElvindFinishCloseRequest();
 +}
