@@ -3,16 +3,32 @@ Elvind: see motion-bookmark-star.patch.
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
 +++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-@@ -361,6 +361,13 @@
+@@ -209,6 +209,9 @@
+   // BookmarkMergedSurfaceServiceObserver:
+   void BookmarkMergedSurfaceServiceLoaded() override;
+   void BookmarkMergedSurfaceServiceBeingDeleted() override;
++  // Elvind: the bookmark bubble closed and the bookmark of `url` is kept.
++  void ElvindBookmarkConfirmed(const GURL& url);
++
+   void BookmarkNodeAdded(const BookmarkParentFolder& parent,
+                          size_t index) override;
+   void BookmarkNodesRemoved(
+@@ -361,6 +364,19 @@
    // model is mutated and a drop is in progress.
    void InvalidateDrop();
  
 +  // Elvind (ADR 10, "Stella cometa"): when the page in the active tab has
-+  // just been bookmarked into the bar, a star flies from the address bar to
-+  // its new button, which appears where the star lands.
++  // just been bookmarked, its new button waits, invisible; once the bookmark
++  // is confirmed in its bubble, a star flies from the address bar to it (or
++  // to the button that holds it), and it appears where the star lands.
 +  void ElvindFlyStarToNewBookmark(const BookmarkParentFolder& parent,
 +                                  size_t index);
-+  void ElvindFlyStarNow(bool on_bar, size_t index);
++  void ElvindFlyStarNow();
++  views::View* ElvindButtonFor(const bookmarks::BookmarkNode* node);
++  const bookmarks::BookmarkNode* ElvindPendingNode();
++  // Shows the waiting button again, without a flight.
++  void ElvindRevealPending();
++  int64_t elvind_pending_id_ = -1;
 +
    // Shows a menu for the provided folder.
    void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);

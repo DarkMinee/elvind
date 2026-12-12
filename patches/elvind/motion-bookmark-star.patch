@@ -1,6 +1,7 @@
 Elvind (ADR 10, "Stella cometa"): when the page in the active tab is
-bookmarked into the bookmarks bar, a star flies from the address bar to
-its new button, which appears there calmly (fade, 0.92 to 1).
+bookmarked, its new button waits, invisible; once the bookmark is confirmed
+in its bubble, a star flies from the address bar to it, and it appears
+there calmly (fade, 0.92 to 1).
 
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
@@ -29,7 +30,7 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/color/chrome_color_id.h"
  #include "chrome/browser/ui/layout_constants.h"
-@@ -1221,6 +1231,113 @@
+@@ -1221,6 +1231,161 @@
    }
  
    drop_weak_ptr_factory_.InvalidateWeakPtrs();
@@ -43,66 +44,114 @@ diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/bro
 +  if (!elvind::motion::ShouldAnimate()) {
 +    return;
 +  }
-+  // After this change has been laid out and painted.
-+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-+      FROM_HERE,
-+      base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
-+                     weak_ptr_factory_.GetWeakPtr(),
-+                     parent.as_permanent_folder() ==
-+                         PermanentFolderType::kBookmarkBarNode,
-+                     index));
-+}
-+
-+void BookmarkBarView::ElvindFlyStarNow(bool on_bar, size_t index) {
-+  if (!GetWidget() || !IsDrawn()) {
-+    return;
-+  }
-+  GetWidget()->LayoutRootViewIfNecessary();
 +  // Only for the page in the active tab (the star), not for imports, sync
 +  // or the bookmark manager.
 +  content::WebContents* contents =
 +      browser_->GetTabStripModel()->GetActiveWebContents();
-+  if (!contents) {
++  const bookmarks::BookmarkNode* node =
++      bookmark_service_->GetNodeAtIndex(parent, index);
++  if (!contents || !node || !node->is_url() ||
++      contents->GetLastCommittedURL() != node->url()) {
++    return;
++  }
++  // The star flies once the bookmark is confirmed in its bubble; until
++  // then its new button waits, invisible.
++  ElvindRevealPending();
++  elvind_pending_id_ = node->id();
++  if (views::View* button = ElvindButtonFor(node)) {
++    button->SetPaintToLayer();
++    button->layer()->SetFillsBoundsOpaquely(false);
++    button->layer()->SetOpacity(0);
++  }
++}
++
++views::View* BookmarkBarView::ElvindButtonFor(
++    const bookmarks::BookmarkNode* node) {
++  for (auto& [button, button_node] : bookmark_buttons_) {
++    if (button_node == node && button) {
++      return button;
++    }
++  }
++  return nullptr;
++}
++
++const bookmarks::BookmarkNode* BookmarkBarView::ElvindPendingNode() {
++  if (elvind_pending_id_ < 0) {
++    return nullptr;
++  }
++  return bookmarks::GetBookmarkNodeByID(
++      BookmarkModelFactory::GetForBrowserContext(browser_->GetProfile()),
++      elvind_pending_id_);
++}
++
++void BookmarkBarView::ElvindRevealPending() {
++  const bookmarks::BookmarkNode* node = ElvindPendingNode();
++  elvind_pending_id_ = -1;
++  if (views::View* button = node ? ElvindButtonFor(node) : nullptr;
++      button && button->layer()) {
++    button->layer()->SetOpacity(1);
++  }
++}
++
++void BookmarkBarView::ElvindBookmarkConfirmed(const GURL& url) {
++  const bookmarks::BookmarkNode* node = ElvindPendingNode();
++  if (!node || node->url() != url) {
++    return;
++  }
++  // After the bubble's edits (title, folder) have been laid out and painted.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
++                                weak_ptr_factory_.GetWeakPtr()));
++}
++
++void BookmarkBarView::ElvindFlyStarNow() {
++  const bookmarks::BookmarkNode* node = ElvindPendingNode();
++  if (!node) {
++    elvind_pending_id_ = -1;
 +    return;
 +  }
 +  views::View* star =
-+      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
-+          kBookmarkStarViewElementId,
-+          views::ElementTrackerViews::GetContextForView(this));
-+  if (!star || !star->IsDrawn()) {
++      GetWidget() ? views::ElementTrackerViews::GetInstance()
++                        ->GetFirstMatchingView(
++                            kBookmarkStarViewElementId,
++                            views::ElementTrackerViews::GetContextForView(this))
++                  : nullptr;
++  if (!star || !star->IsDrawn() || !IsDrawn()) {
++    ElvindRevealPending();
 +    return;
 +  }
-+  // Where it goes: the new button, or the button that holds it (the
++  GetWidget()->LayoutRootViewIfNecessary();
++  // Where it goes: its button on the bar, or the button that holds it (the
 +  // overflow chevron, or the folder of all the other bookmarks).
-+  views::View* button = nullptr;
-+  bool is_new_button = false;
-+  if (on_bar && index < bookmark_buttons_.size()) {
-+    const bookmarks::BookmarkNode* node = bookmark_buttons_[index].second;
-+    if (!node || !node->is_url() ||
-+        contents->GetLastCommittedURL() != node->url()) {
-+      return;
-+    }
-+    if (bookmark_buttons_[index].first &&
-+        bookmark_buttons_[index].first->IsDrawn()) {
-+      button = bookmark_buttons_[index].first;
-+      is_new_button = true;
-+    } else if (overflow_button_ && overflow_button_->IsDrawn()) {
++  views::View* button = ElvindButtonFor(node);
++  const bool is_new_button = button && button->IsDrawn();
++  if (!is_new_button) {
++    button = nullptr;
++    const bool on_bar = node->parent() &&
++                        node->parent()->type() ==
++                            bookmarks::BookmarkNode::BOOKMARK_BAR;
++    if (on_bar && overflow_button_ && overflow_button_->IsDrawn()) {
 +      button = overflow_button_;
-+    }
-+  } else if (!on_bar) {
-+    for (views::View* folder :
-+         {static_cast<views::View*>(all_bookmarks_button_.get()),
-+          static_cast<views::View*>(managed_bookmarks_button_.get())}) {
-+      if (folder && folder->IsDrawn()) {
-+        button = folder;
-+        break;
++    } else if (!on_bar) {
++      for (views::View* folder :
++           {static_cast<views::View*>(all_bookmarks_button_.get()),
++            static_cast<views::View*>(managed_bookmarks_button_.get())}) {
++        if (folder && folder->IsDrawn()) {
++          button = folder;
++          break;
++        }
 +      }
 +    }
 +  }
 +  if (!button) {
++    ElvindRevealPending();
 +    return;
 +  }
++  elvind_pending_id_ = -1;
 +  if (!is_new_button) {
++    if (views::View* hidden = ElvindButtonFor(node); hidden && hidden->layer()) {
++      hidden->layer()->SetOpacity(1);
++    }
 +    elvind::motion::Fly(GetWidget(), elvind::motion::FlightKind::kStar,
 +                        star->GetBoundsInScreen().CenterPoint(),
 +                        button->GetBoundsInScreen().CenterPoint(),

@@ -73,7 +73,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
    void UpdateColors(SkColor background_color, SkColor progress_color) {
      background_color_ = background_color;
      progress_color_ = progress_color;
-@@ -122,6 +147,85 @@
+@@ -122,6 +147,91 @@
    void AnimationProgressed(const gfx::Animation* animation) override {
      SchedulePaint();
    }
@@ -91,21 +91,26 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
 +    elvind_count_ = 0;
 +  }
 +
-+  // Covers the arrow with the toolbar colour, so the number or the tick
-+  // stands alone inside the ring.
-+  void ElvindPaintCenter(gfx::Canvas* canvas,
-+                         const gfx::RectF& ring,
-+                         float opacity) {
-+    cc::PaintFlags flags;
-+    flags.setAntiAlias(true);
-+    const SkColor toolbar =
-+        GetColorProvider() ? GetColorProvider()->GetColor(kColorToolbar)
-+                           : SK_ColorWHITE;
-+    flags.setColor(SkColorSetA(toolbar, static_cast<U8CPU>(255 * opacity)));
-+    // Up to the middle of the ring's line: the whole arrow is covered, and
-+    // the ring is painted over the cover.
-+    const float inner = ring.width() / 2 - kProgressRingStrokeWidth / 2;
-+    canvas->DrawCircle(ring.CenterPoint(), inner, flags);
++  void ElvindSetArrowOpacity(float opacity) {
++    // The button's image is its ImageView child.
++    views::View* image = nullptr;
++    if (parent()) {
++      for (views::View* child : parent()->children()) {
++        if (views::IsViewClass<views::ImageView>(child)) {
++          image = child;
++          break;
++        }
++      }
++    }
++    if (!image || opacity == elvind_arrow_opacity_) {
++      return;
++    }
++    elvind_arrow_opacity_ = opacity;
++    if (!image->layer()) {
++      image->SetPaintToLayer();
++      image->layer()->SetFillsBoundsOpaquely(false);
++    }
++    image->layer()->SetOpacity(opacity);
 +  }
 +
 +  void ElvindPaintNumber(gfx::Canvas* canvas, const gfx::RectF& ring) {
@@ -123,12 +128,13 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
 +  }
 +
 +  void ElvindPaintTick(gfx::Canvas* canvas, const gfx::RectF& ring) {
-+    // 0-0.25: the tick draws; 0.25-0.65: it holds; then it fades.
++    // 0-0.25: the tick draws; 0.25-0.6: it holds; 0.6-0.8: it fades (then
++    // the arrow comes back).
 +    const double t = elvind_done_.GetCurrentValue();
 +    const float draw = static_cast<float>(std::min(1.0, t / 0.25));
 +    const float alpha =
-+        t < 0.65 ? 1.0f : static_cast<float>(1 - (t - 0.65) / 0.35);
-+    ElvindPaintCenter(canvas, ring, alpha);
++        t < 0.6 ? 1.0f
++                : static_cast<float>(std::max(0.0, 1 - (t - 0.6) / 0.2));
 +    const gfx::PointF c = ring.CenterPoint();
 +    const float u = ring.width() / 2 * 0.42f;
 +    SkPathBuilder builder;
@@ -159,7 +165,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
  
    // View:
    void Layout(PassKey) override {
-@@ -131,11 +235,6 @@
+@@ -131,11 +241,6 @@
    }
  
    void OnPaint(gfx::Canvas* canvas) override {
@@ -171,10 +177,29 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      int ring_radius = ui::TouchUiController::Get()->touch_ui()
                            ? kProgressRingRadiusTouchMode
                            : kProgressRingRadius;
-@@ -144,6 +243,20 @@
+@@ -144,6 +249,39 @@
      int diameter = 2 * ring_radius;
      gfx::RectF ring_bounds(x, y, /*width=*/diameter, /*height=*/diameter);
  
++    // Elvind: while the number or the tick is shown, the button's arrow is
++    // hidden (its tray would show under the opening of the ring).
++    {
++      const bool tick = elvind_done_.is_animating() &&
++                        status_ != ActionItemProgressRingStatus::kDownloading;
++      const bool number =
++          status_ == ActionItemProgressRingStatus::kDownloading &&
++          elvind_count_ > 0 && elvind::motion::ShouldAnimate();
++      float arrow = 1.0f;
++      if (number) {
++        arrow = 0.0f;
++      } else if (tick) {
++        // The arrow comes back once the tick has faded (never both).
++        const double t = elvind_done_.GetCurrentValue();
++        arrow = t < 0.82 ? 0.0f : static_cast<float>((t - 0.82) / 0.18);
++      }
++      ElvindSetArrowOpacity(arrow);
++    }
++
 +    // Elvind: the tick of the finished downloads, fading.
 +    if (elvind_done_.is_animating() &&
 +        status_ != ActionItemProgressRingStatus::kDownloading) {
@@ -192,7 +217,7 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      if (status_ == ActionItemProgressRingStatus::kDormant) {
        // Draw a static solid ring.
        views::DrawProgressRing(canvas, gfx::RectFToSkRect(ring_bounds),
-@@ -167,6 +280,21 @@
+@@ -167,6 +305,18 @@
        return;
      }
  
@@ -200,9 +225,6 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
 +    // and has a sheen.
 +    if (status_ == ActionItemProgressRingStatus::kDownloading &&
 +        elvind::motion::ShouldAnimate()) {
-+      if (elvind_count_ > 0) {
-+        ElvindPaintCenter(canvas, ring_bounds, 1);
-+      }
 +      elvind_ring_.Paint(canvas, ring_bounds, kProgressRingStrokeWidth,
 +                         background_color_);
 +      if (elvind_count_ > 0) {
@@ -214,18 +236,19 @@ diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/b
      if (status_ == ActionItemProgressRingStatus::kDownloading) {
        views::DrawProgressRing(
            canvas, gfx::RectFToSkRect(ring_bounds), background_color_,
-@@ -180,6 +308,10 @@
+@@ -180,6 +330,11 @@
    SkColor background_color_ = SK_ColorBLACK;
    SkColor progress_color_ = SK_ColorBLACK;
    gfx::SlideAnimation scanning_animation_{this};
 +  int elvind_count_ = 0;
++  float elvind_arrow_opacity_ = 1.0f;
 +  gfx::LinearAnimation elvind_done_{this};
 +  elvind::toolbar::DownloadRing elvind_ring_{base::BindRepeating(
 +      &DownloadProgressRing::SchedulePaint, base::Unretained(this))};
  };
  BEGIN_METADATA(DownloadProgressRing)
  END_METADATA
-@@ -401,6 +533,12 @@
+@@ -401,6 +556,12 @@
                                        int progress_download_count,
                                        SkColor text_color,
                                        SkColor background_color) {
