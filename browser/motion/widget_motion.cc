@@ -521,27 +521,27 @@ void CircleReveal(::ui::Layer* layer,
   new CircleMask(layer, center, std::move(below), std::move(ready));
 }
 
-void FoldUp(views::Widget* widget) {
-  if (!widget || !widget->IsVisible() || !ShouldAnimate()) {
-    return;
+namespace {
+
+// A copy of what `widget` shows now, moved over its parent window at the same
+// place on screen, so that it can animate there while the widget itself
+// hides at once. Returns null when there is nothing to copy.
+std::unique_ptr<::ui::LayerTreeOwner> CopyOverParent(views::Widget* widget,
+                                                     gfx::Rect* bounds) {
+  if (!widget || !widget->IsVisible() || !ShouldAnimate() ||
+      !widget->parent()) {
+    return nullptr;
   }
-  views::Widget* host = widget->parent();
-  if (!host) {
-    return;
-  }
-  host = host->GetTopLevelWidget();
+  views::Widget* host = widget->parent()->GetTopLevelWidget();
   aura::Window* from = widget->GetNativeWindow();
   aura::Window* to = host ? host->GetNativeWindow() : nullptr;
   if (!from || !to || !from->layer() || !to->layer()) {
-    return;
+    return nullptr;
   }
-  const gfx::Rect bounds = from->GetBoundsInScreen();
-  const gfx::Rect host_bounds = to->GetBoundsInScreen();
-  // The widget keeps new layers; the copy, with the content shown now,
-  // moves over the parent window and folds up there.
+  const gfx::Rect screen = from->GetBoundsInScreen();
   std::unique_ptr<::ui::LayerTreeOwner> copy = wm::RecreateLayers(from);
   if (!copy || !copy->root()) {
-    return;
+    return nullptr;
   }
   ::ui::Layer* layer = copy->root();
   if (layer->parent()) {
@@ -549,13 +549,43 @@ void FoldUp(views::Widget* widget) {
   }
   to->layer()->Add(layer);
   to->layer()->StackAtTop(layer);
-  layer->SetBounds(gfx::Rect(bounds.origin() - host_bounds.OffsetFromOrigin(),
-                             bounds.size()));
+  *bounds = gfx::Rect(
+      screen.origin() - to->GetBoundsInScreen().OffsetFromOrigin(),
+      screen.size());
+  layer->SetBounds(*bounds);
   layer->SetVisible(true);
   layer->SetOpacity(1.0f);
-  layer->SetClipRect(gfx::Rect(bounds.size()));
-  auto [on_ended, on_aborted] = base::SplitOnceCallback(base::BindOnce(
+  return copy;
+}
+
+// Two callbacks, for the end and the abort of an animation: the first one
+// run deletes `copy`.
+std::pair<base::OnceClosure, base::OnceClosure> DeleteWhenDone(
+    std::unique_ptr<::ui::LayerTreeOwner> copy) {
+  return base::SplitOnceCallback(base::BindOnce(
       [](std::unique_ptr<::ui::LayerTreeOwner>) {}, std::move(copy)));
+}
+
+// Scales by `scale` around `pivot` (in the layer's coordinates).
+gfx::Transform ScaleAround(const gfx::Point& pivot, float scale) {
+  gfx::Transform t;
+  t.Translate(pivot.x(), pivot.y());
+  t.Scale(scale, scale);
+  t.Translate(-pivot.x(), -pivot.y());
+  return t;
+}
+
+}  // namespace
+
+void FoldUp(views::Widget* widget) {
+  gfx::Rect bounds;
+  std::unique_ptr<::ui::LayerTreeOwner> copy = CopyOverParent(widget, &bounds);
+  if (!copy) {
+    return;
+  }
+  ::ui::Layer* layer = copy->root();
+  layer->SetClipRect(gfx::Rect(bounds.size()));
+  auto [on_ended, on_aborted] = DeleteWhenDone(std::move(copy));
   views::AnimationBuilder()
       .OnEnded(std::move(on_ended))
       .OnAborted(std::move(on_aborted))
@@ -563,6 +593,56 @@ void FoldUp(views::Widget* widget) {
       .SetDuration(base::Milliseconds(220))
       // (An empty clip rect means no clip: keep one row, then fade it out.)
       .SetClipRect(layer, gfx::Rect(bounds.width(), 1), kSoftTween)
+      .SetOpacity(layer, 0.0f, gfx::Tween::EASE_IN);
+}
+
+void GrowFrom(views::Widget* widget, const gfx::Point& screen_point) {
+  if (!widget || !widget->GetLayer() || !ShouldAnimate()) {
+    return;
+  }
+  ::ui::Layer* layer = widget->GetLayer();
+  const gfx::Point pivot =
+      screen_point - widget->GetWindowBoundsInScreen().OffsetFromOrigin();
+  // No fade from Windows on top; small at the icon from the first frame, it
+  // grows once it is on screen.
+  NoSystemFade(widget);
+  layer->SetTransform(ScaleAround(pivot, 0.12f));
+  layer->SetOpacity(0.0f);
+  WhenOnScreen(
+      widget, base::BindOnce(
+                  [](base::WeakPtr<views::Widget> widget) {
+                    if (!widget || !widget->GetLayer()) {
+                      return;
+                    }
+                    ::ui::Layer* layer = widget->GetLayer();
+                    views::AnimationBuilder()
+                        .Once()
+                        .SetDuration(base::Milliseconds(280))
+                        .SetTransform(layer, gfx::Transform(), kSoftTween)
+                        .SetOpacity(layer, 1.0f, gfx::Tween::EASE_OUT);
+                  },
+                  widget->GetWeakPtr()));
+}
+
+void ShrinkInto(views::Widget* widget, const gfx::Point& screen_point) {
+  if (!widget) {
+    return;
+  }
+  const gfx::Point pivot =
+      screen_point - widget->GetWindowBoundsInScreen().OffsetFromOrigin();
+  gfx::Rect bounds;
+  std::unique_ptr<::ui::LayerTreeOwner> copy = CopyOverParent(widget, &bounds);
+  if (!copy) {
+    return;
+  }
+  ::ui::Layer* layer = copy->root();
+  auto [on_ended, on_aborted] = DeleteWhenDone(std::move(copy));
+  views::AnimationBuilder()
+      .OnEnded(std::move(on_ended))
+      .OnAborted(std::move(on_aborted))
+      .Once()
+      .SetDuration(base::Milliseconds(240))
+      .SetTransform(layer, ScaleAround(pivot, 0.08f), kSoftTween)
       .SetOpacity(layer, 0.0f, gfx::Tween::EASE_IN);
 }
 

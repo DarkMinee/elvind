@@ -45,6 +45,14 @@ void DropIn(views::Widget* widget);
 // hidden: a copy of what it shows folds up over its parent window.
 void FoldUp(views::Widget* widget);
 
+// A bubble grows out of `screen_point` (the button it belongs to) as it
+// appears (280 ms). Call right before the widget is shown.
+void GrowFrom(views::Widget* widget, const gfx::Point& screen_point);
+
+// A bubble shrinks back into `screen_point` as it closes (240 ms). Call right
+// before the widget is closed: a copy of it shrinks over its parent window.
+void ShrinkInto(views::Widget* widget, const gfx::Point& screen_point);
+
 // The page of a newly opened tab grows as a circle from `center` (in the
 // layer's coordinates, under the tab) to the whole layer, in 420 ms.
 // `below`, if given, is a copy of the page that was shown before: it stays

@@ -14,17 +14,18 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  #include "chrome/browser/ui/views/toolbar/download_button.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-@@ -58,6 +59,9 @@
+@@ -58,6 +59,10 @@
  #include "ui/gfx/animation/animation.h"
  #include "ui/gfx/paint_vector_icon.h"
  #include "ui/views/accessibility/view_accessibility.h"
 +#include "ui/display/screen.h"
 +#include "elvind/motion/flight.h"
++#include "elvind/motion/widget_motion.h"
 +#include "elvind/motion/motion.h"
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/button.h"
  #include "ui/views/controls/image_view.h"
-@@ -513,6 +517,28 @@
+@@ -513,6 +518,28 @@
        !platform_util::IsVisible(web_contents->GetNativeView())) {
      return;
    }
@@ -53,3 +54,31 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    // Animation cleans itself up after it's done.
    if (auto* button = GetDownloadsButton(browser_view_)) {
      new DownloadBubbleStartedAnimationViews(
+@@ -700,6 +727,14 @@
+   }
+ 
+   CloseAutofillPopup();
++  // Elvind (ADR 10): the card of a finished download grows out of the icon.
++  if (primary_view_mode_ == DownloadBubbleMode::kPartial) {
++    if (auto* button = GetDownloadsButton(browser_view_);
++        button && button->IsShowing()) {
++      elvind::motion::GrowFrom(bubble_widget,
++                               button->GetBoundsInScreen().CenterPoint());
++    }
++  }
+   if (ShouldShowBubbleAsInactive()) {
+     CHECK(anchor.has_value());
+     bubble_widget->ShowInactive();
+@@ -786,6 +821,12 @@
+   if (bubble_contents_->IsMouseHovered()) {
+     return;
+   }
++  // Elvind (ADR 10): and shrinks back into it when it closes by itself.
++  if (auto* button = GetDownloadsButton(browser_view_);
++      button && button->IsShowing() && bubble_contents_->GetWidget()) {
++    elvind::motion::ShrinkInto(bubble_contents_->GetWidget(),
++                               button->GetBoundsInScreen().CenterPoint());
++  }
+   HideDetails();
+ }
+ 
