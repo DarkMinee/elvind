@@ -78,6 +78,7 @@ void SidePanelSections::Select(int id) {
     return;
   }
   from_ = CurrentUnderline();
+  previous_ = selected_;
   selected_ = it - ids_.begin();
   UpdateColors();
   if (!elvind::motion::ShouldAnimate()) {
@@ -85,8 +86,24 @@ void SidePanelSections::Select(int id) {
     return;
   }
   glide_.Reset(0);
-  // As long as the old content takes to fold up.
   glide_.SetSlideDuration(elvind::motion::kShort);
+  glide_.SetTweenType(elvind::motion::kSoftTween);
+  glide_.Show();
+}
+
+int SidePanelSections::DirectionTo(int id) const {
+  const int index = std::ranges::find(ids_, id) - ids_.begin();
+  // A click selects the section before it is shown.
+  return index < (index == selected_ ? previous_ : selected_) ? -1 : 1;
+}
+
+void SidePanelSections::ContinueFrom(const SidePanelSections& old) {
+  if (!old.glide_.is_animating()) {
+    return;
+  }
+  from_ = old.CurrentUnderline();
+  glide_.Reset(0);
+  glide_.SetSlideDuration(base::Milliseconds(120));
   glide_.SetTweenType(elvind::motion::kSoftTween);
   glide_.Show();
 }

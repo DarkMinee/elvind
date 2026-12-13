@@ -1,10 +1,50 @@
 Elvind (ADR 10): all the permissions of a site in one capsule next to the
 padlock: what is in use first, at most two other icons, then "+N".
 
+diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -73,6 +73,7 @@
+   deps = [
+     ":icon_label_bubble",
+     ":location_bar",
++    "//elvind/motion",
+     "//elvind/toolbar:load_line",
+     "//chrome/browser:defaults",
+     "//chrome/browser/ui:browser_command_controller",
+@@ -103,6 +104,12 @@
+       "zoom_bubble_coordinator.cc",
+       "zoom_bubble_manager_views.cc",
+       "zoom_bubble_view.cc",
++
++      # Elvind: the permission capsule (ADR 10).
++      "//elvind/toolbar/permission_capsule.cc",
++      "//elvind/toolbar/permission_capsule.h",
++      "//elvind/toolbar/permission_capsule_model.cc",
++      "//elvind/toolbar/permission_capsule_model.h",
+     ]
+ 
+     deps += [
+@@ -119,6 +126,7 @@
+       "//chrome/browser/glic",
+       "//chrome/browser/history_embeddings",
+       "//chrome/browser/page_info",
++      "//chrome/browser/permissions/system",
+       "//chrome/browser/search_engines",
+       "//chrome/browser/sharing_hub",
+       "//chrome/browser/signin",
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-@@ -139,9 +139,13 @@
+@@ -24,6 +24,7 @@
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/command_updater.h"
+ #include "chrome/browser/page_info/merchant_trust_service_factory.h"
++#include "chrome/browser/permissions/system/system_permission_settings.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/themes/theme_service.h"
+@@ -139,9 +140,13 @@
  #include "ui/compositor/paint_recorder.h"
  #include "ui/events/event.h"
  #include "ui/gfx/animation/slide_animation.h"
@@ -19,7 +59,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/color_utils.h"
  #include "ui/gfx/geometry/skia_conversions.h"
-@@ -224,35 +228,37 @@
+@@ -224,35 +229,37 @@
  
  namespace {
  
@@ -71,7 +111,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
  }
  
-@@ -520,13 +526,23 @@
+@@ -520,13 +527,23 @@
          std::move(model), this, this, browser_, page_action_font_list);
      image_view->SetIconColor(icon_color);
      image_view->SetVisible(false);
@@ -100,7 +140,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    std::vector<actions::ActionItem*> page_action_items = {};
    if (browser_) {
-@@ -919,18 +935,6 @@
+@@ -919,18 +936,6 @@
    // label/chip.
    const double kLeadingDecorationMaxFraction = 0.5;
  
@@ -119,7 +159,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    if (ShouldShowKeywordBubble()) {
      location_icon_view_->SetVisible(false);
      leading_decorations.AddDecoration(
-@@ -952,48 +956,37 @@
+@@ -952,48 +957,37 @@
      location_icon_view_->SetVisible(false);
    }
  
@@ -198,7 +238,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
  
    auto add_trailing_decoration = [&](View* view, int intra_item_padding,
-@@ -1039,7 +1032,10 @@
+@@ -1039,7 +1033,10 @@
                            /*edge_padding=*/trailing_decorations_edge_padding);
    for (ContentSettingImageView* view :
         std::views::reverse(content_setting_views_)) {
@@ -210,7 +250,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        continue;
      }
      int intra_item_padding = kContentSettingIntraItemPadding;
-@@ -1080,30 +1076,16 @@
+@@ -1080,30 +1077,16 @@
    leading_decorations.LayoutPass3(&location_bounds, &available_width);
    trailing_decorations.LayoutPass3(&location_bounds, &available_width);
  
@@ -249,7 +289,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
    }
    SchedulePaint();
  
-@@ -1671,7 +1653,12 @@
+@@ -1671,7 +1654,12 @@
          !web_app::AppBrowserController::IsWebApp(browser_) &&
          ContentSettingImageModel::IsLeftHandSideIndicatorEnabled(v->GetType());
  
@@ -263,7 +303,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        // Prioritize Media Stream (kMediaStream) over Sensors (kSensors) by
        // selecting the first visible model. `kMediaStream` is always evaluated
        // first because of the ordering in
-@@ -1691,9 +1678,71 @@
+@@ -1691,9 +1679,77 @@
      }
    }
  
@@ -312,8 +352,14 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
 +void LocationBarView::ElvindOnCapsulePressed(
 +    const std::vector<ContentSettingsType>& types) {
 +  // What was blocked and can be opened from here (pop-ups...) has its own
-+  // bubble.
-+  if (types.size() == 1 && (types[0] == ContentSettingsType::POPUPS ||
++  // bubble, and so does what Windows blocks, with a button to its settings.
++  const bool system_off =
++      types.size() == 1 &&
++      (types[0] == ContentSettingsType::GEOLOCATION ||
++       types[0] == ContentSettingsType::MEDIASTREAM_CAMERA) &&
++      system_permission_settings::IsDenied(types[0]);
++  if (types.size() == 1 && (system_off ||
++                            types[0] == ContentSettingsType::POPUPS ||
 +                            types[0] == ContentSettingsType::STORAGE_ACCESS ||
 +                            types[0] == ContentSettingsType::PROTOCOL_HANDLERS ||
 +                            types[0] ==
@@ -335,7 +381,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  void LocationBarView::RefreshPageActionIconViews() {
    if (web_app::AppBrowserController::IsWebApp(browser_)) {
      // For web apps, the location bar is normally hidden and icons appear in
-@@ -1766,6 +1815,9 @@
+@@ -1766,6 +1822,9 @@
      views::Widget::ClosedReason closed_reason,
      bool reload_prompt) {
    location_icon_view_->MaybeAnimateIcon(false);
@@ -345,7 +391,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  
    // If we're closing the bubble because the user pressed ESC or because the
    // user clicked Close (rather than the user clicking directly on something
-@@ -1964,13 +2016,13 @@
+@@ -1964,13 +2023,13 @@
  
  void LocationBarView::OnPaintBorder(gfx::Canvas* canvas) {
    if (!is_popup_mode_) {
@@ -361,7 +407,7 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
        canvas->DrawRoundRect(capsule, radius, flags);
      }
      return;  // The border is painted by our Background.
-@@ -2429,9 +2481,8 @@
+@@ -2429,9 +2488,8 @@
  }
  
  bool LocationBarView::ShouldChipOverrideLocationIcon() {
@@ -373,30 +419,6 @@ diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/
  }
  
  bool LocationBarView::IsEditingOrEmpty() const {
-diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
---- a/chrome/browser/ui/views/location_bar/BUILD.gn
-+++ b/chrome/browser/ui/views/location_bar/BUILD.gn
-@@ -73,6 +73,7 @@
-   deps = [
-     ":icon_label_bubble",
-     ":location_bar",
-+    "//elvind/motion",
-     "//elvind/toolbar:load_line",
-     "//chrome/browser:defaults",
-     "//chrome/browser/ui:browser_command_controller",
-@@ -103,6 +104,12 @@
-       "zoom_bubble_coordinator.cc",
-       "zoom_bubble_manager_views.cc",
-       "zoom_bubble_view.cc",
-+
-+      # Elvind: the permission capsule (ADR 10).
-+      "//elvind/toolbar/permission_capsule.cc",
-+      "//elvind/toolbar/permission_capsule.h",
-+      "//elvind/toolbar/permission_capsule_model.cc",
-+      "//elvind/toolbar/permission_capsule_model.h",
-     ]
- 
-     deps += [
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.h
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.h

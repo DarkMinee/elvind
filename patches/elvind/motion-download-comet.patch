@@ -14,7 +14,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  #include "chrome/browser/ui/views/toolbar/download_button.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-@@ -58,6 +59,16 @@
+@@ -58,6 +59,17 @@
  #include "ui/gfx/animation/animation.h"
  #include "ui/gfx/paint_vector_icon.h"
  #include "ui/views/accessibility/view_accessibility.h"
@@ -27,11 +27,20 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
 +#include "elvind/motion/widget_motion.h"
 +#include "elvind/motion/motion.h"
 +#include "elvind/toolbar/download_card.h"
++#include "elvind/toolbar/last_click.h"
 +#include "ui/base/text/bytes_formatting.h"
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/controls/button/button.h"
  #include "ui/views/controls/image_view.h"
-@@ -138,6 +149,7 @@
+@@ -118,6 +130,7 @@
+       scoped_unowned_user_data_(
+           browser_view->browser()->GetUnownedUserDataHost(),
+           *this) {
++  elvind::WatchClicks();
+   BrowserWindowInterface* const browser = browser_view_->browser();
+   action_item_ = actions::ActionManager::Get().FindAction(
+       kActionShowDownloads, BrowserActions::From(browser)->root_action_item());
+@@ -138,6 +151,7 @@
  
  void DownloadToolbarUIController::TearDownPreBrowserWindowDestruction() {
    immersive_revealed_lock_.reset();
@@ -39,7 +48,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    // DownloadDisplayController depends on BrowserView.
    controller_.reset();
    browser_view_ = nullptr;
-@@ -152,6 +164,9 @@
+@@ -152,6 +166,9 @@
  }
  
  void DownloadToolbarUIController::Hide() {
@@ -49,7 +58,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    HideDetails();
    auto* container = GetPinnedToolbarActions(browser_view_);
    if (!container) {
-@@ -286,7 +301,7 @@
+@@ -286,7 +303,7 @@
  // we do not show the partial view. If the partial view is already showing,
  // there is nothing to do here, the controller should update the partial view.
  void DownloadToolbarUIController::ShowDetails() {
@@ -58,7 +67,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
      return;
    }
    base::TimeDelta delay = GetAutoCloseDelay();
-@@ -299,6 +314,142 @@
+@@ -299,6 +316,142 @@
    ShowBubble(DownloadBubbleMode::kPartial);
  }
  
@@ -201,7 +210,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  void DownloadToolbarUIController::HideDetails() {
    if (IsShowingDetails()) {
      CloseDialog(views::Widget::ClosedReason::kUnspecified);
-@@ -488,6 +639,9 @@
+@@ -488,6 +641,9 @@
  }
  
  void DownloadToolbarUIController::InvokeUI() {
@@ -211,7 +220,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    if (!bubble_delegate_ && !bubble_controller_->GetMainView().empty()) {
      button_click_time_ = base::TimeTicks::Now();
      ShowBubble(DownloadBubbleMode::kComplete);
-@@ -513,6 +667,28 @@
+@@ -513,6 +669,32 @@
        !platform_util::IsVisible(web_contents->GetNativeView())) {
      return;
    }
@@ -220,7 +229,11 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
 +  if (auto* button = GetDownloadsButton(browser_view_);
 +      button && browser_view_->GetWidget() &&
 +      elvind::motion::ShouldAnimate()) {
-+    gfx::Point from = display::Screen::Get()->GetCursorScreenPoint();
++    // The download may start long after the click: the pointer, or the page,
++    // may have moved meanwhile.
++    gfx::Point from =
++        elvind::GetLastClick(browser_view_->GetWidget()->GetNativeWindow())
++            .value_or(gfx::Point());
 +    if (!web_contents->GetContainerBounds().Contains(from)) {
 +      LocationBarView* location_bar = browser_view_->GetLocationBarView();
 +      from = location_bar ? location_bar->GetBoundsInScreen().CenterPoint()
@@ -240,7 +253,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    // Animation cleans itself up after it's done.
    if (auto* button = GetDownloadsButton(browser_view_)) {
      new DownloadBubbleStartedAnimationViews(
-@@ -634,6 +810,12 @@
+@@ -634,6 +816,12 @@
    if (primary_view_models.empty()) {
      return;
    }
@@ -253,7 +266,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
  
    // If we are in immersive fullscreen, reveal the toolbar to show the bubble.
    if (browser_view_) {
-@@ -700,6 +882,14 @@
+@@ -700,6 +888,14 @@
    }
  
    CloseAutofillPopup();
@@ -268,7 +281,7 @@ diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_control
    if (ShouldShowBubbleAsInactive()) {
      CHECK(anchor.has_value());
      bubble_widget->ShowInactive();
-@@ -786,6 +976,12 @@
+@@ -786,6 +982,12 @@
    if (bubble_contents_->IsMouseHovered()) {
      return;
    }

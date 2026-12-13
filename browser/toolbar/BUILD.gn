@@ -45,6 +45,8 @@ source_set("download_card") {
   sources = [
     "download_card.cc",
     "download_card.h",
+    "last_click.cc",
+    "last_click.h",
   ]
   deps = [
     "//base",
@@ -52,6 +54,7 @@ source_set("download_card") {
     "//elvind/motion",
     "//elvind/motion:flight",
     "//skia",
+    "//ui/aura",
     "//ui/base",
     "//ui/base/metadata",
     "//ui/color",
@@ -82,6 +85,38 @@ source_set("side_panel_sections") {
     "//ui/gfx",
     "//ui/gfx/animation",
     "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# The bookmarks bar that shows under the mouse.
+source_set("bookmark_bar_hover") {
+  sources = [
+    "bookmark_bar_hover.cc",
+    "bookmark_bar_hover.h",
+  ]
+  deps = [
+    "//base",
+    "//ui/events",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# Buttons that make room for themselves when they are added to a row.
+source_set("appear") {
+  sources = [
+    "appear.cc",
+    "appear.h",
+  ]
+  deps = [
+    "//base",
+    "//elvind/motion",
+    "//elvind/motion:flight",
+    "//ui/base",
+    "//ui/compositor",
+    "//ui/gfx",
+    "//ui/gfx/animation",
     "//ui/views",
   ]
 }

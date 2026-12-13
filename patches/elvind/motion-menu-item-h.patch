@@ -5,15 +5,7 @@ way.
 diff --git a/ui/views/controls/menu/menu_item_view.h b/ui/views/controls/menu/menu_item_view.h
 --- a/ui/views/controls/menu/menu_item_view.h
 +++ b/ui/views/controls/menu/menu_item_view.h
-@@ -56,6 +56,7 @@
- class Separator;
- class SubmenuView;
- class TestMenuItemView;
-+class ElvindHighlightGlide;
- 
- // MenuItemView --------------------------------------------------------------
- 
-@@ -362,6 +363,17 @@
+@@ -362,6 +362,17 @@
  
    // Returns true if the item is selected.
    bool IsSelected() const { return selected_; }
@@ -31,15 +23,12 @@ diff --git a/ui/views/controls/menu/menu_item_view.h b/ui/views/controls/menu/me
    void SetIsPinned(bool is_pinned);
    bool IsPinned() const { return is_pinned_; }
  
-@@ -752,6 +764,12 @@
+@@ -752,6 +763,9 @@
    // Whether we're selected.
    bool selected_ = false;
  
-+  // Elvind: see SetElvindMotion(). The highlight glide of this item, while it
-+  // runs: the highlight comes in from the item selected before, or goes out
-+  // toward the one selected after.
++  // Elvind: see SetElvindMotion().
 +  bool elvind_motion_ = false;
-+  std::unique_ptr<ElvindHighlightGlide> elvind_glide_;
 +
    bool is_pinned_ = false;
  

@@ -1,0 +1,144 @@
+Elvind: the font size chosen in the settings scales all the text of the pages, not
+only the text whose size the page leaves to the browser (elvind_text_scale.h).
+
+diff --git a/third_party/blink/renderer/core/css/build.gni b/third_party/blink/renderer/core/css/build.gni
+--- a/third_party/blink/renderer/core/css/build.gni
++++ b/third_party/blink/renderer/core/css/build.gni
+@@ -524,6 +524,7 @@
+   "font_face_set_worker.cc",
+   "font_face_set_worker.h",
+   "font_size_functions.cc",
++  "elvind_text_scale.h",
+   "font_size_functions.h",
+   "hash_tools.h",
+   "if_condition.cc",
+diff --git a/third_party/blink/renderer/core/css/elvind_text_scale.h b/third_party/blink/renderer/core/css/elvind_text_scale.h
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/elvind_text_scale.h
+@@ -0,0 +1,24 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_ELVIND_TEXT_SCALE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_ELVIND_TEXT_SCALE_H_
++
++namespace blink {
++
++class Document;
++
++// Elvind: how much larger or smaller the text of a web page is, from the font
++// size chosen in Settings > Appearance. Chromium only changes the size of the
++// text that has none of its own, which is hardly any on today's sites.
++// 1 for the browser's own pages, which follow Chromium's rule.
++float ElvindTextScale(const Document*);
++
++// Whether `document` is a web page, where ElvindTextScale() is used in place
++// of the default font size.
++bool ElvindScalesText(const Document*);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_ELVIND_TEXT_SCALE_H_
+diff --git a/third_party/blink/renderer/core/css/font_size_functions.cc b/third_party/blink/renderer/core/css/font_size_functions.cc
+--- a/third_party/blink/renderer/core/css/font_size_functions.cc
++++ b/third_party/blink/renderer/core/css/font_size_functions.cc
+@@ -30,15 +30,45 @@
+ 
+ #include "third_party/blink/renderer/core/css/font_size_functions.h"
+ 
++#include "third_party/blink/renderer/core/css/elvind_text_scale.h"
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+ #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
++#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+ 
+ namespace blink {
+ 
+ namespace {
++// Elvind: Chromium's default sizes, the ones sites are designed for.
++constexpr int kElvindDefaultFontSize = 16;
++constexpr int kElvindDefaultFixedFontSize = 13;
++}  // namespace
++
++bool ElvindScalesText(const Document* document) {
++  const Settings* const settings = document ? document->GetSettings() : nullptr;
++  if (!settings || settings->GetDefaultFontSize() == kElvindDefaultFontSize ||
++      settings->GetDefaultFontSize() <= 0) {
++    return false;
++  }
++  const ExecutionContext* const context = document->GetExecutionContext();
++  const SecurityOrigin* const origin =
++      context ? context->GetSecurityOrigin() : nullptr;
++  return origin &&
++         (origin->Protocol() == "http" || origin->Protocol() == "https" ||
++          origin->Protocol() == "file");
++}
++
++float ElvindTextScale(const Document* document) {
++  return ElvindScalesText(document)
++             ? static_cast<float>(document->GetSettings()->GetDefaultFontSize()) /
++                   kElvindDefaultFontSize
++             : 1.f;
++}
++
++namespace {
+ 
+ const int kFontSizeTableMax = 16;
+ const int kDefaultMediumFontSize = 12;
+@@ -96,6 +126,10 @@
+   medium_size = settings ? (is_monospace ? settings->GetDefaultFixedFontSize()
+                                          : settings->GetDefaultFontSize())
+                          : kDefaultMediumFontSize;
++  if (ElvindScalesText(document)) {
++    medium_size =
++        is_monospace ? kElvindDefaultFixedFontSize : kElvindDefaultFontSize;
++  }
+ 
+   if (document && document->TextScaleMetaTagPresent() && settings) {
+     medium_size =
+diff --git a/third_party/blink/renderer/core/css/resolver/font_builder.cc b/third_party/blink/renderer/core/css/resolver/font_builder.cc
+--- a/third_party/blink/renderer/core/css/resolver/font_builder.cc
++++ b/third_party/blink/renderer/core/css/resolver/font_builder.cc
+@@ -24,6 +24,7 @@
+ 
+ #include "third_party/blink/renderer/core/css/resolver/font_builder.h"
+ 
++#include "third_party/blink/renderer/core/css/elvind_text_scale.h"
+ #include "third_party/blink/renderer/core/css/css_font_selector.h"
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+@@ -310,7 +311,7 @@
+   // Apply the text zoom factor preference. The preference is exposed in
+   // accessibility settings in Chrome for Android to improve readability.
+   if (LocalFrame* frame = document_->GetFrame()) {
+-    zoom_factor *= frame->TextZoomFactor();
++    zoom_factor *= frame->TextZoomFactor() * ElvindTextScale(document_);
+   }
+ 
+   if (!builder.GetTextSizeAdjust().IsAuto()) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -33,6 +33,7 @@
+ 
+ #include "base/notreached.h"
+ #include "build/build_config.h"
++#include "third_party/blink/renderer/core/css/elvind_text_scale.h"
+ #include "third_party/blink/renderer/core/css/basic_shape_functions.h"
+ #include "third_party/blink/renderer/core/css/css_alpha_color_value.h"
+ #include "third_party/blink/renderer/core/css/css_alternate_value.h"
+@@ -2196,7 +2197,8 @@
+     StyleResolverState& state) {
+   float multiplier = state.StyleBuilder().EffectiveZoom();
+   if (LocalFrame* frame = state.GetDocument().GetFrame()) {
+-    multiplier *= frame->TextZoomFactor();
++    multiplier *=
++        frame->TextZoomFactor() * ElvindTextScale(&state.GetDocument());
+   }
+ 
+   if (!state.StyleBuilder().GetTextSizeAdjust().IsAuto()) {

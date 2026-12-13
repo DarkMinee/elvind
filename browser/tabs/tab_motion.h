@@ -71,6 +71,11 @@ void HideLifted(views::View* view, bool hidden);
 inline constexpr base::TimeDelta GroupFoldStep(int tabs) {
   return tabs <= 7 ? base::Milliseconds(130) : base::Milliseconds(780) / (tabs - 1);
 }
+// When it opens they unfold closer together.
+inline constexpr base::TimeDelta GroupUnfoldStep(int tabs) {
+  return tabs <= 8 ? base::Milliseconds(75)
+                   : base::Milliseconds(525) / (tabs - 1);
+}
 // The first tab is folded, and counted, this long after the start.
 inline constexpr base::TimeDelta kGroupFoldFirst = base::Milliseconds(204);
 

@@ -81,6 +81,7 @@ class PermissionCapsule : public views::View, public gfx::AnimationDelegate {
     raw_ptr<const gfx::VectorIcon> icon = nullptr;
     bool blocked = false;
     bool in_use = false;
+    bool system_off = false;
     int more = 0;
     float x = 0;
     float width = 0;

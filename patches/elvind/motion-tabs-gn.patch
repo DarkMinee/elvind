@@ -4,7 +4,7 @@ Elvind: the tab strip uses //elvind/motion and //elvind/tabs:tab_motion
 diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
 --- a/chrome/browser/ui/views/tabs/BUILD.gn
 +++ b/chrome/browser/ui/views/tabs/BUILD.gn
-@@ -87,6 +87,7 @@ source_set("tab_group_impl") {
+@@ -87,6 +87,7 @@
    ]
  
    deps = [
@@ -12,7 +12,7 @@ diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tab
      ":base",
      ":tab",
      ":tab_group",
-@@ -219,6 +220,8 @@ source_set("tab_container_impl") {
+@@ -219,6 +220,8 @@
      "//chrome/browser/ui/views/tabs/shared",
      "//components/split_tabs",
      "//components/tab_groups",
@@ -21,7 +21,15 @@ diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tab
      "//ui/base/metadata",
      "//ui/base/mojom:ui_base_types",
      "//ui/display",
-@@ -403,6 +406,7 @@ source_set("tab_strip_impl") {
+@@ -287,6 +290,7 @@
+     "//chrome/common:chrome_features",
+     "//components/contextual_tasks/public:feature_list",
+     "//components/tabs:public",
++    "//elvind/motion",
+     "//skia",
+     "//ui/accessibility:ax_enums_mojo",
+     "//ui/base",
+@@ -403,6 +407,7 @@
    ]
  
    deps = [

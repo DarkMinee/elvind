@@ -52,6 +52,9 @@ constexpr int kMoreMargin = 2;
 constexpr int kLabelLeft = 3;
 constexpr int kLabelRight = 7;
 constexpr int kDot = 4;
+// The exclamation mark, from the middle of the icon.
+constexpr float kMarkCenter = 5;
+constexpr float kMarkRadius = 4.5f;
 // Places for what is not in use.
 constexpr size_t kPlaces = 2;
 
@@ -68,6 +71,7 @@ constexpr base::TimeDelta kNotice = base::Milliseconds(2500);
 constexpr SkColor kLightViolet = SkColorSetRGB(0xC9, 0xA7, 0xFF);
 constexpr SkColor kLabelOnDark = SkColorSetRGB(0xE6, 0xDC, 0xFF);
 constexpr SkColor kGrey = SkColorSetRGB(0x8D, 0x8D, 0x9A);
+constexpr SkColor kMarkInk = SkColorSetRGB(0x3A, 0x17, 0x08);
 constexpr SkColor kDotColor = SkColorSetRGB(0xFF, 0x8A, 0x7A);
 
 float Ease(gfx::Tween::Type tween,
@@ -129,6 +133,7 @@ void PermissionCapsule::SetEntries(std::vector<Entry> entries, bool animate) {
     cell.icon = entries[i].icon;
     cell.blocked = entries[i].blocked;
     cell.in_use = entries[i].in_use;
+    cell.system_off = entries[i].system_off;
     cell.x = x;
     cell.width = kCell;
     x += kCell;
@@ -158,7 +163,7 @@ void PermissionCapsule::SetEntries(std::vector<Entry> entries, bool animate) {
       cells.size() == to_.size() &&
       std::ranges::equal(cells, to_, [](const Cell& a, const Cell& b) {
         return a.SameAs(b) && a.blocked == b.blocked && a.in_use == b.in_use &&
-               a.more == b.more;
+               a.system_off == b.system_off && a.more == b.more;
       });
   animate = animate && elvind::motion::ShouldAnimate();
   if (!same || !animate) {
@@ -300,12 +305,14 @@ std::vector<PermissionCapsule::Cell> PermissionCapsule::CurrentCells() const {
       cell.width = Mix(moved, old->width, target.width);
       cell.opacity = Mix(moved, old->opacity, 1);
       cell.scale = Mix(moved, old->scale, 1);
-      if (old->blocked != target.blocked) {
-        // The crossed-out icon takes the place of the plain one, or the other
-        // way round.
+      if (old->blocked != target.blocked ||
+          old->system_off != target.system_off) {
+        // The crossed-out icon, or the one with the mark, takes the place of
+        // the plain one, or the other way round.
         if (elapsed < kSwapOut) {
           cell.icon = old->icon;
           cell.blocked = old->blocked;
+          cell.system_off = old->system_off;
           cell.opacity = 1 - elapsed / kSwapOut;
         } else {
           const float in =
@@ -393,6 +400,25 @@ void PermissionCapsule::OnPaint(gfx::Canvas* canvas) {
     canvas->DrawImageInt(
         gfx::CreateVectorIcon(*cell.icon, kIcon, cell.blocked ? grey : violet),
         -kIcon / 2, -kIcon / 2, flags);
+    if (cell.system_off) {
+      // Allowed, but Windows blocks it: an exclamation mark over the corner of
+      // the icon, with a thin gap around it.
+      const gfx::PointF mark(kMarkCenter, kMarkCenter);
+      cc::PaintFlags paint;
+      paint.setAntiAlias(true);
+      paint.setColor(
+          SkColorSetA(GetCapsuleColor(), static_cast<U8CPU>(255 * alpha)));
+      canvas->DrawCircle(mark, kMarkRadius + 1, paint);
+      paint.setColor(SkColorSetA(elvind::motion::kElioPeach,
+                                 static_cast<U8CPU>(255 * alpha)));
+      canvas->DrawCircle(mark, kMarkRadius, paint);
+      paint.setColor(SkColorSetA(kMarkInk, static_cast<U8CPU>(255 * alpha)));
+      canvas->DrawRoundRect(gfx::RectF(mark.x() - 0.75f, mark.y() - 3, 1.5f,
+                                       3.75f),
+                            0.75f, paint);
+      canvas->DrawCircle(gfx::PointF(mark.x(), mark.y() + 2.25f), 0.85f,
+                         paint);
+    }
   }
 
   if (const float label = LabelWidth(); label > 0.5f) {
@@ -440,10 +466,13 @@ std::u16string PermissionCapsule::GetRenderedTooltipText(
     const gfx::Point& p) const {
   std::vector<std::u16string> lines;
   for (const Entry* entry : EntriesAt(GetMirroredXInView(p.x()))) {
-    lines.push_back(entry->in_use
-                        ? l10n_util::GetStringFUTF16(
-                              IDS_ELVIND_PERMISSION_IN_USE, entry->name)
-                        : entry->name);
+    lines.push_back(
+        entry->in_use ? l10n_util::GetStringFUTF16(IDS_ELVIND_PERMISSION_IN_USE,
+                                                   entry->name)
+        : entry->system_off
+            ? l10n_util::GetStringFUTF16(IDS_ELVIND_PERMISSION_SYSTEM_OFF,
+                                         entry->name)
+            : entry->name);
   }
   return base::JoinString(lines, u"\n");
 }

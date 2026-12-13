@@ -7,7 +7,7 @@ to its own bounds. Not with reduced motion or
 diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/menu_item_view.cc
 --- a/ui/views/controls/menu/menu_item_view.cc
 +++ b/ui/views/controls/menu/menu_item_view.cc
-@@ -34,7 +34,14 @@
+@@ -34,7 +34,17 @@
  #include "ui/color/color_provider.h"
  #include "ui/events/base_event_utils.h"
  #include "ui/events/keycodes/dom/dom_code.h"
@@ -15,6 +15,9 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
 +#include "base/time/time.h"
 +#include "elvind/motion/motion.h"
 +#include "elvind/motion/motion_tokens.h"
++#include "base/memory/scoped_refptr.h"
++#include "ui/gfx/animation/animation_container.h"
++#include "ui/views/animation/compositor_animation_runner.h"
 +#include "ui/display/screen.h"
  #include "ui/gfx/animation/animation.h"
 +#include "ui/gfx/animation/animation_delegate.h"
@@ -22,7 +25,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/color_utils.h"
  #include "ui/gfx/geometry/rect.h"
-@@ -55,6 +62,7 @@
+@@ -55,6 +65,7 @@
  #include "ui/views/controls/button/menu_button.h"
  #include "ui/views/controls/image_view.h"
  #include "ui/views/controls/menu/menu_config.h"
@@ -30,47 +33,10 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  #include "ui/views/controls/menu/menu_controller.h"
  #include "ui/views/controls/menu/menu_scroll_view_container.h"
  #include "ui/views/controls/menu/menu_separator.h"
-@@ -132,6 +140,120 @@
+@@ -132,6 +143,91 @@
                     Type::kSubMenu,
                     delegate) {}
  
-+// Elvind: the highlight of one item gliding in from, or out toward, another
-+// item of the same menu. Each item paints its part, clipped to its bounds, so
-+// that together they read as one highlight moving between them.
-+class ElvindHighlightGlide : public gfx::AnimationDelegate {
-+ public:
-+  ElvindHighlightGlide(MenuItemView* item, int distance, bool leaving)
-+      : item_(item), distance_(distance), leaving_(leaving), animation_(this) {
-+    animation_.SetSlideDuration(elvind::motion::kShort);
-+    animation_.SetTweenType(elvind::motion::kSoftTween);
-+    animation_.Show();
-+  }
-+
-+  bool leaving() const { return leaving_; }
-+  bool running() const { return animation_.is_animating(); }
-+
-+  // How far the highlight is from this item now.
-+  int offset() const {
-+    const double t = animation_.GetCurrentValue();
-+    return static_cast<int>(distance_ * (leaving_ ? t : 1.0 - t));
-+  }
-+
-+  // gfx::AnimationDelegate:
-+  void AnimationProgressed(const gfx::Animation* animation) override {
-+    item_->SchedulePaint();
-+  }
-+  void AnimationEnded(const gfx::Animation* animation) override {
-+    item_->SchedulePaint();
-+  }
-+
-+ private:
-+  const raw_ptr<MenuItemView> item_;
-+  // From this item to the other one.
-+  const int distance_;
-+  const bool leaving_;
-+  gfx::SlideAnimation animation_;
-+};
-+
 +namespace {
 +// Elvind: one highlight per menu that glides to the item selected, from
 +// wherever it is now (so a fast pointer never leaves pieces of highlight
@@ -87,6 +53,14 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
 +        menu_.view() == menu &&
 +        base::TimeTicks::Now() - last_move_ < base::Seconds(1);
 +    from_ = continues ? Current() : y;
++    if (menu_.view() != menu && menu->GetWidget()) {
++      // One step per frame of the screen, as the list of suggestions: the
++      // default timer has 60 uneven ones per second.
++      auto container = base::MakeRefCounted<gfx::AnimationContainer>();
++      container->SetAnimationRunner(std::make_unique<CompositorAnimationRunner>(
++          menu->GetWidget(), FROM_HERE));
++      animation_.SetContainer(container.get());
++    }
 +    to_ = y;
 +    height_ = height;
 +    menu_.SetView(menu);
@@ -151,7 +125,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  MenuItemView::~MenuItemView() {
    SetAnchorView(nullptr);
    // Only the root item holds `controller_`, so walk up to the root to also
-@@ -701,6 +823,22 @@
+@@ -701,6 +797,22 @@
    }
  
    selected_ = selected;
@@ -174,7 +148,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
    if (anchor_view_) {
      if (Button* anchor_button = Button::AsButton(anchor_view_)) {
        anchor_button->SetHotTracked(selected);
-@@ -716,6 +854,16 @@
+@@ -716,6 +828,16 @@
    OnPropertyChanged(&selected_, PropertyEffects::kPaint);
  }
  
@@ -191,7 +165,7 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
  base::CallbackListSubscription MenuItemView::AddSelectedChangedCallback(
      PropertyChangedCallback callback) {
    return AddPropertyChangedCallback(&selected_, std::move(callback));
-@@ -1479,9 +1627,26 @@
+@@ -1479,9 +1601,30 @@
        rounded_rect.setRectRadii(gfx::RectFToSkRect(highlight_bounds), radii);
        canvas->sk_canvas()->drawRRect(rounded_rect, flags);
      }
@@ -203,18 +177,22 @@ diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/m
      gfx::Rect item_bounds = GetLocalBounds();
      item_bounds.Inset(GetHighlightInsets());
 +    // Elvind: while the highlight glides, this item paints only the part of
-+    // it that is over the item now (the selected item too).
-+    std::optional<gfx::ScopedCanvas> elvind_clip;
++    // it that is over the item now (the selected item too), between one pixel
++    // and the next.
 +    if (elvind_gliding) {
-+      const int top = static_cast<int>(Glider().Current()) - y();
-+      const gfx::Rect glide(item_bounds.x(), top, item_bounds.width(),
-+                            Glider().height());
-+      if (!glide.Intersects(GetLocalBounds())) {
++      const gfx::RectF glide(item_bounds.x(), Glider().Current() - y(),
++                             item_bounds.width(), Glider().height());
++      if (!glide.Intersects(gfx::RectF(GetLocalBounds()))) {
 +        return;
 +      }
-+      item_bounds = glide;
-+      elvind_clip.emplace(canvas);
++      gfx::ScopedCanvas scoped_canvas(canvas);
 +      canvas->ClipRect(GetLocalBounds());
++      cc::PaintFlags flags;
++      flags.setAntiAlias(true);
++      flags.setColor(
++          GetColorProvider()->GetColor(ui::kColorMenuItemBackgroundSelected));
++      canvas->DrawRoundRect(glide, config.item_corner_radius, flags);
++      return;
 +    }
      if (type_ == Type::kActionableSubMenu) {
        if (submenu_area_of_actionable_submenu_selected_) {

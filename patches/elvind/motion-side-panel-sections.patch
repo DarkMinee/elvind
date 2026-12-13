@@ -1,17 +1,6 @@
 Elvind (ADR 10): the header of the side panel is the row of its sections,
 with an Elio underline that glides to the one just opened.
 
-diff --git a/chrome/browser/ui/views/side_panel/BUILD.gn b/chrome/browser/ui/views/side_panel/BUILD.gn
---- a/chrome/browser/ui/views/side_panel/BUILD.gn
-+++ b/chrome/browser/ui/views/side_panel/BUILD.gn
-@@ -97,6 +97,7 @@
-     "//chrome/app:generated_resources_grit",
-     "//chrome/app/vector_icons",
-     "//chrome/browser/contextual_tasks",
-+    "//elvind/toolbar:side_panel_sections",
-     "//chrome/browser/favicon",
-     "//chrome/browser/glic",
-     "//chrome/browser/media/webrtc",
 diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
 --- a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
 +++ b/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc
@@ -34,17 +23,47 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chro
  #include "components/feature_engagement/public/feature_constants.h"
  #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
  #include "ui/views/view.h"
-@@ -276,6 +280,9 @@
+@@ -214,7 +218,7 @@
+     return;
+   }
+ 
+-  // Elvind: no section waits for this one to fold up any more.
++  // Elvind: no section waits for this one to slide away any more.
+   elvind_switch_factory_.InvalidateWeakPtrs();
+   side_panel->ElvindShowAll();
+ 
+@@ -266,18 +270,23 @@
+   SidePanel* side_panel = GetSidePanel();
+   CHECK(side_panel);
+ 
+-  // Elvind (ADR 10, "Side panel: si srotola"): choosing another section, the
+-  // old content folds up first. A newer request takes the place of one that
+-  // is still waiting.
++  // Elvind (ADR 10): choosing another section, the old content slides away
++  // first. A newer request takes the place of one that is still waiting.
+   elvind_switch_factory_.InvalidateWeakPtrs();
+   const bool elvind_from_user =
+       !suppress_animations &&
+       open_trigger != SidePanelOpenTrigger::kTabChanged;
    const bool elvind_was_showing =
-       IsSidePanelShowing() && side_panel->ElvindCanFold();
-   if (!elvind_folded_ && elvind_from_user && elvind_was_showing) {
+-      IsSidePanelShowing() && side_panel->ElvindCanFold();
+-  if (!elvind_folded_ && elvind_from_user && elvind_was_showing) {
+-    side_panel->ElvindFold(
+-        base::BindOnce(&SidePanelCoordinator::ElvindPopulateFolded,
++      IsSidePanelShowing() && side_panel->ElvindCanSlide();
++  if (!elvind_slid_ && elvind_from_user && elvind_was_showing) {
 +    if (auto* sections = elvind::toolbar::SidePanelSections::In(side_panel)) {
-+      sections->Select(static_cast<int>(entry->key().id()));
++      const int id = static_cast<int>(entry->key().id());
++      elvind_direction_ = sections->DirectionTo(id);
++      sections->Select(id);
 +    }
-     side_panel->ElvindFold(
-         base::BindOnce(&SidePanelCoordinator::ElvindPopulateFolded,
++    side_panel->ElvindSlideOut(
++        elvind_direction_,
++        base::BindOnce(&SidePanelCoordinator::ElvindPopulateAfterSlide,
                         elvind_switch_factory_.GetWeakPtr(), unique_key,
-@@ -290,9 +297,13 @@
+                        open_trigger, std::move(content_view)));
+     return;
+@@ -290,9 +299,17 @@
    side_panel->UpdateHorizontalAlignment(entry->key().id());
  
    if (entry->should_show_header()) {
@@ -54,17 +73,34 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chro
 -            &*browser_, side_panel_toolbar_pinning_controller_.get(), entry)));
 +            &*browser_, side_panel_toolbar_pinning_controller_.get(), entry));
 +    if (auto sections = ElvindCreateSections(entry)) {
++      if (auto* old = elvind::toolbar::SidePanelSections::In(side_panel);
++          old && elvind_slid_) {
++        sections->ContinueFrom(*old);
++      }
 +      header->ElvindSetSections(std::move(sections));
 +    }
 +    side_panel->AddHeaderView(std::move(header));
    } else {
      side_panel->RemoveHeaderView();
    }
-@@ -374,6 +385,53 @@
+@@ -339,7 +356,9 @@
+     contextual_registry->ResetActiveEntry();
+   }
+   side_panel->Open(/*animated=*/!suppress_animations);
+-  if (elvind_from_user) {
++  if (elvind_slid_) {
++    side_panel->ElvindSlideIn(elvind_direction_);
++  } else if (elvind_from_user) {
+     side_panel->ElvindUnroll();
+   } else {
+     side_panel->ElvindShowAll();
+@@ -374,20 +393,69 @@
    NotifyShownCallbacks();
  }
  
-+std::unique_ptr<views::View> SidePanelCoordinator::ElvindCreateSections(
+-void SidePanelCoordinator::ElvindPopulateFolded(
++std::unique_ptr<elvind::toolbar::SidePanelSections>
++SidePanelCoordinator::ElvindCreateSections(
 +    SidePanelEntry* entry) {
 +  struct {
 +    SidePanelEntryId id;
@@ -74,7 +110,6 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chro
 +      {SidePanelEntryId::kHistoryClusters, IDS_ELVIND_SIDE_PANEL_HISTORY},
 +      {SidePanelEntryId::kHistory, IDS_ELVIND_SIDE_PANEL_HISTORY},
 +      {SidePanelEntryId::kReadingList, IDS_ELVIND_SIDE_PANEL_READING_LIST},
-+      {SidePanelEntryId::kReadAnything, IDS_ELVIND_SIDE_PANEL_READER},
 +  };
 +  std::vector<elvind::toolbar::SidePanelSections::Section> sections;
 +  bool found = false;
@@ -111,31 +146,86 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.cc b/chro
 +          elvind_weak_factory_.GetWeakPtr()));
 +}
 +
- void SidePanelCoordinator::ElvindPopulateFolded(
++void SidePanelCoordinator::ElvindPopulateAfterSlide(
      const UniqueKey& unique_key,
      std::optional<SidePanelOpenTrigger> open_trigger,
+     std::optional<SidePanelNativeView> content_view) {
+   SidePanelEntry* entry = GetEntryForUniqueKey(unique_key);
+   if (!entry) {
+     // The new section went away meanwhile: the old one comes back.
+-    GetSidePanel()->ElvindUnroll();
++    GetSidePanel()->ElvindSlideIn(-elvind_direction_);
+     return;
+   }
+-  elvind_folded_ = true;
++  // The old page is put back in place before it is cached.
++  GetSidePanel()->ElvindShowAll();
++  elvind_slid_ = true;
+   PopulateSidePanel(/*suppress_animations=*/false, unique_key, open_trigger,
+                     entry, std::move(content_view));
+-  elvind_folded_ = false;
++  elvind_slid_ = false;
+ }
+ 
+ void SidePanelCoordinator::ClearCachedEntryViews() {
 diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
 --- a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
 +++ b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
-@@ -116,6 +116,10 @@
-                             std::optional<SidePanelNativeView> content_view);
-   bool elvind_folded_ = false;
+@@ -24,6 +24,10 @@
+ class BrowserWindowInterface;
+ class SidePanel;
  
++namespace elvind::toolbar {
++class SidePanelSections;
++}
++
+ namespace views {
+ class View;
+ }  // namespace views
+@@ -110,11 +114,18 @@
+   SidePanel* GetSidePanel();
+ 
+   // Elvind (ADR 10): the second half of PopulateSidePanel(), once the content
+-  // it replaces has folded up.
+-  void ElvindPopulateFolded(const UniqueKey& unique_key,
++  // it replaces has slid away.
++  void ElvindPopulateAfterSlide(const UniqueKey& unique_key,
+                             std::optional<SidePanelOpenTrigger> open_trigger,
+                             std::optional<SidePanelNativeView> content_view);
+-  bool elvind_folded_ = false;
++  bool elvind_slid_ = false;
++  // Toward which side the sections are changing: 1 right, -1 left.
++  int elvind_direction_ = 1;
++
 +  // The sections shown in the header of `entry`, or null if it is not one of
 +  // them (an extension, for example), which keeps its title.
-+  std::unique_ptr<views::View> ElvindCreateSections(SidePanelEntry* entry);
-+
++  std::unique_ptr<elvind::toolbar::SidePanelSections> ElvindCreateSections(
++      SidePanelEntry* entry);
+ 
    const raw_ref<BrowserWindowInterface> browser_;
  
-   std::unique_ptr<SidePanelToolbarPinningController>
-@@ -128,6 +132,7 @@
+@@ -126,8 +137,9 @@
  
-   // Elvind: for a content that waits for the one before it to fold up.
+   ui::ScopedUnownedUserData<SidePanelCoordinator> scoped_unowned_user_data_;
+ 
+-  // Elvind: for a content that waits for the one before it to fold up.
++  // Elvind: for a content that waits for the one before it to slide away.
    base::WeakPtrFactory<SidePanelCoordinator> elvind_switch_factory_{this};
 +  base::WeakPtrFactory<SidePanelCoordinator> elvind_weak_factory_{this};
  };
  
  #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_SIDE_PANEL_COORDINATOR_H_
+diff --git a/chrome/browser/ui/views/side_panel/BUILD.gn b/chrome/browser/ui/views/side_panel/BUILD.gn
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -97,6 +97,7 @@
+     "//chrome/app:generated_resources_grit",
+     "//chrome/app/vector_icons",
+     "//chrome/browser/contextual_tasks",
++    "//elvind/toolbar:side_panel_sections",
+     "//chrome/browser/favicon",
+     "//chrome/browser/glic",
+     "//chrome/browser/media/webrtc",
 diff --git a/chrome/browser/ui/views/side_panel/side_panel_header.cc b/chrome/browser/ui/views/side_panel/side_panel_header.cc
 --- a/chrome/browser/ui/views/side_panel/side_panel_header.cc
 +++ b/chrome/browser/ui/views/side_panel/side_panel_header.cc

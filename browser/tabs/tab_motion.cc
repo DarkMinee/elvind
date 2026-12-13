@@ -26,6 +26,7 @@
 #include "base/time/time.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
+#include "elvind/motion/per_frame.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "base/rand_util.h"
@@ -49,6 +50,8 @@
 #include "ui/gfx/geometry/linear_gradient.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/animation/animation_builder.h"
+#include "ui/views/animation/ink_drop.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
@@ -56,6 +59,20 @@
 namespace elvind::tabs {
 
 namespace {
+
+// What has a layer of its own (the icon of a bookmark) would be missing from a
+// picture of `view`. `view` is about to go: it paints everything itself now.
+void Flatten(views::View* view) {
+  for (views::View* child : view->children()) {
+    if (views::IsViewClass<views::InkDropContainerView>(child)) {
+      continue;
+    }
+    if (child->layer()) {
+      child->DestroyLayer();
+    }
+    Flatten(child);
+  }
+}
 
 // The dust of a closing tab, as in the preview ("Polvere", E1): the tab is
 // wiped away from the left in 450 ms and, where the edge passes, turns into
@@ -111,6 +128,7 @@ class DustBurst : public ::ui::LayerDelegate,
     }
     // The tab as it is now, at its full width: kept and wiped by us, while
     // the tab itself (closing its slot) is no longer drawn.
+    Flatten(view);
     {
       auto list = base::MakeRefCounted<cc::DisplayItemList>();
       ::ui::PaintContext context(list.get(), 1.0f, gfx::Rect(tab.size()),
@@ -167,6 +185,7 @@ class DustBurst : public ::ui::LayerDelegate,
       grains_.push_back(g);
     }
     animation_.SetDuration(kDuration);
+    motion::StepPerFrame(animation_, view->GetWidget());
     animation_.Start();
   }
 
@@ -282,6 +301,7 @@ class TabEffect : public gfx::AnimationDelegate, public views::ViewObserver {
     }
     animation_.SetDuration(base::Milliseconds(delay_ms_ + 360));
     Apply(0);
+    motion::StepPerFrame(animation_, view->GetWidget());
     animation_.Start();
   }
 

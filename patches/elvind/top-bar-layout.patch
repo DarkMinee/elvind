@@ -1,0 +1,866 @@
+Elvind: layout of the top bar. Besides the single row, the address bar can have
+the top row for itself (left, centre or right), with the tabs on a row below.
+Going from one to the other is animated, and so is everything the settings add
+to or take from the bar (elvind/toolbar/appear.h): nothing appears at once.
+
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -230,6 +230,7 @@
+     "//base:i18n",
+     "//build:branding_buildflags",
+     "//cc/paint",
++    "//elvind/toolbar:appear",
+     "//elvind/toolbar:download_ring",
+     "//chrome/app:branded_strings",
+     "//chrome/app:branded_strings_grit",
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -179,6 +179,11 @@
+   // In vertical tab strip (VTS) mode, buttons within the toolbar should remain
+   // interactive, but empty space between buttons should be treated as caption
+   // area.
++  // Elvind: how far the tabs are on their way from the row of the address bar
++  // (0) to the one below it (1).
++  double elvind_tabs_below() const {
++    return elvind_tabs_below_animation_.GetCurrentValue();
++  }
+   bool IsPositionInWindowCaption(const gfx::Point& test_point) const;
+ 
+   // Records user metrics based on hit test results within the toolbar view.
+@@ -421,6 +426,15 @@
+   gfx::Size GetElvindLocationBarSize(const views::View* view,
+                                      const views::SizeBounds& bounds) const;
+   void OnElvindAddressBarWidthChanged();
++  // Elvind: the empty room before the address bar when the tabs are on a row
++  // of their own, which puts it at the left, at the centre or at the right.
++  gfx::Size GetElvindLeadGapSize(const views::View* view,
++                                 const views::SizeBounds& bounds) const;
++  void OnElvindTopBarLayoutChanged();
++  gfx::SlideAnimation elvind_tabs_below_animation_{this};
++  gfx::SlideAnimation elvind_alignment_animation_{this};
++  double elvind_alignment_from_ = 0;
++  double elvind_alignment_to_ = 0;
+   gfx::SlideAnimation elvind_address_bar_animation_{this};
+   PrefChangeRegistrar elvind_address_bar_prefs_;
+   views::FlexSpecification elvind_location_bar_flex_;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -8,6 +8,7 @@
+ #include <memory>
+ #include <utility>
+ 
++#include "base/numerics/safe_conversions.h"
+ #include "base/command_line.h"
+ #include "base/containers/fixed_flat_map.h"
+ #include "base/feature_list.h"
+@@ -173,8 +174,11 @@
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/toolbar/address_bar_width.h"
++#include "elvind/toolbar/appear.h"
++#include "elvind/toolbar/bookmark_bar_prefs.h"
+ #include "elvind/toolbar/icon_corner_radius.h"
+ #include "elvind/toolbar/side_panel_button.h"
++#include "elvind/toolbar/top_bar_layout.h"
+ #include "ui/views/layout/proposed_layout.h"
+ #include "ui/views/mouse_watcher.h"
+ #include "ui/views/mouse_watcher_view_host.h"
+@@ -206,6 +210,9 @@
+ // browser_view_tabbed_layout_impl.cc, which shows it and lays the tabs over
+ // it).
+ constexpr int kElvindTabsGapViewId = 0x456C76;
++// Elvind: the same for the empty view before the address bar, used when the
++// tabs are on a row of their own.
++constexpr int kElvindLeadGapViewId = 0x456C77;
+ 
+ // Gets the display mode for a given browser.
+ ToolbarView::DisplayMode GetDisplayMode(BrowserWindowInterface* browser) {
+@@ -254,6 +261,11 @@
+           views::View::ConvertPointToTarget(view, child, point);
+       return IsPositionInWindowCaptionForView(child, point_in_child);
+     }
++    // Elvind: the empty rooms around the address bar move the window.
++    if (child->GetID() == kElvindTabsGapViewId ||
++        child->GetID() == kElvindLeadGapViewId) {
++      return true;
++    }
+     // Separators and dividers are non-interactive and should be treated
+     // as caption area.
+     if (views::IsViewClass<views::Separator>(child) ||
+@@ -490,6 +502,9 @@
+   }
+ 
+   if (location_bar_view) {
++    views::View* const lead_gap = AddChildView(std::make_unique<views::View>());
++    lead_gap->SetID(kElvindLeadGapViewId);
++    lead_gap->SetVisible(false);
+     location_bar_view_ = AddChildView(std::move(location_bar_view));
+     location_bar_ = location_bar_view_;
+     // Elvind: room for the tabs, hidden unless tabs and toolbar share a row.
+@@ -653,8 +668,8 @@
+   elvind_shield_visible_subscription_ =
+       elvind_shield_->AddVisibleChangedCallback(base::BindRepeating(
+           [](ToolbarView* toolbar) {
+-            toolbar->elvind_shield_divider_->SetVisible(
+-                toolbar->elvind_shield_->GetVisible());
++            elvind::toolbar::SetShown(toolbar->elvind_shield_divider_,
++                                      toolbar->elvind_shield_->GetVisible());
+           },
+           base::Unretained(this)));
+ 
+@@ -1227,7 +1242,9 @@
+ }
+ 
+ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
+-  if (animation == &elvind_address_bar_animation_) {
++  if (animation == &elvind_address_bar_animation_ ||
++      animation == &elvind_tabs_below_animation_ ||
++      animation == &elvind_alignment_animation_) {
+     InvalidateLayout();
+     return;
+   }
+@@ -1239,8 +1256,10 @@
+ }
+ 
+ void ToolbarView::AnimationProgressed(const gfx::Animation* animation) {
+-  if (animation == &elvind_address_bar_animation_) {
+-    // Elvind: the address bar widens or narrows; the tabs follow.
++  if (animation == &elvind_address_bar_animation_ ||
++      animation == &elvind_tabs_below_animation_ ||
++      animation == &elvind_alignment_animation_) {
++    // Elvind: the address bar widens, narrows or moves; the tabs follow.
+     InvalidateLayout();
+     return;
+   }
+@@ -1669,6 +1688,76 @@
+                    view->GetPreferredSize().height());
+ }
+ 
++gfx::Size ToolbarView::GetElvindLeadGapSize(
++    const views::View* view,
++    const views::SizeBounds& bounds) const {
++  if (!bounds.width().is_bounded() || !location_bar_view_) {
++    return gfx::Size();
++  }
++  // The gap after the bar keeps a pixel: without any it would be hidden, which
++  // means that the tabs do not share the row.
++  const int room = std::max(0, bounds.width().value() - 1);
++  // The bar goes at the centre of the window: the buttons before it take some
++  // of the room on its left.
++  int before = location_bar_view_->GetProperty(views::kMarginsKey)->left();
++  for (const views::View* child : children()) {
++    if (child == view) {
++      break;
++    }
++    if (child->GetVisible()) {
++      before += child->GetPreferredSize().width();
++    }
++  }
++  const int center = std::clamp(
++      (browser_view_->width() - GetElvindAddressBarWidth()) / 2 - before, 0,
++      room);
++  const auto lead = [&](double alignment) {
++    return alignment <= 1
++               ? gfx::Tween::DoubleValueBetween(alignment, 0, center)
++               : gfx::Tween::DoubleValueBetween(alignment - 1, center, room);
++  };
++  // It moves after the tabs have gone down, and comes back before they go up.
++  const double along = gfx::Tween::CalculateValue(
++      gfx::Tween::FAST_OUT_SLOW_IN,
++      std::clamp((elvind_tabs_below() - 0.44) / 0.56, 0.0, 1.0));
++  return gfx::Size(
++      base::ClampRound(along *
++                       gfx::Tween::DoubleValueBetween(
++                           elvind_alignment_animation_.GetCurrentValue(),
++                           lead(elvind_alignment_from_),
++                           lead(elvind_alignment_to_))),
++      0);
++}
++
++void ToolbarView::OnElvindTopBarLayoutChanged() {
++  const PrefService* const prefs = browser_view_->GetProfile()->GetPrefs();
++  const bool below = elvind::toolbar::AreTabsBelow(prefs);
++  const double alignment =
++      static_cast<double>(elvind::toolbar::GetAddressBarAlignment(prefs));
++  const bool animate = GetWidget() && GetWidget()->IsVisible() &&
++                       elvind::motion::ShouldAnimate();
++  if (alignment != elvind_alignment_to_) {
++    elvind_alignment_from_ =
++        animate ? gfx::Tween::DoubleValueBetween(
++                      elvind_alignment_animation_.GetCurrentValue(),
++                      elvind_alignment_from_, elvind_alignment_to_)
++                : alignment;
++    elvind_alignment_to_ = alignment;
++    elvind_alignment_animation_.Reset(animate ? 0 : 1);
++    if (animate) {
++      elvind_alignment_animation_.Show();
++    }
++  }
++  if (!animate) {
++    elvind_tabs_below_animation_.Reset(below ? 1 : 0);
++  } else if (below) {
++    elvind_tabs_below_animation_.Show();
++  } else {
++    elvind_tabs_below_animation_.Hide();
++  }
++  InvalidateLayout();
++}
++
+ void ToolbarView::OnElvindAddressBarWidthChanged() {
+   InvalidateLayout();
+   if (location_bar_view_) {
+@@ -1735,6 +1824,15 @@
+                                  views::MaximumFlexSizeRule::kUnbounded)
+             .WithOrder(kElvindTabsGapFlexOrder));
+     tabs_gap->SetProperty(views::kMarginsKey, gfx::Insets());
++    if (views::View* const lead_gap = GetViewByID(kElvindLeadGapViewId)) {
++      lead_gap->SetProperty(
++          views::kFlexBehaviorKey,
++          views::FlexSpecification(
++              base::BindRepeating(&ToolbarView::GetElvindLeadGapSize,
++                                  base::Unretained(this)))
++              .WithOrder(kElvindTabsGapFlexOrder - 1));
++      lead_gap->SetProperty(views::kMarginsKey, gfx::Insets());
++    }
+ 
+     // The address bar's usual rule, for when the gap is hidden, and the
+     // width prefs.
+@@ -1746,6 +1844,18 @@
+     elvind_address_bar_animation_.SetSlideDuration(elvind::motion::kLong);
+     elvind_address_bar_animation_.SetTweenType(elvind::motion::kSoftTween);
+     elvind_address_bar_prefs_.Init(browser_view_->GetProfile()->GetPrefs());
++    elvind_tabs_below_animation_.SetSlideDuration(elvind::motion::kExtraLong);
++    // Each of its two parts has its own curve.
++    elvind_tabs_below_animation_.SetTweenType(gfx::Tween::LINEAR);
++    elvind_alignment_animation_.SetSlideDuration(elvind::motion::kLong);
++    elvind_alignment_animation_.SetTweenType(elvind::motion::kSoftTween);
++    for (const char* pref : {elvind::toolbar::kTopBarLayoutPref,
++                             elvind::toolbar::kAddressBarAlignmentPref}) {
++      elvind_address_bar_prefs_.Add(
++          pref, base::BindRepeating(&ToolbarView::OnElvindTopBarLayoutChanged,
++                                    base::Unretained(this)));
++    }
++    OnElvindTopBarLayoutChanged();
+     for (const char* pref : {elvind::toolbar::kAddressBarWidthPref,
+                              elvind::toolbar::kAddressBarFocusedWidthPref,
+                              elvind::toolbar::kAddressBarCornerRadiusPref}) {
+@@ -1755,15 +1865,17 @@
+     }
+     // The icon corner radius: buttons build their background and highlight
+     // when the theme changes, so redo that for the whole window.
+-    elvind_address_bar_prefs_.Add(
+-        elvind::toolbar::kIconCornerRadiusPref,
+-        base::BindRepeating(
+-            [](views::View* toolbar) {
+-              if (views::Widget* const widget = toolbar->GetWidget()) {
+-                widget->ThemeChanged();
+-              }
+-            },
+-            base::Unretained(this)));
++    for (const char* pref : {elvind::toolbar::kIconCornerRadiusPref,
++                             elvind::toolbar::kBookmarkCornerRadiusPref}) {
++      elvind_address_bar_prefs_.Add(
++          pref, base::BindRepeating(
++                    [](views::View* toolbar) {
++                      if (views::Widget* const widget = toolbar->GetWidget()) {
++                        widget->ThemeChanged();
++                      }
++                    },
++                    base::Unretained(this)));
++    }
+   }
+ 
+   if (extensions_container_) {
+@@ -2307,7 +2419,7 @@
+ 
+ void ToolbarView::OnShowHomeButtonChanged() {
+   if (home_) {
+-    home_->SetVisible(show_home_button_.GetValue());
++    elvind::toolbar::SetShown(home_, show_home_button_.GetValue());
+   }
+ }
+ 
+@@ -2336,7 +2448,7 @@
+   if (features::IsWebUIBackForwardButtonEnabled()) {
+     toolbar_webview_->SetForwardVisible(visible);
+   } else {
+-    forward_->SetVisible(visible);
++    elvind::toolbar::SetShown(forward_, visible);
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -776,6 +776,11 @@
+   void CloseTabSearchBubble() override;
+ 
+   bool IsBookmarkBarVisible() const;
++  // Elvind: see BookmarkBarController::elvind_overlay().
++  bool ElvindIsBookmarkBarOverlay() const;
++  // The bar that covers the page is drawn above it, and the page gives up the
++  // mouse where it is covered. Called when the bar moves.
++  void ElvindUpdateBookmarkBarOverlay();
+   bool IsBookmarkBarAnimating() const;
+ 
+ #if !BUILDFLAG(IS_CHROMEOS)
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1917,6 +1917,7 @@
+   if (bookmark_bar_view_.get()) {
+     BookmarkBar::State new_state = bookmark_bar_state();
+     bookmark_bar_view_->SetBookmarkBarState(new_state, change_type);
++    ElvindUpdateBookmarkBarOverlay();
+   }
+ 
+   if (MaybeShowBookmarkBar(GetActiveWebContents())) {
+@@ -3059,6 +3060,41 @@
+   }
+ }
+ 
++bool BrowserView::ElvindIsBookmarkBarOverlay() const {
++  return BookmarkBarController::From(browser_.get())->elvind_overlay();
++}
++
++void BrowserView::ElvindUpdateBookmarkBarOverlay() {
++  if (!bookmark_bar_view_ || top_container_->parent() != this ||
++      !bookmark_bar_view_->parent()) {
++    return;
++  }
++  const bool covers = ElvindIsBookmarkBarOverlay() && IsBookmarkBarVisible();
++  if (covers != !!bookmark_bar_view_->layer()) {
++    if (covers) {
++      // Above the page, with the tabs still above the row they sit on.
++      ReorderChildView(top_container_, children().size());
++      if (horizontal_tab_strip_region_view_->parent() == this) {
++        ReorderChildView(horizontal_tab_strip_region_view_, children().size());
++      }
++      bookmark_bar_view_->SetPaintToLayer();
++    } else {
++      bookmark_bar_view_->DestroyLayer();
++      ReorderChildView(top_container_, top_container_insertion_index_.value());
++      if (horizontal_tab_strip_region_view_->parent() == this) {
++        ReorderChildView(horizontal_tab_strip_region_view_,
++                         horizontal_tab_strip_region_insertion_index_.value());
++      }
++    }
++    EnsureFocusOrder();
++  }
++  const int inset =
++      covers ? bookmark_bar_view_->GetPreferredSize().height() : 0;
++  for (auto* contents_web_view : GetAllVisibleContentsWebViews()) {
++    contents_web_view->holder()->SetHitTestTopInset(inset);
++  }
++}
++
+ bool BrowserView::IsBookmarkBarVisible() const {
+   if (!WindowFeatureController::From(browser_)->SupportsWindowFeature(
+           WindowFeatureController::WindowFeature::kFeatureBookmarkBar)) {
+@@ -4803,7 +4839,15 @@
+     // TODO(tluk): Investigate the impact removing this has on draggable area
+     // given the tab strip no longer uses shadows.
+     views::Widget* widget = GetWidget();
+-    if (!(widget->IsMaximized() || widget->IsFullscreen()) &&
++    // Elvind: with the tabs on the second row, the empty parts of the first
++    // one move the window.
++    if (toolbar_->elvind_tabs_below() > 0) {
++      gfx::Point toolbar_point(point);
++      if (ConvertedHitTest(parent(), toolbar_, &toolbar_point) &&
++          toolbar_->IsPositionInWindowCaption(toolbar_point)) {
++        return HTCAPTION;
++      }
++    } else if (!(widget->IsMaximized() || widget->IsFullscreen()) &&
+         (point_in_browser_view_coords.y() <
+          (horizontal_tab_strip_region_view_->y() + kTabShadowSize))) {
+       // We return HTNOWHERE as this is a signal to our containing
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+@@ -48,6 +48,11 @@
+   virtual views::LayoutAlignment GetWindowTitleAlignment() const = 0;
+   virtual bool IsToolbarVisible() const = 0;
+   virtual bool IsBookmarkBarVisible() const = 0;
++  // Elvind: whether the bookmark bar covers the top of the page instead of
++  // moving it down.
++  virtual bool ElvindIsBookmarkBarOverlay() const = 0;
++  // Elvind: ToolbarView::elvind_tabs_below().
++  virtual double ElvindTabsBelow() const = 0;
+   virtual bool IsInfobarVisible() const = 0;
+   virtual bool IsContentsSeparatorEnabled() const = 0;
+   virtual bool IsActiveTabSplit() const = 0;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+@@ -32,6 +32,8 @@
+   views::LayoutAlignment GetWindowTitleAlignment() const override;
+   bool IsToolbarVisible() const override;
+   bool IsBookmarkBarVisible() const override;
++  bool ElvindIsBookmarkBarOverlay() const override;
++  double ElvindTabsBelow() const override;
+   bool IsInfobarVisible() const override;
+   bool IsContentsSeparatorEnabled() const override;
+   bool IsActiveTabSplit() const override;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -152,6 +152,16 @@
+   return browser_view_->IsBookmarkBarVisible();
+ }
+ 
++bool BrowserViewLayoutDelegateImpl::ElvindIsBookmarkBarOverlay() const {
++  return browser_view_->IsBookmarkBarVisible() &&
++         browser_view_->ElvindIsBookmarkBarOverlay();
++}
++
++double BrowserViewLayoutDelegateImpl::ElvindTabsBelow() const {
++  return browser_view_->toolbar() ? browser_view_->toolbar()->elvind_tabs_below()
++                                  : 0;
++}
++
+ bool BrowserViewLayoutDelegateImpl::IsInfobarVisible() const {
+   auto* const container = browser_view_->infobar_container();
+   if (!container || container->IsEmpty()) {
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -13,6 +13,7 @@
+ #include "base/functional/bind.h"
+ #include "base/i18n/rtl.h"
+ #include "base/numerics/safe_conversions.h"
++#include "ui/gfx/animation/tween.h"
+ #include "base/trace_event/common/trace_event_common.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+@@ -77,6 +78,8 @@
+ // Elvind: id of the empty view the toolbar keeps after the address bar for
+ // the tabs (the same value is in toolbar_view.cc).
+ constexpr int kElvindTabsGapViewId = 0x456C76;
++// Elvind: the one before the address bar.
++constexpr int kElvindLeadGapViewId = 0x456C77;
+ 
+ // Elvind: when tabs and toolbar share the row, the toolbar spans the whole
+ // row (buttons and address bar at the start, extensions, profile and menu at
+@@ -85,6 +88,7 @@
+ // the usual two rows (feature off, no toolbar, window too narrow).
+ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+                            bool toolbar_visible,
++                           bool tabs_below,
+                            const gfx::Size& size) {
+   constexpr int kMinTabsWidth = 240;
+   constexpr int kMinAddressBarRoom = 160;
+@@ -99,10 +103,15 @@
+   const bool single_row =
+       toolbar_visible &&
+       base::FeatureList::IsEnabled(kElvindSingleRowTopBar) &&
+-      size.width() >= std::max(720, toolbar->GetMinimumSize().width() +
+-                                        kMinTabsWidth + kMinAddressBarRoom);
++      (tabs_below ||
++       size.width() >= std::max(720, toolbar->GetMinimumSize().width() +
++                                         kMinTabsWidth + kMinAddressBarRoom));
+   if (gap->GetVisible() != single_row) {
+     gap->SetVisible(single_row);
++    if (views::View* const lead_gap =
++            toolbar->GetViewByID(kElvindLeadGapViewId)) {
++      lead_gap->SetVisible(single_row);
++    }
+   }
+   if (!single_row) {
+     return gfx::Rect();
+@@ -114,7 +123,9 @@
+   // Only the horizontal bounds count: the gap has no height of its own.
+   const views::ChildLayout* const gap_layout = layout.GetLayoutFor(gap);
+   if (!gap_layout || !gap_layout->visible || gap_layout->bounds.width() <= 0) {
+-    return gfx::Rect();
++    // With the tabs on their own row the address bar may take all the room.
++    return tabs_below ? gfx::Rect(size.width() - 1, 0, 1, size.height())
++                      : gfx::Rect();
+   }
+   return gfx::Rect(gap_layout->bounds.x(), 0, gap_layout->bounds.width(),
+                    size.height());
+@@ -290,6 +301,10 @@
+   // the leading edge of the client area to the window buttons) and height.
+   int single_row_toolbar_width = 0;
+   int single_row_height = 0;
++  // Elvind: how much of the top container covers the page.
++  int elvind_overlay_height = 0;
++  // Elvind: the height of the row of the tabs under the toolbar.
++  int elvind_tabs_row_height = 0;
+ 
+   double vertical_tabs_top_corner() const {
+     double top_corner = vertical_tab_strip_animation.top_corner;
+@@ -952,7 +967,8 @@
+           std::max(tabstrip_bounds.height(),
+                    views().toolbar->GetPreferredSize().height()));
+       const gfx::Rect tabs_gap = GetElvindTabsGap(
+-          views().toolbar, delegate().IsToolbarVisible(), single_row_size);
++          views().toolbar, delegate().IsToolbarVisible(),
++          delegate().ElvindTabsBelow() > 0, single_row_size);
+       if (!tabs_gap.IsEmpty()) {
+         layout_data_->single_row_toolbar_width = single_row_size.width();
+         layout_data_->single_row_height = single_row_size.height();
+@@ -973,6 +989,27 @@
+         tabstrip_bounds.set_y(
+             params.visual_client_area.y() +
+             (single_row_size.height() - tabstrip_bounds.height()) / 2);
++        // With the tabs under the address bar: they go down first, and then
++        // take the whole width.
++        if (const double below = delegate().ElvindTabsBelow(); below > 0) {
++          const double down = gfx::Tween::CalculateValue(
++              gfx::Tween::FAST_OUT_SLOW_IN, std::min(1.0, below / 0.6));
++          const double wide = gfx::Tween::CalculateValue(
++              gfx::Tween::FAST_OUT_SLOW_IN, std::max(0.0, (below - 0.44) / 0.56));
++          const int row_x = single_row_x + first_tab_offset +
++                            GetLayoutConstant(
++                                LayoutConstant::kLocationBarMargin);
++          layout_data_->elvind_tabs_row_height =
++              base::ClampRound(down * tabstrip_bounds.height());
++          tabstrip_bounds.SetHorizontalBounds(
++              gfx::Tween::IntValueBetween(wide, tabstrip_bounds.x(), row_x),
++              gfx::Tween::IntValueBetween(
++                  wide, tabstrip_bounds.right(),
++                  params.visual_client_area.right()));
++          tabstrip_bounds.set_y(gfx::Tween::IntValueBetween(
++              down, tabstrip_bounds.y(),
++              params.visual_client_area.y() + single_row_size.height()));
++        }
+       } else {
+         params.SetTop(
+             tabstrip_bounds.bottom() -
+@@ -1154,7 +1191,9 @@
+         top_container_layout, top_container_params, needs_exclusion);
+     top_container_layout.bounds =
+         GetTopContainerBoundsInParent(top_container_local_bounds, params);
+-    params.SetTop(top_container_layout.bounds.bottom());
++    // Elvind: the page does not make room for a bar that covers it.
++    params.SetTop(top_container_layout.bounds.bottom() -
++                  layout_data_->elvind_overlay_height);
+ 
+     // Possibly bump the leading margin of the top container out to cover the
+     // caption buttons, leaving all of the child views in the same absolute
+@@ -1286,7 +1325,9 @@
+         params.InLocalCoordinates(params.visual_client_area), needs_exclusion);
+     top_container_layout.bounds =
+         GetTopContainerBoundsInParent(top_container_local_bounds, params);
+-    params.SetTop(top_container_layout.bounds.bottom());
++    // Elvind: the page does not make room for a bar that covers it.
++    params.SetTop(top_container_layout.bounds.bottom() -
++                  layout_data_->elvind_overlay_height);
+   }
+ 
+   // Lay out infobar container.
+@@ -1557,7 +1598,8 @@
+           params.visual_client_area.x(), params.visual_client_area.y(),
+           layout_data_->single_row_toolbar_width,
+           layout_data_->single_row_height);
+-      params.SetTop(toolbar_bounds.bottom());
++      params.SetTop(toolbar_bounds.bottom() +
++                    layout_data_->elvind_tabs_row_height);
+       needs_exclusion = false;
+     } else if (toolbar_visible) {
+       toolbar_bounds =
+@@ -1575,7 +1617,11 @@
+ 
+   // Lay out the bookmarks bar if one is present.
+   const bool bookmarks_visible = delegate().IsBookmarkBarVisible();
+-  if (IsParentedTo(views().bookmark_bar, views().top_container)) {
++  // Elvind: a bar that covers the page goes after everything else.
++  const bool bookmarks_overlay = delegate().ElvindIsBookmarkBarOverlay();
++  layout_data_->elvind_overlay_height = 0;
++  if (!bookmarks_overlay &&
++      IsParentedTo(views().bookmark_bar, views().top_container)) {
+     const gfx::Rect bookmarks_bounds(
+         params.visual_client_area.x(), params.visual_client_area.y(),
+         params.visual_client_area.width(),
+@@ -1599,6 +1645,18 @@
+                     layout_data_->separator_info.top_container_separator);
+   }
+ 
++  if (bookmarks_overlay &&
++      IsParentedTo(views().bookmark_bar, views().top_container)) {
++    layout_data_->elvind_overlay_height =
++        views().bookmark_bar->GetPreferredSize().height();
++    const gfx::Rect bookmarks_bounds(
++        params.visual_client_area.x(), params.visual_client_area.y(),
++        params.visual_client_area.width(), layout_data_->elvind_overlay_height);
++    layout.AddChild(views().bookmark_bar, bookmarks_bounds,
++                    /*visible=*/true);
++    params.SetTop(bookmarks_bounds.bottom());
++  }
++
+   return gfx::Rect(params.visual_client_area.x(), original_top,
+                    params.visual_client_area.width(),
+                    params.visual_client_area.y() - original_top);
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views/tabs/tab_strip.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -65,6 +65,7 @@
+ #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/crash/core/common/crash_key.h"
++#include "elvind/motion/motion.h"
+ #include "elvind/tabs/tab_appearance.h"
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/tab_groups/tab_group_color.h"
+@@ -1252,7 +1253,11 @@
+   for (int i = 0; i < GetTabCount(); ++i) {
+     tab_at(i)->InvalidateLayout();
+   }
+-  tab_container_->CompleteAnimationAndLayout();
++  if (elvind::motion::ShouldAnimate()) {
++    tab_container_->AnimateToIdealBounds();
++  } else {
++    tab_container_->CompleteAnimationAndLayout();
++  }
+   PreferredSizeChanged();
+   SchedulePaint();
+ }
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -122,7 +122,9 @@
+ #include "elvind/adblock/adblock_prefs.h"  // nogncheck
+ #include "elvind/tabs/tab_appearance.h"  // nogncheck
+ #include "elvind/toolbar/address_bar_width.h"  // nogncheck
++#include "elvind/toolbar/bookmark_bar_prefs.h"  // nogncheck
+ #include "elvind/toolbar/icon_corner_radius.h"  // nogncheck
++#include "elvind/toolbar/top_bar_layout.h"  // nogncheck
+ #endif
+ 
+ namespace {
+@@ -318,6 +320,12 @@
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[elvind::toolbar::kIconCornerRadiusPref] =
+       settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kBookmarkCornerRadiusPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kTopBarLayoutPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::toolbar::kAddressBarAlignmentPref] =
++      settings_api::PrefType::kNumber;
+   // Elvind: ad and tracker blocking (ADR 9).
+   (*s_allowlist)[elvind::adblock::kEnabledPref] =
+       settings_api::PrefType::kBoolean;
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -149,12 +149,16 @@
+       pinSplitTabButtonPref_: {type: Object},
+       showForwardButtonPref_: {type: Object},
+       showHomeButtonPref_: {type: Object},
++      elvindShowTabGroupsPref_: {type: Object},
+       sidePanelAlignmentOverridesPref_: {type: Object},
+       sidePanelIsRightAlignedPref_: {type: Object},
+       themeIdPref_: {type: Object},
+       themePolicyColorPref_: {type: Object},
+       verticalTabsEnabledPref_: {type: Object},
+       elvindTabWidthModePref_: {type: Object},
++      elvindTopBarLayoutPref_: {type: Object},
++      elvindTopBarOptions_: {type: Array},
++      elvindAlignmentOptions_: {type: Array},
+       elvindTabShowIconPref_: {type: Object},
+       elvindTabShowTitlePref_: {type: Object},
+       elvindTabWidthOptions_: {type: Array},
+@@ -221,6 +225,8 @@
+       undefined;
+   protected accessor showHomeButtonPref_: PrefObject<boolean>|undefined =
+       undefined;
++  protected accessor elvindShowTabGroupsPref_: PrefObject<boolean>|undefined =
++      undefined;
+   protected accessor sidePanelAlignmentOverridesPref_:
+       PrefObject<Record<string, boolean>>|undefined = undefined;
+   protected accessor sidePanelIsRightAlignedPref_: PrefObject<boolean>|
+@@ -239,6 +245,17 @@
+   protected accessor elvindTabShowTitlePref_: PrefObject<boolean>|undefined =
+       undefined;
+   // Values of elvind::tabs::WidthMode.
++  protected accessor elvindTopBarLayoutPref_: PrefObject<number>|undefined =
++      undefined;
++  protected accessor elvindTopBarOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindTopBarSingle')},
++    {value: 1, name: loadTimeData.getString('elvindTopBarBelow')},
++  ];
++  protected accessor elvindAlignmentOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindAlignLeft')},
++    {value: 1, name: loadTimeData.getString('elvindAlignCenter')},
++    {value: 2, name: loadTimeData.getString('elvindAlignRight')},
++  ];
+   protected accessor elvindTabWidthOptions_: DropdownMenuOptionList = [
+     {value: 0, name: loadTimeData.getString('elvindTabWidthDefault')},
+     {value: 1, name: loadTimeData.getString('elvindTabWidthAdaptive')},
+@@ -316,6 +333,7 @@
+   // defined in components/bookmarks/common/bookmark_bar_visibility_state.h.
+   protected accessor bookmarksBarOptions_: DropdownMenuOptionList = [
+     {value: 0, name: loadTimeData.getString('bookmarksBarAlwaysShow')},
++    {value: 3, name: loadTimeData.getString('elvindBookmarksBarOnHover')},
+     {value: 1, name: loadTimeData.getString('bookmarksBarOnlyShowOnNtp')},
+     {value: 2, name: loadTimeData.getString('bookmarksBarAlwaysHide')},
+   ];
+@@ -384,6 +402,7 @@
+       'browser.pin_split_tab_button': 'pinSplitTabButtonPref_',
+       'browser.show_forward_button': 'showForwardButtonPref_',
+       'browser.show_home_button': 'showHomeButtonPref_',
++      'bookmark_bar.show_tab_groups': 'elvindShowTabGroupsPref_',
+       'extensions.theme.id': 'themeIdPref_',
+       // <if expr="is_linux">
+       'extensions.theme.system_theme': 'themeSystemThemePref_',
+@@ -395,6 +414,7 @@
+       'toolbar.pinned_actions': 'pinnedActionsPref_',
+       'vertical_tabs.enabled': 'verticalTabsEnabledPref_',
+       'elvind.tabs.width_mode': 'elvindTabWidthModePref_',
++      'elvind.toolbar.layout': 'elvindTopBarLayoutPref_',
+       'elvind.tabs.show_icon': 'elvindTabShowIconPref_',
+       'elvind.tabs.show_title': 'elvindTabShowTitlePref_',
+       'webkit.webprefs.default_font_size': 'defaultFontSizePref_',
+@@ -738,6 +758,9 @@
+         this.metricsBrowserProxy_.recordAction(
+             'Settings_BookmarkBar_AlwaysHide');
+         break;
++      // `BookmarkBarVisibilityState::kShowOnHover`.
++      case 3:
++        break;
+       default:
+         assertNotReached();
+     }
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -171,6 +171,27 @@
+               this.onTabStripPositionSettingsControlChange_}">
+       </settings-dropdown-menu>
+     </div>
++    <div class="cr-row" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindTopBar}
++      </div>
++      <settings-dropdown-menu id="elvindTopBar"
++          label="$i18n{elvindTopBar}" pref-key="elvind.toolbar.layout"
++          .menuOptions="${this.elvindTopBarOptions_}">
++      </settings-dropdown-menu>
++    </div>
++    <div class="cr-row continuation" ?hidden="${
++        !!this.verticalTabsEnabledPref_?.value ||
++        this.elvindTopBarLayoutPref_?.value !== 1}">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindAddressBarAlignment}
++      </div>
++      <settings-dropdown-menu id="elvindAddressBarAlignment"
++          label="$i18n{elvindAddressBarAlignment}"
++          pref-key="elvind.toolbar.address_bar_alignment"
++          .menuOptions="${this.elvindAlignmentOptions_}">
++      </settings-dropdown-menu>
++    </div>
+     <div class="list-frame indented-toggles"
+         ?hidden="${!this.verticalTabsEnabledPref_?.value}">
+       ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
+@@ -303,7 +324,18 @@
+           label-min="0 px" label-max="14 px">
+       </settings-slider>
+     </div>
+-    <settings-toggle-button id="elvindTabShowIcon"
++    <div class="cr-row">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindBookmarkCornerRadius}
++      </div>
++      <settings-slider id="elvindBookmarkCornerRadius"
++          pref-key="elvind.bookmarks.corner_radius"
++          .ticks="${this.elvindTabCornerRadiusTicks_}"
++          label-aria="$i18n{elvindBookmarkCornerRadius}"
++          label-min="0 px" label-max="12 px">
++      </settings-slider>
++    </div>
++    <settings-toggle-button class="hr" id="elvindTabShowIcon"
+         pref-key="elvind.tabs.show_icon" label="$i18n{elvindTabShowIcon}"
+         sub-label="${this.elvindTabShowTitlePref_?.value ?
+             '' : this.i18n('elvindTabShowOne')}"
+@@ -311,7 +343,7 @@
+         ?hidden="${!!this.verticalTabsEnabledPref_?.value ||
+             this.elvindTabWidthModePref_?.value === 2}">
+     </settings-toggle-button>
+-    <settings-toggle-button id="elvindTabShowTitle"
++    <settings-toggle-button class="hr" id="elvindTabShowTitle"
+         pref-key="elvind.tabs.show_title" label="$i18n{elvindTabShowTitle}"
+         sub-label="${this.elvindTabShowIconPref_?.value ?
+             '' : this.i18n('elvindTabShowOne')}"
+@@ -333,7 +365,8 @@
+ 
+     <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+         pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
+-        ?hidden="${this.showOrganizerPanelEnabled_}">
++        ?hidden="${this.showOrganizerPanelEnabled_ ||
++            !this.elvindShowTabGroupsPref_?.value}">
+     </settings-toggle-button>
+ 
+     ${this.showCtrlTabMru_ ? html`
+@@ -342,39 +375,15 @@
+       </settings-toggle-button>
+     ` : ''}
+ 
+-    <div class="cr-row">$i18n{sidePanelPosition}</div>
+-    <div class="list-frame indented-rows">
+-      ${this.configurableSidePanels_.map(item => html`
+-        <div class="cr-row continuation">
+-          <div class="flex cr-padded-text" aria-hidden="true">
+-            ${item.label}
+-          </div>
+-          <settings-dropdown-menu
+-              label="${this.i18n(
+-                  'sidePanelAlignmentA11yLabel', item.label,
+-                  '$i18n{sidePanelPosition}')}"
+-              .menuOptions="${this.sidePanelAlignmentOptions_}"
+-              data-entry-id="${item.id}" pref-key="side_panel.is_right_aligned"
+-              no-set-pref value="${this.getOverrideValue_(item.id)}"
+-              @settings-control-change="${
+-                  this.onOverrideAlignmentSettingsControlChange_}">
+-          </settings-dropdown-menu>
+-        </div>
+-      `)}
+-
+-      <div class="cr-row continuation">
+-        <div class="flex cr-padded-text" aria-hidden="true">
+-          $i18n{sidePanelAlignmentChromePanels}
+-        </div>
+-        <settings-dropdown-menu id="sidePanelPosition"
+-            label="${this.i18n(
+-                'sidePanelAlignmentA11yLabel',
+-                '$i18n{sidePanelAlignmentChromePanels}',
+-                '$i18n{sidePanelPosition}')}"
+-            pref-key="side_panel.is_right_aligned"
+-            .menuOptions="${this.sidePanelAlignmentOptions_}">
+-        </settings-dropdown-menu>
++    <div class="cr-row">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{sidePanelPosition}
+       </div>
++      <settings-dropdown-menu id="sidePanelPosition"
++          label="$i18n{sidePanelPosition}"
++          pref-key="side_panel.is_right_aligned"
++          .menuOptions="${this.sidePanelAlignmentOptions_}">
++      </settings-dropdown-menu>
+     </div>
+     ${!this.showHoverCardImagesOption_ ? html`
+       <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -645,6 +645,17 @@
+       {"elvindAddressBarFocusedWidth", IDS_SETTINGS_ELVIND_ADDRESS_BAR_FOCUSED_WIDTH},
+       {"elvindAddressBarCornerRadius", IDS_SETTINGS_ELVIND_ADDRESS_BAR_CORNER_RADIUS},
+       {"elvindIconCornerRadius", IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS},
++      {"elvindTopBar", IDS_SETTINGS_ELVIND_TOP_BAR},
++      {"elvindTopBarSingle", IDS_SETTINGS_ELVIND_TOP_BAR_SINGLE},
++      {"elvindTopBarBelow", IDS_SETTINGS_ELVIND_TOP_BAR_BELOW},
++      {"elvindAddressBarAlignment", IDS_SETTINGS_ELVIND_ADDRESS_BAR_ALIGNMENT},
++      {"elvindAlignLeft", IDS_SETTINGS_ELVIND_ALIGN_LEFT},
++      {"elvindAlignCenter", IDS_SETTINGS_ELVIND_ALIGN_CENTER},
++      {"elvindAlignRight", IDS_SETTINGS_ELVIND_ALIGN_RIGHT},
++      {"elvindBookmarkCornerRadius",
++       IDS_SETTINGS_ELVIND_BOOKMARK_CORNER_RADIUS},
++      {"elvindBookmarksBarOnHover",
++       IDS_SETTINGS_ELVIND_BOOKMARKS_BAR_ON_HOVER},
+       {"elvindSidePanelButton", IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON},
+       {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
+       {"showVerticalTabsExpandOnHover",

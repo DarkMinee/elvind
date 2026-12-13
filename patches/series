@@ -181,3 +181,11 @@ elvind/motion-side-panel-sections.patch
 elvind/motion-tab-drop.patch
 elvind/motion-permission-capsule.patch
 elvind/motion-rest-strings.patch
+elvind/top-bar-layout.patch
+elvind/bookmarks-bar-on-hover.patch
+elvind/settings-no-google-leftovers.patch
+elvind/no-reading-mode-translate.patch
+elvind/page-font-size.patch
+elvind/startup-continue.patch
+elvind/motion-tab-close-button.patch
+elvind/tab-colors-inactive-window.patch

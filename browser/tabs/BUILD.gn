@@ -17,6 +17,7 @@ source_set("tab_motion") {
     "//cc/paint",
     "//components/viz/common",
     "//elvind/motion",
+    "//elvind/motion:flight",
     "//ui/compositor",
     "//ui/gfx",
     "//ui/gfx/animation",

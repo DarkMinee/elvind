@@ -1,0 +1,204 @@
+Elvind: the close button of a tab fades in and out instead of appearing at once.
+
+diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -227,6 +227,11 @@
+   bool showing_alert_indicator() const { return showing_alert_indicator_; }
+   bool showing_close_button() const { return showing_close_button_; }
+ 
++  // Elvind: how this closed tab is turned to dust: as it looked with no mouse
++  // on it, the site's icon in place of the X, active if it was.
++  void ElvindDressForDust(bool was_active);
++  void ElvindDustDone() { elvind_dust_ = false; }
++
+   raw_ptr<TabCloseButton> close_button() { return close_button_; }
+ 
+   TabIcon* GetTabIconForTesting() const { return icon_; }
+@@ -341,6 +346,16 @@
+   // detect when it changes and layout appropriately.
+   bool showing_close_button_ = false;
+ 
++  // Elvind: the X, and the icon it takes the place of in a narrow tab, fade
++  // in and out.
++  void ElvindShow(views::View* view, bool& shown, bool show);
++  void ElvindShown(views::View* view);
++  bool elvind_close_shown_ = false;
++  bool elvind_icon_shown_ = true;
++  bool elvind_title_shown_ = true;
++  bool elvind_dust_ = false;
++  bool elvind_dust_active_ = false;
++
+   // Whether the tab is currently animating from a pinned to an unpinned state.
+   bool is_animating_from_pinned_ = false;
+ 
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -17,6 +17,7 @@
+ #include "base/metrics/user_metrics.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/scoped_observation.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+ #include "cc/paint/paint_flags.h"
+@@ -73,6 +74,8 @@
+ #include "ui/base/theme_provider.h"
+ #include "ui/compositor/clip_recorder.h"
+ #include "ui/compositor/compositor.h"
++#include "ui/compositor/layer.h"
++#include "ui/compositor/layer_animator.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+@@ -92,7 +95,10 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/tooltip_manager.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
+ #include "elvind/tabs/tab_appearance.h"
++#include "ui/views/animation/animation_builder.h"
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include "ui/views/win/pen_event_handler_util.h"
+@@ -422,6 +428,7 @@
+ #if BUILDFLAG(IS_CHROMEOS)
+   showing_close_button_ = !IsLockedForOnTask(browser_window_interface);
+ 
++  elvind_close_shown_ = showing_close_button_;
+   close_button_->SetVisible(showing_close_button_);
+ #endif
+ 
+@@ -473,6 +480,9 @@
+ }
+ 
+ bool Tab::IsActive() const {
++  if (elvind_dust_) {
++    return elvind_dust_active_;
++  }
+   if (split()) {
+     return std::ranges::any_of(controller()->GetTabsInSplit(this),
+                                [this](const Tab* split_tab) {
+@@ -546,7 +556,7 @@
+     favicon_bounds.set_size(icon_->GetPreferredSize());
+   }
+   icon_->SetBoundsRect(favicon_bounds);
+-  icon_->SetVisible(showing_icon_);
++  ElvindShow(icon_, elvind_icon_shown_, showing_icon_);
+ 
+   const int after_title_padding =
+       GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+@@ -584,7 +594,7 @@
+          close_button_actual_size});
+     close_x = visible_left - after_title_padding;
+   }
+-  close_button_->SetVisible(showing_close_button_);
++  ElvindShow(close_button_, elvind_close_shown_, showing_close_button_);
+ 
+   if (showing_alert_indicator_) {
+     int right = contents_rect.right();
+@@ -663,7 +673,7 @@
+       }
+     }
+   }
+-  title_->SetVisible(show_title);
++  ElvindShow(title_, elvind_title_shown_, show_title);
+ 
+   if (auto* focus_ring = views::FocusRing::Get(this); focus_ring) {
+     focus_ring->DeprecatedLayoutImmediately();
+@@ -1094,6 +1104,84 @@
+   }
+ }
+ 
++void Tab::ElvindDressForDust(bool was_active) {
++  elvind_dust_ = true;
++  elvind_dust_active_ = was_active;
++  mouse_hovered_ = false;
++  // What has a layer of its own would be missing.
++  for (views::View* view : {static_cast<views::View*>(icon_),
++                            static_cast<views::View*>(close_button_)}) {
++    if (view->layer()) {
++      view->DestroyLayer();
++    }
++  }
++  if (tab_style_views()) {
++    controller_->HideHover(this, TabStyle::HideHoverStyle::kImmediate);
++  }
++  ActiveStateChanged();
++}
++
++void Tab::ElvindShow(views::View* view, bool& shown, bool show) {
++  if (show == shown) {
++    return;
++  }
++  shown = show;
++  const bool close_button = view == close_button_;
++  if (!elvind::motion::ShouldAnimate() || closing_ || !GetVisible() ||
++      !GetWidget() || !GetWidget()->IsVisible()) {
++    if (view->layer()) {
++      view->layer()->GetAnimator()->StopAnimating();
++      view->layer()->SetOpacity(1);
++    }
++    view->SetCanProcessEventsWithinSubtree(show || !close_button);
++    view->SetVisible(show);
++    return;
++  }
++  if (!view->layer()) {
++    view->SetPaintToLayer();
++    view->layer()->SetFillsBoundsOpaquely(false);
++    view->layer()->SetOpacity(show ? 0 : 1);
++  }
++  view->SetVisible(true);
++  if (close_button) {
++    // While it fades out it can no longer be clicked.
++    view->SetCanProcessEventsWithinSubtree(show);
++  }
++  const auto done = [this, view] {
++    // The layer cannot go away under its own animation.
++    return base::BindOnce(
++        [](base::WeakPtr<Tab> tab, views::View* view) {
++          // `view` is a child of the tab and lives as long as it.
++          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++              FROM_HERE, base::BindOnce(&Tab::ElvindShown, tab,
++                                        base::Unretained(view)));
++        },
++        weak_ptr_factory_.GetWeakPtr(), base::Unretained(view));
++  };
++  views::AnimationBuilder()
++      .SetPreemptionStrategy(
++          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
++      .OnEnded(done())
++      .OnAborted(done())
++      .Once()
++      .SetDuration(base::Milliseconds(show ? 180 : 130))
++      .SetOpacity(view->layer(), show ? 1.0f : 0.0f,
++                  show ? elvind::motion::kSoftTween
++                       : elvind::motion::kExitTween);
++}
++
++void Tab::ElvindShown(views::View* view) {
++  if (view->layer() && view->layer()->GetAnimator()->is_animating()) {
++    return;
++  }
++  view->SetVisible(view == close_button_ ? elvind_close_shown_
++                   : view == title_      ? elvind_title_shown_
++                                         : elvind_icon_shown_);
++  if (view->layer()) {
++    view->DestroyLayer();
++  }
++}
++
+ void Tab::SetClosing(bool closing) {
+   closing_ = closing;
+   ActiveStateChanged();
+@@ -1446,7 +1534,7 @@
+ 
+   // Elvind: the close button can show only under the mouse (or with focus).
+   const bool elvind_show_close_button =
+-      should_show_close_button &&
++      should_show_close_button && !elvind_dust_ &&
+       (!elvind_appearance.close_on_hover() || mouse_hovered() || HasFocus() ||
+        (close_button_ && close_button_->HasFocus()));
+ 

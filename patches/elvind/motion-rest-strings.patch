@@ -3,7 +3,41 @@ Elvind: the texts of the side panel sections and of the permission capsule.
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -450,6 +450,51 @@
+@@ -402,6 +402,33 @@
+     <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
+       Icon corner roundness
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_TOP_BAR" desc="Label of the dropdown menu that chooses how the address bar and the tabs are arranged at the top of the window.">
++      Top bar
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TOP_BAR_SINGLE" desc="Option of the top bar dropdown menu: the address bar and the tabs share one row.">
++      Search and tabs on one row
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_TOP_BAR_BELOW" desc="Option of the top bar dropdown menu: the tabs are on a second row, under the address bar.">
++      Search on top, tabs below
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ADDRESS_BAR_ALIGNMENT" desc="Label of the dropdown menu that puts the address bar at the left, at the centre or at the right of its row.">
++      Search bar position
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ALIGN_LEFT" desc="Option of the search bar position dropdown menu.">
++      On the left
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ALIGN_CENTER" desc="Option of the search bar position dropdown menu.">
++      In the center
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_ALIGN_RIGHT" desc="Option of the search bar position dropdown menu.">
++      On the right
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_BOOKMARK_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the highlight of the bookmarks in the bookmarks bar are, in pixels.">
++      Bookmark corner roundness
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_BOOKMARKS_BAR_ON_HOVER" desc="Option of the bookmarks bar dropdown menu: the bar is hidden and appears when the mouse is on the top row of the window.">
++      Show on mouse hover
++    </message>
+     <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
+       Ad and tracker blocking
+     </message>
+@@ -450,6 +477,51 @@
          =1 {1 item blocked on this page}
          other {# items blocked on this page}}
      </message>
@@ -15,9 +49,6 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    </message>
 +    <message name="IDS_ELVIND_SIDE_PANEL_READING_LIST" desc="In the row of sections at the top of the side panel, short: the reading list.">
 +      List
-+    </message>
-+    <message name="IDS_ELVIND_SIDE_PANEL_READER" desc="In the row of sections at the top of the side panel, short: the reading mode.">
-+      Reading
 +    </message>
 +    <message name="IDS_ELVIND_PERMISSION_CAMERA_BLOCKED" desc="Short notice in the address bar, next to the padlock, when a site tries to use something the user denied.">
 +      Camera blocked
@@ -49,12 +80,24 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    <message name="IDS_ELVIND_PERMISSION_IN_USE" desc="Tooltip of a permission icon in the address bar, when the site is using it now.">
 +      <ph name="PERMISSION">$1<ex>Microphone</ex></ph> · in use
 +    </message>
++    <message name="IDS_ELVIND_PERMISSION_SYSTEM_OFF" desc="Tooltip of a permission icon in the address bar, when the user allowed it to the site but Windows does not let the browser use it.">
++      <ph name="PERMISSION">$1<ex>Location</ex></ph> · blocked by Windows
++    </message>
 +    <message name="IDS_ELVIND_PERMISSION_SCREEN" desc="Tooltip of the icon in the address bar while the site is capturing the screen, a window or a tab.">
 +      Screen sharing
 +    </message>
      <message name="IDS_ELVIND_DOWNLOAD_CARD_DONE" desc="In the small card that appears when a download finishes, under the name of the file: its size, and that it is complete.">
        <ph name="SIZE">$1<ex>12 MB</ex></ph> · Completed
      </message>
+@@ -1913,7 +1985,7 @@
+       Security
+     </message>
+     <message name="IDS_SETTINGS_SECURITY_DESCRIPTION" desc="Description of the controls available on the security settings page">
+-      Safe Browsing (protection from dangerous sites) and other security settings
++      Secure connections, DNS and certificates
+     </message>
+     <message name="IDS_SETTINGS_ADVANCED_PROTECTION_PROGRAM" desc="Name of the link which takes users
+       to the Google Advanced Protection Program external webpage">
 diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
@@ -66,7 +109,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
  <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
  <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
  <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
-@@ -10915,4 +10916,11 @@
+@@ -10915,4 +10916,23 @@
  <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
  <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
  <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
@@ -77,5 +120,17 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="718240920439497409">Dispositivi MIDI bloccati</translation>
 +<translation id="7445682342344043969">Popup bloccati</translation>
 +<translation id="7006318736076827253">Download automatici bloccati</translation>
++<translation id="3932757377495153188"><ph name="PERMISSION" /> · accesso bloccato da Windows</translation>
++<translation id="3193392739732329877">Arrotondamento degli angoli dei preferiti</translation>
++<translation id="4694877569456575223">Mostra al passaggio del mouse</translation>
++<translation id="3292237102680131800">Barra in alto</translation>
++<translation id="1610877902996923284">Ricerca e schede su una riga</translation>
++<translation id="9199871767106867312">Ricerca in alto, schede sotto</translation>
++<translation id="6494962013942152013">Posizione della barra di ricerca</translation>
++<translation id="2721051403946727667">A sinistra</translation>
++<translation id="2280544863944482760">Al centro</translation>
++<translation id="991638436728790734">A destra</translation>
++<translation id="6072518735442810159">Connessioni sicure, DNS e certificati</translation>
++<translation id="6580610415753736817">Personalizza dimensioni e stile dei sottotitoli nei siti e nelle app che usano questa impostazione.</translation>
  </translationbundle>
 \ No newline at end of file

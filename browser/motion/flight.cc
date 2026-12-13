@@ -20,6 +20,7 @@
 #include "cc/paint/paint_shader.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
+#include "elvind/motion/per_frame.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
@@ -104,6 +105,7 @@ class Flight : public ::ui::LayerDelegate,
     parent_->StackAtTop(layer_.get());
     parent_->AddObserver(this);
     animation_.SetDuration(flight_ + kLanding);
+    StepPerFrame(animation_, widget);
     animation_.Start();
   }
 
@@ -140,6 +142,10 @@ class Flight : public ::ui::LayerDelegate,
 
   void Step() {
     const double seconds = Seconds();
+    // How many 60ths of a second went by: the swerve is the same on every
+    // screen.
+    const double ticks = std::max(0.0, seconds - last_seconds_) * 60;
+    last_seconds_ = seconds;
     const double t = std::min(1.0, seconds / flight_.InSecondsF());
     const double s = gfx::Tween::CalculateValue(
         kind_ == FlightKind::kStar ? kSoftTween : gfx::Tween::EASE_IN_OUT_2,
@@ -159,10 +165,12 @@ class Flight : public ::ui::LayerDelegate,
         const float strength = (kReach - d) / kReach;
         const gfx::Vector2dF target =
             gfx::ScaleVector2d(away, strength * kMaxPush / d);
-        push_ += gfx::ScaleVector2d(target - push_, 0.35f);
+        push_ += gfx::ScaleVector2d(
+            target - push_, static_cast<float>(1 - std::pow(0.65, ticks)));
       } else {
         // Out of reach: the swerve fades slowly.
-        push_ = gfx::ScaleVector2d(push_, 0.94f);
+        push_ = gfx::ScaleVector2d(
+            push_, static_cast<float>(std::pow(0.94, ticks)));
       }
       // Always lands on the icon: the swerve closes in the last part.
       const float hold = static_cast<float>(std::min(1.0, (1 - s) / 0.35));
@@ -344,6 +352,7 @@ class Flight : public ::ui::LayerDelegate,
   std::vector<Sample> trail_;
   gfx::Rect last_dirty_;
   bool landed_ = false;
+  double last_seconds_ = 0;
   gfx::LinearAnimation animation_;
   base::OnceClosure on_landed_;
 };

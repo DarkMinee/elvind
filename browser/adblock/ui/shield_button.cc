@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include "elvind/toolbar/appear.h"
 #include "elvind/adblock/ui/shield_button.h"
 
 #include <algorithm>
@@ -227,7 +228,7 @@ void ShieldButton::ObserveActiveTab() {
 
 void ShieldButton::Update() {
   PrefService* prefs = browser_->GetProfile()->GetPrefs();
-  SetVisible(prefs->GetBoolean(kShowShieldPref));
+  toolbar::SetShown(this, prefs->GetBoolean(kShowShieldPref));
   AdblockTabHelper* helper = GetActiveHelper();
   blocking_on_ = helper ? helper->IsBlockingEnabled()
                         : prefs->GetBoolean(kEnabledPref);
@@ -348,15 +349,37 @@ void ShieldButton::OnTabStripModelChanged(
   }
 }
 
+bool ShieldButton::OnMousePressed(const ui::MouseEvent& event) {
+  // The panel closes when the window under it is pressed, so it may be gone
+  // already.
+  closing_click_ =
+      event.IsOnlyLeftMouseButton() &&
+      (bubble_widget_ || base::TimeTicks::Now() - bubble_closed_at_ <
+                             base::Milliseconds(200));
+  if (!closing_click_) {
+    return ToolbarButton::OnMousePressed(event);
+  }
+  if (bubble_widget_) {
+    bubble_widget_->Close();
+  }
+  return true;
+}
+
+bool ShieldButton::OnMouseDragged(const ui::MouseEvent& event) {
+  return closing_click_ || ToolbarButton::OnMouseDragged(event);
+}
+
+void ShieldButton::OnMouseReleased(const ui::MouseEvent& event) {
+  if (closing_click_) {
+    closing_click_ = false;
+    return;
+  }
+  ToolbarButton::OnMouseReleased(event);
+}
+
 void ShieldButton::OnPressed() {
   if (bubble_widget_) {
     bubble_widget_->Close();
-    return;
-  }
-  // A click on the shield while the panel is open first closes the panel
-  // (it loses focus on the mouse press); that same click must not open it
-  // again.
-  if (base::TimeTicks::Now() - bubble_closed_at_ < base::Milliseconds(400)) {
     return;
   }
   auto bubble = std::make_unique<views::BubbleDialogDelegate>(

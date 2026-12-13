@@ -23,4 +23,6 @@ vector/product_refresh.icon components/vector_icons/chromium/product_refresh.ico
 # "Chrome product" icons, also used by Chromium builds (menus, infobars).
 vector/product.icon         chrome/app/vector_icons/chrome_product.icon
 vector/product.icon         components/omnibox/browser/vector_icons/chrome_product.icon
+vector/product.icon         components/omnibox/browser/vector_icons/product_old.icon
+vector/product.icon         components/omnibox/browser/vector_icons/product_chrome_refresh_old.icon
 vector/product.icon         ui/message_center/vector_icons/chrome_product.icon

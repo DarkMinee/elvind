@@ -46,6 +46,13 @@ class SidePanelSections : public views::View, public gfx::AnimationDelegate {
   // The underline glides under the section `id`, if it is one of these.
   void Select(int id);
 
+  // 1 if `id` is to the right of the section selected (or, if it is that one,
+  // of the section selected before it), else -1.
+  int DirectionTo(int id) const;
+
+  // This row takes the place of `old`: its underline ends the same movement.
+  void ContinueFrom(const SidePanelSections& old);
+
   // views::View:
   void OnPaint(gfx::Canvas* canvas) override;
   void OnThemeChanged() override;
@@ -62,6 +69,8 @@ class SidePanelSections : public views::View, public gfx::AnimationDelegate {
 
   std::vector<int> ids_;
   int selected_ = 0;
+  // The one selected before it.
+  int previous_ = 0;
   base::RepeatingCallback<void(int)> chosen_;
   // Where the underline started from.
   gfx::RectF from_;

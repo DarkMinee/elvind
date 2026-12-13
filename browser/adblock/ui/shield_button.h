@@ -69,6 +69,10 @@ class ShieldButton : public ToolbarButton,
   // ui::SimpleMenuModel::Delegate:
   void ExecuteCommand(int command_id, int event_flags) override;
 
+  bool OnMousePressed(const ui::MouseEvent& event) override;
+  bool OnMouseDragged(const ui::MouseEvent& event) override;
+  void OnMouseReleased(const ui::MouseEvent& event) override;
+
   // views::AnimationDelegateViews (through ToolbarButton):
   void AnimationProgressed(const gfx::Animation* animation) override;
   void AnimationEnded(const gfx::Animation* animation) override;
@@ -96,6 +100,9 @@ class ShieldButton : public ToolbarButton,
   std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate_;
   std::unique_ptr<views::Widget> bubble_widget_;
   base::TimeTicks bubble_closed_at_;
+  // This click closes the panel and does nothing else: the button does not
+  // look pressed a second time.
+  bool closing_click_ = false;
   base::WeakPtrFactory<ShieldButton> weak_factory_{this};
 };
 

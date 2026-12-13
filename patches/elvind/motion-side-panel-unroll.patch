@@ -1,88 +1,18 @@
 Elvind: the content of the side panel unrolls from the top; changing
 section folds the old one first (ADR 10).
 
-diff --git a/chrome/browser/ui/views/side_panel/side_panel.h b/chrome/browser/ui/views/side_panel/side_panel.h
---- a/chrome/browser/ui/views/side_panel/side_panel.h
-+++ b/chrome/browser/ui/views/side_panel/side_panel.h
-@@ -9,13 +9,17 @@
- #include <optional>
- 
- #include "base/callback_list.h"
-+#include "base/functional/callback.h"
- #include "base/memory/raw_ptr.h"
-+#include "base/time/time.h"
- #include "chrome/browser/ui/animation/browser_animation_types.h"
- #include "chrome/browser/ui/side_panel/side_panel_entry.h"
- #include "chrome/browser/ui/side_panel/side_panel_enums.h"
- #include "components/prefs/pref_change_registrar.h"
- #include "ui/base/interaction/element_tracker.h"
- #include "ui/base/metadata/metadata_header_macros.h"
-+#include "ui/gfx/animation/animation_delegate.h"
-+#include "ui/gfx/animation/linear_animation.h"
- #include "ui/gfx/animation/slide_animation.h"
- #include "ui/gfx/geometry/rounded_corners_f.h"
- #include "ui/views/accessible_pane_view.h"
-@@ -26,7 +30,8 @@
- class BrowserView;
- 
- class SidePanel : public views::AccessiblePaneView,
--                  public views::ResizeAreaDelegate {
-+                  public views::ResizeAreaDelegate,
-+                  public gfx::AnimationDelegate {
-   METADATA_HEADER(SidePanel, views::AccessiblePaneView)
- 
-  public:
-@@ -128,6 +133,14 @@
-   void SetClipToVisibleArea(
-       const std::optional<gfx::Rect>& clip_to_visible_area);
- 
-+  // Elvind (ADR 10, "Side panel: si srotola"): the content unrolls from the
-+  // top, like the menus (300 ms), or folds up before another section takes
-+  // its place (200 ms), then `folded` runs. ElvindShowAll() shows it at once.
-+  void ElvindUnroll();
-+  void ElvindFold(base::OnceClosure folded);
-+  void ElvindShowAll();
-+  bool ElvindCanFold() const;
-+
-  private:
-   // This method is the shared implementation of Open/Close.
-   void UpdateVisibility(bool should_be_open, bool animated);
-@@ -137,6 +150,11 @@
-   bool ShouldShowAnimation() const;
-   void AnnounceResize();
- 
-+  // gfx::AnimationDelegate:
-+  void AnimationProgressed(const gfx::Animation* animation) override;
-+  void AnimationEnded(const gfx::Animation* animation) override;
-+  void ElvindApplyClip();
-+
-   // views::View:
-   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
- 
-@@ -176,6 +194,19 @@
- 
-   State state_ = State::kClosed;
- 
-+  // Elvind: how much of the content is unrolled (0 to 1), what the layout
-+  // wants clipped, and what comes after a fold.
-+  gfx::LinearAnimation elvind_animation_{this};
-+  // Its own clock: a slow frame does not skip a part of the movement.
-+  void ElvindStart();
-+  base::TimeDelta elvind_delay_;
-+  base::TimeDelta elvind_run_;
-+  base::TimeTicks elvind_last_;
-+  bool elvind_folding_ = false;
-+  double elvind_shown_ = 1.0;
-+  std::optional<gfx::Rect> elvind_layout_clip_;
-+  base::OnceClosure elvind_folded_;
-+
-   // Subscription for animation updates.
-   base::CallbackListSubscription animation_subscription_;
- };
 diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
 --- a/chrome/browser/ui/views/side_panel/side_panel.cc
 +++ b/chrome/browser/ui/views/side_panel/side_panel.cc
-@@ -36,6 +36,8 @@
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ #include <memory>
++#include <vector>
+ 
+ #include "base/callback_list.h"
+ #include "base/functional/bind.h"
+@@ -36,14 +37,18 @@
  #include "components/lens/lens_features.h"
  #include "components/prefs/pref_service.h"
  #include "components/prefs/scoped_user_pref_update.h"
@@ -90,8 +20,37 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +#include "elvind/motion/motion_tokens.h"
  #include "third_party/skia/include/core/SkPath.h"
  #include "third_party/skia/include/core/SkRRect.h"
++#include "ui/aura/window.h"
  #include "ui/base/interaction/element_tracker.h"
-@@ -588,7 +590,114 @@
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/color_palette.h"
+ #include "ui/gfx/geometry/dip_util.h"
+ #include "ui/gfx/geometry/insets_conversions.h"
+@@ -52,6 +57,7 @@
+ #include "ui/gfx/geometry/rect_f.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
++#include "ui/gfx/geometry/transform.h"
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+@@ -280,6 +286,10 @@
+   }
+ }
+ 
++// Elvind: how far the content slides when the section changes.
++constexpr float kElvindSlideOut = 28;
++constexpr float kElvindSlideIn = 36;
++
+ }  // namespace
+ 
+ DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(SidePanel, kOpenAnimationCompletedEvent);
+@@ -588,7 +598,159 @@
    // Clip this view, through its grandchildren; this should catch any
    // `NativeViewHost` parented to a `WebView`. (This is an optimization; all
    // descendants could be clipped).
@@ -127,13 +86,33 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +  content_parent_view_->SchedulePaint();
 +}
 +
++void SidePanel::ElvindPlace(float x, float opacity) {
++  // Every section is a web page, whose layer is not under the one of its view.
++  std::vector<views::View*> views = {content_parent_view_.get()};
++  while (!views.empty()) {
++    views::View* const view = views.back();
++    views.pop_back();
++    if (auto* const web_view = views::AsViewClass<views::WebView>(view)) {
++      if (gfx::NativeView page = web_view->holder()->native_view()) {
++        gfx::Transform transform;
++        transform.Translate(base::i18n::IsRTL() ? -x : x, 0);
++        page->layer()->SetTransform(transform);
++        page->layer()->SetOpacity(opacity);
++      }
++      continue;
++    }
++    for (views::View* const child : view->children()) {
++      views.push_back(child);
++    }
++  }
++}
++
 +void SidePanel::ElvindUnroll() {
++  ElvindShowAll();
 +  if (!elvind::motion::ShouldAnimate() || !ShouldShowAnimation()) {
-+    ElvindShowAll();
 +    return;
 +  }
-+  elvind_folded_.Reset();
-+  elvind_folding_ = false;
++  elvind_move_ = ElvindMove::kUnroll;
 +  elvind_shown_ = 0;
 +  ElvindApplyClip();
 +  // While the panel itself opens, its content waits until there is room to see
@@ -143,10 +122,21 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +  ElvindStart();
 +}
 +
-+void SidePanel::ElvindFold(base::OnceClosure folded) {
-+  elvind_folded_ = std::move(folded);
-+  elvind_folding_ = true;
++void SidePanel::ElvindSlideOut(int direction, base::OnceClosure gone) {
++  ElvindShowAll();
++  elvind_gone_ = std::move(gone);
++  elvind_move_ = ElvindMove::kSlideOut;
++  elvind_direction_ = direction;
 +  elvind_delay_ = base::TimeDelta();
++  ElvindStart();
++}
++
++void SidePanel::ElvindSlideIn(int direction) {
++  ElvindShowAll();
++  elvind_move_ = ElvindMove::kSlideIn;
++  elvind_direction_ = direction;
++  elvind_delay_ = base::TimeDelta();
++  ElvindPlace(kElvindSlideIn * direction, 0);
 +  ElvindStart();
 +}
 +
@@ -159,16 +149,16 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +}
 +
 +void SidePanel::ElvindShowAll() {
-+  elvind_folded_.Reset();
-+  elvind_folding_ = false;
++  elvind_gone_.Reset();
 +  elvind_animation_.Stop();
++  ElvindPlace(0, 1);
 +  if (elvind_shown_ < 1.0) {
 +    elvind_shown_ = 1.0;
 +    ElvindApplyClip();
 +  }
 +}
 +
-+bool SidePanel::ElvindCanFold() const {
++bool SidePanel::ElvindCanSlide() const {
 +  return state_ == State::kOpen && GetVisible() &&
 +         elvind::motion::ShouldAnimate() && ShouldShowAnimation() &&
 +         !content_starting_bounds_.has_value();
@@ -179,7 +169,9 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +  elvind_run_ += std::min(base::Milliseconds(20), now - elvind_last_);
 +  elvind_last_ = now;
 +  const base::TimeDelta length =
-+      elvind_folding_ ? elvind::motion::kShort : elvind::motion::kMedium;
++      elvind_move_ == ElvindMove::kUnroll     ? elvind::motion::kMedium
++      : elvind_move_ == ElvindMove::kSlideOut ? base::Milliseconds(110)
++                                              : base::Milliseconds(220);
 +  const double t =
 +      std::clamp((elvind_run_ - elvind_delay_) / length, 0.0, 1.0);
 +  if (t >= 1.0) {
@@ -187,25 +179,122 @@ diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/u
 +    elvind_animation_.End();
 +    return;
 +  }
-+  elvind_shown_ =
-+      elvind_folding_
-+          ? 1 - gfx::Tween::CalculateValue(elvind::motion::kExitTween, t)
-+          : gfx::Tween::CalculateValue(elvind::motion::kSoftTween, t);
-+  ElvindApplyClip();
++  const double soft = gfx::Tween::CalculateValue(elvind::motion::kSoftTween, t);
++  const double exit = gfx::Tween::CalculateValue(elvind::motion::kExitTween, t);
++  switch (elvind_move_) {
++    case ElvindMove::kUnroll:
++      elvind_shown_ = soft;
++      ElvindApplyClip();
++      break;
++    case ElvindMove::kSlideOut:
++      ElvindPlace(-kElvindSlideOut * elvind_direction_ * exit, 1 - exit);
++      break;
++    case ElvindMove::kSlideIn:
++      ElvindPlace(kElvindSlideIn * elvind_direction_ * (1 - soft), soft);
++      break;
++  }
 +}
 +
 +void SidePanel::AnimationEnded(const gfx::Animation* animation) {
-+  if (elvind_folding_) {
-+    if (elvind_folded_) {
-+      std::move(elvind_folded_).Run();
-+    }
++  if (elvind_move_ == ElvindMove::kSlideOut && elvind_gone_) {
++    // The old page stays hidden until the new one takes its place.
++    ElvindPlace(0, 0);
++    std::move(elvind_gone_).Run();
 +    return;
 +  }
-+  elvind_shown_ = 1.0;
-+  ElvindApplyClip();
++  ElvindPlace(0, 1);
++  if (elvind_shown_ < 1.0) {
++    elvind_shown_ = 1.0;
++    ElvindApplyClip();
++  }
  }
  
  void SidePanel::UpdateVisibility(bool should_be_open, bool animate_transition) {
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.h b/chrome/browser/ui/views/side_panel/side_panel.h
+--- a/chrome/browser/ui/views/side_panel/side_panel.h
++++ b/chrome/browser/ui/views/side_panel/side_panel.h
+@@ -9,13 +9,17 @@
+ #include <optional>
+ 
+ #include "base/callback_list.h"
++#include "base/functional/callback.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/time/time.h"
+ #include "chrome/browser/ui/animation/browser_animation_types.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+ #include "components/prefs/pref_change_registrar.h"
+ #include "ui/base/interaction/element_tracker.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/linear_animation.h"
+ #include "ui/gfx/animation/slide_animation.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/accessible_pane_view.h"
+@@ -26,7 +30,8 @@
+ class BrowserView;
+ 
+ class SidePanel : public views::AccessiblePaneView,
+-                  public views::ResizeAreaDelegate {
++                  public views::ResizeAreaDelegate,
++                  public gfx::AnimationDelegate {
+   METADATA_HEADER(SidePanel, views::AccessiblePaneView)
+ 
+  public:
+@@ -128,6 +133,17 @@
+   void SetClipToVisibleArea(
+       const std::optional<gfx::Rect>& clip_to_visible_area);
+ 
++  // Elvind (ADR 10): the content unrolls from the top when the panel opens,
++  // like the menus (300 ms). Choosing another section it slides away a little
++  // and fades, then `gone` runs, and the new one slides in after it, the way
++  // the underline of the sections goes: `direction` is 1 toward the right, -1
++  // toward the left. ElvindShowAll() shows the content at once.
++  void ElvindUnroll();
++  void ElvindSlideOut(int direction, base::OnceClosure gone);
++  void ElvindSlideIn(int direction);
++  void ElvindShowAll();
++  bool ElvindCanSlide() const;
++
+  private:
+   // This method is the shared implementation of Open/Close.
+   void UpdateVisibility(bool should_be_open, bool animated);
+@@ -137,6 +153,13 @@
+   bool ShouldShowAnimation() const;
+   void AnnounceResize();
+ 
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override;
++  void AnimationEnded(const gfx::Animation* animation) override;
++  void ElvindApplyClip();
++  // Moves the page in the panel by `x` DIP and fades it.
++  void ElvindPlace(float x, float opacity);
++
+   // views::View:
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+ 
+@@ -176,6 +199,21 @@
+ 
+   State state_ = State::kClosed;
+ 
++  // Elvind: how much of the content is unrolled (0 to 1), what the layout
++  // wants clipped, and what comes after the old content is gone.
++  gfx::LinearAnimation elvind_animation_{this};
++  // Its own clock: a slow frame does not skip a part of the movement.
++  void ElvindStart();
++  base::TimeDelta elvind_delay_;
++  base::TimeDelta elvind_run_;
++  base::TimeTicks elvind_last_;
++  enum class ElvindMove { kUnroll, kSlideOut, kSlideIn };
++  ElvindMove elvind_move_ = ElvindMove::kUnroll;
++  int elvind_direction_ = 1;
++  double elvind_shown_ = 1.0;
++  std::optional<gfx::Rect> elvind_layout_clip_;
++  base::OnceClosure elvind_gone_;
++
+   // Subscription for animation updates.
+   base::CallbackListSubscription animation_subscription_;
+ };
 diff --git a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
 --- a/chrome/browser/ui/views/side_panel/side_panel_coordinator.h
 +++ b/chrome/browser/ui/views/side_panel/side_panel_coordinator.h

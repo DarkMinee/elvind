@@ -1,0 +1,98 @@
+Elvind: remove reading mode and "Translate" from menus, toolbar customization and
+address bar. Reading mode needs a renderer part that the ungoogled patches do
+not build, translation needs Google's servers: both did nothing.
+
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -2928,6 +2928,12 @@
+ }
+ 
+ void RenderViewContextMenu::AppendReadAnythingItem() {
++  // Elvind: no reading mode: the part that reads the page is not built.
++  static constexpr bool kHasReadingMode = false;
++  if (!kHasReadingMode) {
++    return;
++  }
++
+   if (menu_model_.GetIndexOfCommandId(IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE)
+           .has_value()) {
+     return;
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1946,8 +1946,9 @@
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_COMMENTS_SIDE_PANEL, true);
+   command_updater_->UpdateCommandEnabled(IDC_FIND_AND_EDIT_MENU, true);
+   command_updater_->UpdateCommandEnabled(IDC_SAVE_AND_SHARE_MENU, true);
+-  command_updater_->UpdateCommandEnabled(IDC_SHOW_READING_MODE, true);
+-  command_updater_->UpdateCommandEnabled(IDC_SHOW_READING_MODE_KEYBOARD, true);
++  // Elvind: the part of reading mode that reads the page is not built.
++  command_updater_->UpdateCommandEnabled(IDC_SHOW_READING_MODE, false);
++  command_updater_->UpdateCommandEnabled(IDC_SHOW_READING_MODE_KEYBOARD, false);
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL,
+                                          true);
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_CUSTOMIZE_CHROME_TOOLBAR,
+diff --git a/chrome/browser/ui/read_anything/read_anything_controller.cc b/chrome/browser/ui/read_anything/read_anything_controller.cc
+--- a/chrome/browser/ui/read_anything/read_anything_controller.cc
++++ b/chrome/browser/ui/read_anything/read_anything_controller.cc
+@@ -154,7 +154,10 @@
+           &ReadAnythingController::MaybeUpdateFindBarController,
+           base::Unretained(this))));
+ 
+-  if (features::IsReadAnythingOmniboxChipEnabled() &&
++  // Elvind: no chip in the address bar: the part of reading mode that reads the
++  // page is not built.
++  static constexpr bool kHasReadingMode = false;
++  if (kHasReadingMode && features::IsReadAnythingOmniboxChipEnabled() &&
+       tab_->GetBrowserWindowInterface() && tab_->GetTabFeatures() &&
+       tab_->GetTabFeatures()->page_action_controller()) {
+     omnibox_controller_ = std::make_unique<ReadAnythingOmniboxController>(tab_);
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -1109,14 +1109,7 @@
+ 
+   AddSeparator(ui::NORMAL_SEPARATOR);
+ 
+-  AddItemWithStringIdAndVectorIcon(
+-      this, IDC_SHOW_READING_MODE, IDS_SHOW_READING_MODE_SIDE_PANEL,
+-      features::IsRoundedIconsEnabled() ? kMenuBookIcon
+-                                        : kMenuBookChromeRefreshOldIcon);
+-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_READING_MODE).value(),
+-                         kReadingModeMenuItem);
+-
+-  AddSeparator(ui::NORMAL_SEPARATOR);
++  // Elvind: no reading mode: the part that reads the page is not built.
+ 
+   AddItemWithStringIdAndVectorIcon(
+       this, IDC_PERFORMANCE, IDS_SHOW_PERFORMANCE,
+@@ -2428,8 +2421,7 @@
+     }
+   }
+ 
+-  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_TRANSLATE, IDS_SHOW_TRANSLATE,
+-                                   vector_icons::kGTranslateIcon);
++  // Elvind: no "Translate" item: it works only with Google's servers.
+ 
+   CreateFindAndEditSubMenu();
+ 
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
+@@ -418,14 +418,11 @@
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionSidePanelShowSearchCompanion,
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+-  add_action(kActionShowTranslate,
+-             side_panel::customize_chrome::mojom::CategoryId::kTools);
++  // Elvind: neither Translate (Google's servers) nor reading mode (not built).
+   add_action(kActionQrCodeGenerator,
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionRouteMedia,
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+-  add_action(kActionSidePanelShowReadAnything,
+-             side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionCopyUrl,
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionSendTabToSelf,

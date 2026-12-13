@@ -212,6 +212,13 @@ PermissionCapsuleModel::PermissionCapsuleModel(base::RepeatingClosure changed)
       capture_(MediaCaptureDevicesDispatcher::GetInstance()
                    ->GetMediaStreamCaptureIndicator()) {
   capture_->AddObserver(this);
+  system_observation_ = system_permission_settings::Observe(base::BindRepeating(
+      [](base::WeakPtr<PermissionCapsuleModel> self, Type type, bool blocked) {
+        if (self) {
+          self->Changed();
+        }
+      },
+      weak_factory_.GetWeakPtr()));
 }
 
 PermissionCapsuleModel::~PermissionCapsuleModel() {
@@ -356,6 +363,11 @@ std::vector<PermissionCapsuleModel::Entry> PermissionCapsuleModel::Compute(
         }
       }
       entry.blocked = entry.blocked && !entry.in_use;
+      entry.system_off =
+          setting == CONTENT_SETTING_ALLOW && !entry.in_use &&
+          (type == Type::GEOLOCATION || type == Type::MEDIASTREAM_CAMERA ||
+           type == Type::MEDIASTREAM_MIC) &&
+          system_permission_settings::IsDenied(type);
       if (!entry.blocked) {
         memory.tried.erase(type);
       } else if (trying) {

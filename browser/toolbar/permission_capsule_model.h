@@ -24,6 +24,7 @@
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -51,6 +52,8 @@ class PermissionCapsuleModel : public content::WebContentsObserver,
     std::u16string name;
     bool blocked = false;
     bool in_use = false;
+    // Allowed, but Windows does not let the browser use it.
+    bool system_off = false;
     int rank = 0;
     // Not empty once per page: "Camera blocked", to be shown now.
     std::u16string notice;
@@ -102,6 +105,8 @@ class PermissionCapsuleModel : public content::WebContentsObserver,
   base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
       settings_observation_{this};
   scoped_refptr<MediaStreamCaptureIndicator> capture_;
+  std::unique_ptr<system_permission_settings::ScopedObservation>
+      system_observation_;
   base::WeakPtrFactory<PermissionCapsuleModel> weak_factory_{this};
 };
 

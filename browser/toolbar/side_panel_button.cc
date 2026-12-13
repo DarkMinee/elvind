@@ -12,6 +12,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "elvind/toolbar/address_bar_width.h"
+#include "elvind/toolbar/appear.h"
 #include "cc/paint/paint_flags.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -73,8 +74,8 @@ SidePanelButton::SidePanelButton(BrowserWindowInterface* browser)
 SidePanelButton::~SidePanelButton() = default;
 
 void SidePanelButton::UpdateVisibility() {
-  SetVisible(browser_->GetProfile()->GetPrefs()->GetBoolean(
-      kSidePanelButtonPref));
+  SetShown(this, browser_->GetProfile()->GetPrefs()->GetBoolean(
+                     kSidePanelButtonPref));
 }
 
 void SidePanelButton::UpdateIcon() {

@@ -1,0 +1,44 @@
+Elvind: the tabs of a window in the background keep the colors of an active one;
+Chromium's own drew them as lighter boxes on Elvind's flat bar. The hover is a
+neutral grey.
+
+diff --git a/chrome/browser/ui/color/material_tab_strip_color_mixer.cc b/chrome/browser/ui/color/material_tab_strip_color_mixer.cc
+--- a/chrome/browser/ui/color/material_tab_strip_color_mixer.cc
++++ b/chrome/browser/ui/color/material_tab_strip_color_mixer.cc
+@@ -31,10 +31,15 @@
+       kColorTabBackgroundActiveFrameActive};
+ 
+   mixer[kColorTabBackgroundInactiveFrameActive] = {ui::kColorSysHeader};
++  // Elvind: the row keeps its color when the window is not the active one, and
++  // so do its tabs (they stood out as lighter boxes).
+   mixer[kColorTabBackgroundInactiveFrameInactive] = {
+-      ui::kColorSysHeaderInactive};
+-  mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
+-      ui::kColorSysStateHeaderHover};
++      kColorTabBackgroundInactiveFrameActive};
++  // Elvind: under the mouse a tab goes halfway to the color of the active one
++  // (Chromium's color is a shade of blue, out of place among the greys).
++  mixer[kColorTabBackgroundInactiveHoverFrameActive] =
++      ui::AlphaBlend({kColorTabBackgroundActiveFrameActive},
++                     {kColorTabBackgroundInactiveFrameActive}, 0x99);
+   mixer[kColorTabStripComboButtonSeparator] = {ui::kColorSysDivider};
+   mixer[kColorTabStripControlButtonInkDrop] = {ui::kColorSysStateHeaderHover};
+   mixer[kColorTabStripControlButtonInkDropFrameInactive] = {
+@@ -46,7 +51,7 @@
+ 
+   // TODO(tbergquist): Use kColorSysStateHeaderHoverInactive, once it exists.
+   mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {
+-      ui::kColorSysStateHeaderHoverInactive};
++      kColorTabBackgroundInactiveHoverFrameActive};
+ 
+   mixer[kColorTabBackgroundSelectedFrameActive] = {ui::GetResultingPaintColor(
+       ui::kColorSysStateHeaderSelect, kColorTabBackgroundInactiveFrameActive)};
+@@ -87,7 +92,7 @@
+   mixer[kColorNewTabButtonCRBackgroundFrameActive] = {
+       ui::kColorSysHeaderContainer};
+   mixer[kColorNewTabButtonCRBackgroundFrameInactive] = {
+-      ui::kColorSysHeaderContainerInactive};
++      kColorNewTabButtonCRBackgroundFrameActive};
+ 
+   mixer[kColorTabSearchButtonCRForegroundFrameActive] = {
+       ui::kColorSysOnSurfacePrimary};

@@ -25,6 +25,8 @@ source_set("flight") {
   sources = [
     "flight.cc",
     "flight.h",
+    "per_frame.cc",
+    "per_frame.h",
     "widget_motion.cc",
     "widget_motion.h",
   ]
