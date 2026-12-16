@@ -189,3 +189,8 @@ elvind/page-font-size.patch
 elvind/startup-continue.patch
 elvind/motion-tab-close-button.patch
 elvind/tab-colors-inactive-window.patch
+elvind/last-tab-keeps-window.patch
+elvind/vertical-tabs-modes.patch
+elvind/side-panel-resizes-page.patch
+elvind/motion-tab-search-button.patch
+elvind/tab-group-underline-flat.patch

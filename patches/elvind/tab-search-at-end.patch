@@ -7,7 +7,15 @@ extensions, profile and menu. Turn it off with
 diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 --- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
-@@ -75,6 +75,11 @@ inline constexpr int kTabStripRegionInternalPaddingMac = 12;
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
+ 
++#include "base/numerics/safe_conversions.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -75,6 +76,11 @@
  
  namespace {
  
@@ -19,7 +27,7 @@ diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b
  class FrameGrabHandle : public views::View {
    METADATA_HEADER(FrameGrabHandle, views::View)
  
-@@ -339,7 +344,21 @@ void HorizontalTabStripRegionViewOld::Layout(PassKey) {
+@@ -339,7 +345,21 @@
    UpdateTabStripMargin();
    LayoutSuperclass<views::AccessiblePaneView>(this);
  
@@ -42,7 +50,7 @@ diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b
      AdjustViewBoundsRect(combo_button_, 0);
    }
  
-@@ -636,6 +655,7 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+@@ -636,6 +656,7 @@
    // tabstrip, so give it the same treatment.
    std::optional<int> tab_strip_left_margin;
    int current_leading_width = 0;
@@ -50,7 +58,7 @@ diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b
  
    if (combo_button_ && ((combo_button_->start_button() &&
                           combo_button_->start_button()->GetVisible()) ||
-@@ -643,9 +663,25 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+@@ -643,9 +664,32 @@
                           combo_button_->end_button()->GetVisible()))) {
      combo_button_->SetPaintToLayer();
      combo_button_->layer()->SetFillsBoundsOpaquely(false);
@@ -58,9 +66,16 @@ diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b
 -        combo_button_->GetPreferredSize().width() +
 -        GetLayoutConstant(LayoutConstant::kTabStripPadding);
 +    if (base::FeatureList::IsEnabled(kElvindTabSearchAtEnd)) {
++      // The space around the button comes and goes with it, or the tabs
++      // would jump by that much when it is gone.
++      const int button_width = combo_button_->GetPreferredSize().width();
++      const double shown = std::clamp(
++          button_width / static_cast<double>(NewTabButton::kButtonSize.width()),
++          0.0, 1.0);
 +      elvind_trailing_width =
-+          combo_button_->GetPreferredSize().width() +
-+          2 * GetLayoutConstant(LayoutConstant::kTabStripPadding);
++          button_width +
++          base::ClampRound(
++              2 * GetLayoutConstant(LayoutConstant::kTabStripPadding) * shown);
 +    } else {
 +      current_leading_width +=
 +          combo_button_->GetPreferredSize().width() +

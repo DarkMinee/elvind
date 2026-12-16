@@ -1,0 +1,78 @@
+Elvind: the tab search button grows and fades in, or out, like the toolbar
+buttons, instead of appearing at its full size.
+
+diff --git a/chrome/browser/ui/views/tabs/shared/BUILD.gn b/chrome/browser/ui/views/tabs/shared/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/shared/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/shared/BUILD.gn
+@@ -67,6 +67,7 @@
+     "//ui/base/interaction",
+     "//ui/menus",
+     "//ui/views",
++    "//elvind/motion",
+   ]
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+@@ -4,6 +4,9 @@
+ 
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h"
+ 
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++
+ #include "base/check.h"
+ #include "base/i18n/rtl.h"
+ #include "base/metrics/user_metrics.h"
+@@ -63,6 +66,14 @@
+                                                   : base::TimeDelta();
+   start_button_animation_.SetSlideDuration(animation_duration);
+   end_button_animation_.SetSlideDuration(animation_duration);
++  // Elvind: like the toolbar buttons (elvind/toolbar/appear.h).
++  if (elvind::motion::ShouldAnimate()) {
++    for (gfx::SlideAnimation* animation :
++         {&start_button_animation_, &end_button_animation_}) {
++      animation->SetSlideDuration(elvind::motion::kMedium);
++      animation->SetTweenType(elvind::motion::kSoftTween);
++    }
++  }
+   SetProperty(views::kElementIdentifierKey, kTabStripComboButtonElementId);
+   SetLayoutManager(std::make_unique<views::BoxLayout>(
+       views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
+@@ -139,6 +150,11 @@
+     }
+ 
+     if (target_visible) {
++      // Elvind: a button that was never shown has its full size until the
++      // animation says otherwise: start it from nothing.
++      if (!animation.is_animating() && animation.GetCurrentValue() == 0.0) {
++        AnimationProgressed(&animation);
++      }
+       action_item->SetVisible(true);
+       animation.Show();
+     } else {
+@@ -475,12 +491,20 @@
+   // 3. Radius: Starts at 0.5, Ends at 1.0.
+   // These formulas work for both appearing (0.0 -> 1.0) and disappearing (1.0
+   // -> 0.0).
+-  const float expansion_factor =
++  float expansion_factor =
+       std::clamp(static_cast<float>(value * 2.0), 0.0f, 1.0f);
+-  const float opacity_factor =
++  float opacity_factor =
+       std::clamp(static_cast<float>((value - 0.25) * 2.0), 0.0f, 1.0f);
+-  const float radius_factor =
++  float radius_factor =
+       std::clamp(static_cast<float>((value - 0.5) * 2.0), 0.0f, 1.0f);
++  // Elvind: the room grows all along, and the icon fades in once there is
++  // some, as the toolbar buttons do.
++  if (elvind::motion::ShouldAnimate()) {
++    expansion_factor = static_cast<float>(value);
++    opacity_factor =
++        std::clamp(static_cast<float>((value - 0.3) / 0.7), 0.0f, 1.0f);
++    radius_factor = static_cast<float>(value);
++  }
+ 
+   auto update_buttons = [&](TabStripFlatEdgeButton* primary_button,
+                             TabStripFlatEdgeButton* sibling_button) {

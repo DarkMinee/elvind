@@ -1,6 +1,483 @@
 Elvind (ADR 10): a tab group folds and opens one tab at a time, and the
 number of its label counts the tabs as they go in.
 
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
+--- a/chrome/browser/ui/views/tabs/tab_group_header.h
++++ b/chrome/browser/ui/views/tabs/tab_group_header.h
+@@ -146,9 +146,13 @@
+ 
+   // Elvind (ADR 10, "Pulita col numero che cresce"): a collapsed group shows
+   // how many tabs it holds; collapsing, the number counts up one tab at a
+-  // time while the chip grows a little, then eases back.
++  // time.
+   void ElvindUpdateCount(const TabGroup* tab_group);
+   void ElvindCountStep();
++  // The chip swells a little for each tab it takes in, then eases back to its
++  // size and loses its layer, so that at rest it is drawn crisp.
++  void ElvindSwellChip();
++  void ElvindSettleChip();
+   std::u16string ElvindTitleWithCount(int count) const;
+ 
+   // Creates a squircle (cross between a square and a circle).
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
+--- a/chrome/browser/ui/views/tabs/tab_group_header.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
+@@ -53,6 +53,8 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_motion.h"
++#include "base/i18n/rtl.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/views/view_tracker.h"
+@@ -71,6 +73,7 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
++#include "ui/gfx/text_utils.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -633,6 +636,9 @@
+ }
+ 
+ std::u16string TabGroupHeader::ElvindTitleWithCount(int count) const {
++  if (count == 0) {
++    return elvind_base_title_;
++  }
+   const std::u16string number = base::NumberToString16(count);
+   return elvind_base_title_.empty() ? number
+                                     : elvind_base_title_ + u"  " + number;
+@@ -646,6 +652,7 @@
+   if (count <= 0) {
+     elvind_count_timer_.Stop();
+     elvind_count_ = elvind_shown_ = 0;
++    ElvindSettleChip();
+     return;
+   }
+   group_title_ = ElvindTitleWithCount(count);
+@@ -655,77 +662,122 @@
+   const bool count_up = elvind_count_ == 0 && elvind::motion::ShouldAnimate();
+   elvind_count_ = count;
+   if (!count_up) {
+-    elvind_count_timer_.Stop();
++    if (elvind_count_timer_.IsRunning()) {
++      elvind_count_timer_.Stop();
++      ElvindSettleChip();
++    }
+     elvind_shown_ = count;
+     return;
+   }
+-  // The tabs fold while the slot animation runs: one step per tab.
+-  elvind_shown_ = 1;
+-  const base::TimeDelta step = std::clamp(
+-      base::Milliseconds(260) / count, base::Milliseconds(30),
+-      base::Milliseconds(70));
+-  elvind_count_timer_.Start(FROM_HERE, step,
+-                            base::BindRepeating(&TabGroupHeader::ElvindCountStep,
+-                                                base::Unretained(this)));
+-  if (!title_chip_->layer()) {
+-    title_chip_->SetPaintToLayer();
+-    title_chip_->layer()->SetFillsBoundsOpaquely(false);
+-  }
++  // One step per tab, as the tab container folds them.
++  elvind_shown_ = 0;
++  elvind_count_timer_.Start(
++      FROM_HERE, elvind::tabs::kGroupFoldFirst,
++      base::BindRepeating(&TabGroupHeader::ElvindCountStep,
++                          base::Unretained(this)));
+ }
+ 
+ void TabGroupHeader::ElvindCountStep() {
+   if (elvind_shown_ < elvind_count_) {
+     ++elvind_shown_;
++    title_->SetText(ElvindTitleWithCount(elvind_shown_));
++    elvind_count_timer_.Start(
++        FROM_HERE,
++        elvind_shown_ < elvind_count_
++            ? elvind::tabs::GroupFoldStep(elvind_count_)
++            : base::Milliseconds(370),
++        base::BindRepeating(&TabGroupHeader::ElvindCountStep,
++                            base::Unretained(this)));
++    ElvindSwellChip();
++    return;
+   }
+-  title_->SetText(ElvindTitleWithCount(elvind_shown_));
+-  if (!title_chip_->layer()) {
++  elvind_count_timer_.Stop();
++  title_->SetText(ElvindTitleWithCount(elvind_count_));
++  ElvindSettleChip();
++}
++
++void TabGroupHeader::ElvindSwellChip() {
++  const gfx::Size size = title_chip_->size();
++  if (size.IsEmpty()) {
+     return;
+   }
+-  // The chip grows 3.5% per tab (at most 6 tabs) around its centre.
+-  auto scale_around_centre = [this](float scale) {
+-    const gfx::Size size = title_chip_->size();
+-    gfx::Transform transform;
+-    transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
+-    transform.Scale(scale, scale);
+-    transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
+-    return transform;
+-  };
+-  if (elvind_shown_ < elvind_count_) {
+-    views::AnimationBuilder()
+-        .Once()
+-        .SetDuration(elvind_count_timer_.GetCurrentDelay())
+-        .SetTransform(title_chip_->layer(),
+-                      scale_around_centre(
+-                          1 + 0.035f * std::min(elvind_shown_, 6)),
+-                      elvind::motion::kSoftTween);
++  if (!title_chip_->layer()) {
++    title_chip_->SetPaintToLayer();
++    title_chip_->layer()->SetFillsBoundsOpaquely(false);
++  }
++  // 3.5% per tab, at most 6 tabs, from its middle; a long name less, or it
++  // would be cut where the strip ends.
++  constexpr float kRoom = 5;
++  const float step = std::min(0.035f, kRoom / (6 * size.width()));
++  const float scale = 1 + step * std::min(elvind_shown_, 6);
++  gfx::Transform transform;
++  transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
++  transform.Scale(scale, scale);
++  transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
++  views::AnimationBuilder()
++      .SetPreemptionStrategy(
++          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
++      .Once()
++      .SetDuration(base::Milliseconds(120))
++      .SetTransform(title_chip_->layer(), transform, gfx::Tween::LINEAR);
++}
++
++void TabGroupHeader::ElvindSettleChip() {
++  if (!title_chip_->layer()) {
+     return;
+   }
+-  elvind_count_timer_.Stop();
+-  title_->SetText(ElvindTitleWithCount(elvind_count_));
+-  // Eases back to its size, then the chip loses its layer.
++  auto drop_layer = [](std::unique_ptr<views::ViewTracker> chip) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(
++                       [](std::unique_ptr<views::ViewTracker> chip) {
++                         if (chip->view() && chip->view()->layer() &&
++                             !chip->view()->layer()->GetAnimator()
++                                  ->is_animating()) {
++                           chip->view()->DestroyLayer();
++                         }
++                       },
++                       std::move(chip)));
++  };
+   views::AnimationBuilder()
+-      .OnEnded(base::BindOnce(
+-          [](std::unique_ptr<views::ViewTracker> chip) {
+-            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+-                FROM_HERE, base::BindOnce(
+-                               [](std::unique_ptr<views::ViewTracker> chip) {
+-                                 if (chip->view() && chip->view()->layer() &&
+-                                     !chip->view()->layer()->GetAnimator()
+-                                          ->is_animating()) {
+-                                   chip->view()->DestroyLayer();
+-                                 }
+-                               },
+-                               std::move(chip)));
+-          },
+-          std::make_unique<views::ViewTracker>(title_chip_.get())))
++      .SetPreemptionStrategy(
++          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
++      .OnEnded(base::BindOnce(drop_layer,
++                              std::make_unique<views::ViewTracker>(title_chip_)))
++      .OnAborted(base::BindOnce(
++          drop_layer, std::make_unique<views::ViewTracker>(title_chip_)))
+       .Once()
+-      .SetDuration(elvind::motion::kShort)
++      .SetDuration(base::Milliseconds(260))
+       .SetTransform(title_chip_->layer(), gfx::Transform(),
+                     elvind::motion::kSoftTween);
+ }
+ 
+ int TabGroupHeader::GetCollapsedHeaderWidth() const {
+-  return GetTabSizeInfo().standard_width;
++  const int width = GetTabSizeInfo().standard_width;
++  const TabGroup* const tab_group =
++      tab_slot_controller_->GetTabGroup(group().value());
++  if (is_collapsed_ || is_ephemeral_ || !tab_group) {
++    return width;
++  }
++  // Elvind: once collapsed the chip also has the number of tabs. Without its
++  // room the tabs before the group would be squeezed until the mouse leaves
++  // the strip.
++  const int icon = should_show_header_icon_
++                       ? group_style_->GetSyncIconWidth() +
++                             kSyncIconPaddingFromLabel
++                       : 0;
++  const int text_max_width = (tab_style_->GetStandardWidth(/*is_split*/ false) -
++                              tab_style_->GetTabOverlap()) /
++                                 2 -
++                             icon;
++  const int text_width = std::min(
++      gfx::GetStringWidth(ElvindTitleWithCount(tab_group->tab_count()),
++                          title_->font_list()),
++      text_max_width);
++  const int chip_width =
++      std::max(GetChipHeight(),
++               icon + text_width +
++                   TabGroupStyle::GetInsetsForHeaderChip().width());
++  return width - title_chip_->width() + chip_width;
+ }
+ 
+ bool TabGroupHeader::ShouldShowAttentionIndicator() const {
+@@ -759,7 +811,10 @@
+ }
+ 
+ int TabGroupHeader::GetChipY() const {
+-  return TabGroupStyle::GetTitleChipOffset(GetChipHeight()).y();
++  // Elvind: on the same axis as the tabs.
++  return base::ClampRound(
++      (GetLayoutConstant(LayoutConstant::kTabStripHeight) - GetChipHeight()) /
++      2.0f);
+ }
+ 
+ bool TabGroupHeader::ShouldShowHeaderIcon() const {
+diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
+--- a/chrome/browser/ui/views/tabs/tab_container.cc
++++ b/chrome/browser/ui/views/tabs/tab_container.cc
+@@ -239,7 +239,7 @@
+     // immediately close tabs.
+     OnTabCloseAnimationCompleted(tab);
+   } else {
+-    StartRemoveTabAnimation(tab, model_index);
++    StartRemoveTabAnimation(tab, model_index, was_active);
+   }
+ 
+   UpdateAccessibleTabIndices();
+@@ -399,9 +399,20 @@
+   // case we want to stay in tab closing mode.
+   const bool is_collapsing = old_visuals && !old_visuals->is_collapsed() &&
+                              new_visuals->is_collapsed();
+-  if (!is_collapsing) {
++  // Elvind: its tabs fold, and unfold, one at a time. While they unfold the
++  // other tabs keep their width instead of widening for a moment.
++  const bool is_expanding = old_visuals && old_visuals->is_collapsed() &&
++                            !new_visuals->is_collapsed();
++  if (is_expanding) {
++    ElvindStartUnfold(group);
++  }
++  if (!is_collapsing && !(is_expanding && elvind_unfold_tabs_ &&
++                          override_available_width_for_tabs_.has_value())) {
+     ExitTabClosingMode();
+   }
++  if (is_collapsing) {
++    ElvindStartFold(group);
++  }
+   AnimateToIdealBounds();
+ 
+   // The active tab may need to repaint its group stroke if it's in `group`.
+@@ -420,6 +431,91 @@
+   }
+ }
+ 
++void TabContainer::ElvindStartFold(const tab_groups::TabGroupId& group) {
++  ElvindEndFold();
++  if (!elvind::motion::ShouldAnimate() ||
++      GetGroupViews(group)->header()->dragging() ||
++      controller_->GetFocusedGroup().has_value() || !GetWidget() ||
++      !GetWidget()->IsVisible()) {
++    return;
++  }
++  int tabs = 0;
++  for (int i = 0; i < GetTabCount(); ++i) {
++    const Tab* tab = GetTabAtModelIndex(i);
++    if (tab->group() == group) {
++      elvind_fold_width_ = std::max(0, tabs_view_model_.ideal_bounds(i).width() -
++                                           tab->tab_style()->GetTabOverlap());
++      ++tabs;
++    }
++  }
++  if (tabs < 2) {
++    return;
++  }
++  layout_helper_->ElvindSetFolding(group, tabs - 1);
++  elvind_fold_timer_.Start(FROM_HERE, elvind::tabs::GroupFoldStep(tabs), this,
++                           &TabContainer::ElvindFoldNext);
++}
++
++void TabContainer::ElvindFoldNext() {
++  layout_helper_->ElvindFoldOne();
++  if (layout_helper_->elvind_open_tabs() == 0) {
++    ElvindEndFold();
++  }
++  AnimateToIdealBounds();
++}
++
++void TabContainer::ElvindStartUnfold(const tab_groups::TabGroupId& group) {
++  ElvindEndFold();
++  if (!elvind::motion::ShouldAnimate() ||
++      GetGroupViews(group)->header()->dragging() ||
++      controller_->GetFocusedGroup().has_value() || !GetWidget() ||
++      !GetWidget()->IsVisible()) {
++    return;
++  }
++  elvind_unfold_tabs_ = 0;
++  for (int i = 0; i < GetTabCount(); ++i) {
++    elvind_unfold_tabs_ += GetTabAtModelIndex(i)->group() == group;
++  }
++  if (elvind_unfold_tabs_ < 2) {
++    elvind_unfold_tabs_ = 0;
++    return;
++  }
++  // Each tab that unfolds takes the width of the tabs around it.
++  elvind_fold_width_ = 0;
++  for (int i = 0; i < GetTabCount(); ++i) {
++    const Tab* tab = GetTabAtModelIndex(i);
++    if (tab->group() != group && !tab->data().pinned) {
++      elvind_fold_width_ = std::max(
++          0, tab->width() - tab->tab_style()->GetTabOverlap());
++      break;
++    }
++  }
++  if (!elvind_fold_width_) {
++    elvind_fold_width_ = GetTabAtModelIndex(0)->tab_style()->GetStandardWidth(
++                             /*is_split=*/false) -
++                         GetTabAtModelIndex(0)->tab_style()->GetTabOverlap();
++  }
++  layout_helper_->ElvindSetFolding(group, 1);
++  elvind_fold_timer_.Start(FROM_HERE,
++                           elvind::tabs::GroupUnfoldStep(elvind_unfold_tabs_),
++                           this, &TabContainer::ElvindUnfoldNext);
++}
++
++void TabContainer::ElvindUnfoldNext() {
++  layout_helper_->ElvindUnfoldOne();
++  if (layout_helper_->elvind_open_tabs() >= elvind_unfold_tabs_) {
++    ElvindEndFold();
++    ExitTabClosingMode();
++  }
++  AnimateToIdealBounds();
++}
++
++void TabContainer::ElvindEndFold() {
++  elvind_fold_timer_.Stop();
++  elvind_unfold_tabs_ = 0;
++  layout_helper_->ElvindSetFolding(std::nullopt, 0);
++}
++
+ void TabContainer::ToggleTabGroup(const tab_groups::TabGroupId& group,
+                                   bool is_collapsing,
+                                   ToggleTabGroupCollapsedStateOrigin origin) {
+@@ -439,15 +535,37 @@
+             ? CloseTabSource::kFromMouse
+             : CloseTabSource::kFromTouch;
+ 
++    // Elvind: an active tab in the group hands over to one outside, which
++    // grows when the tabs are very narrow. Without the room for it the last
++    // thing in the strip, often this group's chip, would be cut.
++    int elvind_active_room = 0;
++    if (const std::optional<int> active = controller_->GetActiveIndex()) {
++      const Tab* next = GetTabAtModelIndex(*active);
++      for (int i = 0; next->group() == group && i < GetTabCount(); ++i) {
++        if (GetTabAtModelIndex(i)->group() != group) {
++          next = GetTabAtModelIndex(i);
++        }
++      }
++      if (next->group() != group && !next->data().pinned) {
++        elvind_active_room =
++            std::max(0, next->tab_style()->GetMinimumActiveWidth(
++                            next->split().has_value()) -
++                            next->width());
++      }
++    }
++
+     // Use actual last tab bounds instead of ideal_bounds to match
+     // current_group_width timing.
+     EnterTabClosingMode(
+         tabs_view_model_.view_at(GetTabCount() - 1)->bounds().right() -
+-            current_group_width + collapsed_group_width,
++            current_group_width + collapsed_group_width + elvind_active_room,
+         source);
+-  } else {
++  } else if (is_collapsing || !in_tab_close_ ||
++             !elvind::motion::ShouldAnimate()) {
+     ExitTabClosingMode();
+   }
++  // Elvind: a group that expands keeps the other tabs as they are while its
++  // tabs unfold one at a time (OnGroupVisualsChanged), then they all resize.
+ }
+ 
+ void TabContainer::OnGroupClosed(const tab_groups::TabGroupId& group) {
+@@ -719,6 +837,7 @@
+ }
+ 
+ void TabContainer::CompleteAnimationAndLayout() {
++  ElvindEndFold();
+   CancelAnimation();
+ 
+   UpdateIdealBounds();
+@@ -830,7 +949,8 @@
+         controller_->IsGroupCollapsed(current_group.value());
+ 
+     const bool is_collapsed =
+-        (is_collapsed_by_group || is_collapsed_by_focus_mode) &&
++        (is_collapsed_by_group || is_collapsed_by_focus_mode ||
++         layout_helper_->ElvindIsFolded(tab)) &&
+         (tab->bounds().width() <= tab->tab_style()->GetTabOverlap());
+     const bool should_be_visible = is_collapsed ? false : last_tab_visible;
+ 
+@@ -902,7 +1022,7 @@
+   // group headers to their ideal bounds. This avoids unnecessary animations
+   // and ensures a steady state for the layout.
+   if (!controller_->IsAnimatingInTabStrip() &&
+-      !elvind_piece_timer_.IsRunning()) {
++      !elvind_piece_timer_.IsRunning() && !elvind_fold_timer_.IsRunning()) {
+     SnapToIdealBounds();
+   }
+ 
+@@ -1258,7 +1378,12 @@
+ int TabContainer::CalculateAvailableWidthForTabs() const {
+   int available_width = GetAvailableWidthForTabContainer();
+   if (override_available_width_for_tabs_.has_value()) {
+-    int capped = std::min(*override_available_width_for_tabs_, available_width);
++    // Elvind: the tabs of a collapsing group that have yet to fold still need
++    // their room.
++    const int unfolded =
++        layout_helper_->elvind_open_tabs() * elvind_fold_width_;
++    int capped = std::min(*override_available_width_for_tabs_ + unfolded,
++                          available_width);
+     return capped;
+   }
+   return available_width;
+@@ -1334,7 +1459,9 @@
+   elvind::tabs::FocusIn(new_tab);
+ }
+ 
+-void TabContainer::StartRemoveTabAnimation(Tab* tab, int former_model_index) {
++void TabContainer::StartRemoveTabAnimation(Tab* tab,
++                                           int former_model_index,
++                                           bool was_active) {
+   // Update ideal bounds before using them to check if we should stay in tab
+   // closing mode. See crbug.com/40838229.
+   UpdateIdealBounds();
+@@ -1382,11 +1509,11 @@
+   AnimateViewTo(tab, target_bounds,
+                 std::make_unique<RemoveTabDelegate>(this, tab));
+ 
+-  // Elvind: the tab dissolves while its slot closes (ADR 10).
+-  const TabStyle::TabColors colors =
+-      tab->tab_style_views()->CalculateTargetColors();
+-  elvind::tabs::Dissolve(tab, colors.background_color,
+-                         colors.foreground_color);
++  // Elvind: the tab dissolves while its slot closes (ADR 10), as it looked
++  // before the click on its X.
++  tab->ElvindDressForDust(was_active);
++  elvind::tabs::Dissolve(tab);
++  tab->ElvindDustDone();
+ }
+ 
+ std::optional<tab_groups::TabGroupId>
 diff --git a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc b/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
 --- a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
@@ -86,378 +563,6 @@ diff --git a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.h b/chrome/bro
  };
  
  #endif  // CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_LAYOUT_HELPER_H_
-diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
---- a/chrome/browser/ui/views/tabs/tab_group_header.cc
-+++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
-@@ -53,6 +53,8 @@
- #include "base/strings/string_number_conversions.h"
- #include "elvind/motion/motion.h"
- #include "elvind/motion/motion_tokens.h"
-+#include "elvind/tabs/tab_motion.h"
-+#include "base/i18n/rtl.h"
- #include "ui/compositor/layer.h"
- #include "ui/views/animation/animation_builder.h"
- #include "ui/views/view_tracker.h"
-@@ -71,6 +73,7 @@
- #include "ui/gfx/geometry/insets.h"
- #include "ui/gfx/geometry/size.h"
- #include "ui/gfx/geometry/skia_conversions.h"
-+#include "ui/gfx/text_utils.h"
- #include "ui/views/accessibility/view_accessibility.h"
- #include "ui/views/background.h"
- #include "ui/views/border.h"
-@@ -633,6 +636,9 @@
- }
- 
- std::u16string TabGroupHeader::ElvindTitleWithCount(int count) const {
-+  if (count == 0) {
-+    return elvind_base_title_;
-+  }
-   const std::u16string number = base::NumberToString16(count);
-   return elvind_base_title_.empty() ? number
-                                     : elvind_base_title_ + u"  " + number;
-@@ -659,73 +665,58 @@
-     elvind_shown_ = count;
-     return;
-   }
--  // The tabs fold while the slot animation runs: one step per tab.
--  elvind_shown_ = 1;
--  const base::TimeDelta step = std::clamp(
--      base::Milliseconds(260) / count, base::Milliseconds(30),
--      base::Milliseconds(70));
--  elvind_count_timer_.Start(FROM_HERE, step,
--                            base::BindRepeating(&TabGroupHeader::ElvindCountStep,
--                                                base::Unretained(this)));
--  if (!title_chip_->layer()) {
--    title_chip_->SetPaintToLayer();
--    title_chip_->layer()->SetFillsBoundsOpaquely(false);
--  }
-+  // One step per tab, as the tab container folds them.
-+  elvind_shown_ = 0;
-+  elvind_count_timer_.Start(
-+      FROM_HERE, elvind::tabs::kGroupFoldFirst,
-+      base::BindRepeating(&TabGroupHeader::ElvindCountStep,
-+                          base::Unretained(this)));
- }
- 
- void TabGroupHeader::ElvindCountStep() {
-   if (elvind_shown_ < elvind_count_) {
-     ++elvind_shown_;
--  }
--  title_->SetText(ElvindTitleWithCount(elvind_shown_));
--  if (!title_chip_->layer()) {
--    return;
--  }
--  // The chip grows 3.5% per tab (at most 6 tabs) around its centre.
--  auto scale_around_centre = [this](float scale) {
--    const gfx::Size size = title_chip_->size();
--    gfx::Transform transform;
--    transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
--    transform.Scale(scale, scale);
--    transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
--    return transform;
--  };
--  if (elvind_shown_ < elvind_count_) {
--    views::AnimationBuilder()
--        .Once()
--        .SetDuration(elvind_count_timer_.GetCurrentDelay())
--        .SetTransform(title_chip_->layer(),
--                      scale_around_centre(
--                          1 + 0.035f * std::min(elvind_shown_, 6)),
--                      elvind::motion::kSoftTween);
-+    title_->SetText(ElvindTitleWithCount(elvind_shown_));
-+    elvind_count_timer_.Start(
-+        FROM_HERE,
-+        elvind_shown_ < elvind_count_
-+            ? elvind::tabs::GroupFoldStep(elvind_count_)
-+            : base::Milliseconds(370),
-+        base::BindRepeating(&TabGroupHeader::ElvindCountStep,
-+                            base::Unretained(this)));
-     return;
-   }
-   elvind_count_timer_.Stop();
-   title_->SetText(ElvindTitleWithCount(elvind_count_));
--  // Eases back to its size, then the chip loses its layer.
--  views::AnimationBuilder()
--      .OnEnded(base::BindOnce(
--          [](std::unique_ptr<views::ViewTracker> chip) {
--            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
--                FROM_HERE, base::BindOnce(
--                               [](std::unique_ptr<views::ViewTracker> chip) {
--                                 if (chip->view() && chip->view()->layer() &&
--                                     !chip->view()->layer()->GetAnimator()
--                                          ->is_animating()) {
--                                   chip->view()->DestroyLayer();
--                                 }
--                               },
--                               std::move(chip)));
--          },
--          std::make_unique<views::ViewTracker>(title_chip_.get())))
--      .Once()
--      .SetDuration(elvind::motion::kShort)
--      .SetTransform(title_chip_->layer(), gfx::Transform(),
--                    elvind::motion::kSoftTween);
- }
- 
- int TabGroupHeader::GetCollapsedHeaderWidth() const {
--  return GetTabSizeInfo().standard_width;
-+  const int width = GetTabSizeInfo().standard_width;
-+  const TabGroup* const tab_group =
-+      tab_slot_controller_->GetTabGroup(group().value());
-+  if (is_collapsed_ || is_ephemeral_ || !tab_group) {
-+    return width;
-+  }
-+  // Elvind: once collapsed the chip also has the number of tabs. Without its
-+  // room the tabs before the group would be squeezed until the mouse leaves
-+  // the strip.
-+  const int icon = should_show_header_icon_
-+                       ? group_style_->GetSyncIconWidth() +
-+                             kSyncIconPaddingFromLabel
-+                       : 0;
-+  const int text_max_width = (tab_style_->GetStandardWidth(/*is_split*/ false) -
-+                              tab_style_->GetTabOverlap()) /
-+                                 2 -
-+                             icon;
-+  const int text_width = std::min(
-+      gfx::GetStringWidth(ElvindTitleWithCount(tab_group->tab_count()),
-+                          title_->font_list()),
-+      text_max_width);
-+  const int chip_width =
-+      std::max(GetChipHeight(),
-+               icon + text_width +
-+                   TabGroupStyle::GetInsetsForHeaderChip().width());
-+  return width - title_chip_->width() + chip_width;
- }
- 
- bool TabGroupHeader::ShouldShowAttentionIndicator() const {
-@@ -759,7 +750,10 @@
- }
- 
- int TabGroupHeader::GetChipY() const {
--  return TabGroupStyle::GetTitleChipOffset(GetChipHeight()).y();
-+  // Elvind: on the same axis as the tabs.
-+  return base::ClampRound(
-+      (GetLayoutConstant(LayoutConstant::kTabStripHeight) - GetChipHeight()) /
-+      2.0f);
- }
- 
- bool TabGroupHeader::ShouldShowHeaderIcon() const {
-diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
---- a/chrome/browser/ui/views/tabs/tab_group_header.h
-+++ b/chrome/browser/ui/views/tabs/tab_group_header.h
-@@ -146,7 +146,7 @@
- 
-   // Elvind (ADR 10, "Pulita col numero che cresce"): a collapsed group shows
-   // how many tabs it holds; collapsing, the number counts up one tab at a
--  // time while the chip grows a little, then eases back.
-+  // time.
-   void ElvindUpdateCount(const TabGroup* tab_group);
-   void ElvindCountStep();
-   std::u16string ElvindTitleWithCount(int count) const;
-diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
---- a/chrome/browser/ui/views/tabs/tab_container.cc
-+++ b/chrome/browser/ui/views/tabs/tab_container.cc
-@@ -239,7 +239,7 @@
-     // immediately close tabs.
-     OnTabCloseAnimationCompleted(tab);
-   } else {
--    StartRemoveTabAnimation(tab, model_index);
-+    StartRemoveTabAnimation(tab, model_index, was_active);
-   }
- 
-   UpdateAccessibleTabIndices();
-@@ -402,6 +402,13 @@
-   if (!is_collapsing) {
-     ExitTabClosingMode();
-   }
-+  // Elvind: its tabs fold one at a time.
-+  if (is_collapsing) {
-+    ElvindStartFold(group);
-+  } else if (old_visuals &&
-+             old_visuals->is_collapsed() != new_visuals->is_collapsed()) {
-+    ElvindStartUnfold(group);
-+  }
-   AnimateToIdealBounds();
- 
-   // The active tab may need to repaint its group stroke if it's in `group`.
-@@ -420,6 +427,74 @@
-   }
- }
- 
-+void TabContainer::ElvindStartFold(const tab_groups::TabGroupId& group) {
-+  ElvindEndFold();
-+  if (!elvind::motion::ShouldAnimate() ||
-+      GetGroupViews(group)->header()->dragging() ||
-+      controller_->GetFocusedGroup().has_value() || !GetWidget() ||
-+      !GetWidget()->IsVisible()) {
-+    return;
-+  }
-+  int tabs = 0;
-+  for (int i = 0; i < GetTabCount(); ++i) {
-+    const Tab* tab = GetTabAtModelIndex(i);
-+    if (tab->group() == group) {
-+      elvind_fold_width_ = std::max(0, tabs_view_model_.ideal_bounds(i).width() -
-+                                           tab->tab_style()->GetTabOverlap());
-+      ++tabs;
-+    }
-+  }
-+  if (tabs < 2) {
-+    return;
-+  }
-+  layout_helper_->ElvindSetFolding(group, tabs - 1);
-+  elvind_fold_timer_.Start(FROM_HERE, elvind::tabs::GroupFoldStep(tabs), this,
-+                           &TabContainer::ElvindFoldNext);
-+}
-+
-+void TabContainer::ElvindFoldNext() {
-+  layout_helper_->ElvindFoldOne();
-+  if (layout_helper_->elvind_open_tabs() == 0) {
-+    ElvindEndFold();
-+  }
-+  AnimateToIdealBounds();
-+}
-+
-+void TabContainer::ElvindStartUnfold(const tab_groups::TabGroupId& group) {
-+  ElvindEndFold();
-+  if (!elvind::motion::ShouldAnimate() ||
-+      GetGroupViews(group)->header()->dragging() ||
-+      controller_->GetFocusedGroup().has_value() || !GetWidget() ||
-+      !GetWidget()->IsVisible()) {
-+    return;
-+  }
-+  elvind_unfold_tabs_ = 0;
-+  for (int i = 0; i < GetTabCount(); ++i) {
-+    elvind_unfold_tabs_ += GetTabAtModelIndex(i)->group() == group;
-+  }
-+  if (elvind_unfold_tabs_ < 2) {
-+    return;
-+  }
-+  layout_helper_->ElvindSetFolding(group, 1);
-+  elvind_fold_timer_.Start(FROM_HERE,
-+                           elvind::tabs::GroupUnfoldStep(elvind_unfold_tabs_),
-+                           this, &TabContainer::ElvindUnfoldNext);
-+}
-+
-+void TabContainer::ElvindUnfoldNext() {
-+  layout_helper_->ElvindUnfoldOne();
-+  if (layout_helper_->elvind_open_tabs() >= elvind_unfold_tabs_) {
-+    ElvindEndFold();
-+  }
-+  AnimateToIdealBounds();
-+}
-+
-+void TabContainer::ElvindEndFold() {
-+  elvind_fold_timer_.Stop();
-+  elvind_unfold_tabs_ = 0;
-+  layout_helper_->ElvindSetFolding(std::nullopt, 0);
-+}
-+
- void TabContainer::ToggleTabGroup(const tab_groups::TabGroupId& group,
-                                   bool is_collapsing,
-                                   ToggleTabGroupCollapsedStateOrigin origin) {
-@@ -439,11 +514,30 @@
-             ? CloseTabSource::kFromMouse
-             : CloseTabSource::kFromTouch;
- 
-+    // Elvind: an active tab in the group hands over to one outside, which
-+    // grows when the tabs are very narrow. Without the room for it the last
-+    // thing in the strip, often this group's chip, would be cut.
-+    int elvind_active_room = 0;
-+    if (const std::optional<int> active = controller_->GetActiveIndex()) {
-+      const Tab* next = GetTabAtModelIndex(*active);
-+      for (int i = 0; next->group() == group && i < GetTabCount(); ++i) {
-+        if (GetTabAtModelIndex(i)->group() != group) {
-+          next = GetTabAtModelIndex(i);
-+        }
-+      }
-+      if (next->group() != group && !next->data().pinned) {
-+        elvind_active_room =
-+            std::max(0, next->tab_style()->GetMinimumActiveWidth(
-+                            next->split().has_value()) -
-+                            next->width());
-+      }
-+    }
-+
-     // Use actual last tab bounds instead of ideal_bounds to match
-     // current_group_width timing.
-     EnterTabClosingMode(
-         tabs_view_model_.view_at(GetTabCount() - 1)->bounds().right() -
--            current_group_width + collapsed_group_width,
-+            current_group_width + collapsed_group_width + elvind_active_room,
-         source);
-   } else {
-     ExitTabClosingMode();
-@@ -719,6 +813,7 @@
- }
- 
- void TabContainer::CompleteAnimationAndLayout() {
-+  ElvindEndFold();
-   CancelAnimation();
- 
-   UpdateIdealBounds();
-@@ -830,7 +925,8 @@
-         controller_->IsGroupCollapsed(current_group.value());
- 
-     const bool is_collapsed =
--        (is_collapsed_by_group || is_collapsed_by_focus_mode) &&
-+        (is_collapsed_by_group || is_collapsed_by_focus_mode ||
-+         layout_helper_->ElvindIsFolded(tab)) &&
-         (tab->bounds().width() <= tab->tab_style()->GetTabOverlap());
-     const bool should_be_visible = is_collapsed ? false : last_tab_visible;
- 
-@@ -902,7 +998,7 @@
-   // group headers to their ideal bounds. This avoids unnecessary animations
-   // and ensures a steady state for the layout.
-   if (!controller_->IsAnimatingInTabStrip() &&
--      !elvind_piece_timer_.IsRunning()) {
-+      !elvind_piece_timer_.IsRunning() && !elvind_fold_timer_.IsRunning()) {
-     SnapToIdealBounds();
-   }
- 
-@@ -1258,7 +1354,14 @@
- int TabContainer::CalculateAvailableWidthForTabs() const {
-   int available_width = GetAvailableWidthForTabContainer();
-   if (override_available_width_for_tabs_.has_value()) {
--    int capped = std::min(*override_available_width_for_tabs_, available_width);
-+    // Elvind: the tabs of a collapsing group that have yet to fold still need
-+    // their room.
-+    const int unfolded =
-+        elvind_unfold_tabs_
-+            ? 0
-+            : layout_helper_->elvind_open_tabs() * elvind_fold_width_;
-+    int capped = std::min(*override_available_width_for_tabs_ + unfolded,
-+                          available_width);
-     return capped;
-   }
-   return available_width;
-@@ -1334,7 +1437,9 @@
-   elvind::tabs::FocusIn(new_tab);
- }
- 
--void TabContainer::StartRemoveTabAnimation(Tab* tab, int former_model_index) {
-+void TabContainer::StartRemoveTabAnimation(Tab* tab,
-+                                           int former_model_index,
-+                                           bool was_active) {
-   // Update ideal bounds before using them to check if we should stay in tab
-   // closing mode. See crbug.com/40838229.
-   UpdateIdealBounds();
-@@ -1382,11 +1487,11 @@
-   AnimateViewTo(tab, target_bounds,
-                 std::make_unique<RemoveTabDelegate>(this, tab));
- 
--  // Elvind: the tab dissolves while its slot closes (ADR 10).
--  const TabStyle::TabColors colors =
--      tab->tab_style_views()->CalculateTargetColors();
--  elvind::tabs::Dissolve(tab, colors.background_color,
--                         colors.foreground_color);
-+  // Elvind: the tab dissolves while its slot closes (ADR 10), as it looked
-+  // before the click on its X.
-+  tab->ElvindDressForDust(was_active);
-+  elvind::tabs::Dissolve(tab);
-+  tab->ElvindDustDone();
- }
- 
- std::optional<tab_groups::TabGroupId>
 diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
 --- a/chrome/browser/ui/views/tabs/tab_container.h
 +++ b/chrome/browser/ui/views/tabs/tab_container.h

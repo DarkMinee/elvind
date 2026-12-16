@@ -16,6 +16,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
@@ -46,6 +47,15 @@ class Appearance : public gfx::AnimationDelegate {
       if (const auto* const flex = view_->GetProperty(views::kFlexBehaviorKey)) {
         flex_ = *flex;
       }
+      // The space next to it comes and goes with it too: a hidden button
+      // leaves one space between its neighbours, a shown one two. Its
+      // internal padding eats into both, by half the space at most.
+      own_padding_.reset();
+      if (const auto* const padding =
+              view_->GetProperty(views::kInternalPaddingKey)) {
+        own_padding_ = *padding;
+      }
+      space_ = MeasureSpace();
       view_->SetProperty(
           views::kFlexBehaviorKey,
           views::FlexSpecification(base::BindRepeating(
@@ -87,6 +97,11 @@ class Appearance : public gfx::AnimationDelegate {
     } else {
       view_->ClearProperty(views::kFlexBehaviorKey);
     }
+    if (own_padding_) {
+      view_->SetProperty(views::kInternalPaddingKey, *own_padding_);
+    } else {
+      view_->ClearProperty(views::kInternalPaddingKey);
+    }
     view_->layer()->SetOpacity(1.f);
     if (own_layer_) {
       own_layer_ = false;
@@ -106,6 +121,14 @@ class Appearance : public gfx::AnimationDelegate {
     if (view_->layer()) {
       view_->layer()->SetOpacity(GetOpacity());
     }
+    if (running_ && space_ > 0) {
+      const int eaten = static_cast<int>(
+          space_ / 2.0 * (1 - animation_.GetCurrentValue()) + 0.5);
+      gfx::Insets padding = own_padding_.value_or(gfx::Insets());
+      padding.set_left(std::max(padding.left(), eaten));
+      padding.set_right(std::max(padding.right(), eaten));
+      view_->SetProperty(views::kInternalPaddingKey, padding);
+    }
     view_->InvalidateLayout();
   }
 
@@ -115,6 +138,47 @@ class Appearance : public gfx::AnimationDelegate {
   bool running_ = false;
   bool own_layer_ = false;
   std::optional<views::FlexSpecification> flex_;
+  // Space between the visible neighbours of the view, measured as the animation
+  // starts.
+  int MeasureSpace() const {
+    const views::View* const parent = view_->parent();
+    if (!parent) {
+      return 0;
+    }
+    const views::View* before = nullptr;
+    const views::View* after = nullptr;
+    bool past = false;
+    for (const views::View* child : parent->children()) {
+      if (child == view_) {
+        past = true;
+        continue;
+      }
+      if (!child->GetVisible() || child->bounds().IsEmpty()) {
+        continue;
+      }
+      if (!past) {
+        before = child;
+      } else if (!after) {
+        after = child;
+      }
+    }
+    if (view_->GetVisible() && !view_->bounds().IsEmpty()) {
+      if (before) {
+        return std::max(0, view_->x() - before->bounds().right());
+      }
+      if (after) {
+        return std::max(0, after->x() - view_->bounds().right());
+      }
+      return 0;
+    }
+    return before && after
+               ? std::max(0, after->x() - before->bounds().right())
+               : 0;
+  }
+
+  // The view's own internal padding, if any.
+  std::optional<gfx::Insets> own_padding_;
+  int space_ = 0;
 };
 
 }  // namespace

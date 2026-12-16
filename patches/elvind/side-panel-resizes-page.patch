@@ -1,0 +1,17 @@
+Elvind: while the side panel opens or closes the page narrows or widens with it,
+instead of jumping to its final width at once.
+
+diff --git a/chrome/browser/ui/views/animations/common_animation_values.h b/chrome/browser/ui/views/animations/common_animation_values.h
+--- a/chrome/browser/ui/views/animations/common_animation_values.h
++++ b/chrome/browser/ui/views/animations/common_animation_values.h
+@@ -31,7 +31,9 @@
+   return PanelAnimationType::kContinuousFrameResize;
+ #endif
+ #else
+-  return PanelAnimationType::kClipAndSingleReflow;
++  // Elvind: the page narrows with the panel instead of jumping to its new
++  // width once.
++  return PanelAnimationType::kContinuousFrameResize;
+ #endif
+ }
+ 

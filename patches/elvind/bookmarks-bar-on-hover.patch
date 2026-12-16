@@ -3,6 +3,334 @@ top of the window (elvind/toolbar/bookmark_bar_hover.h), and comes down for a
 moment when a bookmark is added. Its corner radius is a setting, and the tab
 groups in it are off by default and no longer squashed.
 
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -24,6 +24,8 @@
+ #include "chrome/browser/ui/views/bookmarks/bookmark_menu_controller_observer.h"
+ #include "chrome/browser/ui/views/bookmarks/bookmark_menu_controller_views.h"
+ #include "components/bookmarks/browser/bookmark_node_data.h"
++#include "base/timer/timer.h"
++#include "elvind/toolbar/bookmark_bar_hover.h"
+ #include "ui/accessibility/ax_action_data.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/mojom/menu_source_type.mojom-forward.h"
+@@ -80,6 +82,7 @@
+                         public views::ContextMenuController,
+                         public views::DragController,
+                         public views::AnimationDelegateViews,
++                        public elvind::toolbar::BookmarkBarHover::Delegate,
+                         public BookmarkMenuControllerObserver {
+   METADATA_HEADER(BookmarkBarView, views::AccessiblePaneView)
+ 
+@@ -191,6 +194,7 @@
+   void VisibilityChanged(views::View* starting_from, bool is_visible) override;
+   void ChildPreferredSizeChanged(views::View* child) override;
+   void AddedToWidget() override;
++  void RemovedFromWidget() override;
+ 
+   // views::AnimationDelegateViews:
+   void AnimationProgressed(const gfx::Animation* animation) override;
+@@ -390,6 +394,23 @@
+   size_t elvind_gap_index_ = 0;
+   int elvind_gap_ = 0;
+   gfx::SlideAnimation elvind_gap_animation_{this};
++  // The apps shortcut and the saved tab groups come and go little by little
++  // when their settings change: their room opens while they fade in.
++  void ElvindSetShown(views::View* view,
++                      gfx::SlideAnimation& animation,
++                      bool shown);
++  // How much of `view` is shown, 0 to 1, and its layer set to match.
++  double ElvindShownPart(views::View* view, int width);
++  gfx::SlideAnimation elvind_apps_animation_{this};
++  gfx::SlideAnimation elvind_groups_animation_{this};
++
++  // elvind::toolbar::BookmarkBarHover::Delegate:
++  bool ElvindHoverEnabled() override;
++  gfx::Rect ElvindHoverArea() override;
++  bool ElvindHoverBusy() override;
++  void ElvindSetHoverShown(bool shown) override;
++  std::unique_ptr<elvind::toolbar::BookmarkBarHover> elvind_hover_;
++  base::OneShotTimer elvind_star_timer_;
+ 
+   // Shows a menu for the provided folder.
+   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -59,6 +59,9 @@
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/tabs/tab_motion.h"
++#include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
++#include "components/bookmarks/common/bookmark_bar_visibility_state.h"
++#include "ui/views/controls/menu/menu_controller.h"
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/view_tracker.h"
+@@ -406,6 +409,9 @@
+   SetProperty(views::kElementIdentifierKey, kBookmarkBarElementId);
+ 
+   size_animation_.Reset(1);
++  // Elvind: as calm as the other animations of the window.
++  size_animation_.SetSlideDuration(elvind::motion::kMedium);
++  size_animation_.SetTweenType(elvind::motion::kSoftTween);
+   if (!gfx::Animation::ShouldRenderRichAnimation()) {
+     animations_enabled = false;
+   }
+@@ -750,7 +756,12 @@
+   if (apps_page_shortcut_->GetVisible()) {
+     apps_page_shortcut_->SetBounds(x, y, apps_page_shortcut_pref.width(),
+                                    button_height);
+-    x += apps_page_shortcut_pref.width() + bookmark_bar_button_padding;
++    // Elvind: its room opens and closes with it.
++    const double shown =
++        ElvindShownPart(apps_page_shortcut_, apps_page_shortcut_pref.width());
++    x += base::ClampRound(
++        (apps_page_shortcut_pref.width() + bookmark_bar_button_padding) *
++        shown);
+   }
+ 
+   // Then comes the managed bookmarks folder, if visible.
+@@ -815,7 +826,10 @@
+     saved_tab_group_bar_->SetBounds(x, y, saved_tab_group_bar_width,
+                                     button_height);
+ 
+-    x += saved_tab_group_bar_width;
++    // Elvind: its room, and its separator's, opens and closes with it.
++    const double groups_shown =
++        ElvindShownPart(saved_tab_group_bar_, saved_tab_group_bar_width);
++    x += base::ClampRound(saved_tab_group_bar_width * groups_shown);
+ 
+     // Add the separator width even if its not shown for correct positioning of
+     // the bookmark buttons.
+@@ -837,7 +851,8 @@
+           saved_tab_groups_separator_view_pref.height());
+ 
+       // The right padding of the separator is included in the width.
+-      x += saved_tab_groups_separator_view_pref.width();
++      x += base::ClampRound(saved_tab_groups_separator_view_pref.width() *
++                            groups_shown);
+     }
+   }
+ 
+@@ -1165,23 +1180,92 @@
+   InvalidateDrop();
+ }
+ 
++void BookmarkBarView::RemovedFromWidget() {
++  elvind_hover_.reset();
++  elvind_star_timer_.Stop();
++}
++
++bool BookmarkBarView::ElvindHoverEnabled() {
++  return browser_view_ && browser_view_->IsToolbarVisible() &&
++         browser_->GetProfile()->GetPrefs()->GetInteger(
++             bookmarks::prefs::kBookmarkBarVisibilityState) ==
++             static_cast<int>(
++                 bookmarks::BookmarkBarVisibilityState::kShowOnHover);
++}
++
++gfx::Rect BookmarkBarView::ElvindHoverArea() {
++  // The rows of the address bar and of the tabs, up to the top of the window,
++  // and this bar.
++  const gfx::Rect window = browser_view_->GetBoundsInScreen();
++  int bottom = browser_view_->toolbar()->GetBoundsInScreen().bottom();
++  if (browser_view_->toolbar()->elvind_tabs_below() > 0) {
++    bottom = std::max(
++        bottom, browser_view_->tab_strip_view()->GetBoundsInScreen().bottom());
++  }
++  if (IsDrawn() && height() > 0) {
++    bottom = std::max(bottom, GetBoundsInScreen().bottom() + 6);
++  }
++  return gfx::Rect(window.x(), window.y(), window.width(),
++                   std::max(0, bottom - window.y()));
++}
++
++bool BookmarkBarView::ElvindHoverBusy() {
++  return GetMenu() || GetContextMenu() || GetDropMenu() || drop_info_ ||
++         BookmarkBubbleView::bookmark_bubble() ||
++         views::MenuController::GetActiveInstance();
++}
++
++void BookmarkBarView::ElvindSetHoverShown(bool shown) {
++  auto* const controller = BookmarkBarController::From(browser_);
++  if (shown) {
++    controller->SetForceShowBookmarkBarFlag(
++        BookmarkBarController::ForceShowFlag::kElvindHover);
++  } else {
++    controller->ClearForceShowBookmarkBarFlag(
++        BookmarkBarController::ForceShowFlag::kElvindHover);
++  }
++}
++
+ void BookmarkBarView::AddedToWidget() {
++  if (browser_view_) {
++    elvind_hover_ = std::make_unique<elvind::toolbar::BookmarkBarHover>(
++        GetWidget(), this);
++  }
+   MaybeShowSavedTabGroupsIntroPromo();
+ }
+ 
+ void BookmarkBarView::AnimationProgressed(const gfx::Animation* animation) {
+   if (animation == &elvind_slot_animation_ ||
+-      animation == &elvind_gap_animation_) {
++      animation == &elvind_gap_animation_ ||
++      animation == &elvind_apps_animation_ ||
++      animation == &elvind_groups_animation_) {
+     LayoutAndPaint();
+     return;
+   }
+   // |browser_view_| can be null during tests.
+   if (browser_view_) {
++    browser_view_->ElvindUpdateBookmarkBarOverlay();
+     browser_view_->ToolbarSizeChanged(true);
+   }
+ }
+ 
+ void BookmarkBarView::AnimationEnded(const gfx::Animation* animation) {
++  if (animation == &elvind_apps_animation_ ||
++      animation == &elvind_groups_animation_) {
++    views::View* const view = animation == &elvind_apps_animation_
++                                  ? static_cast<views::View*>(
++                                        apps_page_shortcut_.get())
++                                  : saved_tab_group_bar_.get();
++    if (view) {
++      if (view->layer()) {
++        view->DestroyLayer();
++      }
++      view->SetVisible(animation->GetCurrentValue() > 0.5);
++    }
++    UpdateBookmarksSeparatorVisibility();
++    LayoutAndPaint();
++    return;
++  }
+   if (animation == &elvind_slot_animation_ ||
+       animation == &elvind_gap_animation_) {
+     LayoutAndPaint();
+@@ -1189,6 +1273,7 @@
+   }
+   // |browser_view_| can be null during tests.
+   if (browser_view_) {
++    browser_view_->ElvindUpdateBookmarkBarOverlay();
+     browser_view_->ToolbarSizeChanged(false);
+     SchedulePaint();
+   }
+@@ -1381,6 +1466,33 @@
+   if (!node || node->url() != url) {
+     return;
+   }
++  // A bar that is not always visible comes down for the star, and goes back
++  // up after it has landed. One that was removed stays so.
++  const int mode = browser_->GetProfile()->GetPrefs()->GetInteger(
++      bookmarks::prefs::kBookmarkBarVisibilityState);
++  if (mode == static_cast<int>(
++                  bookmarks::BookmarkBarVisibilityState::kShowOnHover) ||
++      mode == static_cast<int>(
++                  bookmarks::BookmarkBarVisibilityState::kOnlyShowOnNtp)) {
++    auto* const controller = BookmarkBarController::From(browser_);
++    const bool hidden = size_animation_.GetCurrentValue() < 1;
++    controller->SetForceShowBookmarkBarFlag(
++        BookmarkBarController::ForceShowFlag::kElvindStar);
++    elvind_star_timer_.Start(
++        FROM_HERE, base::Milliseconds(2600),
++        base::BindOnce(
++            &BookmarkBarController::ClearForceShowBookmarkBarFlag,
++            base::Unretained(controller),
++            BookmarkBarController::ForceShowFlag::kElvindStar));
++    if (hidden) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++          FROM_HERE,
++          base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
++                         weak_ptr_factory_.GetWeakPtr()),
++          elvind::motion::kMedium + base::Milliseconds(60));
++      return;
++    }
++  }
+   // After the bubble's edits (title, folder) have been laid out and painted.
+   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+       FROM_HERE, base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
+@@ -2448,13 +2560,7 @@
+ 
+ void BookmarkBarView::SetAppsPageShortcutVisibility(bool visible) {
+   CHECK(apps_page_shortcut_, base::NotFatalUntil::M162);
+-  // Only perform layout if required.
+-  if (apps_page_shortcut_->GetVisible() == visible) {
+-    return;
+-  }
+-  apps_page_shortcut_->SetVisible(visible);
+-  UpdateBookmarksSeparatorVisibility();
+-  LayoutAndPaint();
++  ElvindSetShown(apps_page_shortcut_, elvind_apps_animation_, visible);
+ }
+ 
+ void BookmarkBarView::SetSavedTabGroupsVisibility(bool visible) {
+@@ -2462,14 +2568,62 @@
+     return;
+   }
+ 
+-  // Only perform layout if required.
+-  if (saved_tab_group_bar_->GetVisible() == visible) {
++  ElvindSetShown(saved_tab_group_bar_, elvind_groups_animation_, visible);
++}
++
++void BookmarkBarView::ElvindSetShown(views::View* view,
++                                     gfx::SlideAnimation& animation,
++                                     bool shown) {
++  const bool running = animation.is_animating();
++  if ((running ? animation.IsShowing() : view->GetVisible()) == shown) {
++    return;
++  }
++  if (!GetWidget() || !GetWidget()->IsVisible() || !IsDrawn() ||
++      !elvind::motion::ShouldAnimate()) {
++    animation.Reset(shown ? 1 : 0);
++    if (view->layer()) {
++      view->DestroyLayer();
++    }
++    view->SetVisible(shown);
++    UpdateBookmarksSeparatorVisibility();
++    LayoutAndPaint();
+     return;
+   }
+-  saved_tab_group_bar_->SetVisible(visible);
++  if (!running) {
++    animation.SetSlideDuration(elvind::motion::kMedium);
++    animation.SetTweenType(elvind::motion::kSoftTween);
++    animation.Reset(view->GetVisible() ? 1 : 0);
++  }
++  if (!view->layer()) {
++    view->SetPaintToLayer();
++    view->layer()->SetFillsBoundsOpaquely(false);
++  }
++  view->SetVisible(true);
++  if (shown) {
++    animation.Show();
++  } else {
++    animation.Hide();
++  }
++  UpdateBookmarksSeparatorVisibility();
+   LayoutAndPaint();
+ }
+ 
++double BookmarkBarView::ElvindShownPart(views::View* view, int width) {
++  gfx::SlideAnimation& animation = view == apps_page_shortcut_
++                                       ? elvind_apps_animation_
++                                       : elvind_groups_animation_;
++  if (!animation.is_animating() || !view->layer()) {
++    return 1.0;
++  }
++  const double value = animation.GetCurrentValue();
++  // The room comes first, then what stands in it.
++  view->layer()->SetOpacity(
++      static_cast<float>(value < 0.3 ? 0 : (value - 0.3) / 0.7));
++  view->layer()->SetClipRect(
++      gfx::Rect(0, 0, base::ClampRound(width * value), view->height()));
++  return value;
++}
++
+ void BookmarkBarView::SetManagedBookmarksFolderVisibility(bool visible) {
+   managed_bookmarks_pref_visible_ = visible;
+   if (UpdateOtherAndManagedButtonsVisibility()) {
 diff --git a/chrome/browser/ui/bookmarks/bookmark_bar_controller.h b/chrome/browser/ui/bookmarks/bookmark_bar_controller.h
 --- a/chrome/browser/ui/bookmarks/bookmark_bar_controller.h
 +++ b/chrome/browser/ui/bookmarks/bookmark_bar_controller.h
@@ -165,180 +493,6 @@ diff --git a/chrome/browser/ui/views/bookmarks/BUILD.gn b/chrome/browser/ui/view
      "//chrome/app:command_ids",
      "//chrome/app/vector_icons",
      "//chrome/browser:browser_features",
-diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
---- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-+++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
-@@ -24,6 +24,8 @@
- #include "chrome/browser/ui/views/bookmarks/bookmark_menu_controller_observer.h"
- #include "chrome/browser/ui/views/bookmarks/bookmark_menu_controller_views.h"
- #include "components/bookmarks/browser/bookmark_node_data.h"
-+#include "base/timer/timer.h"
-+#include "elvind/toolbar/bookmark_bar_hover.h"
- #include "ui/accessibility/ax_action_data.h"
- #include "ui/base/metadata/metadata_header_macros.h"
- #include "ui/base/mojom/menu_source_type.mojom-forward.h"
-@@ -80,6 +82,7 @@
-                         public views::ContextMenuController,
-                         public views::DragController,
-                         public views::AnimationDelegateViews,
-+                        public elvind::toolbar::BookmarkBarHover::Delegate,
-                         public BookmarkMenuControllerObserver {
-   METADATA_HEADER(BookmarkBarView, views::AccessiblePaneView)
- 
-@@ -191,6 +194,7 @@
-   void VisibilityChanged(views::View* starting_from, bool is_visible) override;
-   void ChildPreferredSizeChanged(views::View* child) override;
-   void AddedToWidget() override;
-+  void RemovedFromWidget() override;
- 
-   // views::AnimationDelegateViews:
-   void AnimationProgressed(const gfx::Animation* animation) override;
-@@ -391,6 +395,14 @@
-   int elvind_gap_ = 0;
-   gfx::SlideAnimation elvind_gap_animation_{this};
- 
-+  // elvind::toolbar::BookmarkBarHover::Delegate:
-+  bool ElvindHoverEnabled() override;
-+  gfx::Rect ElvindHoverArea() override;
-+  bool ElvindHoverBusy() override;
-+  void ElvindSetHoverShown(bool shown) override;
-+  std::unique_ptr<elvind::toolbar::BookmarkBarHover> elvind_hover_;
-+  base::OneShotTimer elvind_star_timer_;
-+
-   // Shows a menu for the provided folder.
-   void ShowFolderMenuForFolder(const BookmarkParentFolder& folder);
- 
-diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
---- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
-+++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
-@@ -59,6 +59,9 @@
- #include "elvind/motion/motion.h"
- #include "elvind/motion/motion_tokens.h"
- #include "elvind/tabs/tab_motion.h"
-+#include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
-+#include "components/bookmarks/common/bookmark_bar_visibility_state.h"
-+#include "ui/views/controls/menu/menu_controller.h"
- #include "ui/views/animation/animation_builder.h"
- #include "ui/views/interaction/element_tracker_views.h"
- #include "ui/views/view_tracker.h"
-@@ -406,6 +409,9 @@
-   SetProperty(views::kElementIdentifierKey, kBookmarkBarElementId);
- 
-   size_animation_.Reset(1);
-+  // Elvind: as calm as the other animations of the window.
-+  size_animation_.SetSlideDuration(elvind::motion::kMedium);
-+  size_animation_.SetTweenType(elvind::motion::kSoftTween);
-   if (!gfx::Animation::ShouldRenderRichAnimation()) {
-     animations_enabled = false;
-   }
-@@ -1165,7 +1171,57 @@
-   InvalidateDrop();
- }
- 
-+void BookmarkBarView::RemovedFromWidget() {
-+  elvind_hover_.reset();
-+  elvind_star_timer_.Stop();
-+}
-+
-+bool BookmarkBarView::ElvindHoverEnabled() {
-+  return browser_view_ && browser_view_->IsToolbarVisible() &&
-+         browser_->GetProfile()->GetPrefs()->GetInteger(
-+             bookmarks::prefs::kBookmarkBarVisibilityState) ==
-+             static_cast<int>(
-+                 bookmarks::BookmarkBarVisibilityState::kShowOnHover);
-+}
-+
-+gfx::Rect BookmarkBarView::ElvindHoverArea() {
-+  // The rows of the address bar and of the tabs, up to the top of the window,
-+  // and this bar.
-+  const gfx::Rect window = browser_view_->GetBoundsInScreen();
-+  int bottom = browser_view_->toolbar()->GetBoundsInScreen().bottom();
-+  if (browser_view_->toolbar()->elvind_tabs_below() > 0) {
-+    bottom = std::max(
-+        bottom, browser_view_->tab_strip_view()->GetBoundsInScreen().bottom());
-+  }
-+  if (IsDrawn() && height() > 0) {
-+    bottom = std::max(bottom, GetBoundsInScreen().bottom() + 6);
-+  }
-+  return gfx::Rect(window.x(), window.y(), window.width(),
-+                   std::max(0, bottom - window.y()));
-+}
-+
-+bool BookmarkBarView::ElvindHoverBusy() {
-+  return GetMenu() || GetContextMenu() || GetDropMenu() || drop_info_ ||
-+         BookmarkBubbleView::bookmark_bubble() ||
-+         views::MenuController::GetActiveInstance();
-+}
-+
-+void BookmarkBarView::ElvindSetHoverShown(bool shown) {
-+  auto* const controller = BookmarkBarController::From(browser_);
-+  if (shown) {
-+    controller->SetForceShowBookmarkBarFlag(
-+        BookmarkBarController::ForceShowFlag::kElvindHover);
-+  } else {
-+    controller->ClearForceShowBookmarkBarFlag(
-+        BookmarkBarController::ForceShowFlag::kElvindHover);
-+  }
-+}
-+
- void BookmarkBarView::AddedToWidget() {
-+  if (browser_view_) {
-+    elvind_hover_ = std::make_unique<elvind::toolbar::BookmarkBarHover>(
-+        GetWidget(), this);
-+  }
-   MaybeShowSavedTabGroupsIntroPromo();
- }
- 
-@@ -1177,6 +1233,7 @@
-   }
-   // |browser_view_| can be null during tests.
-   if (browser_view_) {
-+    browser_view_->ElvindUpdateBookmarkBarOverlay();
-     browser_view_->ToolbarSizeChanged(true);
-   }
- }
-@@ -1189,6 +1246,7 @@
-   }
-   // |browser_view_| can be null during tests.
-   if (browser_view_) {
-+    browser_view_->ElvindUpdateBookmarkBarOverlay();
-     browser_view_->ToolbarSizeChanged(false);
-     SchedulePaint();
-   }
-@@ -1381,6 +1439,33 @@
-   if (!node || node->url() != url) {
-     return;
-   }
-+  // A bar that is not always visible comes down for the star, and goes back
-+  // up after it has landed. One that was removed stays so.
-+  const int mode = browser_->GetProfile()->GetPrefs()->GetInteger(
-+      bookmarks::prefs::kBookmarkBarVisibilityState);
-+  if (mode == static_cast<int>(
-+                  bookmarks::BookmarkBarVisibilityState::kShowOnHover) ||
-+      mode == static_cast<int>(
-+                  bookmarks::BookmarkBarVisibilityState::kOnlyShowOnNtp)) {
-+    auto* const controller = BookmarkBarController::From(browser_);
-+    const bool hidden = size_animation_.GetCurrentValue() < 1;
-+    controller->SetForceShowBookmarkBarFlag(
-+        BookmarkBarController::ForceShowFlag::kElvindStar);
-+    elvind_star_timer_.Start(
-+        FROM_HERE, base::Milliseconds(2600),
-+        base::BindOnce(
-+            &BookmarkBarController::ClearForceShowBookmarkBarFlag,
-+            base::Unretained(controller),
-+            BookmarkBarController::ForceShowFlag::kElvindStar));
-+    if (hidden) {
-+      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-+          FROM_HERE,
-+          base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
-+                         weak_ptr_factory_.GetWeakPtr()),
-+          elvind::motion::kMedium + base::Milliseconds(60));
-+      return;
-+    }
-+  }
-   // After the bubble's edits (title, folder) have been laid out and painted.
-   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-       FROM_HERE, base::BindOnce(&BookmarkBarView::ElvindFlyStarNow,
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_button.cc b/chrome/browser/ui/views/bookmarks/bookmark_button.cc
 --- a/chrome/browser/ui/views/bookmarks/bookmark_button.cc
 +++ b/chrome/browser/ui/views/bookmarks/bookmark_button.cc

@@ -1,9 +1,76 @@
 Elvind: the texts of the side panel sections and of the permission capsule.
 
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10904,6 +10904,7 @@
+ <translation id="3475607865630780150">Mostra sullo scudo il numero di elementi bloccati</translation>
+ <translation id="2040565537880805250">Siti in cui il blocco è disattivato</translation>
+ <translation id="8461721339540750693">{COUNT,plural, =0{Nessun elemento bloccato in questa pagina}=1{1 elemento bloccato in questa pagina}other{# elementi bloccati in questa pagina}}</translation>
++<translation id="5684277895745049190">Elenco</translation>
+ <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
+ <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
+ <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
+@@ -10915,4 +10916,29 @@
+ <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
+ <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
+ <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
++<translation id="3179003069759963478">{COUNT, plural, =1 {1 permesso} other {# permessi}}</translation>
++<translation id="2212983734520077418"><ph name="PERMISSION" /> · in uso</translation>
++<translation id="7638375760718591087">Condivisione schermo</translation>
++<translation id="8949043073283662528">Appunti bloccati</translation>
++<translation id="718240920439497409">Dispositivi MIDI bloccati</translation>
++<translation id="7445682342344043969">Popup bloccati</translation>
++<translation id="7006318736076827253">Download automatici bloccati</translation>
++<translation id="3932757377495153188"><ph name="PERMISSION" /> · accesso bloccato da Windows</translation>
++<translation id="3193392739732329877">Arrotondamento degli angoli dei preferiti</translation>
++<translation id="4694877569456575223">Mostra al passaggio del mouse</translation>
++<translation id="3292237102680131800">Barra in alto</translation>
++<translation id="1610877902996923284">Ricerca e schede su una riga</translation>
++<translation id="9199871767106867312">Ricerca in alto, schede sotto</translation>
++<translation id="6494962013942152013">Posizione della barra di ricerca</translation>
++<translation id="2721051403946727667">A sinistra</translation>
++<translation id="2280544863944482760">Al centro</translation>
++<translation id="991638436728790734">A destra</translation>
++<translation id="6072518735442810159">Connessioni sicure, DNS e certificati</translation>
++<translation id="6580610415753736817">Personalizza dimensioni e stile dei sottotitoli nei siti e nelle app che usano questa impostazione.</translation>
++<translation id="5865871731489615180">Tieni aperto il browser quando chiudi l'ultima scheda</translation>
++<translation id="2598426067806436712">Al suo posto si apre una nuova scheda. Il browser si chiude solo con la X della finestra</translation>
++<translation id="442028208404683943">Colonna delle schede</translation>
++<translation id="1452443226465517261">Su misura dei titoli</translation>
++<translation id="5778525149283910179">Fissa, trascina il bordo</translation>
++<translation id="5002999154758660576">Solo icone, si apre al passaggio</translation>
+ </translationbundle>
+\ No newline at end of file
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -402,6 +402,33 @@
+@@ -387,6 +387,24 @@
+     <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ONE" desc="Explains why one of the icon and title toggles cannot be turned off.">
+       Tabs show at least the icon or the title
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_VERTICAL_MODE" desc="Label of the dropdown menu that chooses how wide the column of vertical tabs is.">
++      Tabs column
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_VERTICAL_FIT" desc="Option of the vertical tabs column dropdown menu: the column is as wide as the longest tab title.">
++      Fits the titles
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_VERTICAL_FIXED" desc="Option of the vertical tabs column dropdown menu: the column keeps the width the user drags its edge to.">
++      Fixed, drag its edge
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_VERTICAL_ICONS" desc="Option of the vertical tabs column dropdown menu: only icons; the column opens over the page under the mouse.">
++      Icons only, opens on hover
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_KEEP_WINDOW_OPEN" desc="Label of the toggle that keeps the browser open when its last tab is closed.">
++      Keep the browser open when you close the last tab
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_KEEP_WINDOW_OPEN_SUB" desc="Sub-label of the toggle that keeps the browser open when its last tab is closed.">
++      A new tab takes its place. The browser closes only with the X of its window
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_TAB_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of tabs are, in pixels.">
+       Tab corner roundness
+     </message>
+@@ -402,6 +420,33 @@
      <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
        Icon corner roundness
      </message>
@@ -37,7 +104,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
        Ad and tracker blocking
      </message>
-@@ -450,6 +477,51 @@
+@@ -450,6 +495,51 @@
          =1 {1 item blocked on this page}
          other {# items blocked on this page}}
      </message>
@@ -89,7 +156,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_DOWNLOAD_CARD_DONE" desc="In the small card that appears when a download finishes, under the name of the file: its size, and that it is complete.">
        <ph name="SIZE">$1<ex>12 MB</ex></ph> · Completed
      </message>
-@@ -1913,7 +1985,7 @@
+@@ -1913,7 +2003,7 @@
        Security
      </message>
      <message name="IDS_SETTINGS_SECURITY_DESCRIPTION" desc="Description of the controls available on the security settings page">
@@ -98,39 +165,3 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      </message>
      <message name="IDS_SETTINGS_ADVANCED_PROTECTION_PROGRAM" desc="Name of the link which takes users
        to the Google Advanced Protection Program external webpage">
-diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
---- a/chrome/app/resources/generated_resources_it.xtb
-+++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -10904,6 +10904,7 @@
- <translation id="3475607865630780150">Mostra sullo scudo il numero di elementi bloccati</translation>
- <translation id="2040565537880805250">Siti in cui il blocco è disattivato</translation>
- <translation id="8461721339540750693">{COUNT,plural, =0{Nessun elemento bloccato in questa pagina}=1{1 elemento bloccato in questa pagina}other{# elementi bloccati in questa pagina}}</translation>
-+<translation id="5684277895745049190">Elenco</translation>
- <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
- <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
- <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
-@@ -10915,4 +10916,23 @@
- <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
- <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
- <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
-+<translation id="3179003069759963478">{COUNT, plural, =1 {1 permesso} other {# permessi}}</translation>
-+<translation id="2212983734520077418"><ph name="PERMISSION" /> · in uso</translation>
-+<translation id="7638375760718591087">Condivisione schermo</translation>
-+<translation id="8949043073283662528">Appunti bloccati</translation>
-+<translation id="718240920439497409">Dispositivi MIDI bloccati</translation>
-+<translation id="7445682342344043969">Popup bloccati</translation>
-+<translation id="7006318736076827253">Download automatici bloccati</translation>
-+<translation id="3932757377495153188"><ph name="PERMISSION" /> · accesso bloccato da Windows</translation>
-+<translation id="3193392739732329877">Arrotondamento degli angoli dei preferiti</translation>
-+<translation id="4694877569456575223">Mostra al passaggio del mouse</translation>
-+<translation id="3292237102680131800">Barra in alto</translation>
-+<translation id="1610877902996923284">Ricerca e schede su una riga</translation>
-+<translation id="9199871767106867312">Ricerca in alto, schede sotto</translation>
-+<translation id="6494962013942152013">Posizione della barra di ricerca</translation>
-+<translation id="2721051403946727667">A sinistra</translation>
-+<translation id="2280544863944482760">Al centro</translation>
-+<translation id="991638436728790734">A destra</translation>
-+<translation id="6072518735442810159">Connessioni sicure, DNS e certificati</translation>
-+<translation id="6580610415753736817">Personalizza dimensioni e stile dei sottotitoli nei siti e nelle app che usano questa impostazione.</translation>
- </translationbundle>
-\ No newline at end of file

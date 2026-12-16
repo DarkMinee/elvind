@@ -1,37 +1,5 @@
 Elvind: the close button of a tab fades in and out instead of appearing at once.
 
-diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
---- a/chrome/browser/ui/views/tabs/tab.h
-+++ b/chrome/browser/ui/views/tabs/tab.h
-@@ -227,6 +227,11 @@
-   bool showing_alert_indicator() const { return showing_alert_indicator_; }
-   bool showing_close_button() const { return showing_close_button_; }
- 
-+  // Elvind: how this closed tab is turned to dust: as it looked with no mouse
-+  // on it, the site's icon in place of the X, active if it was.
-+  void ElvindDressForDust(bool was_active);
-+  void ElvindDustDone() { elvind_dust_ = false; }
-+
-   raw_ptr<TabCloseButton> close_button() { return close_button_; }
- 
-   TabIcon* GetTabIconForTesting() const { return icon_; }
-@@ -341,6 +346,16 @@
-   // detect when it changes and layout appropriately.
-   bool showing_close_button_ = false;
- 
-+  // Elvind: the X, and the icon it takes the place of in a narrow tab, fade
-+  // in and out.
-+  void ElvindShow(views::View* view, bool& shown, bool show);
-+  void ElvindShown(views::View* view);
-+  bool elvind_close_shown_ = false;
-+  bool elvind_icon_shown_ = true;
-+  bool elvind_title_shown_ = true;
-+  bool elvind_dust_ = false;
-+  bool elvind_dust_active_ = false;
-+
-   // Whether the tab is currently animating from a pinned to an unpinned state.
-   bool is_animating_from_pinned_ = false;
- 
 diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
 --- a/chrome/browser/ui/views/tabs/tab.cc
 +++ b/chrome/browser/ui/views/tabs/tab.cc
@@ -43,7 +11,15 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  #include "base/time/time.h"
  #include "build/build_config.h"
  #include "cc/paint/paint_flags.h"
-@@ -73,6 +74,8 @@
+@@ -29,6 +30,7 @@
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
+ #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+@@ -73,6 +75,8 @@
  #include "ui/base/theme_provider.h"
  #include "ui/compositor/clip_recorder.h"
  #include "ui/compositor/compositor.h"
@@ -52,7 +28,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  #include "ui/gfx/animation/tween.h"
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/favicon_size.h"
-@@ -92,7 +95,10 @@
+@@ -92,7 +96,10 @@
  #include "ui/views/view_utils.h"
  #include "ui/views/widget/tooltip_manager.h"
  #include "ui/views/widget/widget.h"
@@ -63,7 +39,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
  #if BUILDFLAG(IS_WIN)
  #include "ui/views/win/pen_event_handler_util.h"
-@@ -422,6 +428,7 @@
+@@ -422,6 +429,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
    showing_close_button_ = !IsLockedForOnTask(browser_window_interface);
  
@@ -71,7 +47,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    close_button_->SetVisible(showing_close_button_);
  #endif
  
-@@ -473,6 +480,9 @@
+@@ -473,6 +481,9 @@
  }
  
  bool Tab::IsActive() const {
@@ -81,7 +57,28 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    if (split()) {
      return std::ranges::any_of(controller()->GetTabsInSplit(this),
                                 [this](const Tab* split_tab) {
-@@ -546,7 +556,7 @@
+@@ -513,6 +524,20 @@
+   const bool was_showing_icon = showing_icon_;
+   UpdateIconVisibility();
+ 
++  // Elvind: a lone new tab cannot be closed when the browser stays open
++  // (elvind::tabs::kKeepWindowOpenPref): its close button is disabled.
++  if (close_button_) {
++    bool closable = true;
++    if (BrowserWindowInterface* const browser =
++            controller_->GetBrowserWindowInterface()) {
++      const TabStripModel* const model = browser->GetTabStripModel();
++      if (model && model->count() == 1) {
++        closable = model->IsTabClosable(model->GetTabAtIndex(0));
++      }
++    }
++    close_button_->SetEnabled(closable);
++  }
++
+   const int start = contents_rect.x();
+ 
+   // Position the underline under the tab contents.
+@@ -546,7 +571,7 @@
      favicon_bounds.set_size(icon_->GetPreferredSize());
    }
    icon_->SetBoundsRect(favicon_bounds);
@@ -90,7 +87,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    const int after_title_padding =
        GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
-@@ -584,7 +594,7 @@
+@@ -584,7 +609,7 @@
           close_button_actual_size});
      close_x = visible_left - after_title_padding;
    }
@@ -99,7 +96,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (showing_alert_indicator_) {
      int right = contents_rect.right();
-@@ -663,7 +673,7 @@
+@@ -663,7 +688,7 @@
        }
      }
    }
@@ -108,7 +105,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (auto* focus_ring = views::FocusRing::Get(this); focus_ring) {
      focus_ring->DeprecatedLayoutImmediately();
-@@ -1094,6 +1104,84 @@
+@@ -1094,6 +1119,84 @@
    }
  }
  
@@ -193,7 +190,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  void Tab::SetClosing(bool closing) {
    closing_ = closing;
    ActiveStateChanged();
-@@ -1446,7 +1534,7 @@
+@@ -1446,7 +1549,7 @@
  
    // Elvind: the close button can show only under the mouse (or with focus).
    const bool elvind_show_close_button =
@@ -201,4 +198,36 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
 +      should_show_close_button && !elvind_dust_ &&
        (!elvind_appearance.close_on_hover() || mouse_hovered() || HasFocus() ||
         (close_button_ && close_button_->HasFocus()));
+ 
+diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -227,6 +227,11 @@
+   bool showing_alert_indicator() const { return showing_alert_indicator_; }
+   bool showing_close_button() const { return showing_close_button_; }
+ 
++  // Elvind: how this closed tab is turned to dust: as it looked with no mouse
++  // on it, the site's icon in place of the X, active if it was.
++  void ElvindDressForDust(bool was_active);
++  void ElvindDustDone() { elvind_dust_ = false; }
++
+   raw_ptr<TabCloseButton> close_button() { return close_button_; }
+ 
+   TabIcon* GetTabIconForTesting() const { return icon_; }
+@@ -341,6 +346,16 @@
+   // detect when it changes and layout appropriately.
+   bool showing_close_button_ = false;
+ 
++  // Elvind: the X, and the icon it takes the place of in a narrow tab, fade
++  // in and out.
++  void ElvindShow(views::View* view, bool& shown, bool show);
++  void ElvindShown(views::View* view);
++  bool elvind_close_shown_ = false;
++  bool elvind_icon_shown_ = true;
++  bool elvind_title_shown_ = true;
++  bool elvind_dust_ = false;
++  bool elvind_dust_active_ = false;
++
+   // Whether the tab is currently animating from a pinned to an unpinned state.
+   bool is_animating_from_pinned_ = false;
  
