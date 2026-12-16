@@ -1,6 +1,77 @@
 Elvind (ADR 10, "Goccia"): a tab pulled out of the strip stretches like a
 drop; its neck snaps where the tab leaves and the window opens from there.
 
+diff --git a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
+@@ -63,6 +63,7 @@
+ #include "components/viz/common/frame_sinks/copy_output_result.h"
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/tabs/tab_hang.h"
+ #include "content/public/common/content_features.h"
+ #include "ui/base/base_window.h"
+ #include "ui/base/clipboard/clipboard_constants.h"
+@@ -109,6 +110,12 @@
+ #include "ui/wm/core/window_modality_controller.h"  // nogncheck
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++#include <windows.h>
++
++#include "ui/views/win/hwnd_util.h"
++#endif
++
+ #if BUILDFLAG(IS_LINUX)
+ #include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
+ #endif
+@@ -1149,6 +1156,9 @@
+ 
+   base::WeakPtr<TabDragController> ref = weak_factory_.GetWeakPtr();
+ 
++  // Elvind (ADR 10, "Goccia"): the neck of the pulled tab snaps.
++  elvind::tabs::HangSnap();
++
+   dragging_tabs_session_ = nullptr;
+ 
+   if (!target_context) {
+@@ -1923,6 +1933,14 @@
+ 
+   base::WeakPtr<TabDragController> ref(weak_factory_.GetWeakPtr());
+   dragged_widget->SetVisibilityChangedAnimationsEnabled(false);
++  // Elvind: the window opens from the drop.
++  if (views::View* tab = drag_data_.source_view_drag_data()->attached_view) {
++    elvind::tabs::OpenFromDrop(
++        dragged_widget, gfx::PointAtOffsetFromOrigin(drag_offset),
++        gfx::Point(drag_data_.mouse_offset_to_size_ratios.x() * tab->width(),
++                   drag_data_.mouse_offset_to_size_ratios.y() * tab->height()),
++        tab->size());
++  }
+   // Show() may trigger platform event handlers that close the detached browser
+   // window or end the drag session, synchronously destroying `this`.
+   browser->GetWindow()->Show();
+@@ -2744,6 +2762,21 @@
+     }
+   }
+ #else
++#if BUILDFLAG(IS_WIN)
++  // Elvind: the window under the dragged one goes right below it, instead of
++  // passing over it for a moment: the dragged window flashed each time the
++  // mouse stopped.
++  if (current_state_ == DragState::kDraggingWindow) {
++    const HWND dragged = views::HWNDForWidget(attached_context_->GetWidget());
++    const HWND under = views::HWNDForWidget(widget_window);
++    if (dragged && under && under != dragged) {
++      ::SetWindowPos(under, dragged, 0, 0, 0, 0,
++                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
++                         SWP_NOOWNERZORDER);
++      return;
++    }
++  }
++#endif
+   widget_window->StackAtTop();
+ #endif
+ 
 diff --git a/chrome/browser/ui/views/tabs/dragging/BUILD.gn b/chrome/browser/ui/views/tabs/dragging/BUILD.gn
 --- a/chrome/browser/ui/views/tabs/dragging/BUILD.gn
 +++ b/chrome/browser/ui/views/tabs/dragging/BUILD.gn
@@ -70,39 +141,3 @@ diff --git a/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc b/ch
  }
  
  gfx::Rect DraggingTabsSession::GetDraggedViewTabStripBounds(
-diff --git a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
---- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
-+++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
-@@ -63,6 +63,7 @@
- #include "components/viz/common/frame_sinks/copy_output_result.h"
- #include "content/public/browser/render_widget_host_view.h"
- #include "content/public/browser/web_contents.h"
-+#include "elvind/tabs/tab_hang.h"
- #include "content/public/common/content_features.h"
- #include "ui/base/base_window.h"
- #include "ui/base/clipboard/clipboard_constants.h"
-@@ -1149,6 +1150,9 @@
- 
-   base::WeakPtr<TabDragController> ref = weak_factory_.GetWeakPtr();
- 
-+  // Elvind (ADR 10, "Goccia"): the neck of the pulled tab snaps.
-+  elvind::tabs::HangSnap();
-+
-   dragging_tabs_session_ = nullptr;
- 
-   if (!target_context) {
-@@ -1923,6 +1927,14 @@
- 
-   base::WeakPtr<TabDragController> ref(weak_factory_.GetWeakPtr());
-   dragged_widget->SetVisibilityChangedAnimationsEnabled(false);
-+  // Elvind: the window opens from the drop.
-+  if (views::View* tab = drag_data_.source_view_drag_data()->attached_view) {
-+    elvind::tabs::OpenFromDrop(
-+        dragged_widget, gfx::PointAtOffsetFromOrigin(drag_offset),
-+        gfx::Point(drag_data_.mouse_offset_to_size_ratios.x() * tab->width(),
-+                   drag_data_.mouse_offset_to_size_ratios.y() * tab->height()),
-+        tab->size());
-+  }
-   // Show() may trigger platform event handlers that close the detached browser
-   // window or end the drag session, synchronously destroying `this`.
-   browser->GetWindow()->Show();

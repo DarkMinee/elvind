@@ -1,10 +1,52 @@
 Elvind (ADR 10): a tab group folds and opens one tab at a time, and the
 number of its label counts the tabs as they go in.
 
+diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
+--- a/chrome/browser/ui/views/tabs/tab_container.h
++++ b/chrome/browser/ui/views/tabs/tab_container.h
+@@ -283,7 +283,9 @@
+   // Invoked from `AddTab` after the newly created tab has been inserted.
+   void StartInsertTabAnimation(int model_index);
+ 
+-  void StartRemoveTabAnimation(Tab* tab, int former_model_index);
++  void StartRemoveTabAnimation(Tab* tab,
++                               int former_model_index,
++                               bool was_active);
+ 
+   // Returns the group ID if the closing tab was preceded by a TabGroupHeader,
+   // or std::nullopt if it was preceded by another tab or is at the start of
+@@ -444,6 +446,19 @@
+   // slot of the copy opens when it ends.
+   base::OneShotTimer elvind_piece_timer_;
+ 
++  // Elvind (ADR 10, "Pulita col numero che cresce"): the tabs of a group that
++  // collapses fold one at a time, from the last. `elvind_fold_widths_` is how
++  // much room each of them takes, in order: tabs can differ in width.
++  void ElvindStartFold(const tab_groups::TabGroupId& group);
++  void ElvindFoldNext();
++  void ElvindEndFold();
++  // And unfold one at a time, from the first, when it opens.
++  void ElvindStartUnfold(const tab_groups::TabGroupId& group);
++  void ElvindUnfoldNext();
++  base::RepeatingTimer elvind_fold_timer_;
++  std::vector<int> elvind_fold_widths_;
++  int elvind_unfold_tabs_ = 0;
++
+   // Valid for the lifetime of a link drag over us.
+   std::unique_ptr<DropArrow> drop_arrow_;
+ 
 diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
 --- a/chrome/browser/ui/views/tabs/tab_container.cc
 +++ b/chrome/browser/ui/views/tabs/tab_container.cc
-@@ -38,6 +38,7 @@
+@@ -9,6 +9,7 @@
+ 
+ #include "base/check.h"
+ #include "base/i18n/rtl.h"
++#include "base/numerics/safe_conversions.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/views/frame/browser_root_view.h"
+@@ -38,6 +39,7 @@
  #include "ui/views/mouse_watcher_view_host.h"
  #include "ui/views/rect_based_targeting_utils.h"
  #include "ui/views/view_utils.h"
@@ -12,7 +54,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
  #include "elvind/motion/motion.h"
  #include "elvind/motion/motion_tokens.h"
  #include "elvind/tabs/tab_appearance.h"
-@@ -239,7 +240,7 @@
+@@ -239,7 +241,7 @@
      // immediately close tabs.
      OnTabCloseAnimationCompleted(tab);
    } else {
@@ -21,7 +63,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
    }
  
    UpdateAccessibleTabIndices();
-@@ -399,9 +400,20 @@
+@@ -399,9 +401,20 @@
    // case we want to stay in tab closing mode.
    const bool is_collapsing = old_visuals && !old_visuals->is_collapsed() &&
                               new_visuals->is_collapsed();
@@ -43,7 +85,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
    AnimateToIdealBounds();
  
    // The active tab may need to repaint its group stroke if it's in `group`.
-@@ -420,6 +432,91 @@
+@@ -420,6 +433,100 @@
    }
  }
  
@@ -56,11 +98,12 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
 +    return;
 +  }
 +  int tabs = 0;
++  elvind_fold_widths_.clear();
 +  for (int i = 0; i < GetTabCount(); ++i) {
 +    const Tab* tab = GetTabAtModelIndex(i);
 +    if (tab->group() == group) {
-+      elvind_fold_width_ = std::max(0, tabs_view_model_.ideal_bounds(i).width() -
-+                                           tab->tab_style()->GetTabOverlap());
++      elvind_fold_widths_.push_back(
++          std::max(0, tab->width() - tab->tab_style()->GetTabOverlap()));
 +      ++tabs;
 +    }
 +  }
@@ -96,20 +139,28 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
 +    elvind_unfold_tabs_ = 0;
 +    return;
 +  }
-+  // Each tab that unfolds takes the width of the tabs around it.
-+  elvind_fold_width_ = 0;
++  // Each tab that unfolds takes the width it will have once open: its own
++  // (tabs whose width follows their title differ), squeezed as much as the
++  // tabs around it are when the strip is full.
++  float squeeze = 1.0f;
 +  for (int i = 0; i < GetTabCount(); ++i) {
 +    const Tab* tab = GetTabAtModelIndex(i);
 +    if (tab->group() != group && !tab->data().pinned) {
-+      elvind_fold_width_ = std::max(
-+          0, tab->width() - tab->tab_style()->GetTabOverlap());
++      const int standard = tab->GetTabSizeInfo().standard_width;
++      if (standard > 0 && tab->width() > 0) {
++        squeeze = std::min(1.0f, static_cast<float>(tab->width()) / standard);
++      }
 +      break;
 +    }
 +  }
-+  if (!elvind_fold_width_) {
-+    elvind_fold_width_ = GetTabAtModelIndex(0)->tab_style()->GetStandardWidth(
-+                             /*is_split=*/false) -
-+                         GetTabAtModelIndex(0)->tab_style()->GetTabOverlap();
++  elvind_fold_widths_.clear();
++  for (int i = 0; i < GetTabCount(); ++i) {
++    const Tab* tab = GetTabAtModelIndex(i);
++    if (tab->group() == group) {
++      elvind_fold_widths_.push_back(std::max(
++          0, base::ClampRound(tab->GetTabSizeInfo().standard_width * squeeze) -
++                 tab->tab_style()->GetTabOverlap()));
++    }
 +  }
 +  layout_helper_->ElvindSetFolding(group, 1);
 +  elvind_fold_timer_.Start(FROM_HERE,
@@ -135,7 +186,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
  void TabContainer::ToggleTabGroup(const tab_groups::TabGroupId& group,
                                    bool is_collapsing,
                                    ToggleTabGroupCollapsedStateOrigin origin) {
-@@ -439,15 +536,37 @@
+@@ -439,15 +546,37 @@
              ? CloseTabSource::kFromMouse
              : CloseTabSource::kFromTouch;
  
@@ -175,7 +226,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
  }
  
  void TabContainer::OnGroupClosed(const tab_groups::TabGroupId& group) {
-@@ -719,6 +838,7 @@
+@@ -719,6 +848,7 @@
  }
  
  void TabContainer::CompleteAnimationAndLayout() {
@@ -183,7 +234,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
    CancelAnimation();
  
    UpdateIdealBounds();
-@@ -830,7 +950,8 @@
+@@ -830,7 +960,8 @@
          controller_->IsGroupCollapsed(current_group.value());
  
      const bool is_collapsed =
@@ -193,7 +244,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
          (tab->bounds().width() <= tab->tab_style()->GetTabOverlap());
      const bool should_be_visible = is_collapsed ? false : last_tab_visible;
  
-@@ -891,6 +1012,16 @@
+@@ -891,6 +1022,16 @@
    // unless tabs are being closed or dragged, which keep their widths.
    if (child->parent() == this && views::IsViewClass<Tab>(child) &&
        !InTabClose() && !IsDragSessionActive()) {
@@ -210,7 +261,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
      AnimateToIdealBounds();
    }
  }
-@@ -902,7 +1033,7 @@
+@@ -902,7 +1043,7 @@
    // group headers to their ideal bounds. This avoids unnecessary animations
    // and ensures a steady state for the layout.
    if (!controller_->IsAnimatingInTabStrip() &&
@@ -219,21 +270,25 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
      SnapToIdealBounds();
    }
  
-@@ -1258,7 +1389,12 @@
+@@ -1258,7 +1399,16 @@
  int TabContainer::CalculateAvailableWidthForTabs() const {
    int available_width = GetAvailableWidthForTabContainer();
    if (override_available_width_for_tabs_.has_value()) {
 -    int capped = std::min(*override_available_width_for_tabs_, available_width);
 +    // Elvind: the tabs of a collapsing group that have yet to fold still need
 +    // their room.
-+    const int unfolded =
-+        layout_helper_->elvind_open_tabs() * elvind_fold_width_;
++    int unfolded = 0;
++    for (int i = 0; i < layout_helper_->elvind_open_tabs() &&
++                    i < static_cast<int>(elvind_fold_widths_.size());
++         ++i) {
++      unfolded += elvind_fold_widths_[i];
++    }
 +    int capped = std::min(*override_available_width_for_tabs_ + unfolded,
 +                          available_width);
      return capped;
    }
    return available_width;
-@@ -1334,7 +1470,9 @@
+@@ -1334,7 +1484,9 @@
    elvind::tabs::FocusIn(new_tab);
  }
  
@@ -244,7 +299,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
    // Update ideal bounds before using them to check if we should stay in tab
    // closing mode. See crbug.com/40838229.
    UpdateIdealBounds();
-@@ -1382,11 +1520,11 @@
+@@ -1382,11 +1534,11 @@
    AnimateViewTo(tab, target_bounds,
                  std::make_unique<RemoveTabDelegate>(this, tab));
  
@@ -588,37 +643,3 @@ diff --git a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.h b/chrome/bro
  };
  
  #endif  // CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_LAYOUT_HELPER_H_
-diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
---- a/chrome/browser/ui/views/tabs/tab_container.h
-+++ b/chrome/browser/ui/views/tabs/tab_container.h
-@@ -283,7 +283,9 @@
-   // Invoked from `AddTab` after the newly created tab has been inserted.
-   void StartInsertTabAnimation(int model_index);
- 
--  void StartRemoveTabAnimation(Tab* tab, int former_model_index);
-+  void StartRemoveTabAnimation(Tab* tab,
-+                               int former_model_index,
-+                               bool was_active);
- 
-   // Returns the group ID if the closing tab was preceded by a TabGroupHeader,
-   // or std::nullopt if it was preceded by another tab or is at the start of
-@@ -444,6 +446,19 @@
-   // slot of the copy opens when it ends.
-   base::OneShotTimer elvind_piece_timer_;
- 
-+  // Elvind (ADR 10, "Pulita col numero che cresce"): the tabs of a group that
-+  // collapses fold one at a time, from the last. `elvind_fold_width_` is how
-+  // much room each of them takes.
-+  void ElvindStartFold(const tab_groups::TabGroupId& group);
-+  void ElvindFoldNext();
-+  void ElvindEndFold();
-+  // And unfold one at a time, from the first, when it opens.
-+  void ElvindStartUnfold(const tab_groups::TabGroupId& group);
-+  void ElvindUnfoldNext();
-+  base::RepeatingTimer elvind_fold_timer_;
-+  int elvind_fold_width_ = 0;
-+  int elvind_unfold_tabs_ = 0;
-+
-   // Valid for the lifetime of a link drag over us.
-   std::unique_ptr<DropArrow> drop_arrow_;
- 

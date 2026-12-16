@@ -19,7 +19,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  #include "chrome/browser/ui/layout_constants.h"
  #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
  #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
-@@ -73,6 +75,8 @@
+@@ -73,12 +75,15 @@
  #include "ui/base/theme_provider.h"
  #include "ui/compositor/clip_recorder.h"
  #include "ui/compositor/compositor.h"
@@ -28,7 +28,14 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  #include "ui/gfx/animation/tween.h"
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/favicon_size.h"
-@@ -92,7 +96,10 @@
+ #include "ui/gfx/geometry/rect_conversions.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/paint_vector_icon.h"
++#include "ui/gfx/text_utils.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+ #include "ui/views/bubble/bubble_border.h"
+@@ -92,7 +97,10 @@
  #include "ui/views/view_utils.h"
  #include "ui/views/widget/tooltip_manager.h"
  #include "ui/views/widget/widget.h"
@@ -39,7 +46,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
  #if BUILDFLAG(IS_WIN)
  #include "ui/views/win/pen_event_handler_util.h"
-@@ -422,6 +429,7 @@
+@@ -422,6 +430,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
    showing_close_button_ = !IsLockedForOnTask(browser_window_interface);
  
@@ -47,7 +54,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    close_button_->SetVisible(showing_close_button_);
  #endif
  
-@@ -473,6 +481,9 @@
+@@ -473,6 +482,9 @@
  }
  
  bool Tab::IsActive() const {
@@ -57,7 +64,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    if (split()) {
      return std::ranges::any_of(controller()->GetTabsInSplit(this),
                                 [this](const Tab* split_tab) {
-@@ -513,6 +524,24 @@
+@@ -513,6 +525,24 @@
    const bool was_showing_icon = showing_icon_;
    UpdateIconVisibility();
  
@@ -82,7 +89,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    const int start = contents_rect.x();
  
    // Position the underline under the tab contents.
-@@ -546,7 +575,7 @@
+@@ -546,7 +576,7 @@
      favicon_bounds.set_size(icon_->GetPreferredSize());
    }
    icon_->SetBoundsRect(favicon_bounds);
@@ -91,7 +98,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    const int after_title_padding =
        GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
-@@ -584,7 +613,7 @@
+@@ -584,7 +614,7 @@
           close_button_actual_size});
      close_x = visible_left - after_title_padding;
    }
@@ -100,7 +107,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (showing_alert_indicator_) {
      int right = contents_rect.right();
-@@ -663,7 +692,7 @@
+@@ -663,7 +693,7 @@
        }
      }
    }
@@ -109,7 +116,19 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (auto* focus_ring = views::FocusRing::Get(this); focus_ring) {
      focus_ring->DeprecatedLayoutImmediately();
-@@ -1094,6 +1123,84 @@
+@@ -1045,7 +1075,10 @@
+           width += GetLayoutConstant(LayoutConstant::kTabPreTitlePadding);
+         }
+         // Plus a little room, so that the end of the title is not faded.
+-        width += title_->GetPreferredSize().width() + 12;
++        // Measured from the text, not from the label: the label of a tab too
++        // narrow for it is hidden and would measure nothing.
++        width += gfx::GetStringWidth(title_->GetText(), title_->font_list()) +
++                 12;
+       }
+       width = std::clamp(width, size_info.pinned_tab_width,
+                          elvind::tabs::kAdaptiveMaxWidth);
+@@ -1094,6 +1127,84 @@
    }
  }
  
@@ -194,7 +213,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  void Tab::SetClosing(bool closing) {
    closing_ = closing;
    ActiveStateChanged();
-@@ -1446,7 +1553,7 @@
+@@ -1446,7 +1557,7 @@
  
    // Elvind: the close button can show only under the mouse (or with focus).
    const bool elvind_show_close_button =
