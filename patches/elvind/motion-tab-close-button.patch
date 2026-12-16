@@ -57,12 +57,13 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
    if (split()) {
      return std::ranges::any_of(controller()->GetTabsInSplit(this),
                                 [this](const Tab* split_tab) {
-@@ -513,6 +524,20 @@
+@@ -513,6 +524,24 @@
    const bool was_showing_icon = showing_icon_;
    UpdateIconVisibility();
  
 +  // Elvind: a lone new tab cannot be closed when the browser stays open
-+  // (elvind::tabs::kKeepWindowOpenPref): its close button is disabled.
++  // (elvind::tabs::kKeepWindowOpenPref): its close button fades out and
++  // stays hidden.
 +  if (close_button_) {
 +    bool closable = true;
 +    if (BrowserWindowInterface* const browser =
@@ -73,12 +74,15 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
 +      }
 +    }
 +    close_button_->SetEnabled(closable);
++    if (!closable) {
++      showing_close_button_ = false;
++    }
 +  }
 +
    const int start = contents_rect.x();
  
    // Position the underline under the tab contents.
-@@ -546,7 +571,7 @@
+@@ -546,7 +575,7 @@
      favicon_bounds.set_size(icon_->GetPreferredSize());
    }
    icon_->SetBoundsRect(favicon_bounds);
@@ -87,7 +91,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    const int after_title_padding =
        GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
-@@ -584,7 +609,7 @@
+@@ -584,7 +613,7 @@
           close_button_actual_size});
      close_x = visible_left - after_title_padding;
    }
@@ -96,7 +100,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (showing_alert_indicator_) {
      int right = contents_rect.right();
-@@ -663,7 +688,7 @@
+@@ -663,7 +692,7 @@
        }
      }
    }
@@ -105,7 +109,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  
    if (auto* focus_ring = views::FocusRing::Get(this); focus_ring) {
      focus_ring->DeprecatedLayoutImmediately();
-@@ -1094,6 +1119,84 @@
+@@ -1094,6 +1123,84 @@
    }
  }
  
@@ -190,7 +194,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/
  void Tab::SetClosing(bool closing) {
    closing_ = closing;
    ActiveStateChanged();
-@@ -1446,7 +1549,7 @@
+@@ -1446,7 +1553,7 @@
  
    // Elvind: the close button can show only under the mouse (or with focus).
    const bool elvind_show_close_button =
