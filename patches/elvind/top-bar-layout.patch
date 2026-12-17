@@ -3,6 +3,33 @@ the top row for itself (left, centre or right), with the tabs on a row below.
 Going from one to the other is animated, and so is everything the settings add
 to or take from the bar (elvind/toolbar/appear.h): nothing appears at once.
 
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -230,6 +230,7 @@
+     "//base:i18n",
+     "//build:branding_buildflags",
+     "//cc/paint",
++    "//elvind/toolbar:appear",
+     "//elvind/toolbar:download_ring",
+     "//chrome/app:branded_strings",
+     "//chrome/app:branded_strings_grit",
+@@ -409,7 +410,14 @@
+     "//elvind/toolbar/side_panel_button.cc",
+     "//elvind/toolbar/side_panel_button.h",
+   ]
+-  deps += [ "//elvind/adblock:engine" ]
++  deps += [
++    "//chrome/browser/content_settings:content_settings_factory",
++    "//components/content_settings/core/browser",
++    "//components/favicon/content",
++    "//components/vector_icons",
++    "//elvind/adblock:engine",
++    "//elvind/motion:flight",
++  ]
+ }
+ 
+ if (!is_android) {
 diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
@@ -309,17 +336,6 @@ diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chro
    // Elvind: ad and tracker blocking (ADR 9).
    (*s_allowlist)[elvind::adblock::kEnabledPref] =
        settings_api::PrefType::kBoolean;
-diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
---- a/chrome/browser/ui/views/toolbar/BUILD.gn
-+++ b/chrome/browser/ui/views/toolbar/BUILD.gn
-@@ -230,6 +230,7 @@
-     "//base:i18n",
-     "//build:branding_buildflags",
-     "//cc/paint",
-+    "//elvind/toolbar:appear",
-     "//elvind/toolbar:download_ring",
-     "//chrome/app:branded_strings",
-     "//chrome/app:branded_strings_grit",
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.h
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.h

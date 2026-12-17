@@ -54,9 +54,19 @@ constexpr auto kFilterLists = std::to_array<BuiltInList>({
     {"https://ublockorigin.github.io/uAssets/filters/unbreak.txt", true},
 });
 
+// Added at the "Aggressive" level: cookie banners and other annoyances.
+constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
+    {"https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", false},
+    {"https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt",
+     true},
+    {"https://ublockorigin.github.io/uAssets/filters/annoyances-others.txt",
+     true},
+});
+
 // Bump when kFilterLists or the engine changes, so that the saved engine
-// is rebuilt.
+// is rebuilt. One engine per blocking level.
 constexpr char kEngineFile[] = "engine-2.dat";
+constexpr char kAggressiveEngineFile[] = "engine-2-aggressive.dat";
 constexpr char kResourcesFile[] = "elvind_adblock_resources.json";
 constexpr size_t kMaxCustomLists = 20;
 constexpr base::TimeDelta kUpdateInterval = base::Hours(24);
@@ -118,8 +128,9 @@ void UseResources(ffi::Engine& engine, const std::string& json) {
 // Thread pool: reads the engine saved on disk.
 std::pair<std::unique_ptr<AdblockService::EngineBox>, bool> LoadCachedEngine(
     base::FilePath dir,
-    base::FilePath resources_file) {
-  base::FilePath file = dir.AppendASCII(kEngineFile);
+    base::FilePath resources_file,
+    std::string engine_file) {
+  base::FilePath file = dir.AppendASCII(engine_file);
   base::File::Info info;
   if (!base::GetFileInfo(file, &info)) {
     return {nullptr, false};
@@ -155,7 +166,8 @@ std::unique_ptr<AdblockService::EngineBox> BuildEngine(
     base::FilePath dir,
     base::FilePath resources_file,
     std::vector<ListInput> inputs,
-    std::string custom_rules) {
+    std::string custom_rules,
+    std::string engine_file) {
   base::CreateDirectory(dir);
   rust::Vec<rust::String> lists;
   rust::Vec<uint8_t> trusted;
@@ -180,7 +192,7 @@ std::unique_ptr<AdblockService::EngineBox> BuildEngine(
   rust::Box<ffi::Engine> engine = ffi::engine_from_lists(lists, trusted);
   rust::Vec<uint8_t> data = engine->serialize();
   // SAFETY: rust::Vec owns `size()` bytes at `data()`.
-  base::WriteFile(dir.AppendASCII(kEngineFile),
+  base::WriteFile(dir.AppendASCII(engine_file),
                   UNSAFE_BUFFERS(base::span<const uint8_t>(data.data(),
                                                            data.size())));
   UseResources(*engine, ReadResources(resources_file));
@@ -214,6 +226,9 @@ AdblockService::AdblockService() {
     local_state_registrar_.Add(
         kCustomRulesPref, base::BindRepeating(&AdblockService::RebuildFromDisk,
                                               base::Unretained(this)));
+    local_state_registrar_.Add(
+        kAggressivePref, base::BindRepeating(&AdblockService::OnLevelChanged,
+                                             base::Unretained(this)));
   }
   Start();
 }
@@ -225,7 +240,8 @@ void AdblockService::Start() {
       FROM_HERE,
       {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
        base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
-      base::BindOnce(&LoadCachedEngine, dir_, resources_file_),
+      base::BindOnce(&LoadCachedEngine, dir_, resources_file_,
+                     GetEngineFile()),
       base::BindOnce(
           [](base::WeakPtr<AdblockService> self,
              std::pair<std::unique_ptr<EngineBox>, bool> result) {
@@ -252,6 +268,11 @@ std::vector<AdblockService::ListSource> AdblockService::GetListSources()
   if (!local_state) {
     return sources;
   }
+  if (local_state->GetBoolean(kAggressivePref)) {
+    for (const BuiltInList& list : kAggressiveLists) {
+      sources.push_back({list.url, list.trusted});
+    }
+  }
   size_t custom = 0;
   for (std::string_view line : base::SplitStringPiece(
            local_state->GetString(kCustomListsPref), "\n",
@@ -271,6 +292,35 @@ std::string AdblockService::GetCustomRules() const {
       g_browser_process ? g_browser_process->local_state() : nullptr;
   return local_state ? local_state->GetString(kCustomRulesPref)
                      : std::string();
+}
+
+std::string AdblockService::GetEngineFile() const {
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
+  return local_state && local_state->GetBoolean(kAggressivePref)
+             ? kAggressiveEngineFile
+             : kEngineFile;
+}
+
+void AdblockService::OnLevelChanged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (updating_) {
+    // The download in progress is for the old level: start again after it.
+    pending_update_ = true;
+    return;
+  }
+  // The lists of the other level may be on disk already: then the engine is
+  // only rebuilt; else they are downloaded.
+  bool all_on_disk = true;
+  for (const ListSource& source : GetListSources()) {
+    all_on_disk &=
+        base::PathExists(dir_.AppendASCII(ListFileName(source.url)));
+  }
+  if (all_on_disk) {
+    RebuildFromDisk();
+  } else {
+    MaybeUpdateLists(/*force=*/true);
+  }
 }
 
 void AdblockService::OnCachedEngineLoaded(std::unique_ptr<EngineBox> engine,
@@ -299,7 +349,7 @@ void AdblockService::MaybeUpdateLists(bool force) {
   }
   base::File::Info info;
   if (!force && engine_ &&
-      base::GetFileInfo(dir_.AppendASCII(kEngineFile), &info) &&
+      base::GetFileInfo(dir_.AppendASCII(GetEngineFile()), &info) &&
       base::Time::Now() - info.last_modified < kUpdateInterval) {
     return;
   }
@@ -373,7 +423,7 @@ void AdblockService::BuildFrom(std::vector<std::string> downloaded) {
       {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
        base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
       base::BindOnce(&BuildEngine, dir_, resources_file_, std::move(inputs),
-                     GetCustomRules()),
+                     GetCustomRules(), GetEngineFile()),
       base::BindOnce(&AdblockService::OnEngineBuilt,
                      weak_factory_.GetWeakPtr()));
 }

@@ -11,7 +11,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
  <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
  <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
  <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
-@@ -10915,4 +10916,32 @@
+@@ -10915,4 +10916,45 @@
  <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
  <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
  <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
@@ -43,6 +43,19 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="8600271352425265729">Solo questa volta</translation>
 +<translation id="6107668297442478030">Consentito</translation>
 +<translation id="8906742905555908087">Bloccato</translation>
++<translation id="5244081188296256820">Protezioni attive su questo sito</translation>
++<translation id="5642144122201342968">Protezioni spente su questo sito</translation>
++<translation id="6781802729447568528">{COUNT,plural, =1{pubblicità o tracciante bloccato}other{pubblicità e traccianti bloccati}}</translation>
++<translation id="7939062555109487992">Opzioni avanzate</translation>
++<translation id="1109209000279694250">Livello di blocco</translation>
++<translation id="8163909621776310886">Per tutti i siti</translation>
++<translation id="6292391745215177843">Standard</translation>
++<translation id="8191248136590170864">Aggressivo</translation>
++<translation id="4824468494729001999">Blocca gli script</translation>
++<translation id="870127051937233743">Consentiti su tutti i siti nelle Impostazioni</translation>
++<translation id="4516904298421534459">Liste dei filtri</translation>
++<translation id="8213741721605005533">Impostazioni</translation>
++<translation id="5351505587903050729">Il sito non funziona bene? Spegni le protezioni solo qui.</translation>
  </translationbundle>
 \ No newline at end of file
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
@@ -107,10 +120,54 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
        Ad and tracker blocking
      </message>
-@@ -450,12 +495,75 @@
+@@ -450,12 +495,119 @@
          =1 {1 item blocked on this page}
          other {# items blocked on this page}}
      </message>
++    <message name="IDS_ELVIND_ADBLOCK_STATE_ON" desc="In the panel of the ad blocker shield, under the name of the site: blocking is on for this site.">
++      Protections on for this site
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_STATE_OFF" desc="In the panel of the ad blocker shield, under the name of the site: blocking is off for this site.">
++      Protections off for this site
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_BLOCKED_LABEL" desc="In the panel of the ad blocker shield, next to a large number: what that number counts on the current page.">
++      {COUNT, plural,
++        =1 {ad or tracker blocked}
++        other {ads and trackers blocked}}
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_ADVANCED" desc="In the panel of the ad blocker shield: the row that opens more options.">
++      Advanced options
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_LEVEL" desc="In the advanced options of the ad blocker shield: label of the menu that chooses how much is blocked.">
++      Blocking level
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_LEVEL_SUB" desc="Under the blocking level, in the panel of the ad blocker shield: the level applies to every site, not only this one.">
++      For all sites
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_LEVEL_STANDARD" desc="Blocking level of the ad blocker: ads and trackers." meaning="Elvind blocking level">
++      Standard
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_LEVEL_AGGRESSIVE" desc="Blocking level of the ad blocker: also cookie banners and other annoyances." meaning="Elvind blocking level">
++      Aggressive
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_BLOCK_SCRIPTS" desc="In the advanced options of the ad blocker shield: label of the switch that blocks JavaScript on the current site.">
++      Block scripts
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_COOKIES" desc="In the advanced options of the ad blocker shield: label of the menu that blocks or allows third-party cookies on the current site.">
++      Third-party cookies
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_COOKIES_ALL_SITES" desc="Tooltip of the third-party cookies menu of the ad blocker shield, when it cannot be changed: they are allowed on every site in Settings.">
++      Allowed on all sites in Settings
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_FILTER_LISTS" desc="Button of the ad blocker shield panel: opens Settings at the filter lists.">
++      Filter lists
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_SETTINGS_BUTTON" desc="Button of the ad blocker shield panel: opens the blocking settings." meaning="Elvind shield panel button">
++      Settings
++    </message>
++    <message name="IDS_ELVIND_ADBLOCK_HINT" desc="At the bottom of the ad blocker shield panel: what to do if the site looks broken.">
++      Site not working? Turn protections off just here.
++    </message>
 +    <message name="IDS_ELVIND_SIDE_PANEL_BOOKMARKS" desc="In the row of sections at the top of the side panel, short: the bookmarks.">
 +      Bookmarks
 +    </message>
@@ -183,7 +240,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_DOWNLOAD_CARD_COUNT" desc="Pill on the edge of the small card that appears when a download finishes: how many files finished while it was open.">
        {COUNT, plural, =1 {1 file downloaded} other {# files downloaded}}
      </message>
-@@ -1913,7 +2021,7 @@
+@@ -1913,7 +2065,7 @@
        Security
      </message>
      <message name="IDS_SETTINGS_SECURITY_DESCRIPTION" desc="Description of the controls available on the security settings page">
