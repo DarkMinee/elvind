@@ -1,30 +1,15 @@
 # 10. Motion: tokens, rules and the choreography of every component
 
-Date: 2026-12-11. Status: accepted (David, 2026-12-09 to 2026-12-11).
-Built (branch `feat/motion-switches`): the tokens, the switches and check
-boxes, the main menu ⋮, the side panel's opening and closing, and the
-address bar (widening with the violet outline, suggestions that unroll,
-gliding highlight, loading line), and the tabs' opening (slot, "A fuoco")
-and closing (eroded and blown right into fine dust of its colours), the
-loading icon ("respiro"), smooth scrolling in find in page (Blink's smooth
-scroll, centred; not yet the spring nor a third down) and the elastic end
-of scrolling on Windows (Chromium's tuning), the download comet and the
-download ring (open at the bottom, Elio, never back, sheen), and the
-bookmark star's flight to its new button, and the permission request's
-motion (violet label out of the padlock, box that unrolls, label back in),
-the incognito mist on opening (not yet on closing) and the shield's ring
-of light, and the tab group's count (shown when collapsed, counting up
-while the chip grows and eases back; the tabs still fold together, not
-one by one), and the dragged tab's lift over a soft shadow, and the tab preview falling
-as a drop that widens into the card (a scaled rounded shape: no neck, no
-metaball pass, and the card does not yet follow the pointer); the rest
-not yet. Not yet: in
-the address bar, the list folding up into the bar on Enter; for the star,
-the squash and fill in the address bar, the slot opening in the bar and
-the hidden-bar mode; for downloads, the number and tick inside the ring
-and the "file scaricato" card; for permissions, the capsule's rules
-(order, "+N", the dot of what is in use, crossed-out icons, the list with
-options in place), which are Chromium's for now.
+Date: 2026-12-11, updated 2026-12-17. Status: accepted (David, 2026-12-09
+to 2026-12-11); built on branch `feat/motion-switches` and tested by David
+from 2026-12-12 to 2026-12-16.
+
+Built: the tokens and everything in sections 3 and 4, with the changes
+David asked for after trying them in the browser (marked *after testing*).
+Not yet: the active tab's "Liquido"; in find in page, the spring and the
+result a third down the page (for now Blink's smooth scroll, which centres
+it). David will try the elastic end of scrolling on a laptop touchpad once
+there is a release to download.
 
 ## Context
 
@@ -128,9 +113,9 @@ as in the logo and the shield.
 
 - **Open a tab: "A fuoco"** (`nt-fuoco`). The slot opens (260 ms) and the
   new tab appears as a blurred cloud that comes into focus: blur 10 px → 0,
-  scale 0.94 → 1, opacity 0 → 1, 360 ms, 40 ms delay. The new page then
-  grows as a circle from under the tab. Background tabs: the same, without
-  the page circle.
+  scale 0.94 → 1, opacity 0 → 1, 360 ms, 40 ms delay. *After testing*
+  (David, 2026-12-11): no circle revealing the new page, which had to wait
+  for the page to load; only the tab comes into focus.
 - **Close a tab** (`nt-fuoco`). The page shrinks back as a circle into the
   tab; the tab dissolves into fine dust (its own colours) eroded left to
   right and blown to the right; the gap closes.
@@ -156,12 +141,15 @@ as in the logo and the shield.
 - **Tab preview on hover: "Goccia che segue il mouse"** (`pv-goccia2`). A
   drop falls from the tab and widens into the preview card; the neck
   disappears. The card then follows the pointer horizontally, smoothed and
-  kept inside the window.
+  kept inside the window. *After testing* (David, 2026-12-12): a short
+  fade instead of the drop, which felt slow when moving from tab to tab.
 - **Tab groups: "Pulita col numero che cresce"** (`grp-clean-d2`).
   Collapsing, the tabs fold one by one, from the last, into the group chip;
   each one adds 1 to the count on the chip, which grows 3.5% per tab (at
   most 6 tabs) and eases back to its size at the end. Expanding, the tabs
-  widen and the count fades.
+  widen and the count fades. Only the chip's background grows: its name
+  and count stay sharp. Expanding, the tabs come out one at a time at
+  their final width and the other tabs keep theirs.
 - **Loading icon in the tab: "Elio che si chiude: respiro"**
   (`spin-respiro`). Waiting: a faint violet arc turns slowly
   counter-clockwise (1.5 s a turn). Loading: a thin arc (1.4 px instead of
@@ -204,7 +192,9 @@ as in the logo and the shield.
   suggestions: unrolls from the top (300 ms, from opacity 0.6), items
   `kStagger` apart (each 220 ms, 6 px down → in place); the highlight
   glides between items (200 ms); submenus unroll the same way; closing
-  folds up (220 ms `kExit`, to opacity 0.4).
+  folds up (220 ms `kExit`, to opacity 0.4). *After testing*
+  (2026-12-12): one highlight per menu glides from where it is to the chosen
+  item, 110 ms under the mouse and 200 ms with the arrow keys.
 - **Side panel: "si srotola"** (`side-srotola`). The panel opens on the
   right while the page narrows (340 ms `kSoft`); its content unrolls like
   the menu. Switching section, the old content folds up (200 ms), the new
@@ -241,8 +231,9 @@ as in the logo and the shield.
   smoothly, plays the comet, then closes it. When it is removed there is no
   flight: only the star in the address bar fills.
 - **Download: "Cometa, numero nell'icona"** (`dl-cometa-int`). A small
-  comet leaves from the point that was clicked (with no click, from the
-  address bar) and flies to the download icon, wherever it is in the
+  comet leaves from the point that was clicked, even if the pointer or the
+  page has moved since (with no click, from the address bar: confirmed by
+  David, 2026-12-17) and flies to the download icon, wherever it is in the
   toolbar, on a nearly straight path with a slight curve that changes every
   time; the mouse pointer pushes it aside a little. Near the icon (~120 px)
   it straightens and goes in, without circling. The icon shows a ring
@@ -256,10 +247,13 @@ as in the logo and the shield.
   file scaricati") and shrinks back into the icon.
 - **Incognito window: "Nebbia"** (`incognito`). A dark violet mist rises
   from the bottom and fills the new window; as it clears, the incognito
-  symbol and text emerge. Closing, the mist withdraws.
+  symbol and text emerge. *After testing* (David, 2026-12-13): only on
+  opening; closing the window has no mist.
 - **Shield** ("Lampo d'elio", first previews). When it blocks, a ring of
   light leaves the shield, once per page. The counter stays off by default
   (ADR 9). Without the wobble of the first preview, as for everything else.
+  The panel that opens from the shield will get a new look (David,
+  2026-12-17); previews first.
 - **New tab page.** Backgrounds: "Aurora" by default and "Seta", following
   the Windows light or dark theme (separate decision).
 

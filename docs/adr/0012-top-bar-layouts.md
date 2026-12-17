@@ -1,0 +1,46 @@
+# 12. Top bar layouts and appearance options
+
+Date: 2026-12-17. Status: accepted (David, 2026-12-12 and 2026-12-13);
+built on branch `feat/motion-switches`, except where noted.
+
+## Context
+
+David wants every part of the top bar to be adjustable, while the look
+Elvind has now stays the default. Chromium has one layout: tabs on top, the
+address bar on the row below. Elvind already puts the address bar and the
+tabs on one row (`single-row-top-bar.patch`).
+
+## Decision
+
+*Settings > Appearance* gets these choices:
+
+- **Barra in alto** (`elvind.toolbar.layout`):
+  - search and tabs on one row (default);
+  - the address bar on its own row, aligned left, centre (default) or right
+    (`elvind.toolbar.address_bar_alignment`), with the tabs on the row below.
+- **Posizione schede**: horizontal (default) or vertical. Vertical uses
+  Chromium's vertical tab strip, with a column of three kinds
+  (`elvind.tabs.vertical_mode`, previews "Schede in verticale"):
+  - as wide as the titles;
+  - fixed width, set by dragging its edge;
+  - icons only, opening over the page on hover (default).
+  Not built yet: the column on the right side. The address bar running the
+  whole width above the column, seen in the previews, is dropped (David,
+  2026-12-17).
+- **Tabs**: width (Chromium's, adaptive to the title, icons only), close
+  button, site icon, title, corner radius. They work in every layout.
+- **Bookmarks bar**: always visible (default), shown on hover, or removed;
+  corner radius of its buttons; saved tab groups in the bar off by default.
+- **Address bar**: width at rest and when in use, corner radius; icon
+  corner radius; side panel button off by default.
+- **Startup**: continue where you left off.
+
+Whatever a setting adds to the bar or removes from it appears or goes
+with an animation that moves its neighbours, never at once (ADR 10).
+
+## Consequences
+
+- The tab strip and the toolbar are laid out by Elvind code in several
+  places (`top-bar-layout.patch`, `vertical-tabs-modes.patch`); every
+  Chromium update needs a check of these patches.
+- Each new option must be tried in all three layouts.
