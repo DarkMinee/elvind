@@ -1,0 +1,20 @@
+Elvind (ADR 9): third-party cookies are blocked by default, in every
+window, as in Brave and in incognito. A site can be allowed from the
+shield panel.
+
+diff --git a/components/content_settings/core/browser/cookie_settings.cc b/components/content_settings/core/browser/cookie_settings.cc
+--- a/components/content_settings/core/browser/cookie_settings.cc
++++ b/components/content_settings/core/browser/cookie_settings.cc
+@@ -76,9 +76,11 @@ ContentSettingsForOneType CookieSettings::GetCookieSettings() const {
+ 
+ void CookieSettings::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
++  // Elvind: third-party cookies are blocked by default, in every window
++  // (ADR 9); a site can be allowed from the shield panel.
+   registry->RegisterIntegerPref(
+       prefs::kCookieControlsMode,
+-      static_cast<int>(CookieControlsMode::kIncognitoOnly),
++      static_cast<int>(CookieControlsMode::kBlockThirdParty),
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+ }
+ 
