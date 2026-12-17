@@ -24,8 +24,12 @@ tabs on one row (`single-row-top-bar.patch`).
   - as wide as the titles;
   - fixed width, set by dragging its edge;
   - icons only, opening over the page on hover (default).
-  Not built yet: the column on the right side. The address bar running the
-  whole width above the column, seen in the previews, is dropped (David,
+  The column can be on the left (default) or on the right
+  (`elvind.tabs.vertical_side`); on the right it starts under the top bar,
+  away from the window buttons, its edge to drag is on its left and it
+  opens over the page toward the left. Switching side, the column slides
+  out of one side and in from the other. The address bar running the whole
+  width above the column, seen in the previews, is dropped (David,
   2026-12-17).
 - **Tabs**: width (Chromium's, adaptive to the title, icons only), close
   button, site icon, title, corner radius. They work in every layout.

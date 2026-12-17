@@ -11,7 +11,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
  <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
  <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
  <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
-@@ -10915,4 +10916,45 @@
+@@ -10915,4 +10916,46 @@
  <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
  <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
  <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
@@ -56,12 +56,13 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="4516904298421534459">Liste dei filtri</translation>
 +<translation id="8213741721605005533">Impostazioni</translation>
 +<translation id="5351505587903050729">Il sito non funziona bene? Spegni le protezioni solo qui.</translation>
++<translation id="1102245200494591614">Lato della colonna delle schede</translation>
  </translationbundle>
 \ No newline at end of file
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -387,6 +387,24 @@
+@@ -387,6 +387,27 @@
      <message name="IDS_SETTINGS_ELVIND_TAB_SHOW_ONE" desc="Explains why one of the icon and title toggles cannot be turned off.">
        Tabs show at least the icon or the title
      </message>
@@ -73,6 +74,9 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_VERTICAL_FIXED" desc="Option of the vertical tabs column dropdown menu: the column keeps the width the user drags its edge to.">
 +      Fixed, drag its edge
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_VERTICAL_SIDE" desc="Label of the dropdown menu that puts the vertical tabs column on the left or on the right of the window.">
++      Side of the tabs column
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_VERTICAL_ICONS" desc="Option of the vertical tabs column dropdown menu: only icons; the column opens over the page under the mouse.">
 +      Icons only, opens on hover
@@ -86,7 +90,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_SETTINGS_ELVIND_TAB_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of tabs are, in pixels.">
        Tab corner roundness
      </message>
-@@ -402,6 +420,33 @@
+@@ -402,6 +423,33 @@
      <message name="IDS_SETTINGS_ELVIND_ICON_CORNER_RADIUS" desc="Label of the slider that sets how rounded the corners of the icon buttons (back, reload, menu, the buttons on the tab row and in the address bar) are, in pixels.">
        Icon corner roundness
      </message>
@@ -120,7 +124,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
        Ad and tracker blocking
      </message>
-@@ -450,12 +495,119 @@
+@@ -450,12 +498,119 @@
          =1 {1 item blocked on this page}
          other {# items blocked on this page}}
      </message>
@@ -240,7 +244,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_DOWNLOAD_CARD_COUNT" desc="Pill on the edge of the small card that appears when a download finishes: how many files finished while it was open.">
        {COUNT, plural, =1 {1 file downloaded} other {# files downloaded}}
      </message>
-@@ -1913,7 +2065,7 @@
+@@ -1913,7 +2068,7 @@
        Security
      </message>
      <message name="IDS_SETTINGS_SECURITY_DESCRIPTION" desc="Description of the controls available on the security settings page">

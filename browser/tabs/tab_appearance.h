@@ -30,6 +30,8 @@ inline constexpr char kCornerRadiusPref[] = "elvind.tabs.corner_radius";
 inline constexpr char kKeepWindowOpenPref[] = "elvind.tabs.keep_window_open";
 // How the vertical tabs column is wide: a VerticalMode.
 inline constexpr char kVerticalModePref[] = "elvind.tabs.vertical_mode";
+// The side of the window the vertical tabs column is on: 0 left, 1 right.
+inline constexpr char kVerticalSidePref[] = "elvind.tabs.vertical_side";
 
 enum class WidthMode {
   // The usual Chromium width.
@@ -51,6 +53,13 @@ enum class VerticalMode {
   kIcons = 2,
 };
 inline constexpr int kVerticalFitMaxWidth = 310;
+
+// Whether the vertical tabs column is on the right of the window. On the
+// right it starts under the top bar, away from the window buttons.
+inline bool IsVerticalOnRight(const PrefService* prefs) {
+  return prefs && prefs->FindPreference(kVerticalSidePref) &&
+         prefs->GetInteger(kVerticalSidePref) == 1;
+}
 
 inline VerticalMode GetVerticalMode(const PrefService* prefs) {
   const int mode = prefs && prefs->FindPreference(kVerticalModePref)
@@ -109,6 +118,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kKeepWindowOpenPref, true);
   registry->RegisterIntegerPref(kVerticalModePref,
                                 static_cast<int>(VerticalMode::kIcons));
+  registry->RegisterIntegerPref(kVerticalSidePref, 0);
 }
 
 // Reads the prefs, correcting values out of range. With no prefs (tests),
