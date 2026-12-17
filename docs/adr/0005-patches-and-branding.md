@@ -24,6 +24,12 @@ in three steps, and can undo them (`-Revert`):
    also recomputes the translation ids with Chromium's own tool (grit),
    because each translation is matched to the English text by a hash of that
    text; a plain search-and-replace would lose every translation.
+   Since 2026-12-17 it also renames "Chrome" in the texts people read (menus,
+   settings, messages: about 500 more), but not "Google Chrome" (the other
+   browser), the Chrome Web Store, ChromeOS, Chromebook, Chromecast, Chrome
+   Enterprise, Chrome Remote Desktop and the Chrome Root Store, which are
+   Google's products. "The Chromium Authors" and the About page's credit to
+   the Chromium open source project stay: Chromium's licence asks for them.
 
 The first patches:
 
@@ -42,6 +48,17 @@ The first patches:
 | `tab-strip-prefs` | No tab search button in the tab row unless turned on in Settings (Ctrl+Shift+A still works); registers the tab appearance and address bar prefs |
 | `tab-appearance-*` | Settings > Appearance chooses tab width (standard, fit the title up to 240 px, icons only, custom 60–400 px), close button under the mouse (default) or always, icon and title (at least one), corner radius, address bar width, width while in use and corner radius |
 | `default-search-duckduckgo`, `translate-off-by-default`, `degoogle-disabled-features`, `signin-off-by-default`, `settings-no-ai-page` | De-Google (ADR 8) |
+
+## What stays "Chrome" or "Chromium", and why
+
+- The user agent (`Chrome/158...`) and the browser brands sites read:
+  sites check them to decide what works, as in Brave and Edge.
+- Names inside the browser that people do not see: `chrome.dll` and the other
+  DLLs, `chrome_proxy.exe`, internal ids, settings keys.
+- The internal pages' real address is still `chrome://`: the address bar shows
+  `elvind://` (patch `elvind-scheme`) and both can be typed.
+- The browser itself is `elvind.exe` (patch `executable-name`), like
+  `brave.exe` and `msedge.exe`.
 
 ## The compact top bar
 
