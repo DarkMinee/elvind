@@ -11,7 +11,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
  <translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
  <translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
  <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
-@@ -10915,4 +10916,29 @@
+@@ -10915,4 +10916,32 @@
  <translation id="4500422112595472181">Gratuito, di chi ha creato Proton Mail</translation>
  <translation id="6530183815160563463">A pagamento, con prova gratuita</translation>
  <translation id="6208593650618574525">Le password restano su questo computer, senza cloud; serve l'app KeePassXC</translation>
@@ -40,6 +40,9 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="1452443226465517261">Su misura dei titoli</translation>
 +<translation id="5778525149283910179">Fissa, trascina il bordo</translation>
 +<translation id="5002999154758660576">Solo icone, si apre al passaggio</translation>
++<translation id="8600271352425265729">Solo questa volta</translation>
++<translation id="6107668297442478030">Consentito</translation>
++<translation id="8906742905555908087">Bloccato</translation>
  </translationbundle>
 \ No newline at end of file
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
@@ -104,7 +107,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_ADBLOCK_TITLE" desc="Title of the ad blocker: tooltip of its shield in the toolbar, title of its panel and of its section in Settings.">
        Ad and tracker blocking
      </message>
-@@ -450,6 +495,51 @@
+@@ -450,12 +495,75 @@
          =1 {1 item blocked on this page}
          other {# items blocked on this page}}
      </message>
@@ -156,7 +159,31 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
      <message name="IDS_ELVIND_DOWNLOAD_CARD_DONE" desc="In the small card that appears when a download finishes, under the name of the file: its size, and that it is complete.">
        <ph name="SIZE">$1<ex>12 MB</ex></ph> · Completed
      </message>
-@@ -1913,7 +2003,7 @@
+     <message name="IDS_ELVIND_DOWNLOAD_CARD_OPEN" desc="Button of the small card that appears when a download finishes: opens the downloaded file.">
+       Open
+     </message>
++    <message name="IDS_ELVIND_PERMISSION_ALLOW" desc="In the list of a site's permissions, choice that lets the site use the permission (for example the camera) from now on.">
++      Allow
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_ONCE" desc="In the list of a site's permissions, choice (and state) that lets the site use the permission only during this visit.">
++      Only this time
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_ASK" desc="In the list of a site's permissions, choice (and state) where the site must ask each time it wants to use the permission.">
++      Ask every time
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_BLOCK" desc="In the list of a site's permissions, choice that stops the site from using the permission.">
++      Block
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_ALLOWED" meaning="Elvind permission state" desc="In the list of a site's permissions, next to a permission: the site may use it.">
++      Allowed
++    </message>
++    <message name="IDS_ELVIND_PERMISSION_BLOCKED" meaning="Elvind permission state" desc="In the list of a site's permissions, next to a permission: the site may not use it.">
++      Blocked
++    </message>
+     <message name="IDS_ELVIND_DOWNLOAD_CARD_COUNT" desc="Pill on the edge of the small card that appears when a download finishes: how many files finished while it was open.">
+       {COUNT, plural, =1 {1 file downloaded} other {# files downloaded}}
+     </message>
+@@ -1913,7 +2021,7 @@
        Security
      </message>
      <message name="IDS_SETTINGS_SECURITY_DESCRIPTION" desc="Description of the controls available on the security settings page">

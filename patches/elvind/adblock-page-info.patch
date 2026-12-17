@@ -14,6 +14,14 @@ diff --git a/chrome/browser/ui/views/page_info/BUILD.gn b/chrome/browser/ui/view
      "about_this_site_side_panel_coordinator.cc",
      "chosen_object_view.cc",
      "merchant_trust_side_panel_coordinator.cc",
+@@ -112,6 +115,7 @@
+     "//components/strings:components_strings_grit",
+     "//components/strings:privacy_sandbox_strings_grit",
+     "//content/public/browser",
++    "//elvind/motion",
+     "//extensions/buildflags",
+     "//ui/base",
+     "//ui/gfx",
 diff --git a/chrome/browser/ui/views/page_info/page_info_main_view.cc b/chrome/browser/ui/views/page_info/page_info_main_view.cc
 --- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
 +++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
