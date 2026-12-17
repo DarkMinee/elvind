@@ -7,12 +7,16 @@
   Same folder given to fetch-chromium.ps1. Default: "elvind-build" next to this repository.
 
 .PARAMETER Config
-  Release (default, faster browser, smaller output) or Debug (for investigating problems).
+  Release (default, faster browser, smaller output), Debug (for investigating
+  problems) or Beta: the build that is published, an official build with
+  profile-guided optimization (PGO) from Google's published profiles, plus
+  the installer (ADR 13). Beta downloads the profiles with
+  fetch-pgo-profiles.ps1 and takes a few hours.
 #>
 [CmdletBinding()]
 param(
     [string]$WorkDir,
-    [ValidateSet('Release', 'Debug')]
+    [ValidateSet('Release', 'Debug', 'Beta')]
     [string]$Config = 'Release'
 )
 
@@ -33,7 +37,13 @@ $env:PATH = "$depotTools;$env:PATH"
 # Local Visual Studio and Windows SDK, also when installed outside C:.
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 
-if ($Config -eq 'Release') {
+if ($Config -eq 'Beta') {
+    & (Join-Path $PSScriptRoot 'fetch-pgo-profiles.ps1') -WorkDir $WorkDir
+    $gnArgs = @('is_official_build = true', 'is_debug = false',
+        'is_component_build = false', 'chrome_pgo_phase = 2',
+        'symbol_level = 0', 'blink_symbol_level = 0')
+}
+elseif ($Config -eq 'Release') {
     # Faster builds: no debug symbols, one big chrome.dll.
     $gnArgs = @('is_debug = false', 'is_component_build = false',
         'symbol_level = 0', 'blink_symbol_level = 0')
@@ -75,7 +85,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "gn gen failed ($LASTEXITCODE)" }
 
     Write-Host 'Building chrome (the first build takes hours)...'
-    autoninja -C $outDir chrome
+    $targets = @('chrome')
+    if ($Config -eq 'Beta') { $targets += 'mini_installer' }
+    autoninja -C $outDir @targets
     if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 }
 finally {

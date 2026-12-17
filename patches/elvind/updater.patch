@@ -1,0 +1,193 @@
+Elvind (ADR 13): updates from the project's GitHub Releases on Windows.
+Compiles //elvind/updater into //chrome/browser, registers its Local State
+prefs, starts the daily check after start-up, and shows it in Settings >
+About Elvind (status, restart button, "Update Elvind automatically").
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1050,6 +1050,15 @@ source_set("core") {
+     "//elvind/adblock/adblock_url_loader_factory.h",
+   ]
+ 
++  # Elvind: updates from GitHub Releases (ADR 13).
++  if (is_win) {
++    sources += [
++      "//elvind/updater/updater.cc",
++      "//elvind/updater/updater.h",
++      "//elvind/updater/version_updater_elvind.cc",
++    ]
++  }
++
+   configs += [ "//build/config:precompiled_headers" ]
+   defines = [ "ZLIB_CONST" ]
+ 
+diff --git a/chrome/browser/ui/webui/help/BUILD.gn b/chrome/browser/ui/webui/help/BUILD.gn
+--- a/chrome/browser/ui/webui/help/BUILD.gn
++++ b/chrome/browser/ui/webui/help/BUILD.gn
+@@ -65,9 +65,10 @@ source_set("help") {
+         "//ui/base",
+         "//ui/gfx",
+       ]
+-    } else {
+-      sources = [ "version_updater_basic.cc" ]
+     }
++
++    # Elvind: VersionUpdater::Create is in //elvind/updater, compiled in
++    # //chrome/browser (ADR 13).
+   }
+ 
+   if (is_linux) {
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/prefs/browser_prefs.h"
+ 
+ #include "elvind/adblock/adblock_prefs.h"
++#include "elvind/updater/updater.h"
+ #include <array>
+ #include <optional>
+ #include <string>
+@@ -1717,6 +1718,9 @@ std::string GetCountry() {
+ 
+ void RegisterLocalState(PrefRegistrySimple* registry) {
+   elvind::adblock::RegisterLocalStatePrefs(registry);
++#if BUILDFLAG(IS_WIN)
++  elvind::updater::RegisterLocalStatePrefs(registry);
++#endif
+   // Call outs to individual subsystems that register Local State (browser-wide)
+   // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please
+   // keep this list alphabetized.
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/chrome_browser_main.h"
+ 
++#include "elvind/updater/updater.h"  // nogncheck
++
+ #include <memory>
+ #include <string>
+ #include <tuple>
+@@ -1734,6 +1736,11 @@ void ChromeBrowserMainParts::PostBrowserStart() {
+ 
+   browser_process_->browser_policy_connector()->OnBrowserStarted();
+ 
++#if BUILDFLAG(IS_WIN)
++  // Elvind: daily check for a new version on GitHub (ADR 13).
++  elvind::updater::Updater::Get()->StartAutomaticChecks();
++#endif
++
+ #if BUILDFLAG(ENABLE_PROCESS_SINGLETON)
+   // Allow ProcessSingleton to process messages.
+   // This is done here instead of just relying on the main message loop's start
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -120,6 +120,7 @@
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
+ #include "elvind/adblock/adblock_prefs.h"  // nogncheck
++#include "elvind/updater/updater.h"  // nogncheck
+ #include "elvind/tabs/tab_appearance.h"  // nogncheck
+ #include "elvind/toolbar/address_bar_width.h"  // nogncheck
+ #include "elvind/toolbar/bookmark_bar_prefs.h"  // nogncheck
+@@ -333,6 +334,10 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   (*s_allowlist)[elvind::toolbar::kAddressBarAlignmentPref] =
+       settings_api::PrefType::kNumber;
+   // Elvind: ad and tracker blocking (ADR 9).
++#if BUILDFLAG(IS_WIN)
++  (*s_allowlist)[elvind::updater::kEnabledPref] =
++      settings_api::PrefType::kBoolean;
++#endif
+   (*s_allowlist)[elvind::adblock::kEnabledPref] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[elvind::adblock::kShowShieldPref] =
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -336,6 +336,8 @@ void AddAboutStrings(content::WebUIDataSource* html_source, Profile* profile) {
+       {"aboutPrivacyPolicy", IDS_SETTINGS_ABOUT_PAGE_PRIVACY_POLICY},
+ #endif
+       {"aboutRelaunch", IDS_SETTINGS_ABOUT_PAGE_RELAUNCH},
++      {"elvindAutoUpdate", IDS_SETTINGS_ELVIND_AUTO_UPDATE},
++      {"elvindAutoUpdateSub", IDS_SETTINGS_ELVIND_AUTO_UPDATE_SUB},
+       {"aboutUpgradeCheckStarted", IDS_SETTINGS_ABOUT_UPGRADE_CHECK_STARTED},
+       {"aboutUpgradeRelaunch", IDS_SETTINGS_UPGRADE_SUCCESSFUL_RELAUNCH},
+       {"aboutUpgradeUpdating", IDS_SETTINGS_UPGRADE_UPDATING},
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -88,6 +88,13 @@ export function getHtml(this: SettingsAboutPageElement) {
+           aria-label="${this.promoteUpdaterStatus_.text}"></cr-icon-button>
+     </div>
+   ` : ''}
++</if>
++<if expr="is_win">
++  <settings-toggle-button class="hr" id="elvindAutoUpdate"
++      ?hidden="${!this.shouldShowAutoUpdate_()}"
++      pref-key="elvind.updater.enabled" label="$i18n{elvindAutoUpdate}"
++      sub-label="$i18n{elvindAutoUpdateSub}">
++  </settings-toggle-button>
+ </if>
+   <cr-link-row class="hr" id="help" @click="${this.onHelpClick_}"
+       label="$i18n{aboutGetHelpUsingChrome}" external></cr-link-row>
+diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome/browser/resources/settings/about_page/about_page.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.ts
+@@ -9,6 +9,7 @@
+ 
+ // <if expr="not is_chromeos">
+ import '../relaunch_confirmation_dialog.js';
++import '../controls/settings_toggle_button.js';
+ // </if>
+ import '../settings_page/settings_section.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+@@ -239,7 +240,14 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
+   }
+ 
+   protected shouldShowLearnMoreLink_(): boolean {
+-    return this.currentUpdateStatusEvent_!.status === UpdateStatus.FAILED;
++    // Elvind: the link went to Google's help on Chrome updates.
++    return false;
++  }
++
++  // Elvind: the automatic updates switch only makes sense where the updater
++  // works, that is in the installed Elvind (ADR 13).
++  protected shouldShowAutoUpdate_(): boolean {
++    return this.currentUpdateStatusEvent_!.status !== UpdateStatus.DISABLED;
+   }
+ 
+   protected getUpdateStatusMessage_(): TrustedHTML {
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -396,6 +396,15 @@
+     <message name="IDS_SETTINGS_ELVIND_VERTICAL_FIXED" desc="Option of the vertical tabs column dropdown menu: the column keeps the width the user drags its edge to.">
+       Fixed, drag its edge
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_AUTO_UPDATE" desc="Label of the switch, on the About Elvind page, that turns on the automatic installation of new Elvind versions.">
++      Update Elvind automatically
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_AUTO_UPDATE_SUB" desc="Secondary text under the automatic updates switch: how often and where Elvind looks for a new version.">
++      Once a day, from the Elvind versions published on GitHub
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_UPDATE_FAILED" desc="Shown on the About Elvind page when Elvind could not check for, download or install a new version.">
++      Elvind couldn't update. It will try again later.
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_VERTICAL_SIDE" desc="Label of the dropdown menu that puts the vertical tabs column on the left or on the right of the window.">
+       Side of the tabs column
+     </message>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10958,4 +10958,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="8213741721605005533">Impostazioni</translation>
+ <translation id="5351505587903050729">Il sito non funziona bene? Spegni le protezioni solo qui.</translation>
+ <translation id="1102245200494591614">Lato della colonna delle schede</translation>
++<translation id="5524002380686433318">Aggiorna Elvind automaticamente</translation>
++<translation id="7962454368881904862">Una volta al giorno, dalle versioni di Elvind pubblicate su GitHub</translation>
++<translation id="1929134333661661884">Non è stato possibile aggiornare Elvind. Riproverà più tardi.</translation>
+ </translationbundle>
+\ No newline at end of file
