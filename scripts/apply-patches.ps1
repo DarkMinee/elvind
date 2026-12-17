@@ -101,6 +101,9 @@ foreach ($e in $entries) {
     if ($e.StartsWith('new:')) { [void]$delete.Add($e.Substring(4)) }
     else { [void]$restore.Add($e) }
 }
+# A file a patch creates is deleted, never restored (git has no copy of it),
+# even when the state file also lists it as changed.
+foreach ($f in $delete) { [void]$restore.Remove($f) }
 foreach ($f in $delete) { Remove-Item (Join-Path $src $f) -ErrorAction SilentlyContinue }
 
 # Files of the main Chromium repository in batches (Windows command line

@@ -1,0 +1,111 @@
+Elvind: its own pages are shown as elvind:// in the address bar instead of
+chrome://, like brave:// and edge://. Typing elvind:// works (the URL fixer
+turns it into chrome://, as it does for about:), and so does chrome://.
+The pages themselves keep their chrome:// URLs.
+diff --git a/components/url_formatter/url_fixer.cc b/components/url_formatter/url_fixer.cc
+--- a/components/url_formatter/url_fixer.cc
++++ b/components/url_formatter/url_fixer.cc
+@@ -39,6 +39,9 @@ namespace {
+ 
+ // Hardcode these constants to avoid dependences on //chrome and //content.
+ const char kChromeUIScheme[] = "chrome";
++// Elvind shows its own pages as elvind:// and accepts that scheme when typed:
++// it is rewritten to chrome:// here, like about:.
++const char kElvindScheme[] = "elvind";
+ const char kDevToolsScheme[] = "devtools";
+ const char kChromeUIDefaultHost[] = "version";
+ const char kViewSourceScheme[] = "view-source";
+@@ -446,7 +449,8 @@ std::string SegmentURLInternal(std::string* text, url::Parsed* parts) {
+       (*text)[semicolon] = ':';
+       if (GetValidScheme(*text, &parts->scheme, &scheme) &&
+           (url::IsStandard(scheme) || scheme == url::kAboutScheme ||
+-           scheme == kChromeUIScheme || scheme == url::kFileScheme)) {
++           scheme == kChromeUIScheme || scheme == kElvindScheme ||
++           scheme == url::kFileScheme)) {
+         found_scheme = true;
+       } else {
+         (*text)[semicolon] = ';';
+@@ -462,7 +466,8 @@ std::string SegmentURLInternal(std::string* text, url::Parsed* parts) {
+   // Proceed with about, chrome, and devtools schemes,
+   // but not file or nonstandard schemes.
+   if ((scheme != url::kAboutScheme) && (scheme != kChromeUIScheme) &&
+-      (scheme != kDevToolsScheme) && !url::IsStandard(scheme)) {
++      (scheme != kElvindScheme) && (scheme != kDevToolsScheme) &&
++      !url::IsStandard(scheme)) {
+     return scheme;
+   }
+ 
+@@ -618,12 +623,15 @@ GURL FixupURLInternal(const std::string& text,
+   }
+ 
+   // For some schemes whose layouts we understand, we rebuild the URL.
+-  bool chrome_url =
+-      (scheme == url::kAboutScheme) || (scheme == kChromeUIScheme);
++  bool chrome_url = (scheme == url::kAboutScheme) ||
++                    (scheme == kChromeUIScheme) || (scheme == kElvindScheme);
+   bool devtools_url = (scheme == kDevToolsScheme);
+   if (chrome_url || devtools_url || url::IsStandard(scheme)) {
+     // Replace the about: scheme with the chrome: scheme.
+-    std::string url(scheme == url::kAboutScheme ? kChromeUIScheme : scheme);
++    std::string url(
++        (scheme == url::kAboutScheme || scheme == kElvindScheme)
++            ? kChromeUIScheme
++            : scheme);
+     url.append(url::kStandardSchemeSeparator);
+ 
+     // We need to check whether the |username| is valid because it is our
+@@ -746,7 +754,9 @@ bool IsEquivalentScheme(const std::string& scheme1,
+                         const std::string& scheme2) {
+   return scheme1 == scheme2 ||
+          (scheme1 == url::kAboutScheme && scheme2 == kChromeUIScheme) ||
+-         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme);
++         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme) ||
++         (scheme1 == kElvindScheme && scheme2 == kChromeUIScheme) ||
++         (scheme1 == kChromeUIScheme && scheme2 == kElvindScheme);
+ }
+ 
+ }  // namespace url_formatter
+diff --git a/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc b/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc
+--- a/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc
++++ b/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc
+@@ -73,7 +73,9 @@ ChromeAutocompleteSchemeClassifier::GetInputTypeForScheme(
+        base::EqualsCaseInsensitiveASCII(scheme, content::kViewSourceScheme) ||
+        base::EqualsCaseInsensitiveASCII(scheme, url::kTraceScheme) ||
+        base::EqualsCaseInsensitiveASCII(scheme, url::kJavaScriptScheme) ||
+-       base::EqualsCaseInsensitiveASCII(scheme, url::kDataScheme))) {
++       base::EqualsCaseInsensitiveASCII(scheme, url::kDataScheme) ||
++       // Elvind: elvind:// is its name for chrome:// pages.
++       base::EqualsCaseInsensitiveASCII(scheme, "elvind"))) {
+     return metrics::OmniboxInputType::URL;
+   }
+ 
+diff --git a/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc b/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
+--- a/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
++++ b/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/check.h"
+ #include "base/feature_list.h"
++#include "base/strings/string_util.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
+ #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
+@@ -64,9 +65,17 @@ std::u16string
+ ChromeLocationBarModelDelegate::FormattedStringWithEquivalentMeaning(
+     const GURL& url,
+     const std::u16string& formatted_url) const {
+-  return AutocompleteInput::FormattedStringWithEquivalentMeaning(
++  std::u16string result = AutocompleteInput::FormattedStringWithEquivalentMeaning(
+       url, formatted_url, ChromeAutocompleteSchemeClassifier(GetProfile()),
+       nullptr);
++  // Elvind: its own pages are shown as elvind:// instead of chrome://. Typing
++  // either works: url_fixer turns elvind:// back into chrome://.
++  static constexpr char16_t kChromePrefix[] = u"chrome://";
++  if (url.SchemeIs(content::kChromeUIScheme) &&
++      base::StartsWith(result, kChromePrefix)) {
++    result.replace(0, std::size(kChromePrefix) - 1, u"elvind://");
++  }
++  return result;
+ }
+ 
+ bool ChromeLocationBarModelDelegate::GetURL(GURL* url) const {

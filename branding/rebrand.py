@@ -2,7 +2,8 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Renames the product in Chromium's string files: "Chromium" -> "Elvind".
+"""Renames the product in Chromium's string files: "Chromium" and "Chrome"
+-> "Elvind".
 
 Usage: rebrand.py <chromium/src> [<list of changed files to write>]
 
@@ -14,8 +15,16 @@ from the English text, so changing the text changes the id and every
 translation would be lost. This script changes the text, computes the old and
 new ids with Chromium's own grit tool, and rewrites the ids in the .xtb files.
 
-Kept as they are: "Chromium OS" / "ChromiumOS" (another product) and
-"The Chromium Authors" (copyright holder).
+Kept as they are: "Chromium OS" / "ChromiumOS" (another product),
+"The Chromium Authors" (copyright holder) and the link to the Chromium project
+in the About page ("made possible by the Chromium open source project").
+
+"Chrome" is renamed only in the texts people read (not in descriptions,
+comments or examples for translators), and not where it names something of
+Google's that is not Elvind: "Google Chrome" (the other browser, e.g. when
+importing), the Chrome Web Store, ChromeOS, Chromebooks, Chromecast, Chrome
+Enterprise, Chrome Remote Desktop, the Chrome Root Store and "Chrome for
+Testing", "Chrome for iOS/Android".
 
 Run it on an unmodified checkout: scripts/apply-patches.ps1 restores the files
 before running it.
@@ -27,16 +36,60 @@ import sys
 
 GRDS = [
     'chrome/app/chromium_strings.grd',
+    'chrome/app/generated_resources.grd',
     'components/components_chromium_strings.grd',
     # Shared with Chrome, but with "Chromium" in the texts of other builds: the
     # incognito page, the password and payment messages, the security warnings.
     'components/components_strings.grd',
+    'extensions/strings/extensions_strings.grd',
+    'ui/strings/ui_strings.grd',
 ]
 
 NEW_NAME = 'Elvind'
 # Whole word "Chromium", but not "Chromium OS", "ChromiumOS",
 # "Chromium Authors", nor inside identifiers or paths.
-PATTERN = re.compile(r'(?<![\w/.-])Chromium(?![\w/-]| OS\b| Authors\b)')
+# Also not the link to the Chromium project in the About page.
+PATTERN = re.compile(r'(?<![\w/.\\-])(?<!source )Chromium'
+                     r'(?![\w/-]| OS\b| Authors\b| open[ -]source)')
+END_LINK_CHROMIUM = '<ph name="END_LINK_CHROMIUM"'
+# Whole word "Chrome" in message texts, except Google's other products.
+CHROME_PATTERN = re.compile(
+    r'(?<![\w/.\\-])(?<!Google )Chrome'
+    r'(?![\w/\'-]| ?OS\b| [Ww]eb [Ss]tore| Enterprise| Remote| Root'
+    r'| for (?:Testing|iOS|Android)| per (?:iOS|Android)|book|cast)')
+# Tags and comments: their text (attributes, descriptions) is left alone.
+TAG = re.compile(r'(<!--.*?-->|<[^>]*>)', re.S)
+
+
+def rename(text):
+  """Renames the product in the text outside tags and comments."""
+  out = []
+  count = 0
+  in_ex = False
+  pieces = TAG.split(text)
+  for i, piece in enumerate(pieces):
+    if i % 2:
+      if piece.startswith('<ex>'):
+        in_ex = True
+      elif piece.startswith('</ex>'):
+        in_ex = False
+      out.append(piece)
+      continue
+    if in_ex:
+      out.append(piece)
+      continue
+    # The link text in "made possible by the <a>Chromium</a> open source
+    # project" stays.
+    kept = ''
+    if (i + 1 < len(pieces) and pieces[i + 1].startswith(END_LINK_CHROMIUM)
+        and piece.endswith('Chromium')):
+      piece, kept = piece[:-len('Chromium')], 'Chromium'
+    piece, n = PATTERN.subn(NEW_NAME, piece)
+    count += n
+    piece, n = CHROME_PATTERN.subn(NEW_NAME, piece)
+    count += n
+    out.append(piece + kept)
+  return ''.join(out), count
 
 
 def message_ids(grd_path):
@@ -71,7 +124,7 @@ def rebrand_grd(src, grd_rel):
   files = [grd] + [os.path.join(os.path.dirname(grd), p) for p in parts]
   count = 0
   for path in files:
-    new_text, n = PATTERN.subn(NEW_NAME, read(path))
+    new_text, n = rename(read(path))
     if n:
       write(path, new_text)
       count += n
@@ -94,7 +147,7 @@ def rebrand_grd(src, grd_rel):
     text = id_re.sub(
         lambda m: f'<translation id="{id_map.get(m.group(1), m.group(1))}"',
         text)
-    text = PATTERN.sub(NEW_NAME, text)
+    text, _ = rename(text)
     write(xtb, text)
   print(f'{grd_rel}: {len(xtbs)} translation files updated')
   return files + xtbs

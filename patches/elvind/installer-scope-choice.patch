@@ -110,7 +110,7 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +  }
 +  wchar_t chrome[MAX_PATH];
 +  length = ::ExpandEnvironmentStringsW(
-+      L"%ProgramFiles%\\Elvind\\Application\\chrome.exe", chrome, MAX_PATH);
++      L"%ProgramFiles%\\Elvind\\Application\\elvind.exe", chrome, MAX_PATH);
 +  if (length && length <= MAX_PATH) {
 +    STARTUPINFOW startup = {};
 +    startup.cb = sizeof(startup);

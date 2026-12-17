@@ -199,3 +199,5 @@ elvind/cookies-block-third-party.patch
 elvind/updater.patch
 elvind/installer-scope-choice.patch
 elvind/version-elvind-release.patch
+elvind/elvind-scheme.patch
+elvind/executable-name.patch

@@ -95,4 +95,4 @@ finally {
 }
 
 Write-Host ''
-Write-Host "Done. Start the browser with: $src\$outDir\chrome.exe"
+Write-Host "Done. Start the browser with: $src\$outDir\elvind.exe"
