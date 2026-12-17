@@ -1,6 +1,328 @@
 Elvind (ADR 10): a tab group folds and opens one tab at a time, and the
 number of its label counts the tabs as they go in.
 
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
+--- a/chrome/browser/ui/views/tabs/tab_group_header.h
++++ b/chrome/browser/ui/views/tabs/tab_group_header.h
+@@ -146,9 +146,14 @@
+ 
+   // Elvind (ADR 10, "Pulita col numero che cresce"): a collapsed group shows
+   // how many tabs it holds; collapsing, the number counts up one tab at a
+-  // time while the chip grows a little, then eases back.
++  // time.
+   void ElvindUpdateCount(const TabGroup* tab_group);
+   void ElvindCountStep();
++  // The chip swells a little for each tab it takes in, then eases back to its
++  // size. Only a copy of its background, behind it, is scaled: the name and
++  // the number stay sharp.
++  void ElvindSwellChip();
++  void ElvindSettleChip();
+   std::u16string ElvindTitleWithCount(int count) const;
+ 
+   // Creates a squircle (cross between a square and a circle).
+@@ -214,6 +219,7 @@
+   int elvind_count_ = 0;
+   int elvind_shown_ = 0;
+   base::RepeatingTimer elvind_count_timer_;
++  raw_ptr<views::View> elvind_swell_ = nullptr;
+   bool is_title_chip_hovered_ = false;
+ 
+   TabGroupEditorBubbleTracker editor_bubble_tracker_;
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
+--- a/chrome/browser/ui/views/tabs/tab_group_header.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
+@@ -53,6 +53,8 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_motion.h"
++#include "base/i18n/rtl.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/views/view_tracker.h"
+@@ -67,10 +69,16 @@
+ #include "ui/base/mojom/menu_source_type.mojom-shared.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/linear_animation.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
++#include "ui/gfx/geometry/transform.h"
++#include "ui/gfx/scoped_canvas.h"
++#include "ui/gfx/text_utils.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -93,6 +101,78 @@
+ 
+ namespace {
+ 
++// Elvind: paints the background of the group's chip behind the chip, scaled
++// from its middle, so that the chip seems to swell while its name and number,
++// drawn by the chip itself, stay sharp. No layer: it is painted before the
++// chip, in the same pass.
++class ElvindChipSwell : public views::View, public gfx::AnimationDelegate {
++  METADATA_HEADER(ElvindChipSwell, views::View)
++
++ public:
++  static constexpr int kMargin = 8;
++
++  explicit ElvindChipSwell(views::View* chip) : chip_(chip) {
++    SetCanProcessEventsWithinSubtree(false);
++    SetVisible(false);
++  }
++
++  void AnimateTo(float scale, base::TimeDelta duration, gfx::Tween::Type tween) {
++    SetBoundsRect(gfx::Rect(chip_->bounds().x() - kMargin,
++                            chip_->bounds().y() - kMargin,
++                            chip_->width() + 2 * kMargin,
++                            chip_->height() + 2 * kMargin));
++    SetVisible(true);
++    from_ = scale_;
++    to_ = scale;
++    tween_ = tween;
++    animation_.SetDuration(duration);
++    animation_.Start();
++  }
++
++  bool swelling() const { return GetVisible(); }
++
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    scale_ = gfx::Tween::FloatValueBetween(
++        gfx::Tween::CalculateValue(tween_, animation->GetCurrentValue()), from_,
++        to_);
++    SchedulePaint();
++  }
++  void AnimationEnded(const gfx::Animation* animation) override {
++    AnimationProgressed(animation);
++    if (scale_ <= 1.0f) {
++      SetVisible(false);
++    }
++  }
++
++  void OnPaint(gfx::Canvas* canvas) override {
++    if (!chip_->background()) {
++      return;
++    }
++    gfx::ScopedCanvas scoped(canvas);
++    canvas->Translate(gfx::Vector2d(kMargin, kMargin));
++    const float cx = chip_->width() / 2.0f;
++    const float cy = chip_->height() / 2.0f;
++    gfx::Transform transform;
++    transform.Translate(cx, cy);
++    transform.Scale(scale_, scale_);
++    transform.Translate(-cx, -cy);
++    canvas->Transform(transform);
++    chip_->background()->Paint(canvas, chip_);
++  }
++
++ private:
++  const raw_ptr<views::View> chip_;
++  gfx::LinearAnimation animation_{this};
++  float scale_ = 1.0f;
++  float from_ = 1.0f;
++  float to_ = 1.0f;
++  gfx::Tween::Type tween_ = gfx::Tween::LINEAR;
++};
++
++BEGIN_METADATA(ElvindChipSwell)
++END_METADATA
++
+ // The amount of padding between the label and the sync icon.
+ constexpr int kSyncIconPaddingFromLabel = 2;
+ 
+@@ -236,6 +316,11 @@
+ }
+ 
+ void TabGroupHeader::Init(const tab_groups::TabGroupId& group) {
++  if (!elvind_swell_) {
++    elvind_swell_ = AddChildViewAt(
++        std::make_unique<ElvindChipSwell>(title_chip_),
++        *GetIndexOf(title_chip_));
++  }
+   SetGroup(group);
+   set_context_menu_controller(this);
+   title_chip_->set_context_menu_controller(this);
+@@ -633,6 +718,9 @@
+ }
+ 
+ std::u16string TabGroupHeader::ElvindTitleWithCount(int count) const {
++  if (count == 0) {
++    return elvind_base_title_;
++  }
+   const std::u16string number = base::NumberToString16(count);
+   return elvind_base_title_.empty() ? number
+                                     : elvind_base_title_ + u"  " + number;
+@@ -646,6 +734,7 @@
+   if (count <= 0) {
+     elvind_count_timer_.Stop();
+     elvind_count_ = elvind_shown_ = 0;
++    ElvindSettleChip();
+     return;
+   }
+   group_title_ = ElvindTitleWithCount(count);
+@@ -655,77 +744,89 @@
+   const bool count_up = elvind_count_ == 0 && elvind::motion::ShouldAnimate();
+   elvind_count_ = count;
+   if (!count_up) {
+-    elvind_count_timer_.Stop();
++    if (elvind_count_timer_.IsRunning()) {
++      elvind_count_timer_.Stop();
++      ElvindSettleChip();
++    }
+     elvind_shown_ = count;
+     return;
+   }
+-  // The tabs fold while the slot animation runs: one step per tab.
+-  elvind_shown_ = 1;
+-  const base::TimeDelta step = std::clamp(
+-      base::Milliseconds(260) / count, base::Milliseconds(30),
+-      base::Milliseconds(70));
+-  elvind_count_timer_.Start(FROM_HERE, step,
+-                            base::BindRepeating(&TabGroupHeader::ElvindCountStep,
+-                                                base::Unretained(this)));
+-  if (!title_chip_->layer()) {
+-    title_chip_->SetPaintToLayer();
+-    title_chip_->layer()->SetFillsBoundsOpaquely(false);
+-  }
++  // One step per tab, as the tab container folds them.
++  elvind_shown_ = 0;
++  elvind_count_timer_.Start(
++      FROM_HERE, elvind::tabs::kGroupFoldFirst,
++      base::BindRepeating(&TabGroupHeader::ElvindCountStep,
++                          base::Unretained(this)));
+ }
+ 
+ void TabGroupHeader::ElvindCountStep() {
+   if (elvind_shown_ < elvind_count_) {
+     ++elvind_shown_;
++    title_->SetText(ElvindTitleWithCount(elvind_shown_));
++    elvind_count_timer_.Start(
++        FROM_HERE,
++        elvind_shown_ < elvind_count_
++            ? elvind::tabs::GroupFoldStep(elvind_count_)
++            : base::Milliseconds(370),
++        base::BindRepeating(&TabGroupHeader::ElvindCountStep,
++                            base::Unretained(this)));
++    ElvindSwellChip();
++    return;
+   }
+-  title_->SetText(ElvindTitleWithCount(elvind_shown_));
+-  if (!title_chip_->layer()) {
++  elvind_count_timer_.Stop();
++  title_->SetText(ElvindTitleWithCount(elvind_count_));
++  ElvindSettleChip();
++}
++
++void TabGroupHeader::ElvindSwellChip() {
++  const gfx::Size size = title_chip_->size();
++  if (size.IsEmpty() || !elvind_swell_) {
+     return;
+   }
+-  // The chip grows 3.5% per tab (at most 6 tabs) around its centre.
+-  auto scale_around_centre = [this](float scale) {
+-    const gfx::Size size = title_chip_->size();
+-    gfx::Transform transform;
+-    transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
+-    transform.Scale(scale, scale);
+-    transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
+-    return transform;
+-  };
+-  if (elvind_shown_ < elvind_count_) {
+-    views::AnimationBuilder()
+-        .Once()
+-        .SetDuration(elvind_count_timer_.GetCurrentDelay())
+-        .SetTransform(title_chip_->layer(),
+-                      scale_around_centre(
+-                          1 + 0.035f * std::min(elvind_shown_, 6)),
+-                      elvind::motion::kSoftTween);
++  // 3.5% per tab, at most 6 tabs, from its middle; a long name less, or it
++  // would be cut where the strip ends.
++  constexpr float kRoom = 5;
++  const float step = std::min(0.035f, kRoom / (6 * size.width()));
++  const float scale = 1 + step * std::min(elvind_shown_, 6);
++  static_cast<ElvindChipSwell*>(elvind_swell_.get())
++      ->AnimateTo(scale, base::Milliseconds(120), gfx::Tween::LINEAR);
++}
++
++void TabGroupHeader::ElvindSettleChip() {
++  auto* const swell = static_cast<ElvindChipSwell*>(elvind_swell_.get());
++  if (!swell || !swell->swelling()) {
+     return;
+   }
+-  elvind_count_timer_.Stop();
+-  title_->SetText(ElvindTitleWithCount(elvind_count_));
+-  // Eases back to its size, then the chip loses its layer.
+-  views::AnimationBuilder()
+-      .OnEnded(base::BindOnce(
+-          [](std::unique_ptr<views::ViewTracker> chip) {
+-            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+-                FROM_HERE, base::BindOnce(
+-                               [](std::unique_ptr<views::ViewTracker> chip) {
+-                                 if (chip->view() && chip->view()->layer() &&
+-                                     !chip->view()->layer()->GetAnimator()
+-                                          ->is_animating()) {
+-                                   chip->view()->DestroyLayer();
+-                                 }
+-                               },
+-                               std::move(chip)));
+-          },
+-          std::make_unique<views::ViewTracker>(title_chip_.get())))
+-      .Once()
+-      .SetDuration(elvind::motion::kShort)
+-      .SetTransform(title_chip_->layer(), gfx::Transform(),
+-                    elvind::motion::kSoftTween);
++  swell->AnimateTo(1.0f, base::Milliseconds(260), elvind::motion::kSoftTween);
+ }
+ 
+ int TabGroupHeader::GetCollapsedHeaderWidth() const {
+-  return GetTabSizeInfo().standard_width;
++  const int width = GetTabSizeInfo().standard_width;
++  const TabGroup* const tab_group =
++      tab_slot_controller_->GetTabGroup(group().value());
++  if (is_collapsed_ || is_ephemeral_ || !tab_group) {
++    return width;
++  }
++  // Elvind: once collapsed the chip also has the number of tabs. Without its
++  // room the tabs before the group would be squeezed until the mouse leaves
++  // the strip.
++  const int icon = should_show_header_icon_
++                       ? group_style_->GetSyncIconWidth() +
++                             kSyncIconPaddingFromLabel
++                       : 0;
++  const int text_max_width = (tab_style_->GetStandardWidth(/*is_split*/ false) -
++                              tab_style_->GetTabOverlap()) /
++                                 2 -
++                             icon;
++  const int text_width = std::min(
++      gfx::GetStringWidth(ElvindTitleWithCount(tab_group->tab_count()),
++                          title_->font_list()),
++      text_max_width);
++  const int chip_width =
++      std::max(GetChipHeight(),
++               icon + text_width +
++                   TabGroupStyle::GetInsetsForHeaderChip().width());
++  return width - title_chip_->width() + chip_width;
+ }
+ 
+ bool TabGroupHeader::ShouldShowAttentionIndicator() const {
+@@ -759,7 +860,10 @@
+ }
+ 
+ int TabGroupHeader::GetChipY() const {
+-  return TabGroupStyle::GetTitleChipOffset(GetChipHeight()).y();
++  // Elvind: on the same axis as the tabs.
++  return base::ClampRound(
++      (GetLayoutConstant(LayoutConstant::kTabStripHeight) - GetChipHeight()) /
++      2.0f);
+ }
+ 
+ bool TabGroupHeader::ShouldShowHeaderIcon() const {
 diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
 --- a/chrome/browser/ui/views/tabs/tab_container.h
 +++ b/chrome/browser/ui/views/tabs/tab_container.h
@@ -316,248 +638,6 @@ diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/v
  }
  
  std::optional<tab_groups::TabGroupId>
-diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
---- a/chrome/browser/ui/views/tabs/tab_group_header.h
-+++ b/chrome/browser/ui/views/tabs/tab_group_header.h
-@@ -146,9 +146,13 @@
- 
-   // Elvind (ADR 10, "Pulita col numero che cresce"): a collapsed group shows
-   // how many tabs it holds; collapsing, the number counts up one tab at a
--  // time while the chip grows a little, then eases back.
-+  // time.
-   void ElvindUpdateCount(const TabGroup* tab_group);
-   void ElvindCountStep();
-+  // The chip swells a little for each tab it takes in, then eases back to its
-+  // size and loses its layer, so that at rest it is drawn crisp.
-+  void ElvindSwellChip();
-+  void ElvindSettleChip();
-   std::u16string ElvindTitleWithCount(int count) const;
- 
-   // Creates a squircle (cross between a square and a circle).
-diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
---- a/chrome/browser/ui/views/tabs/tab_group_header.cc
-+++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
-@@ -53,6 +53,8 @@
- #include "base/strings/string_number_conversions.h"
- #include "elvind/motion/motion.h"
- #include "elvind/motion/motion_tokens.h"
-+#include "elvind/tabs/tab_motion.h"
-+#include "base/i18n/rtl.h"
- #include "ui/compositor/layer.h"
- #include "ui/views/animation/animation_builder.h"
- #include "ui/views/view_tracker.h"
-@@ -71,6 +73,7 @@
- #include "ui/gfx/geometry/insets.h"
- #include "ui/gfx/geometry/size.h"
- #include "ui/gfx/geometry/skia_conversions.h"
-+#include "ui/gfx/text_utils.h"
- #include "ui/views/accessibility/view_accessibility.h"
- #include "ui/views/background.h"
- #include "ui/views/border.h"
-@@ -633,6 +636,9 @@
- }
- 
- std::u16string TabGroupHeader::ElvindTitleWithCount(int count) const {
-+  if (count == 0) {
-+    return elvind_base_title_;
-+  }
-   const std::u16string number = base::NumberToString16(count);
-   return elvind_base_title_.empty() ? number
-                                     : elvind_base_title_ + u"  " + number;
-@@ -646,6 +652,7 @@
-   if (count <= 0) {
-     elvind_count_timer_.Stop();
-     elvind_count_ = elvind_shown_ = 0;
-+    ElvindSettleChip();
-     return;
-   }
-   group_title_ = ElvindTitleWithCount(count);
-@@ -655,77 +662,122 @@
-   const bool count_up = elvind_count_ == 0 && elvind::motion::ShouldAnimate();
-   elvind_count_ = count;
-   if (!count_up) {
--    elvind_count_timer_.Stop();
-+    if (elvind_count_timer_.IsRunning()) {
-+      elvind_count_timer_.Stop();
-+      ElvindSettleChip();
-+    }
-     elvind_shown_ = count;
-     return;
-   }
--  // The tabs fold while the slot animation runs: one step per tab.
--  elvind_shown_ = 1;
--  const base::TimeDelta step = std::clamp(
--      base::Milliseconds(260) / count, base::Milliseconds(30),
--      base::Milliseconds(70));
--  elvind_count_timer_.Start(FROM_HERE, step,
--                            base::BindRepeating(&TabGroupHeader::ElvindCountStep,
--                                                base::Unretained(this)));
--  if (!title_chip_->layer()) {
--    title_chip_->SetPaintToLayer();
--    title_chip_->layer()->SetFillsBoundsOpaquely(false);
--  }
-+  // One step per tab, as the tab container folds them.
-+  elvind_shown_ = 0;
-+  elvind_count_timer_.Start(
-+      FROM_HERE, elvind::tabs::kGroupFoldFirst,
-+      base::BindRepeating(&TabGroupHeader::ElvindCountStep,
-+                          base::Unretained(this)));
- }
- 
- void TabGroupHeader::ElvindCountStep() {
-   if (elvind_shown_ < elvind_count_) {
-     ++elvind_shown_;
-+    title_->SetText(ElvindTitleWithCount(elvind_shown_));
-+    elvind_count_timer_.Start(
-+        FROM_HERE,
-+        elvind_shown_ < elvind_count_
-+            ? elvind::tabs::GroupFoldStep(elvind_count_)
-+            : base::Milliseconds(370),
-+        base::BindRepeating(&TabGroupHeader::ElvindCountStep,
-+                            base::Unretained(this)));
-+    ElvindSwellChip();
-+    return;
-   }
--  title_->SetText(ElvindTitleWithCount(elvind_shown_));
--  if (!title_chip_->layer()) {
-+  elvind_count_timer_.Stop();
-+  title_->SetText(ElvindTitleWithCount(elvind_count_));
-+  ElvindSettleChip();
-+}
-+
-+void TabGroupHeader::ElvindSwellChip() {
-+  const gfx::Size size = title_chip_->size();
-+  if (size.IsEmpty()) {
-     return;
-   }
--  // The chip grows 3.5% per tab (at most 6 tabs) around its centre.
--  auto scale_around_centre = [this](float scale) {
--    const gfx::Size size = title_chip_->size();
--    gfx::Transform transform;
--    transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
--    transform.Scale(scale, scale);
--    transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
--    return transform;
--  };
--  if (elvind_shown_ < elvind_count_) {
--    views::AnimationBuilder()
--        .Once()
--        .SetDuration(elvind_count_timer_.GetCurrentDelay())
--        .SetTransform(title_chip_->layer(),
--                      scale_around_centre(
--                          1 + 0.035f * std::min(elvind_shown_, 6)),
--                      elvind::motion::kSoftTween);
-+  if (!title_chip_->layer()) {
-+    title_chip_->SetPaintToLayer();
-+    title_chip_->layer()->SetFillsBoundsOpaquely(false);
-+  }
-+  // 3.5% per tab, at most 6 tabs, from its middle; a long name less, or it
-+  // would be cut where the strip ends.
-+  constexpr float kRoom = 5;
-+  const float step = std::min(0.035f, kRoom / (6 * size.width()));
-+  const float scale = 1 + step * std::min(elvind_shown_, 6);
-+  gfx::Transform transform;
-+  transform.Translate(size.width() / 2.0f, size.height() / 2.0f);
-+  transform.Scale(scale, scale);
-+  transform.Translate(-size.width() / 2.0f, -size.height() / 2.0f);
-+  views::AnimationBuilder()
-+      .SetPreemptionStrategy(
-+          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
-+      .Once()
-+      .SetDuration(base::Milliseconds(120))
-+      .SetTransform(title_chip_->layer(), transform, gfx::Tween::LINEAR);
-+}
-+
-+void TabGroupHeader::ElvindSettleChip() {
-+  if (!title_chip_->layer()) {
-     return;
-   }
--  elvind_count_timer_.Stop();
--  title_->SetText(ElvindTitleWithCount(elvind_count_));
--  // Eases back to its size, then the chip loses its layer.
-+  auto drop_layer = [](std::unique_ptr<views::ViewTracker> chip) {
-+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-+        FROM_HERE, base::BindOnce(
-+                       [](std::unique_ptr<views::ViewTracker> chip) {
-+                         if (chip->view() && chip->view()->layer() &&
-+                             !chip->view()->layer()->GetAnimator()
-+                                  ->is_animating()) {
-+                           chip->view()->DestroyLayer();
-+                         }
-+                       },
-+                       std::move(chip)));
-+  };
-   views::AnimationBuilder()
--      .OnEnded(base::BindOnce(
--          [](std::unique_ptr<views::ViewTracker> chip) {
--            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
--                FROM_HERE, base::BindOnce(
--                               [](std::unique_ptr<views::ViewTracker> chip) {
--                                 if (chip->view() && chip->view()->layer() &&
--                                     !chip->view()->layer()->GetAnimator()
--                                          ->is_animating()) {
--                                   chip->view()->DestroyLayer();
--                                 }
--                               },
--                               std::move(chip)));
--          },
--          std::make_unique<views::ViewTracker>(title_chip_.get())))
-+      .SetPreemptionStrategy(
-+          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
-+      .OnEnded(base::BindOnce(drop_layer,
-+                              std::make_unique<views::ViewTracker>(title_chip_)))
-+      .OnAborted(base::BindOnce(
-+          drop_layer, std::make_unique<views::ViewTracker>(title_chip_)))
-       .Once()
--      .SetDuration(elvind::motion::kShort)
-+      .SetDuration(base::Milliseconds(260))
-       .SetTransform(title_chip_->layer(), gfx::Transform(),
-                     elvind::motion::kSoftTween);
- }
- 
- int TabGroupHeader::GetCollapsedHeaderWidth() const {
--  return GetTabSizeInfo().standard_width;
-+  const int width = GetTabSizeInfo().standard_width;
-+  const TabGroup* const tab_group =
-+      tab_slot_controller_->GetTabGroup(group().value());
-+  if (is_collapsed_ || is_ephemeral_ || !tab_group) {
-+    return width;
-+  }
-+  // Elvind: once collapsed the chip also has the number of tabs. Without its
-+  // room the tabs before the group would be squeezed until the mouse leaves
-+  // the strip.
-+  const int icon = should_show_header_icon_
-+                       ? group_style_->GetSyncIconWidth() +
-+                             kSyncIconPaddingFromLabel
-+                       : 0;
-+  const int text_max_width = (tab_style_->GetStandardWidth(/*is_split*/ false) -
-+                              tab_style_->GetTabOverlap()) /
-+                                 2 -
-+                             icon;
-+  const int text_width = std::min(
-+      gfx::GetStringWidth(ElvindTitleWithCount(tab_group->tab_count()),
-+                          title_->font_list()),
-+      text_max_width);
-+  const int chip_width =
-+      std::max(GetChipHeight(),
-+               icon + text_width +
-+                   TabGroupStyle::GetInsetsForHeaderChip().width());
-+  return width - title_chip_->width() + chip_width;
- }
- 
- bool TabGroupHeader::ShouldShowAttentionIndicator() const {
-@@ -759,7 +811,10 @@
- }
- 
- int TabGroupHeader::GetChipY() const {
--  return TabGroupStyle::GetTitleChipOffset(GetChipHeight()).y();
-+  // Elvind: on the same axis as the tabs.
-+  return base::ClampRound(
-+      (GetLayoutConstant(LayoutConstant::kTabStripHeight) - GetChipHeight()) /
-+      2.0f);
- }
- 
- bool TabGroupHeader::ShouldShowHeaderIcon() const {
 diff --git a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc b/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
 --- a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
