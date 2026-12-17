@@ -1,8 +1,9 @@
 # 13. Beta build, installer and updates
 
-Date: 2026-12-17. Status: accepted in part (David, 2026-12-17: PGO build for
-the first beta, with Google's profiles; installer with automatic updates).
-Open: version numbering, signing.
+Date: 2026-12-17. Status: accepted (David, 2026-12-17: PGO build for the
+first beta with Google's profiles; installer for this user or for everyone;
+automatic updates; version numbers; first beta unsigned, signing to be
+requested afterwards).
 
 ## Context
 
@@ -27,14 +28,22 @@ is not available to Chromium builds.
   AVX2 build can come later.
 
 **Installer**: Chromium's `mini_installer.exe` with Elvind's identity
-(ADR 8, `install-modes-own-identity.patch`). It installs for the current
-user in `%LOCALAPPDATA%\Elvind\Application`, without administrator rights,
-with shortcuts and an entry in Windows' installed apps.
+(ADR 8, `install-modes-own-identity.patch`), with shortcuts and an entry in
+Windows' installed apps. Opened with a double click it asks (in Italian or
+English, after Windows' language) "Solo per me" or "Per tutti gli utenti di
+questo PC" (`installer-scope-choice.patch`):
+
+- just for me: `%LOCALAPPDATA%\Elvind\Application`, no administrator rights;
+- for everyone: it runs itself again as administrator with
+  `--system-level` (`%ProgramFiles%\Elvind\Application`), then starts
+  Elvind as the user, not as administrator.
 `scripts/package-beta.ps1` names it `Elvind_<version>_installer.exe` and
 writes its SHA-256 next to it, the two files of a release.
 
 **Updates** (`browser/updater`, `updater.patch`), Windows only, installed
-copies only (not a build run from its build folder):
+copies only (not a build run from its build folder). For an Elvind
+installed for everyone, Windows asks for administrator rights when an
+update installs.
 
 - A minute after start and then once a day, Elvind reads the list of
   releases of `DarkMinee/elvind` from the GitHub API (no cookies, nothing
@@ -53,13 +62,13 @@ copies only (not a build run from its build folder):
 - Each update is the full installer for now (~130 MB). Differential
   updates, a few MB each, are planned after the beta.
 
-## Open
+**Version numbers** (`version-elvind-release.patch`): the installer never
+reinstalls the same version, so each Elvind release needs a higher number
+even when Chromium does not change. The last number is Chromium's patch ×
+100 + the Elvind release: Chromium 158.0.8127.107 → 158.0.8127.10701, then
+.10702, … Websites only see the first number.
 
-- **Version numbers.** The installer never reinstalls the same version, so
-  each Elvind release needs a higher number even when Chromium does not
-  change. Proposed: the last number becomes Chromium's patch × 100 + the
-  Elvind release (Chromium 158.0.8127.107 → 158.0.8127.10701, .10702, …).
-- **Signing.** Without a code signature, Windows SmartScreen warns on the
-  first run. SignPath Foundation signs open-source projects for free; it
-  needs the repository public under an open-source licence. Proposed: the
-  first beta unsigned.
+**Signing**: the first beta is unsigned, so Windows SmartScreen warns on
+the first run. Afterwards a signature is to be requested (David): SignPath
+Foundation signs open-source projects for free, with the repository public
+under an open-source licence.

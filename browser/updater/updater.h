@@ -6,6 +6,7 @@
 #define ELVIND_UPDATER_UPDATER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -87,8 +88,8 @@ class Updater {
   void MaybeCheckAutomatically();
   void Check();
   void SetState(State state, int progress = 0);
-  void OnReleasesDownloaded(std::unique_ptr<std::string> body);
-  void OnChecksumDownloaded(std::unique_ptr<std::string> body);
+  void OnReleasesDownloaded(std::optional<std::string> body);
+  void OnChecksumDownloaded(std::optional<std::string> body);
   void OnDownloadProgress(uint64_t current);
   void OnInstallerDownloaded(base::FilePath path);
   void OnInstallerVerified(bool ok);

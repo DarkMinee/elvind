@@ -1,0 +1,12 @@
+Elvind (ADR 13): the last number of the version is Chromium's patch x 100
+plus the Elvind release, so every Elvind release has a higher version than
+the one before even on the same Chromium (158.0.8127.107 -> .10701).
+diff --git a/chrome/VERSION b/chrome/VERSION
+--- a/chrome/VERSION
++++ b/chrome/VERSION
+@@ -1,4 +1,4 @@
+ MAJOR=158
+ MINOR=0
+ BUILD=8127
+-PATCH=107
++PATCH=10701

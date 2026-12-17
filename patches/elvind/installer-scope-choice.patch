@@ -1,0 +1,148 @@
+Elvind (ADR 13): opened with a double click, the installer asks whether to
+install for this user only or for everyone on the PC; for everyone it runs
+itself again as administrator with --system-level, then starts Elvind as
+the user.
+diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -34,6 +34,7 @@
+ 
+ #include <sddl.h>
+ #include <shellapi.h>
++#include <commctrl.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+@@ -44,6 +45,7 @@
+ #include "build/branding_buildflags.h"
+ #include "chrome/installer/mini_installer/appid.h"
+ #include "chrome/installer/mini_installer/configuration.h"
++#include "chrome/installer/mini_installer/mini_installer_resource.h"
+ #include "chrome/installer/mini_installer/decompress.h"
+ #include "chrome/installer/mini_installer/delete_with_retry.h"
+ #include "chrome/installer/mini_installer/enumerate_resources.h"
+@@ -705,6 +707,105 @@ bool GetWorkDir(HMODULE module,
+          CreateWorkDir(base_path.get(), work_dir, exit_code);
+ }
+ 
++// Elvind (ADR 13): opened with a double click (no switches), the installer
++// asks whether to install for this user only or for everyone on the PC.
++enum class InstallScope { kUser, kAllUsers, kCancel };
++
++InstallScope AskInstallScope(HMODULE module) {
++  using TaskDialogIndirectFn =
++      HRESULT(WINAPI*)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);
++  HMODULE comctl = ::LoadLibraryW(L"comctl32.dll");
++  TaskDialogIndirectFn task_dialog =
++      comctl ? reinterpret_cast<TaskDialogIndirectFn>(
++                   ::GetProcAddress(comctl, "TaskDialogIndirect"))
++             : nullptr;
++  if (!task_dialog) {
++    return InstallScope::kUser;
++  }
++  const bool italian =
++      PRIMARYLANGID(::GetUserDefaultUILanguage()) == LANG_ITALIAN;
++  constexpr int kUserButton = 1001;
++  constexpr int kAllUsersButton = 1002;
++  TASKDIALOG_BUTTON buttons[2] = {
++      {kUserButton,
++       italian ? L"Solo per me\nNella tua cartella utente, senza permessi di "
++                 L"amministratore."
++               : L"Just for me\nIn your user folder, no administrator "
++                 L"rights needed."},
++      {kAllUsersButton,
++       italian ? L"Per tutti gli utenti di questo PC\nIn Programmi. Windows "
++                 L"chiederà il permesso di amministratore."
++               : L"For everyone on this PC\nIn Program Files. Windows will "
++                 L"ask for administrator rights."},
++  };
++  TASKDIALOGCONFIG config = {};
++  config.cbSize = sizeof(config);
++  config.hInstance = module;
++  config.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION |
++                   TDF_POSITION_RELATIVE_TO_WINDOW;
++  config.dwCommonButtons = TDCBF_CANCEL_BUTTON;
++  config.pszWindowTitle = L"Elvind";
++  config.pszMainIcon = MAKEINTRESOURCEW(IDI_MINI_INSTALLER);
++  config.pszMainInstruction = italian ? L"Per chi vuoi installare Elvind?"
++                                      : L"Who do you want to install Elvind for?";
++  config.cButtons = 2;
++  config.pButtons = buttons;
++  config.nDefaultButton = kUserButton;
++  int pressed = 0;
++  if (FAILED(task_dialog(&config, &pressed, nullptr, nullptr))) {
++    return InstallScope::kUser;
++  }
++  if (pressed == kUserButton) {
++    return InstallScope::kUser;
++  }
++  if (pressed == kAllUsersButton) {
++    return InstallScope::kAllUsers;
++  }
++  return InstallScope::kCancel;
++}
++
++// Runs this installer again as administrator for everyone on the PC, then
++// starts the installed Elvind as the user, not as administrator.
++ProcessExitResult InstallForAllUsers(HMODULE module) {
++  wchar_t self[MAX_PATH];
++  DWORD length = ::GetModuleFileNameW(module, self, MAX_PATH);
++  if (!length || length >= MAX_PATH) {
++    return ProcessExitResult(PATH_STRING_OVERFLOW);
++  }
++  SHELLEXECUTEINFOW info = {};
++  info.cbSize = sizeof(info);
++  info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
++  info.lpVerb = L"runas";
++  info.lpFile = self;
++  info.lpParameters = L"--system-level --do-not-launch-chrome";
++  info.nShow = SW_SHOWNORMAL;
++  if (!::ShellExecuteExW(&info) || !info.hProcess) {
++    // Also when the user says no to the administrator prompt.
++    return ProcessExitResult(GENERIC_ERROR, ::GetLastError());
++  }
++  ::WaitForSingleObject(info.hProcess, INFINITE);
++  DWORD exit = GENERIC_ERROR;
++  ::GetExitCodeProcess(info.hProcess, &exit);
++  ::CloseHandle(info.hProcess);
++  if (exit != SUCCESS_EXIT_CODE) {
++    return ProcessExitResult(exit);
++  }
++  wchar_t chrome[MAX_PATH];
++  length = ::ExpandEnvironmentStringsW(
++      L"%ProgramFiles%\\Elvind\\Application\\chrome.exe", chrome, MAX_PATH);
++  if (length && length <= MAX_PATH) {
++    STARTUPINFOW startup = {};
++    startup.cb = sizeof(startup);
++    PROCESS_INFORMATION process = {};
++    if (::CreateProcessW(chrome, nullptr, nullptr, nullptr, FALSE, 0, nullptr,
++                         nullptr, &startup, &process)) {
++      ::CloseHandle(process.hThread);
++      ::CloseHandle(process.hProcess);
++    }
++  }
++  return ProcessExitResult(SUCCESS_EXIT_CODE);
++}
++
+ ProcessExitResult WMain(HMODULE module) {
+   ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
+ 
+@@ -720,6 +821,18 @@ ProcessExitResult WMain(HMODULE module) {
+     return ProcessExitResult(INVALID_OPTION);
+   }
+ 
++  // Elvind: started with no switches, by a double click.
++  if (configuration.argument_count() <= 1) {
++    switch (AskInstallScope(module)) {
++      case InstallScope::kCancel:
++        return ProcessExitResult(GENERIC_ERROR, ERROR_CANCELLED);
++      case InstallScope::kAllUsers:
++        return InstallForAllUsers(module);
++      case InstallScope::kUser:
++        break;
++    }
++  }
++
+   // First get a path where we can extract payload
+   PathString base_path;
+   if (!GetWorkDir(module, &base_path, &exit_code)) {

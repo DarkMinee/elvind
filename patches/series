@@ -197,3 +197,5 @@ elvind/tab-group-underline-flat.patch
 elvind/motion-permission-options.patch
 elvind/cookies-block-third-party.patch
 elvind/updater.patch
+elvind/installer-scope-choice.patch
+elvind/version-elvind-release.patch

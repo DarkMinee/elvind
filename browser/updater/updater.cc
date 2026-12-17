@@ -35,6 +35,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
 
 namespace elvind::updater {
@@ -78,20 +79,35 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
           policy_exception_justification: "Not implemented."
         })");
 
-// True when this chrome.exe is the per-user installed copy, not a build run
-// from its build folder.
-bool IsInstalledCopy() {
+enum class InstallKind { kNone, kUser, kAllUsers };
+
+// Whether this chrome.exe is an installed copy, for this user or for
+// everyone, or a build run from its build folder.
+InstallKind GetInstallKind() {
   base::FilePath exe_dir;
-  base::FilePath app_data;
-  if (!base::PathService::Get(base::DIR_EXE, &exe_dir) ||
-      !base::PathService::Get(base::DIR_LOCAL_APP_DATA, &app_data)) {
-    return false;
+  if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+    return InstallKind::kNone;
   }
-  const base::FilePath install_dir =
-      app_data.Append(install_static::GetChromeInstallSubDirectory())
-          .Append(FILE_PATH_LITERAL("Application"));
-  return base::FilePath::CompareEqualIgnoreCase(exe_dir.value(),
-                                               install_dir.value());
+  const auto is_under = [&exe_dir](int key) {
+    base::FilePath root;
+    return base::PathService::Get(key, &root) &&
+           base::FilePath::CompareEqualIgnoreCase(
+               exe_dir.value(),
+               root.Append(install_static::GetChromeInstallSubDirectory())
+                   .Append(FILE_PATH_LITERAL("Application"))
+                   .value());
+  };
+  if (is_under(base::DIR_LOCAL_APP_DATA)) {
+    return InstallKind::kUser;
+  }
+  if (is_under(base::DIR_PROGRAM_FILES)) {
+    return InstallKind::kAllUsers;
+  }
+  return InstallKind::kNone;
+}
+
+bool IsInstalledCopy() {
+  return GetInstallKind() != InstallKind::kNone;
 }
 
 std::unique_ptr<network::SimpleURLLoader> MakeLoader(const std::string& url) {
@@ -150,13 +166,18 @@ base::FilePath PrepareInstaller(base::FilePath downloaded,
   return installer;
 }
 
-// Runs the installer: it installs the new version next to the one in use,
-// for this user, and does not start it.
+// Runs the installer: it installs the new version next to the one in use
+// and does not start it. For an Elvind installed for everyone, Windows asks
+// for administrator rights.
 bool RunInstaller(base::FilePath installer) {
   base::CommandLine command(installer);
   command.AppendSwitch("do-not-launch-chrome");
   base::LaunchOptions options;
   options.start_hidden = true;
+  if (GetInstallKind() == InstallKind::kAllUsers) {
+    command.AppendSwitch("system-level");
+    options.elevated = true;
+  }
   base::Process process = base::LaunchProcess(command, options);
   int exit_code = -1;
   const bool finished =
@@ -255,13 +276,14 @@ void Updater::SetState(State state, int progress) {
   }
 }
 
-void Updater::OnReleasesDownloaded(std::unique_ptr<std::string> body) {
+void Updater::OnReleasesDownloaded(std::optional<std::string> body) {
   if (!body) {
     SetState(State::kFailed);
     return;
   }
-  std::optional<base::Value> json = base::JSONReader::Read(*body);
-  if (!json || !json->is_list()) {
+  std::optional<base::ListValue> json =
+      base::JSONReader::ReadList(*body, base::JSON_PARSE_RFC);
+  if (!json) {
     SetState(State::kFailed);
     return;
   }
@@ -269,8 +291,8 @@ void Updater::OnReleasesDownloaded(std::unique_ptr<std::string> body) {
   // its checksum.
   Release best;
   best.version = version_info::GetVersion();
-  for (const base::Value& entry : json->GetList()) {
-    const base::Value::Dict* release = entry.GetIfDict();
+  for (const base::Value& entry : *json) {
+    const base::DictValue* release = entry.GetIfDict();
     if (!release || release->FindBool("draft").value_or(true)) {
       continue;
     }
@@ -283,26 +305,32 @@ void Updater::OnReleasesDownloaded(std::unique_ptr<std::string> body) {
     if (!version.IsValid() || version <= best.version) {
       continue;
     }
-    const base::Value::List* assets = release->FindList("assets");
+    const base::ListValue* assets = release->FindList("assets");
     if (!assets) {
       continue;
     }
     std::string installer_name;
     std::string installer_url;
-    for (const base::Value& asset : *assets) {
-      const std::string* name = asset.GetDict().FindString("name");
-      const std::string* url =
-          asset.GetDict().FindString("browser_download_url");
+    for (const base::Value& entry_asset : *assets) {
+      const base::DictValue* asset = entry_asset.GetIfDict();
+      if (!asset) {
+        continue;
+      }
+      const std::string* name = asset->FindString("name");
+      const std::string* url = asset->FindString("browser_download_url");
       if (name && url && base::EndsWith(*name, kInstallerSuffix)) {
         installer_name = *name;
         installer_url = *url;
       }
     }
     std::string checksum_url;
-    for (const base::Value& asset : *assets) {
-      const std::string* name = asset.GetDict().FindString("name");
-      const std::string* url =
-          asset.GetDict().FindString("browser_download_url");
+    for (const base::Value& entry_asset : *assets) {
+      const base::DictValue* asset = entry_asset.GetIfDict();
+      if (!asset) {
+        continue;
+      }
+      const std::string* name = asset->FindString("name");
+      const std::string* url = asset->FindString("browser_download_url");
       if (name && url && !installer_name.empty() &&
           *name == installer_name + kChecksumSuffix) {
         checksum_url = *url;
@@ -321,7 +349,8 @@ void Updater::OnReleasesDownloaded(std::unique_ptr<std::string> body) {
   release_ = std::move(best);
   status_.version = release_.version.GetString();
   // Installed already, waiting for a restart?
-  const base::Version installed = InstallUtil::GetChromeVersion(false);
+  const base::Version installed = InstallUtil::GetChromeVersion(
+      GetInstallKind() == InstallKind::kAllUsers);
   if (installed.IsValid() && installed >= release_.version) {
     SetState(State::kInstalled);
     return;
@@ -334,7 +363,7 @@ void Updater::OnReleasesDownloaded(std::unique_ptr<std::string> body) {
       4096);
 }
 
-void Updater::OnChecksumDownloaded(std::unique_ptr<std::string> body) {
+void Updater::OnChecksumDownloaded(std::optional<std::string> body) {
   // "<64 hex digits>  <file name>", as sha256sum writes it.
   std::string hash =
       body ? base::ToLowerASCII(body->substr(0, 64)) : std::string();
