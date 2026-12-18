@@ -19,7 +19,7 @@ Plan, one patch per Chromium file:
    passphrase (first device) or as the decryption passphrase (other devices).
 3. (done) `components/sync/base/sync_util.cc`: Elvind's server is the default sync
    URL (`--sync-url` still overrides it).
-4. Settings, Sync page: create a chain (shows the 24 words and a QR code),
+4. (done, `elvind_sync_handler.*` + `sync-settings-*` patches) Settings, Sync page: create a chain (shows the 24 words and a QR code),
    join with the words, list of devices, data types (bookmarks, passwords,
    settings, extensions, reading list, open tabs). **History**: switch shown
    but disabled, labelled "Coming soon". Leave the chain.

@@ -1,0 +1,25 @@
+Elvind (sync, ADR 7): build the Sync settings handler (code in browser/sync).
+
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -157,6 +157,10 @@ source_set("impl") {
+     "hats_handler.cc",
+     "import_data_handler.cc",
+     "languages_handler.cc",
++
++    # Elvind: sync with a 24-word code (ADR 7).
++    "//elvind/sync/elvind_sync_handler.cc",
++    "//elvind/sync/elvind_sync_handler.h",
+     "metrics_reporting_handler.cc",
+     "omnibox_everywhere_settings_handler.cc",
+     "on_startup_handler.cc",
+@@ -261,6 +265,8 @@ source_set("impl") {
+     "//chrome/browser/sync",
+     "//chrome/browser/themes",
+     "//chrome/browser/ui:browser_commands",
++    "//components/qr_code_generator",
++    "//elvind/sync:sync_code",
+     "//chrome/browser/ui:browser_window_header",
+     "//chrome/browser/ui:chrome_pages",
+     "//chrome/browser/ui:confirm_bubble",

@@ -1,0 +1,265 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+#include "elvind/sync/elvind_sync_handler.h"
+
+#include <string>
+#include <utility>
+
+#include "base/base64.h"
+#include "base/functional/bind.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "components/qr_code_generator/qr_code_generator.h"
+#include "components/sync/base/user_selectable_type.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_service_impl.h"
+#include "components/sync/service/sync_user_settings.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/local_device_info_provider.h"
+#include "content/public/browser/web_ui.h"
+#include "elvind/sync/sync_code.h"
+
+namespace elvind::sync {
+
+namespace {
+
+using syncer::UserSelectableType;
+
+// The data types shown in Settings, in this order. History is shown but
+// cannot be turned on yet ("Coming soon", decision of 2026-12-18).
+constexpr UserSelectableType kShownTypes[] = {
+    UserSelectableType::kBookmarks,   UserSelectableType::kPasswords,
+    UserSelectableType::kPreferences, UserSelectableType::kExtensions,
+    UserSelectableType::kThemes,      UserSelectableType::kReadingList,
+    UserSelectableType::kTabs,        UserSelectableType::kSavedTabGroups,
+    UserSelectableType::kAutofill,    UserSelectableType::kHistory,
+};
+
+// The words as a QR code, drawn as SVG (black modules on white, 4 modules of
+// quiet zone), so the page can show it without any image decoding.
+std::string QrSvg(const std::string& words) {
+  auto code = qr_code_generator::GenerateCode(base::as_byte_span(words));
+  if (!code.has_value()) {
+    return std::string();
+  }
+  const int size = code->qr_size;
+  const int full = size + 8;
+  std::string path;
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      if (code->data[y * size + x] & 1) {
+        base::StrAppend(&path, {"M", base::NumberToString(x + 4), " ",
+                                base::NumberToString(y + 4), "h1v1h-1z"});
+      }
+    }
+  }
+  const std::string n = base::NumberToString(full);
+  return base::StrCat(
+      {"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ", n, " ", n,
+       "\" shape-rendering=\"crispEdges\"><rect width=\"", n, "\" height=\"",
+       n, "\" fill=\"#fff\"/><path fill=\"#000\" d=\"", path, "\"/></svg>"});
+}
+
+// The page shows the QR code as an image from a data: URL (no innerHTML).
+base::DictValue CodeDict(const std::string& words) {
+  return base::DictValue().Set("words", words).Set(
+      "qrDataUrl",
+      "data:image/svg+xml;base64," + base::Base64Encode(QrSvg(words)));
+}
+
+std::string StateName(syncer::SyncService::TransportState state) {
+  using State = syncer::SyncService::TransportState;
+  switch (state) {
+    case State::DISABLED:
+      return "off";
+    case State::PAUSED:
+      return "paused";
+    case State::START_DEFERRED:
+    case State::INITIALIZING:
+    case State::PENDING_DESIRED_CONFIGURATION:
+    case State::CONFIGURING:
+      return "starting";
+    case State::ACTIVE:
+      return "active";
+  }
+  return "off";
+}
+
+}  // namespace
+
+ElvindSyncHandler::ElvindSyncHandler(Profile* profile) : profile_(profile) {}
+
+ElvindSyncHandler::~ElvindSyncHandler() = default;
+
+syncer::SyncService* ElvindSyncHandler::sync_service() const {
+  return SyncServiceFactory::GetForProfile(profile_);
+}
+
+syncer::DeviceInfoTracker* ElvindSyncHandler::device_tracker() const {
+  syncer::DeviceInfoSyncService* service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile_);
+  return service ? service->GetDeviceInfoTracker() : nullptr;
+}
+
+void ElvindSyncHandler::RegisterMessages() {
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncGetStatus",
+      base::BindRepeating(&ElvindSyncHandler::HandleGetStatus,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncNewCode",
+      base::BindRepeating(&ElvindSyncHandler::HandleNewCode,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncGetCode",
+      base::BindRepeating(&ElvindSyncHandler::HandleGetCode,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncJoin", base::BindRepeating(&ElvindSyncHandler::HandleJoin,
+                                            base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncSetType",
+      base::BindRepeating(&ElvindSyncHandler::HandleSetType,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "elvindSyncLeave", base::BindRepeating(&ElvindSyncHandler::HandleLeave,
+                                             base::Unretained(this)));
+}
+
+void ElvindSyncHandler::OnJavascriptAllowed() {
+  if (syncer::SyncService* sync = sync_service()) {
+    sync_observation_.Observe(sync);
+  }
+  if (syncer::DeviceInfoTracker* tracker = device_tracker()) {
+    device_observation_.Observe(tracker);
+  }
+}
+
+void ElvindSyncHandler::OnJavascriptDisallowed() {
+  sync_observation_.Reset();
+  device_observation_.Reset();
+}
+
+void ElvindSyncHandler::OnStateChanged(syncer::SyncService* sync) {
+  PushStatus();
+}
+
+void ElvindSyncHandler::OnSyncShutdown(syncer::SyncService* sync) {
+  sync_observation_.Reset();
+}
+
+void ElvindSyncHandler::OnDeviceInfoChange() {
+  PushStatus();
+}
+
+void ElvindSyncHandler::PushStatus() {
+  if (IsJavascriptAllowed()) {
+    FireWebUIListener("elvind-sync-status-changed", GetStatus());
+  }
+}
+
+base::DictValue ElvindSyncHandler::GetStatus() const {
+  base::DictValue status;
+  auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service());
+  const bool in_chain = sync && !sync->GetElvindSyncCode().empty();
+  status.Set("inChain", in_chain);
+  if (!in_chain) {
+    return status;
+  }
+  status.Set("state", StateName(sync->GetTransportState()));
+  status.Set("lastSynced",
+             sync->GetLastSyncedTimeForDebugging().InMillisecondsFSinceUnixEpoch());
+
+  base::ListValue devices;
+  if (syncer::DeviceInfoTracker* tracker = device_tracker()) {
+    std::string local_guid;
+    if (syncer::DeviceInfoSyncService* service =
+            DeviceInfoSyncServiceFactory::GetForProfile(profile_)) {
+      if (const syncer::DeviceInfo* local =
+              service->GetLocalDeviceInfoProvider()->GetLocalDeviceInfo()) {
+        local_guid = local->guid();
+      }
+    }
+    for (const syncer::DeviceInfo* device : tracker->GetAllDeviceInfo()) {
+      devices.Append(
+          base::DictValue()
+              .Set("name", device->client_name())
+              .Set("isThisDevice", device->guid() == local_guid)
+              .Set("formFactor", static_cast<int>(device->form_factor()))
+              .Set("lastUpdated", device->last_updated_timestamp()
+                                      .InMillisecondsFSinceUnixEpoch()));
+    }
+  }
+  status.Set("devices", std::move(devices));
+
+  base::ListValue types;
+  const syncer::UserSelectableTypeSet selected =
+      sync->GetUserSettings()->GetSelectedTypes();
+  for (UserSelectableType type : kShownTypes) {
+    const bool coming_soon = type == UserSelectableType::kHistory;
+    types.Append(base::DictValue()
+                     .Set("id", syncer::GetUserSelectableTypeName(type))
+                     .Set("selected", !coming_soon && selected.Has(type))
+                     .Set("comingSoon", coming_soon));
+  }
+  status.Set("types", std::move(types));
+  return status;
+}
+
+void ElvindSyncHandler::HandleGetStatus(const base::ListValue& args) {
+  AllowJavascript();
+  ResolveJavascriptCallback(args[0], GetStatus());
+}
+
+void ElvindSyncHandler::HandleNewCode(const base::ListValue& args) {
+  AllowJavascript();
+  ResolveJavascriptCallback(args[0], CodeDict(SeedToWords(NewSeed())));
+}
+
+void ElvindSyncHandler::HandleGetCode(const base::ListValue& args) {
+  AllowJavascript();
+  auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service());
+  const std::string words = sync ? sync->GetElvindSyncCode() : std::string();
+  ResolveJavascriptCallback(args[0], words.empty() ? base::DictValue()
+                                                   : CodeDict(words));
+}
+
+void ElvindSyncHandler::HandleJoin(const base::ListValue& args) {
+  AllowJavascript();
+  const std::string* words = args[1].GetIfString();
+  auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service());
+  const bool valid = sync && words && NormalizeWords(*words).has_value();
+  if (valid) {
+    sync->SetElvindSyncCode(*words);
+  }
+  ResolveJavascriptCallback(args[0], base::Value(valid));
+}
+
+void ElvindSyncHandler::HandleSetType(const base::ListValue& args) {
+  const std::string* id = args[0].GetIfString();
+  const std::optional<bool> on = args[1].GetIfBool();
+  syncer::SyncService* sync = sync_service();
+  if (!sync || !id || !on) {
+    return;
+  }
+  const std::optional<UserSelectableType> type =
+      syncer::GetUserSelectableTypeFromString(*id);
+  if (!type || *type == UserSelectableType::kHistory) {
+    return;  // History is not offered yet.
+  }
+  sync->GetUserSettings()->SetSelectedType(*type, *on);
+}
+
+void ElvindSyncHandler::HandleLeave(const base::ListValue& args) {
+  if (auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service())) {
+    sync->SetElvindSyncCode(std::string());
+  }
+}
+
+}  // namespace elvind::sync
