@@ -21,6 +21,9 @@
 
 namespace elvind::sync {
 
+// Profile pref with the 24 words, encrypted with OSCryptAsync and base64.
+inline constexpr char kSyncCodePref[] = "elvind.sync.code";
+
 inline constexpr size_t kSeedSize = 32;
 inline constexpr size_t kWordCount = 24;
 

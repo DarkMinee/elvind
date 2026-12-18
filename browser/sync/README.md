@@ -10,14 +10,14 @@ Done:
 
 Plan, one patch per Chromium file:
 
-1. `components/sync/service/sync_auth_manager.*`: when a sync code is set,
+1. (done) `components/sync/service/sync_auth_manager.*`: when a sync code is set,
    the sync account is the chain (its public key) and access tokens are
    signed locally instead of asking Google.
-2. `components/sync/service/sync_service_impl.cc`: at start, decrypt the
+2. (done) `components/sync/service/sync_service_impl.cc` + `sync_prefs.cc`: at start, decrypt the
    code from the `elvind.sync.code` pref with OSCryptAsync and give it to
    the auth manager; once the engine runs, set the code as the custom
    passphrase (first device) or as the decryption passphrase (other devices).
-3. `components/sync/base/sync_util.cc`: Elvind's server is the default sync
+3. (done) `components/sync/base/sync_util.cc`: Elvind's server is the default sync
    URL (`--sync-url` still overrides it).
 4. Settings, Sync page: create a chain (shows the 24 words and a QR code),
    join with the words, list of devices, data types (bookmarks, passwords,

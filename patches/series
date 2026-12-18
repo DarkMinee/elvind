@@ -201,3 +201,12 @@ elvind/installer-scope-choice.patch
 elvind/version-elvind-release.patch
 elvind/elvind-scheme.patch
 elvind/executable-name.patch
+# Sync between devices with a 24-word code and Elvind's server (ADR 7);
+# code in browser/sync.
+elvind/sync-service-gn.patch
+elvind/sync-auth-manager-h.patch
+elvind/sync-auth-manager.patch
+elvind/sync-service-impl-h.patch
+elvind/sync-service-impl.patch
+elvind/sync-prefs.patch
+elvind/sync-server-url.patch
