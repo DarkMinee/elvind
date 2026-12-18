@@ -29,7 +29,6 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_ui.h"
 #include "elvind/sync/sync_code.h"
-#include "net/base/load_flags.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -331,7 +330,8 @@ void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
   request->url = status_url;
   request->method = "GET";
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  request->load_flags = net::LOAD_DISABLE_CACHE;
+  // The server answers with max-age=300: reopening the page within 5 minutes
+  // uses the browser's HTTP cache and costs the server nothing.
   status_loader_ = network::SimpleURLLoader::Create(std::move(request),
                                                     kStatusAnnotation);
   status_loader_->SetTimeoutDuration(base::Seconds(10));
