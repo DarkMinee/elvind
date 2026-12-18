@@ -29,3 +29,18 @@ jobs:
           $issues = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error,Warning
           $issues | Format-Table -AutoSize
           if ($issues | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer found errors.' }
+
+  sync-server:
+    name: Sync server tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sync-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
