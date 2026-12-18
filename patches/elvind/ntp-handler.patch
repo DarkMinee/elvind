@@ -75,7 +75,7 @@ index c33be69..d945384 100644
 +  web_contents_->OpenURL(
 +      content::OpenURLParams(
 +          match.destination_url, content::Referrer(),
-+          WindowOpenDisposition::CURRENT_TAB,
++          WindowOpenDisposition::kCurrentTab,
 +          ui::PageTransitionFromInt(match.transition |
 +                                    ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
 +          /*is_renderer_initiated=*/false),
