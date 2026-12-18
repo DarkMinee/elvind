@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..9e058ba 100644
+index 1044c32..eef923a 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..9e058ba 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,610 @@
+@@ -30,27 +59,613 @@
        }
  
        body {
@@ -311,7 +311,7 @@ index 1044c32..9e058ba 100644
 +        max-height: 92vh;
 +        overflow: auto;
 +        padding: clamp(22px, 3vw, 36px);
-+        width: min(620px, 92vw);
++        width: min(780px, 94vw);
 +      }
 +
 +      html[day] #welcome .card {
@@ -354,10 +354,6 @@ index 1044c32..9e058ba 100644
 +      #welcome .sub {
 +        margin: 0 0 20px;
 +        opacity: .8;
-+      }
-+
-+      #welcome .card.wide {
-+        width: min(780px, 94vw);
 +      }
 +
 +      #welcome .story {
@@ -439,10 +435,17 @@ index 1044c32..9e058ba 100644
 +        outline-offset: 2px;
 +      }
 +
++      /* Choices share the row and keep their text on one line; a choice
++         moves to a new row only when the row has no room left. */
 +      #welcome .grid {
-+        display: grid;
++        display: flex;
++        flex-wrap: wrap;
 +        gap: 10px;
-+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
++      }
++
++      #welcome .grid > * {
++        flex: 1 1 0;
++        min-width: max-content;
 +      }
 +
 +      #welcome .list {

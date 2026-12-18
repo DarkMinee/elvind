@@ -3,7 +3,7 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..aed9fe2
+index 0000000..84fbba0
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 @@ -0,0 +1,615 @@
@@ -352,7 +352,7 @@ index 0000000..aed9fe2
 +    const card = document.createElement('div');
 +    this.card_ = card;
 +    this.step_ = step;
-+    card.className = step === 0 ? 'card wide' : 'card';
++    card.className = 'card';
 +    card.setAttribute('role', 'dialog');
 +    card.setAttribute('aria-modal', 'false');
 +    card.innerHTML = content ?? this.render_(step);
