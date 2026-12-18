@@ -3,7 +3,7 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..95741ff 100644
+index 8cfc7a0..a7bfc51 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 @@ -2,31 +2,228 @@
@@ -141,7 +141,7 @@ index 8cfc7a0..95741ff 100644
 +  assert(main && nameElement && form);
 +  main.hidden = false;
 +  entranceStart = performance.now();
-+  [...'elvind'].forEach((letter, i) => {
++  [...'Elvind'].forEach((letter, i) => {
 +    const span = document.createElement('span');
 +    span.textContent = letter;
 +    span.setAttribute('aria-hidden', 'true');

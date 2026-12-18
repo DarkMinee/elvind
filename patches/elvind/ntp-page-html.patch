@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..c2e47e9 100644
+index 1044c32..9e058ba 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..c2e47e9 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,602 @@
+@@ -30,27 +59,610 @@
        }
  
        body {
@@ -356,9 +356,17 @@ index 1044c32..c2e47e9 100644
 +        opacity: .8;
 +      }
 +
++      #welcome .card.wide {
++        width: min(780px, 94vw);
++      }
++
 +      #welcome .story {
 +        margin: 0 auto 6px;
-+        max-width: 44ch;
++      }
++
++      #welcome .line {
++        display: block;
++        text-wrap: balance;
 +      }
 +
 +      #welcome .note {

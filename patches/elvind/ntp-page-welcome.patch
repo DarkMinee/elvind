@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..2e2879f
+index 0000000..aed9fe2
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,608 @@
+@@ -0,0 +1,615 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -53,6 +53,13 @@ index 0000000..2e2879f
 +
 +function escape(s: string): string {
 +  return s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
++}
++
++// One line per sentence, so a sentence breaks only when it does not fit.
++function lines(s: string): string {
++  return s.split(/(?<=[.!?])\s+/)
++      .map(sentence => `<span class="line">${escape(sentence)}</span>`)
++      .join(' ');
 +}
 +
 +export class Welcome {
@@ -171,7 +178,7 @@ index 0000000..2e2879f
 +      case 0:
 +        return `<div class="center"><h1 class="welcomeName" ` +
 +            `aria-label="Elvind"></h1><p class="sub story">${
-+                   escape(text('elvindWelcomeStory'))}</p>` +
++                   lines(text('elvindWelcomeStory'))}</p>` +
 +            `<p class="note">${escape(text('elvindWelcomeTime'))}</p>` +
 +            `<div class="row center"><button type="button" class="link" ` +
 +            `data-act="skip">${escape(text('elvindWelcomeSkip'))}</button>` +
@@ -345,7 +352,7 @@ index 0000000..2e2879f
 +    const card = document.createElement('div');
 +    this.card_ = card;
 +    this.step_ = step;
-+    card.className = 'card';
++    card.className = step === 0 ? 'card wide' : 'card';
 +    card.setAttribute('role', 'dialog');
 +    card.setAttribute('aria-modal', 'false');
 +    card.innerHTML = content ?? this.render_(step);
@@ -400,7 +407,7 @@ index 0000000..2e2879f
 +  private afterRender_(card: HTMLElement) {
 +    const name = card.querySelector('.welcomeName');
 +    if (name) {
-+      [...'elvind'].forEach((letter, i) => {
++      [...'Elvind'].forEach((letter, i) => {
 +        const span = document.createElement('span');
 +        span.textContent = letter;
 +        span.setAttribute('aria-hidden', 'true');
