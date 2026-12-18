@@ -3,7 +3,7 @@ Elvind (sync, ADR 7): strings of the Sync panel.
 diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -2544,6 +2544,39 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
+@@ -2544,6 +2544,40 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
    static constexpr webui::LocalizedString kLocalizedStrings[] = {
        // Top level people strings:
        {"peoplePageTitle", IDS_SETTINGS_PEOPLE},
@@ -40,6 +40,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provide
 +      {"elvindSyncTypeTabGroups", IDS_SETTINGS_ELVIND_SYNC_TYPE_TAB_GROUPS},
 +      {"elvindSyncTypeAutofill", IDS_SETTINGS_ELVIND_SYNC_TYPE_AUTOFILL},
 +      {"elvindSyncTypeHistory", IDS_SETTINGS_ELVIND_SYNC_TYPE_HISTORY},
++      {"elvindSyncServerBusy", IDS_SETTINGS_ELVIND_SYNC_SERVER_BUSY},
        {"syncSettingsSavedToast", IDS_SETTINGS_SYNC_SETTINGS_SAVED_TOAST_LABEL},
        {"manageGoogleAccount", IDS_SETTINGS_MANAGE_GOOGLE_ACCOUNT},
        {"syncAndNonPersonalizedServices",

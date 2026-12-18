@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.htm
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.html.ts
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,131 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this
 +// file, You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -42,6 +42,12 @@ new file mode 100644
 +    </div>
 +  </div>
 +</div>
++
++${this.serverBusy_ ? html`
++  <div class="cr-row continuation busy-notice" role="status">
++    $i18n{elvindSyncServerBusy}
++  </div>
++` : ''}
 +
 +${!this.status_.inChain && this.step_ === PanelStep.START ? html`
 +  <div class="cr-row continuation buttons">

@@ -8,13 +8,17 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/common/channel_info.h"
 #include "components/qr_code_generator/qr_code_generator.h"
+#include "components/sync/base/sync_util.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_impl.h"
@@ -22,8 +26,15 @@
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/local_device_info_provider.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_ui.h"
 #include "elvind/sync/sync_code.h"
+#include "net/base/load_flags.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/simple_url_loader.h"
+#include "url/gurl.h"
 
 namespace elvind::sync {
 
@@ -91,6 +102,36 @@ std::string StateName(syncer::SyncService::TransportState state) {
   return "off";
 }
 
+constexpr net::NetworkTrafficAnnotationTag kStatusAnnotation =
+    net::DefineNetworkTrafficAnnotation("elvind_sync_server_status", R"(
+      semantics {
+        sender: "Elvind Sync settings"
+        description:
+          "Asks Elvind's sync server whether it is busy (today's usage past "
+          "80% of its free plan), to show a notice on the Sync settings page."
+        trigger: "The user opens Settings > Sync."
+        data: "None. No cookies, no sync data, no code."
+        destination: OTHER
+        destination_other: "Elvind's sync server."
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Only sent while the Sync settings page is open."
+        policy_exception_justification: "Not implemented."
+      })");
+
+// {"busy": true} from the server. A plain text check: the answer is tiny and
+// fixed, so there is no need to run a JSON parser in the browser process.
+bool IsBusy(const std::string& body) {
+  std::string compact;
+  for (char c : body) {
+    if (c != ' ' && c != '\n' && c != '\r' && c != '\t') {
+      compact += c;
+    }
+  }
+  return compact.find("\"busy\":true") != std::string::npos;
+}
+
 }  // namespace
 
 ElvindSyncHandler::ElvindSyncHandler(Profile* profile) : profile_(profile) {}
@@ -128,6 +169,10 @@ void ElvindSyncHandler::RegisterMessages() {
       base::BindRepeating(&ElvindSyncHandler::HandleSetType,
                           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
+      "elvindSyncGetServerBusy",
+      base::BindRepeating(&ElvindSyncHandler::HandleGetServerBusy,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
       "elvindSyncLeave", base::BindRepeating(&ElvindSyncHandler::HandleLeave,
                                              base::Unretained(this)));
 }
@@ -144,6 +189,9 @@ void ElvindSyncHandler::OnJavascriptAllowed() {
 void ElvindSyncHandler::OnJavascriptDisallowed() {
   sync_observation_.Reset();
   device_observation_.Reset();
+  status_loader_.reset();
+  busy_callbacks_.clear();
+  weak_factory_.InvalidateWeakPtrs();
 }
 
 void ElvindSyncHandler::OnStateChanged(syncer::SyncService* sync) {
@@ -259,6 +307,53 @@ void ElvindSyncHandler::HandleSetType(const base::ListValue& args) {
 void ElvindSyncHandler::HandleLeave(const base::ListValue& args) {
   if (auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service())) {
     sync->SetElvindSyncCode(std::string());
+  }
+}
+
+void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
+  AllowJavascript();
+  busy_callbacks_.push_back(args[0].Clone());
+  if (status_loader_) {
+    return;  // A request is already on its way.
+  }
+  const GURL sync_url = syncer::GetSyncServiceURL(
+      *base::CommandLine::ForCurrentProcess(), chrome::GetChannel());
+  std::string spec = sync_url.spec();
+  if (!spec.ends_with('/')) {
+    spec += '/';
+  }
+  const GURL status_url(spec + "status");
+  if (!status_url.is_valid() || !status_url.SchemeIsHTTPOrHTTPS()) {
+    OnServerStatus(nullptr);
+    return;
+  }
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = status_url;
+  request->method = "GET";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->load_flags = net::LOAD_DISABLE_CACHE;
+  status_loader_ = network::SimpleURLLoader::Create(std::move(request),
+                                                    kStatusAnnotation);
+  status_loader_->SetTimeoutDuration(base::Seconds(10));
+  status_loader_->DownloadToString(
+      profile_->GetDefaultStoragePartition()
+          ->GetURLLoaderFactoryForBrowserProcess()
+          .get(),
+      base::BindOnce(&ElvindSyncHandler::OnServerStatus,
+                     weak_factory_.GetWeakPtr()),
+      /*max_body_size=*/1024);
+}
+
+void ElvindSyncHandler::OnServerStatus(std::unique_ptr<std::string> body) {
+  status_loader_.reset();
+  const bool busy = body && IsBusy(*body);
+  std::vector<base::Value> callbacks;
+  callbacks.swap(busy_callbacks_);
+  if (!IsJavascriptAllowed()) {
+    return;
+  }
+  for (const base::Value& callback : callbacks) {
+    ResolveJavascriptCallback(callback, base::Value(busy));
   }
 }
 

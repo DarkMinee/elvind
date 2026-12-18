@@ -5,7 +5,7 @@ strings Chromium already translates are not repeated.
 diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -10961,4 +10961,22 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+@@ -10961,4 +10961,23 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
  <translation id="5524002380686433318">Aggiorna Elvind automaticamente</translation>
  <translation id="7962454368881904862">Una volta al giorno, dalle versioni di Elvind pubblicate su GitHub</translation>
  <translation id="1929134333661661884">Non è stato possibile aggiornare Elvind. Riproverà più tardi.</translation>
@@ -27,5 +27,6 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 +<translation id="1072810285573095662">La sincronizzazione aspetta il server. Elvind riproverà più tardi.</translation>
 +<translation id="8786666711446583330">Esci dal gruppo su questo dispositivo</translation>
 +<translation id="1912566243162430834">Questo dispositivo smette di sincronizzare. I dati restano qui e sugli altri dispositivi.</translation>
++<translation id="4790146649728849062">I server di sincronizzazione di Elvind sono molto carichi in questo momento e potrebbero non funzionare correttamente.</translation>
  </translationbundle>
 \ No newline at end of file

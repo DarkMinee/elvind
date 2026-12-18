@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,82 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -76,4 +76,14 @@ new file mode 100644
 +  font-size: 11px;
 +  margin-inline-start: 8px;
 +  padding: 2px 8px;
++}
++
++/* Discreet: secondary text with a thin accent line, no banner. */
++.busy-notice {
++  border-inline-start: 2px solid var(--cr-secondary-text-color);
++  color: var(--cr-secondary-text-color);
++  font-size: 0.9em;
++  min-height: auto;
++  padding-block: 4px;
++  padding-inline-start: 10px;
 +}

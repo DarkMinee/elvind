@@ -8,7 +8,12 @@
 #ifndef ELVIND_SYNC_ELVIND_SYNC_HANDLER_H_
 #define ELVIND_SYNC_ELVIND_SYNC_HANDLER_H_
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/settings/settings_page_ui_handler.h"
@@ -16,6 +21,10 @@
 #include "components/sync_device_info/device_info_tracker.h"
 
 class Profile;
+
+namespace network {
+class SimpleURLLoader;
+}
 
 namespace syncer {
 class SyncService;
@@ -51,6 +60,11 @@ class ElvindSyncHandler : public settings::SettingsPageUIHandler,
   void HandleJoin(const base::ListValue& args);
   void HandleSetType(const base::ListValue& args);
   void HandleLeave(const base::ListValue& args);
+  // Asks the sync server whether today's usage is past 80% of the free
+  // plan (GET <sync url>/status, public). The page then shows a discreet
+  // "servers are busy" notice. Resolves false on any error.
+  void HandleGetServerBusy(const base::ListValue& args);
+  void OnServerStatus(std::unique_ptr<std::string> body);
 
   base::DictValue GetStatus() const;
   void PushStatus();
@@ -63,6 +77,9 @@ class ElvindSyncHandler : public settings::SettingsPageUIHandler,
   base::ScopedObservation<syncer::DeviceInfoTracker,
                           syncer::DeviceInfoTracker::Observer>
       device_observation_{this};
+  std::unique_ptr<network::SimpleURLLoader> status_loader_;
+  std::vector<base::Value> busy_callbacks_;
+  base::WeakPtrFactory<ElvindSyncHandler> weak_factory_{this};
 };
 
 }  // namespace elvind::sync

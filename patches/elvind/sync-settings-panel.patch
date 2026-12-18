@@ -6,7 +6,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.ts 
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.ts
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,220 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this
 +// file, You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -87,6 +87,7 @@ new file mode 100644
 +      joinInvalid_: {type: Boolean},
 +      showCode_: {type: Boolean},
 +      confirmLeave_: {type: Boolean},
++      serverBusy_: {type: Boolean},
 +    };
 +  }
 +
@@ -97,6 +98,9 @@ new file mode 100644
 +  protected accessor joinInvalid_: boolean = false;
 +  protected accessor showCode_: boolean = false;
 +  protected accessor confirmLeave_: boolean = false;
++  // Today's usage of the sync server passed 80% of its free plan: show a
++  // discreet notice (decision of 2026-12-18).
++  protected accessor serverBusy_: boolean = false;
 +
 +  override connectedCallback() {
 +    super.connectedCallback();
@@ -105,6 +109,8 @@ new file mode 100644
 +        (status: ElvindSyncStatus) => this.onStatus_(status));
 +    sendWithPromise<ElvindSyncStatus>('elvindSyncGetStatus')
 +        .then((status: ElvindSyncStatus) => this.onStatus_(status));
++    sendWithPromise<boolean>('elvindSyncGetServerBusy')
++        .then((busy: boolean) => this.serverBusy_ = busy);
 +  }
 +
 +  private onStatus_(status: ElvindSyncStatus) {
