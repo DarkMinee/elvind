@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..d6393b9
+index 0000000..9a53607
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,700 @@
+@@ -0,0 +1,698 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -55,15 +55,13 @@ index 0000000..d6393b9
 +
 +// The steps are built from templates whose every piece of text goes through
 +// escape(); the page allows this one Trusted Types policy for them.
-+let policy: TrustedTypePolicy|null = null;
++const policy = window.trustedTypes ?
++    window.trustedTypes.createPolicy(
++        'elvind-welcome', {createHTML: (html: string) => html}) :
++    null;
 +
 +function trusted(html: string): string {
-+  if (!window.trustedTypes) {
-+    return html;
-+  }
-+  policy ??= window.trustedTypes.createPolicy(
-+      'elvind-welcome', {createHTML: (html: string) => html});
-+  return policy.createHTML(html) as unknown as string;
++  return policy ? policy.createHTML(html) as unknown as string : html;
 +}
 +
 +function escape(s: string): string {
