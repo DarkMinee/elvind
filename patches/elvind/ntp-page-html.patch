@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..c971d0e 100644
+index 1044c32..3e66531 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..c971d0e 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,613 @@
+@@ -30,27 +59,633 @@
        }
  
        body {
@@ -480,6 +480,26 @@ index 1044c32..c971d0e 100644
 +      html[day] #welcome .opt {
 +        background: rgba(255, 255, 255, .5);
 +        border-color: rgba(27, 34, 48, .13);
++      }
++
++      #welcome .opt .name {
++        align-items: center;
++        display: flex;
++        gap: 8px;
++      }
++
++      #welcome .opt .badge {
++        background: linear-gradient(120deg, rgba(124, 77, 255, .35),
++                                    rgba(255, 138, 92, .35));
++        border-radius: 999px;
++        font-size: 11px;
++        font-weight: 600;
++        padding: 2px 8px;
++      }
++
++      html[day] #welcome .opt .badge {
++        background: linear-gradient(120deg, rgba(124, 77, 255, .16),
++                                    rgba(255, 138, 92, .2));
 +      }
 +
 +      #welcome .opt small {

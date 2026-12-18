@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..84fbba0
+index 0000000..605204b
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,618 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -130,10 +130,14 @@ index 0000000..84fbba0
 +  }
 +
 +  private option_(group: string, value: string, label: string,
-+                  pressed: boolean, sub = ''): string {
++                  pressed: boolean, sub = '', badge = ''): string {
++    const name = badge ?
++        `<span class="name">${escape(label)}<span class="badge">${
++            escape(badge)}</span></span>` :
++        escape(label);
 +    return `<button type="button" class="opt" data-group="${group}" ` +
 +        `data-value="${escape(value)}" aria-pressed="${pressed}">` +
-+        `${escape(label)}${sub ? `<small>${escape(sub)}</small>` : ''}` +
++        `${name}${sub ? `<small>${escape(sub)}</small>` : ''}` +
 +        `</button>`;
 +  }
 +
@@ -224,14 +228,13 @@ index 0000000..84fbba0
 +      }
 +      case 2: {
 +        const themes = this.option_('theme', 'auto', text('elvindWelcomeAuto'),
-+                                    c.theme === 'auto',
-+                                    text('elvindWelcomeAutoSub')) +
++                                    c.theme === 'auto') +
 +            this.option_('theme', 'light', text('elvindWelcomeLight'),
 +                         c.theme === 'light') +
 +            this.option_('theme', 'dark', text('elvindWelcomeDark'),
 +                         c.theme === 'dark') +
 +            this.option_('theme', 'custom', text('elvindWelcomeCustom'),
-+                         c.theme === 'custom', text('elvindWelcomeCustomSub'));
++                         c.theme === 'custom');
 +        let below: string;
 +        if (c.theme === 'custom') {
 +          below = `<h3>${escape(text('elvindWelcomePick'))}</h3>` +
@@ -272,7 +275,7 @@ index 0000000..84fbba0
 +                   this.engines_
 +                       .map(e => this.option_(
 +                                'engine', String(e.id), e.name,
-+                                e.id === c.engine,
++                                e.id === c.engine, '',
 +                                e.id === this.recommended_ ?
 +                                    text('elvindWelcomeRecommended') :
 +                                    ''))
