@@ -19,6 +19,23 @@ class_name = "RegistryObject"
 tag = "v1"
 new_sqlite_classes = ["ChainObject", "RegistryObject"]
 
+# Per-IP limits, checked before any Durable Object is touched, so that
+# someone hammering the public addresses cannot use up the Durable Object
+# and storage quotas. Counted per Cloudflare location; period is 10 or 60 s.
+[[ratelimits]]
+name = "IP_LIMIT_SYNC"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[[ratelimits]]
+name = "IP_LIMIT_PUBLIC"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
 # Once an hour: check today's usage and close new sign-ups near the free limits.
 [triggers]
 crons = ["17 * * * *"]

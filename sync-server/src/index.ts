@@ -31,7 +31,27 @@ export interface Env {
   ADMIN_TOKEN?: string;
   CF_API_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
+  IP_LIMIT_SYNC?: RateLimit;
+  IP_LIMIT_PUBLIC?: RateLimit;
 }
+
+// True when this IP is over its limit. A missing binding or an error lets the
+// request through: the per-chain limits still apply behind it.
+async function overIpLimit(limiter: RateLimit | undefined, request: Request): Promise<boolean> {
+  if (!limiter) return false;
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  try {
+    return !(await limiter.limit({ key: ip })).success;
+  } catch {
+    return false;
+  }
+}
+
+const TOO_MANY = () => new Response("too many requests", { status: 429, headers: { "retry-after": "60" } });
+
+// The busy flag, kept in this Worker instance for a minute so that repeated
+// calls to the public /status do not reach the registry each time.
+let busyCache: { busy: boolean; until: number } | null = null;
 
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const PROTOBUF = { "content-type": "application/octet-stream" };
@@ -211,6 +231,7 @@ export default {
     }
 
     if (request.method === "POST" && /\/command\/?$/.test(url.pathname)) {
+      if (await overIpLimit(env.IP_LIMIT_SYNC, request)) return TOO_MANY();
       const auth = await authenticate(request.headers.get("authorization"));
       if (!auth.ok) return new Response(auth.reason, { status: 401 });
       const body = await readBody(request);
@@ -220,8 +241,12 @@ export default {
     }
 
     if (request.method === "GET" && /\/status\/?$/.test(url.pathname)) {
-      const { busy } = await registry().status();
-      return Response.json({ busy }, { headers: { "cache-control": "public, max-age=300" } });
+      if (await overIpLimit(env.IP_LIMIT_PUBLIC, request)) return TOO_MANY();
+      const now = Date.now();
+      if (!busyCache || busyCache.until < now) {
+        busyCache = { busy: (await registry().status()).busy, until: now + 60_000 };
+      }
+      return Response.json({ busy: busyCache.busy }, { headers: { "cache-control": "public, max-age=300" } });
     }
 
     if (request.method === "GET" && url.pathname === "/") {

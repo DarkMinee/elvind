@@ -66,3 +66,12 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"open": false}' https:
 passed `CLOSE_SIGNUPS_AT` of the free requests (needs `CF_API_TOKEN`). The
 browser reads it on the Sync settings page and shows a discreet notice that
 sync may not work well because the servers are busy. It resets at 00:00 UTC.
+
+## Abuse limits
+
+Before any Durable Object is reached, each IP may send 120 sync requests and
+10 `/status` requests a minute (Workers rate limiting binding, per
+Cloudflare location); above that the answer is 429. `/status` also keeps the
+busy flag in memory for a minute. Rejected requests still count as Worker
+requests: real protection against floods needs a custom domain with a
+Cloudflare rate limiting rule in front of the Worker.
