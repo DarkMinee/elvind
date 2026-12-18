@@ -59,3 +59,10 @@ For the end-to-end test, create `.dev.vars` with `ADMIN_TOKEN=test-admin` and
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://…/admin/status
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"open": false}' https://…/admin/signups
 ```
+
+## Busy notice
+
+`GET /v2/status` is public and answers `{"busy": true}` once today's usage
+passed `CLOSE_SIGNUPS_AT` of the free requests (needs `CF_API_TOKEN`). The
+browser reads it on the Sync settings page and shows a discreet notice that
+sync may not work well because the servers are busy. It resets at 00:00 UTC.

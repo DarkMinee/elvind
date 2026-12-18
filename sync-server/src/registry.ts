@@ -29,6 +29,9 @@ export interface RegistryStatus {
   usageCheckedAt: number | null;
   signupsOpen: boolean;
   reason: string | null;
+  // Today's usage passed CLOSE_SIGNUPS_AT: the browser shows a discreet
+  // "servers are busy" notice on the Sync settings page.
+  busy: boolean;
 }
 
 export const utcDay = (t: number): string => new Date(t).toISOString().slice(0, 10);
@@ -65,13 +68,14 @@ export class Registry {
 
   status(now = Date.now()): RegistryStatus {
     const r = this.row(now);
+    const busy = r.usageToday !== null && r.usageToday >= this.cfg.dailyRequestLimit * this.cfg.closeSignupsAt;
     let reason: string | null = null;
     if (r.manualClosed) reason = "closed by the administrator";
-    else if (r.usageToday !== null && r.usageToday >= this.cfg.dailyRequestLimit * this.cfg.closeSignupsAt)
+    else if (busy)
       reason = "today's usage is close to the free plan limit";
     else if (r.chains >= this.cfg.maxChains) reason = "the maximum number of sync chains is reached";
     else if (r.newToday >= this.cfg.maxNewChainsPerDay) reason = "too many new sync chains today";
-    return { ...r, signupsOpen: reason === null, reason };
+    return { ...r, signupsOpen: reason === null, reason, busy };
   }
 
   admit(now = Date.now()): { ok: boolean; reason: string | null } {

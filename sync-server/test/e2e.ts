@@ -58,6 +58,9 @@ console.log("sign-ups closed after the daily cap: ok —", refused.errorMessage)
 // The existing chain keeps working.
 assert.equal((await post(chain.header, getUpdatesRequest([{ type: T.BOOKMARK }]))).errorCode, ErrorType.SUCCESS);
 
+// Public status for the browser's notice.
+assert.deepEqual(await (await fetch(`${base}/v2/status`)).json(), { busy: false });
+
 // Admin status.
 const status = await (await fetch(`${base}/admin/status`, { headers: { authorization: "Bearer test-admin" } })).json();
 console.log("admin status:", JSON.stringify(status));

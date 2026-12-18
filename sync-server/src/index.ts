@@ -5,6 +5,8 @@
 // Elvind sync server: Chromium's sync protocol on Cloudflare Workers.
 //
 //   POST <base>/command/   the sync protocol (base: e.g. /v2, as in Brave)
+//   GET  <base>/status     {"busy": bool}, public: today's usage is past
+//                          CLOSE_SIGNUPS_AT (the browser shows a notice)
 //   GET  /admin/status     usage and sign-up state      (ADMIN_TOKEN)
 //   POST /admin/signups    {"open": true|false}         (ADMIN_TOKEN)
 //
@@ -215,6 +217,11 @@ export default {
       if (body === null) return new Response("payload too large", { status: 413 });
       const chain = env.CHAIN.get(env.CHAIN.idFromName(auth.chainId));
       return chain.fetch("https://chain/command", { method: "POST", body });
+    }
+
+    if (request.method === "GET" && /\/status\/?$/.test(url.pathname)) {
+      const { busy } = await registry().status();
+      return Response.json({ busy }, { headers: { "cache-control": "public, max-age=300" } });
     }
 
     if (request.method === "GET" && url.pathname === "/") {

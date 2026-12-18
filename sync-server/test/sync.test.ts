@@ -193,10 +193,15 @@ test("registry: caps, daily limit, usage and manual closing", () => {
   assert.equal(reg.admit(day2).ok, false); // 3 chains in total
   reg.release();
   assert.equal(reg.status(day2).signupsOpen, true);
+  assert.equal(reg.status(day2).busy, false);
 
+  reg.reportUsage(790, day2);
+  assert.equal(reg.status(day2).busy, false); // 79%
   reg.reportUsage(850, day2);
   assert.equal(reg.admit(day2).ok, false); // 85% of the daily requests
+  assert.equal(reg.status(day2).busy, true);
   assert.equal(reg.status(day2 + 24 * 60 * 60 * 1000).signupsOpen, true); // reopens the next day
+  assert.equal(reg.status(day2 + 24 * 60 * 60 * 1000).busy, false);
 
   reg.setManualClosed(true);
   assert.equal(reg.status(day2 + 2 * 24 * 60 * 60 * 1000).signupsOpen, false);
