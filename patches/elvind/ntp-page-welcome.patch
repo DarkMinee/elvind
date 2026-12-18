@@ -3,7 +3,7 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..506442d
+index 0000000..de19d29
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 @@ -0,0 +1,687 @@
@@ -392,12 +392,12 @@ index 0000000..506442d
 +      }
 +      old?.remove();
 +      // Steps keep one height, so the buttons stay put from one to the next.
-+      card!.classList.toggle('steps', step !== 0);
-+      card!.append(body);
++      card.classList.toggle('steps', step !== 0);
++      card.append(body);
 +      this.afterRender_(body);
 +      if (this.animate_ && direction !== 0) {
-+        card!.animate([{height: `${from}px`}, {height: `${card!.offsetHeight}px`}],
-+                      {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        card.animate([{height: `${from}px`}, {height: `${card.offsetHeight}px`}],
++                     {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
 +        body.animate(
 +            [
 +              {opacity: 0, filter: 'blur(8px)',
