@@ -1,0 +1,39 @@
+# Elvind sync server on Cloudflare Workers (free plan).
+# Deploy: npx wrangler login, then npm run deploy. See README.md.
+name = "elvind-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Every sync chain is one Durable Object with its own SQLite database.
+# The registry is a single Durable Object that admits new chains.
+[[durable_objects.bindings]]
+name = "CHAIN"
+class_name = "ChainObject"
+
+[[durable_objects.bindings]]
+name = "REGISTRY"
+class_name = "RegistryObject"
+
+# Only SQLite-backed Durable Objects exist on the free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChainObject", "RegistryObject"]
+
+# Once an hour: check today's usage and close new sign-ups near the free limits.
+[triggers]
+crons = ["17 * * * *"]
+
+[vars]
+# Free plan: 100,000 requests a day. New chains are refused above this share.
+DAILY_REQUEST_LIMIT = "100000"
+CLOSE_SIGNUPS_AT = "0.8"
+# Hard cap on the number of chains, and on new chains per UTC day.
+MAX_CHAINS = "300"
+MAX_NEW_CHAINS_PER_DAY = "30"
+# History sync is not offered yet (the switch says "Coming soon").
+HISTORY_ENABLED = "false"
+
+# Secrets (npx wrangler secret put NAME):
+#   ADMIN_TOKEN     protects /admin/*
+#   CF_API_TOKEN    read-only "Account Analytics" token, for the hourly usage check
+#   CF_ACCOUNT_ID   the Cloudflare account id
