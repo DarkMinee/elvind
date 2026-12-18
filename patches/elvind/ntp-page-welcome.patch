@@ -3,7 +3,7 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..3ddbe1e
+index 0000000..506442d
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 @@ -0,0 +1,687 @@
@@ -19,7 +19,7 @@ index 0000000..3ddbe1e
 +
 +import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 +
-+import type {PageHandlerRemote, WelcomeBrowser, WelcomeEngine} from './new_tab_page_third_party.mojom-webui.js';
++import type {PageHandlerInterface, WelcomeBrowser, WelcomeEngine} from './new_tab_page_third_party.mojom-webui.js';
 +import {drawSeta} from './seta.js';
 +
 +type Theme = 'auto'|'light'|'dark'|'custom';
@@ -65,7 +65,7 @@ index 0000000..3ddbe1e
 +}
 +
 +export class Welcome {
-+  private handler_: PageHandlerRemote;
++  private handler_: PageHandlerInterface;
 +  // Called with the name of the search engine chosen.
 +  private onDone_: (engine: string) => void;
 +  private root_: HTMLElement;
@@ -88,7 +88,7 @@ index 0000000..3ddbe1e
 +  private minis_: Array<{canvas: HTMLCanvasElement, day: boolean}> = [];
 +  private frame_ = 0;
 +
-+  constructor(handler: PageHandlerRemote, animate: boolean,
++  constructor(handler: PageHandlerInterface, animate: boolean,
 +              onDone: (engine: string) => void) {
 +    this.handler_ = handler;
 +    this.onDone_ = onDone;
