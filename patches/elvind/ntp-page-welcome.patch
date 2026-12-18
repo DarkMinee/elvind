@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..605204b
+index 0000000..374db1c
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,618 @@
+@@ -0,0 +1,634 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -119,9 +119,19 @@ index 0000000..605204b
 +
 +  // --- Steps ---------------------------------------------------------------
 +
++  // A dot for each step and one for the end; the current one is long.
++  private dots_(n: number, label: string): string {
++    let dots = '';
++    for (let i = 1; i <= STEPS + 1; i++) {
++      dots += `<i class="${i === n ? 'on' : i < n ? 'past' : ''}"></i>`;
++    }
++    return `<div class="dots" role="img" aria-label="${escape(label)}">${
++        dots}</div>`;
++  }
++
 +  private stepLabel_(n: number): string {
-+    return `<p class="step">${
-+        escape(loadTimeData.getStringF('elvindWelcomeStep', n, STEPS))}</p>`;
++    return this.dots_(
++        n, loadTimeData.getStringF('elvindWelcomeStep', n, STEPS));
 +  }
 +
 +  private head_(n: number, title: string, sub: string): string {
@@ -141,12 +151,13 @@ index 0000000..605204b
 +        `</button>`;
 +  }
 +
-+  private buttons_(back: boolean, next: string): string {
-+    return `<div class="row">${
++  // Back on the left, the way forward on the right, always at the bottom.
++  private buttons_(back: boolean, next: string, extra = ''): string {
++    return `<div class="foot">${
 +               back ? `<button type="button" class="btn secondary" ` +
 +                       `data-act="back">${escape(text('elvindWelcomeBack'))}` +
 +                       `</button>` :
-+                      ''}${next}</div>`;
++                      ''}<div class="end">${extra}${next}</div></div>`;
 +  }
 +
 +  private next_(label = 'elvindWelcomeContinue'): string {
@@ -219,12 +230,13 @@ index 0000000..605204b
 +                                    this.what_[key] ? ' checked' : ''}>${
 +                                    escape(text(label))}</label>`)
 +                       .join('')}</div>` +
-+            `<div class="row"><button type="button" class="btn secondary" ` +
-+            `data-act="back">${escape(text('elvindWelcomeBack'))}</button>` +
-+            `<button type="button" class="link" data-act="next">${
-+                   escape(text('elvindWelcomeNotNow'))}</button>` +
-+            `<button type="button" class="btn primary" data-act="import">${
-+                   escape(text('elvindWelcomeImport'))}</button></div>`;
++            this.buttons_(
++                true,
++                `<button type="button" class="btn primary" ` +
++                    `data-act="import">${
++                        escape(text('elvindWelcomeImport'))}</button>`,
++                `<button type="button" class="link" data-act="next">${
++                    escape(text('elvindWelcomeNotNow'))}</button>`);
 +      }
 +      case 2: {
 +        const themes = this.option_('theme', 'auto', text('elvindWelcomeAuto'),
@@ -265,12 +277,14 @@ index 0000000..605204b
 +        }
 +        return this.head_(2, 'elvindWelcomeLookTitle',
 +                          'elvindWelcomeLookText') +
-+            `<div class="grid">${themes}</div>${below}` +
++            `<h3>${escape(text('elvindWelcomeSumTheme'))}</h3>` +
++            `<div class="segmented">${themes}</div>${below}` +
 +            this.buttons_(true, this.next_());
 +      }
 +      case 3:
 +        return this.head_(3, 'elvindWelcomeSearchTitle',
 +                          'elvindWelcomeSearchText') +
++            `<h3>${escape(text('elvindWelcomeSumSearch'))}</h3>` +
 +            `<div class="grid">${
 +                   this.engines_
 +                       .map(e => this.option_(
@@ -310,22 +324,23 @@ index 0000000..605204b
 +           text(c.aggressive ? 'elvindWelcomeAggressive' :
 +                               'elvindWelcomeStandard')],
 +        ];
-+        return `<p class="step">${escape(text('elvindWelcomeDoneStep'))}</p>` +
++        return this.dots_(STEPS + 1, text('elvindWelcomeDoneStep')) +
 +            `<h2>${escape(text('elvindWelcomeDoneTitle'))}</h2>` +
 +            `<p class="sub">${escape(text('elvindWelcomeDoneText'))}</p>` +
 +            `<dl class="summary">${
-+                   rows.map(([k, v]) => `<dt>${escape(text(k))}</dt><dd>${
-+                                escape(v)}</dd>`)
++                   rows.map(([k, v]) => `<div><dt>${escape(text(k))}</dt><dd>${
++                                escape(v)}</dd></div>`)
 +                       .join('')}</dl>` +
 +            `<label class="switch"><span>${
 +                   escape(text('elvindWelcomeDefault'))}<small>${
 +                   escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
 +            `<input type="checkbox" data-what="default"${
 +                   c.setDefault ? ' checked' : ''}></label>` +
-+            `<div class="row"><button type="button" class="btn secondary" ` +
-+            `data-act="back">${escape(text('elvindWelcomeBack'))}</button>` +
-+            `<button type="button" class="btn primary" data-act="finish">${
-+                   escape(text('elvindWelcomeGo'))}</button></div>`;
++            this.buttons_(
++                true,
++                `<button type="button" class="btn primary" ` +
++                    `data-act="finish">${
++                        escape(text('elvindWelcomeGo'))}</button>`);
 +      }
 +    }
 +    return '';
@@ -355,7 +370,8 @@ index 0000000..605204b
 +    const card = document.createElement('div');
 +    this.card_ = card;
 +    this.step_ = step;
-+    card.className = 'card';
++    // Steps keep one height, so the buttons stay put from one to the next.
++    card.className = step >= 1 ? 'card steps' : 'card';
 +    card.setAttribute('role', 'dialog');
 +    card.setAttribute('aria-modal', 'false');
 +    card.innerHTML = content ?? this.render_(step);
