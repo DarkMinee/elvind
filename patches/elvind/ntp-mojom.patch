@@ -1,0 +1,32 @@
+Elvind (ADR 14): the new tab page learns its background, night or day and
+the shortcuts with the theme, and can open what was typed in its search box.
+
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index 807082e..39d5fcd 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -25,6 +25,12 @@ struct Theme {
+ 
+   // Theme settings for the NTP MV tiles.
+   most_visited.mojom.MostVisitedTheme most_visited;
++
++  // Elvind (ADR 14): the background (0 Aurora, 1 Seta), its night or day
++  // version, and whether the shortcuts show.
++  int32 elvind_background;
++  bool elvind_night;
++  bool elvind_shortcuts;
+ };
+ 
+ // Used by the WebUI page to bootstrap bidirectional communication.
+@@ -39,6 +45,11 @@ interface PageHandlerFactory {
+ interface PageHandler {
+   // Called to update the theme.
+   UpdateTheme();
++
++  // Elvind: opens what was typed in the page's search box in this tab, as
++  // the address bar would: a web address, or a search with the default
++  // search engine.
++  Navigate(string text);
+ };
+ 
+ // WebUI-side handler for requests from the browser.

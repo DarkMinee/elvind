@@ -1,0 +1,21 @@
+Elvind (ADR 14): the new tab page is always Elvind's own page
+(chrome://new-tab-page-third-party), whatever the search engine: never
+Google's page nor a page of the search engine.
+
+diff --git a/chrome/browser/search/search.cc b/chrome/browser/search/search.cc
+index 58d75e0..986094e 100644
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -195,6 +195,12 @@ struct NewTabURLDetails {
+       }
+     }
+ #else
++    // Elvind (ADR 14): its own new tab page, whatever the search engine: no
++    // Google page, no page of the search engine.
++    if ((true)) {
++      return NewTabURLDetails(GURL(chrome::kChromeUINewTabPageThirdPartyURL),
++                              NEW_TAB_URL_VALID);
++    }
+     const GURL local_url(default_is_google
+                              ? chrome::ChromeUINewTabPageURLAsGURL()
+                              : GURL(chrome::kChromeUINewTabPageThirdPartyURL));

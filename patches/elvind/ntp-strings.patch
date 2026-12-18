@@ -1,0 +1,38 @@
+Elvind (ADR 14): texts of the new tab page settings.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index 44e7153..62cb8ef 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -351,6 +351,31 @@
+     <message name="IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON" desc="Label of the switch that shows a toolbar button opening and closing the side panel.">
+       Show the side panel button
+     </message>
++    <!-- Elvind: the new tab page (ADR 14). -->
++    <message name="IDS_SETTINGS_ELVIND_NTP_BACKGROUND" desc="Label of the drop-down menu that chooses the background of the new tab page.">
++      New tab page background
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_AURORA" desc="Background of the new tab page: curtains of light that sway, like the northern lights.">
++      Northern lights
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_SETA" desc="Background of the new tab page: ribbons of fine threads that float, like silk.">
++      Silk
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_VARIANT" desc="Label of the drop-down menu that chooses whether the new tab page background shows its night or its day version.">
++      Night or day version
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_FOLLOW_THEME" desc="Option: the new tab page background is the night version with the dark theme and the day version with the light theme.">
++      Follows the theme (night when dark, day when light)
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_NIGHT" desc="Option: the new tab page background is always the night version.">
++      Always night
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_DAY" desc="Option: the new tab page background is always the day version.">
++      Always day
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_NTP_SHORTCUTS" desc="Label of the switch that shows the most visited sites under the search box of the new tab page.">
++      Show shortcuts on the new tab page
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH" desc="Label of the drop-down menu that chooses how wide tabs are in the tab strip.">
+       Tab width
+     </message>

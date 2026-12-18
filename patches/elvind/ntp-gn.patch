@@ -1,0 +1,33 @@
+Elvind (ADR 14): what the new tab page handler now uses (address bar
+classifier, search engines).
+
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+index 964590c..dc561b4 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -43,8 +43,10 @@ source_set("impl") {
+     "//base",
+     "//chrome/app/theme:theme_resources",
+     "//chrome/browser:browser_features",
++    "//chrome/browser/autocomplete",
+     "//chrome/browser/profiles:profile",
+     "//chrome/browser/resources/new_tab_page_third_party:resources",
++    "//chrome/browser/search_engines",
+     "//chrome/browser/themes",
+     "//chrome/browser/ui/color:color_headers",
+     "//chrome/browser/ui/search",
+@@ -54,9 +56,14 @@ source_set("impl") {
+     "//chrome/browser/ui/webui/page_not_available_for_guest",
+     "//chrome/common",
+     "//components/favicon_base",
++    "//components/omnibox/browser",
+     "//components/prefs",
+     "//components/search",
++    "//components/search_engines",
+     "//content/public/browser",
++    "//services/network/public/mojom",
++    "//third_party/metrics_proto",
++    "//ui/base",
+     "//ui/color",
+     "//ui/gfx:color_utils",
+     "//ui/native_theme",

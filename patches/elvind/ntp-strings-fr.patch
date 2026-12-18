@@ -1,0 +1,24 @@
+Elvind (ADR 14): translations (fr) of the new tab page settings, at the top
+of the file so that they do not clash with the other Elvind translations
+added at its end. The ids are the grit fingerprints of the English text in
+settings_strings.grdp.
+
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index a2f23fc..991bfbb 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -1,6 +1,14 @@
+ <?xml version="1.0" ?>
+ <!DOCTYPE translationbundle>
+ <translationbundle lang="fr">
++<translation id="6378977256581323921">Arrière-plan du nouvel onglet</translation>
++<translation id="180639584286527332">Aurore boréale</translation>
++<translation id="2496014765823819802">Soie</translation>
++<translation id="7643943176283999648">Version nuit ou jour</translation>
++<translation id="3878166009145048512">Suit le thème (nuit avec le thème sombre, jour avec le clair)</translation>
++<translation id="5012205351984538098">Toujours nuit</translation>
++<translation id="1731003140326655730">Toujours jour</translation>
++<translation id="6589160059374584349">Afficher les raccourcis dans le nouvel onglet</translation>
+ <translation id="1001033507375626788">Ce réseau est partagé avec vous</translation>
+ <translation id="1001360573085135660">Cliquer pour activer/désactiver l'autorisation.</translation>
+ <translation id="1002085272681738789">Onglet de nouveau actif</translation>

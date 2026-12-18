@@ -1,0 +1,24 @@
+Elvind (ADR 14): translations (es) of the new tab page settings, at the top
+of the file so that they do not clash with the other Elvind translations
+added at its end. The ids are the grit fingerprints of the English text in
+settings_strings.grdp.
+
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index 7e70976..eddd68b 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -1,6 +1,14 @@
+ <?xml version="1.0" ?>
+ <!DOCTYPE translationbundle>
+ <translationbundle lang="es">
++<translation id="6378977256581323921">Fondo de la nueva pestaña</translation>
++<translation id="180639584286527332">Aurora boreal</translation>
++<translation id="2496014765823819802">Seda</translation>
++<translation id="7643943176283999648">Versión de noche o de día</translation>
++<translation id="3878166009145048512">Sigue el tema (noche con el tema oscuro, día con el claro)</translation>
++<translation id="5012205351984538098">Siempre de noche</translation>
++<translation id="1731003140326655730">Siempre de día</translation>
++<translation id="6589160059374584349">Mostrar accesos directos en la nueva pestaña</translation>
+ <translation id="1001033507375626788">Esta red se comparte contigo</translation>
+ <translation id="1001360573085135660">Haz clic para activar o desactivar el permiso.</translation>
+ <translation id="1002085272681738789">Pestaña activa de nuevo</translation>

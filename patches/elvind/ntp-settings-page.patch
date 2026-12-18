@@ -1,0 +1,33 @@
+Elvind (ADR 14): the choices of the new tab page in Settings > Appearance.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+index 990a3d2..aa651c8 100644
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -164,6 +164,8 @@ export class SettingsAppearancePageElement extends
+       elvindTabShowIconPref_: {type: Object},
+       elvindTabShowTitlePref_: {type: Object},
+       elvindTabWidthOptions_: {type: Array},
++      elvindNtpBackgroundOptions_: {type: Array},
++      elvindNtpVariantOptions_: {type: Array},
+       elvindTabCloseOptions_: {type: Array},
+       elvindTabCustomWidthTicks_: {type: Array},
+       elvindTabCornerRadiusTicks_: {type: Array},
+@@ -267,6 +269,17 @@ export class SettingsAppearancePageElement extends
+     {value: 1, name: loadTimeData.getString('elvindAlignCenter')},
+     {value: 2, name: loadTimeData.getString('elvindAlignRight')},
+   ];
++  // Elvind: the new tab page (elvind/ntp/ntp_prefs.h). Values of
++  // elvind::ntp::Background and elvind::ntp::Variant.
++  protected accessor elvindNtpBackgroundOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindNtpAurora')},
++    {value: 1, name: loadTimeData.getString('elvindNtpSeta')},
++  ];
++  protected accessor elvindNtpVariantOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindNtpFollowTheme')},
++    {value: 1, name: loadTimeData.getString('elvindNtpNight')},
++    {value: 2, name: loadTimeData.getString('elvindNtpDay')},
++  ];
+   protected accessor elvindTabWidthOptions_: DropdownMenuOptionList = [
+     {value: 0, name: loadTimeData.getString('elvindTabWidthDefault')},
+     {value: 1, name: loadTimeData.getString('elvindTabWidthAdaptive')},

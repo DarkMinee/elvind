@@ -1,0 +1,24 @@
+Elvind (ADR 14): translations (de) of the new tab page settings, at the top
+of the file so that they do not clash with the other Elvind translations
+added at its end. The ids are the grit fingerprints of the English text in
+settings_strings.grdp.
+
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index 3a1c3f1..8565f4c 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -1,6 +1,14 @@
+ <?xml version="1.0" ?>
+ <!DOCTYPE translationbundle>
+ <translationbundle lang="de">
++<translation id="6378977256581323921">Hintergrund des neuen Tabs</translation>
++<translation id="180639584286527332">Polarlicht</translation>
++<translation id="2496014765823819802">Seide</translation>
++<translation id="7643943176283999648">Nacht- oder Tagversion</translation>
++<translation id="3878166009145048512">Folgt dem Design (Nacht bei dunklem, Tag bei hellem Design)</translation>
++<translation id="5012205351984538098">Immer Nacht</translation>
++<translation id="1731003140326655730">Immer Tag</translation>
++<translation id="6589160059374584349">Verknüpfungen im neuen Tab anzeigen</translation>
+ <translation id="1001033507375626788">Dieses Netzwerk ist für dich freigegeben</translation>
+ <translation id="1001360573085135660">Klicke, um die Berechtigung zu aktivieren oder zu deaktivieren.</translation>
+ <translation id="1002085272681738789">Tab wieder aktiv</translation>

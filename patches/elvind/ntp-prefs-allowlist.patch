@@ -1,0 +1,28 @@
+Elvind (ADR 14): the Settings page may read and change the new tab page
+prefs.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index 9589918..ce6d470 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -121,6 +121,7 @@
+ #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
+ #include "elvind/adblock/adblock_prefs.h"  // nogncheck
+ #include "elvind/updater/updater.h"  // nogncheck
++#include "elvind/ntp/ntp_prefs.h"  // nogncheck
+ #include "elvind/tabs/tab_appearance.h"  // nogncheck
+ #include "elvind/toolbar/address_bar_width.h"  // nogncheck
+ #include "elvind/toolbar/bookmark_bar_prefs.h"  // nogncheck
+@@ -298,6 +299,12 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kTabSearchPinnedToTabstrip] =
+       settings_api::PrefType::kBoolean;
++  // Elvind: the new tab page (ADR 14).
++  (*s_allowlist)[elvind::ntp::kBackgroundPref] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::ntp::kVariantPref] = settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::ntp::kShowShortcutsPref] =
++      settings_api::PrefType::kBoolean;
+   // Elvind: how tabs look.
+   (*s_allowlist)[elvind::tabs::kWidthModePref] =
+       settings_api::PrefType::kNumber;
