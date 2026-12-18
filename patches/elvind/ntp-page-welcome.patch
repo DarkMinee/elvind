@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..374db1c
+index 0000000..3ddbe1e
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,634 @@
+@@ -0,0 +1,687 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -51,6 +51,8 @@ index 0000000..374db1c
 +  return loadTimeData.getString(id);
 +}
 +
++const THEMES: Theme[] = ['auto', 'light', 'dark', 'custom'];
++
 +function escape(s: string): string {
 +  return s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 +}
@@ -69,8 +71,12 @@ index 0000000..374db1c
 +  private root_: HTMLElement;
 +  private line_: HTMLElement;
 +  private step_ = -1;
-+  // The card of the current step (already there while the old one leaves).
++  // The card stays for the whole first run: the steps slide inside it, under
++  // the dots, which move along with them.
 +  private card_: HTMLElement|null = null;
++  private dots_: HTMLElement|null = null;
++  // The content of the current step (already there while the old one leaves).
++  private body_: HTMLElement|null = null;
 +  private choices_: Choices;
 +  private engines_: WelcomeEngine[] = [];
 +  private recommended_: bigint = 0n;
@@ -119,23 +125,28 @@ index 0000000..374db1c
 +
 +  // --- Steps ---------------------------------------------------------------
 +
-+  // A dot for each step and one for the end; the current one is long.
-+  private dots_(n: number, label: string): string {
-+    let dots = '';
-+    for (let i = 1; i <= STEPS + 1; i++) {
-+      dots += `<i class="${i === n ? 'on' : i < n ? 'past' : ''}"></i>`;
++  // A dot for each step and one for the end; the current one is long, and
++  // grows or shrinks smoothly, so the long dot slides along with the steps.
++  private updateDots_(step: number) {
++    const dots = this.dots_!;
++    const n = step === -2 ? 1 : step;
++    dots.hidden = n < 1;
++    if (!dots.children.length) {
++      for (let i = 0; i <= STEPS; i++) {
++        dots.append(document.createElement('i'));
++      }
 +    }
-+    return `<div class="dots" role="img" aria-label="${escape(label)}">${
-+        dots}</div>`;
++    [...dots.children].forEach((dot, i) => {
++      dot.className = i + 1 === n ? 'on' : i + 1 < n ? 'past' : '';
++    });
++    dots.setAttribute(
++        'aria-label',
++        n > STEPS ? text('elvindWelcomeDoneStep') :
++                    loadTimeData.getStringF('elvindWelcomeStep', n, STEPS));
 +  }
 +
-+  private stepLabel_(n: number): string {
-+    return this.dots_(
-+        n, loadTimeData.getStringF('elvindWelcomeStep', n, STEPS));
-+  }
-+
-+  private head_(n: number, title: string, sub: string): string {
-+    return this.stepLabel_(n) + `<h2>${escape(text(title))}</h2>` +
++  private head_(title: string, sub: string): string {
++    return `<h2>${escape(text(title))}</h2>` +
 +        `<p class="sub">${escape(text(sub))}</p>`;
 +  }
 +
@@ -163,6 +174,40 @@ index 0000000..374db1c
 +  private next_(label = 'elvindWelcomeContinue'): string {
 +    return `<button type="button" class="btn primary" data-act="next">${
 +        escape(text(label))}</button>`;
++  }
++
++  // Under the themes: the two backgrounds, or the four fixed ones of Custom.
++  private below_(): string {
++    const c = this.choices_;
++    let below: string;
++    if (c.theme === 'custom') {
++      below = `<h3>${escape(text('elvindWelcomePick'))}</h3>` +
++          `<div class="tiles">${
++                  ['aurora-n', 'aurora-d', 'seta-n', 'seta-d']
++                      .map(v => this.tile_(
++                               'custom', v, this.customName_(v),
++                               v.split('-')[0]!, v.endsWith('-d'),
++                               c.custom === v))
++                      .join('')}</div>` +
++          `<p class="note">${escape(text('elvindWelcomeNoteCustom'))}</p>`;
++    } else {
++      const day = document.documentElement.hasAttribute('day');
++      const note = {
++        auto: 'elvindWelcomeNoteAuto',
++        light: 'elvindWelcomeNoteLight',
++        dark: 'elvindWelcomeNoteDark',
++      }[c.theme];
++      below = `<h3>${escape(text('elvindNtpBackground'))}</h3>` +
++          `<div class="tiles">${
++                  [0, 1].map(v => this.tile_(
++                                 'background', String(v),
++                                 this.backgroundName_(v),
++                                 v === 1 ? 'seta' : 'aurora', day,
++                                 c.background === v))
++                      .join('')}</div>` +
++          `<p class="note">${escape(text(note))}</p>`;
++    }
++    return below;
 +  }
 +
 +  private backgroundName_(value: number): string {
@@ -200,13 +245,13 @@ index 0000000..374db1c
 +            `<button type="button" class="btn primary" data-act="next">${
 +                   escape(text('elvindWelcomeStart'))}</button></div></div>`;
 +      case 1: {
-+        const head = this.head_(1, 'elvindWelcomeImportTitle',
++        const head = this.head_('elvindWelcomeImportTitle',
 +                                'elvindWelcomeImportText');
 +        if (this.browsers_ === null) {
 +          return head + `<div class="list loading"></div>`;
 +        }
 +        if (this.browsers_.length === 0) {
-+          return this.head_(1, 'elvindWelcomeImportTitle',
++          return this.head_('elvindWelcomeImportTitle',
 +                            'elvindWelcomeImportNone') +
 +              this.buttons_(true, this.next_());
 +        }
@@ -247,42 +292,17 @@ index 0000000..374db1c
 +                         c.theme === 'dark') +
 +            this.option_('theme', 'custom', text('elvindWelcomeCustom'),
 +                         c.theme === 'custom');
-+        let below: string;
-+        if (c.theme === 'custom') {
-+          below = `<h3>${escape(text('elvindWelcomePick'))}</h3>` +
-+              `<div class="tiles">${
-+                      ['aurora-n', 'aurora-d', 'seta-n', 'seta-d']
-+                          .map(v => this.tile_(
-+                                   'custom', v, this.customName_(v),
-+                                   v.split('-')[0]!, v.endsWith('-d'),
-+                                   c.custom === v))
-+                          .join('')}</div>` +
-+              `<p class="note">${escape(text('elvindWelcomeNoteCustom'))}</p>`;
-+        } else {
-+          const day = document.documentElement.hasAttribute('day');
-+          const note = {
-+            auto: 'elvindWelcomeNoteAuto',
-+            light: 'elvindWelcomeNoteLight',
-+            dark: 'elvindWelcomeNoteDark',
-+          }[c.theme];
-+          below = `<h3>${escape(text('elvindNtpBackground'))}</h3>` +
-+              `<div class="tiles">${
-+                      [0, 1].map(v => this.tile_(
-+                                     'background', String(v),
-+                                     this.backgroundName_(v),
-+                                     v === 1 ? 'seta' : 'aurora', day,
-+                                     c.background === v))
-+                          .join('')}</div>` +
-+              `<p class="note">${escape(text(note))}</p>`;
-+        }
-+        return this.head_(2, 'elvindWelcomeLookTitle',
++        return this.head_('elvindWelcomeLookTitle',
 +                          'elvindWelcomeLookText') +
 +            `<h3>${escape(text('elvindWelcomeSumTheme'))}</h3>` +
-+            `<div class="segmented">${themes}</div>${below}` +
++            `<div class="segmented" style="--i: ${
++                   THEMES.indexOf(c.theme)}"><span class="thumb" ` +
++            `aria-hidden="true"></span>${themes}</div>` +
++            `<div class="below">${this.below_()}</div>` +
 +            this.buttons_(true, this.next_());
 +      }
 +      case 3:
-+        return this.head_(3, 'elvindWelcomeSearchTitle',
++        return this.head_('elvindWelcomeSearchTitle',
 +                          'elvindWelcomeSearchText') +
 +            `<h3>${escape(text('elvindWelcomeSumSearch'))}</h3>` +
 +            `<div class="grid">${
@@ -303,34 +323,8 @@ index 0000000..374db1c
 +                             text('elvindWelcomeAggressiveSub'))}</div>` +
 +            `<p class="note">${escape(text('elvindWelcomeCookies'))}</p>` +
 +            this.buttons_(true, this.next_());
-+      case 4: {
-+        const theme = {
-+          auto: 'elvindWelcomeAuto',
-+          light: 'elvindWelcomeLight',
-+          dark: 'elvindWelcomeDark',
-+          custom: 'elvindWelcomeCustom',
-+        }[c.theme];
-+        const engine =
-+            this.engines_.find(e => e.id === c.engine)?.name ?? '';
-+        const rows: Array<[string, string]> = [
-+          ['elvindWelcomeSumImported',
-+           c.imported || text('elvindWelcomeSumNothing')],
-+          ['elvindWelcomeSumTheme', text(theme)],
-+          ['elvindWelcomeSumBackground',
-+           c.theme === 'custom' ? this.customName_(c.custom) :
-+                                  this.backgroundName_(c.background)],
-+          ['elvindWelcomeSumSearch', engine],
-+          ['elvindWelcomeSumShield',
-+           text(c.aggressive ? 'elvindWelcomeAggressive' :
-+                               'elvindWelcomeStandard')],
-+        ];
-+        return this.dots_(STEPS + 1, text('elvindWelcomeDoneStep')) +
-+            `<h2>${escape(text('elvindWelcomeDoneTitle'))}</h2>` +
-+            `<p class="sub">${escape(text('elvindWelcomeDoneText'))}</p>` +
-+            `<dl class="summary">${
-+                   rows.map(([k, v]) => `<div><dt>${escape(text(k))}</dt><dd>${
-+                                escape(v)}</dd></div>`)
-+                       .join('')}</dl>` +
++      case 4:
++        return this.head_('elvindWelcomeDoneTitle', 'elvindWelcomeDoneText') +
 +            `<label class="switch"><span>${
 +                   escape(text('elvindWelcomeDefault'))}<small>${
 +                   escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
@@ -341,7 +335,6 @@ index 0000000..374db1c
 +                `<button type="button" class="btn primary" ` +
 +                    `data-act="finish">${
 +                        escape(text('elvindWelcomeGo'))}</button>`);
-+      }
 +    }
 +    return '';
 +  }
@@ -364,35 +357,56 @@ index 0000000..374db1c
 +  // --- Moving between steps --------------------------------------------------
 +
 +  // Shows `step` (or the import in progress, -2); `direction` 1 forward,
-+  // -1 back, 0 without the step animation.
++  // -1 back, 0 without the step animation. The card stays: the old content
++  // slides out, the new one slides in, and the card takes its new height.
 +  private show_(step: number, direction: number, content?: string) {
-+    const old = this.card_;
-+    const card = document.createElement('div');
-+    this.card_ = card;
 +    this.step_ = step;
-+    // Steps keep one height, so the buttons stay put from one to the next.
-+    card.className = step >= 1 ? 'card steps' : 'card';
-+    card.setAttribute('role', 'dialog');
-+    card.setAttribute('aria-modal', 'false');
-+    card.innerHTML = content ?? this.render_(step);
++    let card = this.card_;
++    if (!card) {
++      card = document.createElement('div');
++      card.className = 'card';
++      card.setAttribute('role', 'dialog');
++      card.setAttribute('aria-modal', 'false');
++      this.dots_ = document.createElement('div');
++      this.dots_.className = 'dots';
++      this.dots_.setAttribute('role', 'img');
++      card.append(this.dots_);
++      this.card_ = card;
++      this.root_.append(card);
++    }
 +    const progress = step === -2 ? 26 : [0, 18, 40, 70, 96][step] ?? 0;
 +    this.line_.style.width = `${progress}%`;
++    const body = document.createElement('div');
++    body.className = 'body';
++    body.innerHTML = content ?? this.render_(step);
++    const old = this.body_;
++    this.body_ = body;
++    // A step left halfway: only the one leaving now stays to animate.
++    card.querySelectorAll('.body').forEach(b => b !== old && b.remove());
++    const from = card.offsetHeight;
++    // The long dot starts sliding as the old step leaves.
++    this.updateDots_(step);
 +    const put = () => {
-+      old?.remove();
-+      if (this.card_ !== card) {
++      if (this.body_ !== body) {
 +        return;  // A newer step came meanwhile.
 +      }
-+      this.root_.append(card);
-+      this.afterRender_(card);
++      old?.remove();
++      // Steps keep one height, so the buttons stay put from one to the next.
++      card!.classList.toggle('steps', step !== 0);
++      card!.append(body);
++      this.afterRender_(body);
 +      if (this.animate_ && direction !== 0) {
-+        card.animate(
++        card!.animate([{height: `${from}px`}, {height: `${card!.offsetHeight}px`}],
++                      {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        body.animate(
 +            [
-+              {opacity: 0, filter: 'blur(14px)', transform: 'scale(.97)'},
++              {opacity: 0, filter: 'blur(8px)',
++               transform: `translateX(${direction > 0 ? 48 : -48}px)`},
 +              {opacity: 1, filter: 'blur(0)', transform: 'none'},
 +            ],
-+            {duration: 360, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++            {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
 +      }
-+      card.querySelector<HTMLElement>('.btn.primary, .opt')?.focus(
++      body.querySelector<HTMLElement>('.btn.primary, .opt')?.focus(
 +          {preventScroll: true});
 +    };
 +    if (old && this.animate_ && direction !== 0) {
@@ -400,10 +414,10 @@ index 0000000..374db1c
 +             [
 +               {opacity: 1, transform: 'none', filter: 'blur(0)'},
 +               {opacity: 0,
-+                transform: `translateX(${direction > 0 ? -60 : 60}px)`,
++                transform: `translateX(${direction > 0 ? -48 : 48}px)`,
 +                filter: 'blur(8px)'},
 +             ],
-+             {duration: 260, easing: 'cubic-bezier(.4, 0, 1, 1)',
++             {duration: 200, easing: 'cubic-bezier(.4, 0, 1, 1)',
 +              fill: 'forwards'})
 +          .finished.then(put);
 +    } else {
@@ -414,13 +428,47 @@ index 0000000..374db1c
 +  // Redraws the current step in place (a choice changed what it shows).
 +  private refresh_() {
 +    const card = this.card_;
-+    if (!card) {
++    const body = this.body_;
++    if (!card || !body) {
 +      return;
 +    }
 +    const scroll = card.scrollTop;
-+    card.innerHTML = this.render_(this.step_);
++    body.innerHTML = this.render_(this.step_);
 +    card.scrollTop = scroll;
-+    this.afterRender_(card);
++    this.afterRender_(body);
++  }
++
++  // The theme choice moved: its highlight slides to the new one, the
++  // backgrounds below cross over and the card takes its new height.
++  private changeTheme_() {
++    const card = this.card_;
++    const body = this.body_;
++    const segmented = body?.querySelector<HTMLElement>('.segmented');
++    const below = body?.querySelector<HTMLElement>('.below');
++    if (!card || !body || !segmented || !below) {
++      this.refresh_();
++      return;
++    }
++    const theme = this.choices_.theme;
++    segmented.style.setProperty('--i', String(THEMES.indexOf(theme)));
++    segmented.querySelectorAll('[data-group="theme"]').forEach(
++        x => x.setAttribute('aria-pressed',
++                            String((x as HTMLElement).dataset['value'] ===
++                                   theme)));
++    const from = card.offsetHeight;
++    below.innerHTML = this.below_();
++    this.afterRender_(body);
++    if (!this.animate_) {
++      return;
++    }
++    card.animate([{height: `${from}px`}, {height: `${card.offsetHeight}px`}],
++                 {duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++    below.animate(
++        [
++          {opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)'},
++          {opacity: 1, filter: 'blur(0)', transform: 'none'},
++        ],
++        {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
 +  }
 +
 +  private afterRender_(card: HTMLElement) {
@@ -495,7 +543,7 @@ index 0000000..374db1c
 +    const {success} = await this.handler_.import(
 +        b.index, w.favorites && b.favorites, w.passwords && b.passwords,
 +        w.history && b.history, w.autofill && b.autofill);
-+    const card = this.card_;
++    const card = this.body_;
 +    if (!card || this.step_ !== -2) {
 +      return;
 +    }
@@ -534,8 +582,10 @@ index 0000000..374db1c
 +  // The background behind the card changed (night or day): the previews of
 +  // the theme step follow it.
 +  onLookChanged() {
-+    if (this.step_ === 2 && this.choices_.theme !== 'custom') {
-+      this.refresh_();
++    const below = this.body_?.querySelector<HTMLElement>('.below');
++    if (this.step_ === 2 && this.choices_.theme !== 'custom' && below) {
++      below.innerHTML = this.below_();
++      this.afterRender_(this.body_!);
 +    }
 +  }
 +
@@ -554,9 +604,12 @@ index 0000000..374db1c
 +          this.refresh_();
 +          return;
 +        case 'theme':
++          if (c.theme === value) {
++            return;
++          }
 +          c.theme = value as Theme;
 +          this.applyLook_();
-+          this.refresh_();
++          this.changeTheme_();
 +          return;
 +        case 'background':
 +          c.background = Number(value);

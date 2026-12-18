@@ -8,7 +8,7 @@ diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resour
 index 3a1c3f1..badab53 100644
 --- a/chrome/app/resources/generated_resources_de.xtb
 +++ b/chrome/app/resources/generated_resources_de.xtb
-@@ -1,6 +1,52 @@
+@@ -1,6 +1,48 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="de">
@@ -26,8 +26,6 @@ index 3a1c3f1..badab53 100644
 +<translation id="3419207103953714408">Wie gefällt es dir?</translation>
 +<translation id="4652188390596718334">Das Design gilt für den ganzen Browser. Der Hintergrund ist der des neuen Tabs.</translation>
 +<translation id="604124094241169006">Automatisch</translation>
-+<translation id="6939353897808315600">Wie Windows</translation>
-+<translation id="7388587595116724654">Ein fester Hintergrund</translation>
 +<translation id="1411685770219128469">Wähle den Hintergrund</translation>
 +<translation id="1911836451136535444"><ph name="NAME" />, Nacht</translation>
 +<translation id="2592938837814123081"><ph name="NAME" />, Tag</translation>
@@ -42,10 +40,8 @@ index 3a1c3f1..badab53 100644
 +<translation id="2183197258929908778">Blockiert mehr, manche Websites können Fehler zeigen</translation>
 +<translation id="3570750894388875975">Drittanbieter-Cookies sind blockiert. Du kannst sie für eine Website über das Schutzschild erlauben.</translation>
 +<translation id="5811750797187914944">Alles bereit</translation>
-+<translation id="2118586493063735579">Das hast du gewählt. Du kannst es jederzeit in den Einstellungen ändern.</translation>
++<translation id="8290711727008018853">Du kannst alles jederzeit in den Einstellungen ändern.</translation>
 +<translation id="8649808328038186143">Nichts</translation>
-+<translation id="3017079585324758401">Hintergrund</translation>
-+<translation id="1661166296150256363">Schutzschild</translation>
 +<translation id="2512258056128265818">Elvind als Standardbrowser verwenden</translation>
 +<translation id="431353356986428168">Die Windows-Einstellungen öffnen sich: Wähle dort Elvind</translation>
 +<translation id="665359059113552184">Elvind neu einrichten</translation>

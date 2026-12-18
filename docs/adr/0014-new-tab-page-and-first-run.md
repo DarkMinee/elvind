@@ -60,11 +60,13 @@ with the theme choices, until they are over (`elvind.welcome.done`):
 4. Search engine and shield level (Standard / Aggressive).
 5. Sync: link with the 24 words, start here, or later (only once sync is in
    the browser, ADR 7).
-6. Done: summary, "use Elvind as default browser", then the tab turns into
-   the new tab page.
+6. Done: "use Elvind as default browser" (no summary: the choices were just
+   made), then the tab turns into the new tab page.
 
-The step that ends slides away and fades (the wind takes it away); the next
-comes "A fuoco" (ADR 10). A line of helium at the top grows with the steps.
+The card stays for the whole first run: the step that ends slides away and
+fades, the next slides in, the card takes the new height, and the long dot of
+the step dots slides along with them. In the theme step the highlight slides to
+the chosen theme and the backgrounds below cross over. A line of helium at the top grows with the steps.
 Skipping keeps the defaults. At the end the card dissolves and the new tab page
 comes in as usual. Settings > Appearance has "Rifai la configurazione
 iniziale": the steps show again on the next new tab.

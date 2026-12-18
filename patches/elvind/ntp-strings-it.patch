@@ -8,7 +8,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 index 2966036..163e180 100644
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -1,6 +1,52 @@
+@@ -1,6 +1,48 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="it">
@@ -26,8 +26,6 @@ index 2966036..163e180 100644
 +<translation id="3419207103953714408">Come ti piace?</translation>
 +<translation id="4652188390596718334">Il tema vale per tutto il browser. Lo sfondo è quello della nuova scheda.</translation>
 +<translation id="604124094241169006">Automatico</translation>
-+<translation id="6939353897808315600">Segue Windows</translation>
-+<translation id="7388587595116724654">Uno sfondo fisso</translation>
 +<translation id="1411685770219128469">Scegli lo sfondo</translation>
 +<translation id="1911836451136535444"><ph name="NAME" />, notte</translation>
 +<translation id="2592938837814123081"><ph name="NAME" />, giorno</translation>
@@ -42,10 +40,8 @@ index 2966036..163e180 100644
 +<translation id="2183197258929908778">Blocca di più, qualche sito può rompersi</translation>
 +<translation id="3570750894388875975">I cookie di terze parti sono bloccati. Puoi consentirli per un sito dallo scudo.</translation>
 +<translation id="5811750797187914944">Tutto pronto</translation>
-+<translation id="2118586493063735579">Ecco le tue scelte. Puoi cambiarle quando vuoi nelle Impostazioni.</translation>
++<translation id="8290711727008018853">Puoi cambiare tutto quando vuoi nelle Impostazioni.</translation>
 +<translation id="8649808328038186143">Niente</translation>
-+<translation id="3017079585324758401">Sfondo</translation>
-+<translation id="1661166296150256363">Scudo</translation>
 +<translation id="2512258056128265818">Usa Elvind come browser predefinito</translation>
 +<translation id="431353356986428168">Si aprono le impostazioni di Windows, scegli Elvind lì</translation>
 +<translation id="665359059113552184">Rifai la configurazione iniziale</translation>

@@ -8,7 +8,7 @@ diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/res
 index 3aba4d1..bf55dae 100644
 --- a/chrome/app/resources/generated_resources_pt-BR.xtb
 +++ b/chrome/app/resources/generated_resources_pt-BR.xtb
-@@ -1,6 +1,52 @@
+@@ -1,6 +1,48 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="pt-BR">
@@ -26,8 +26,6 @@ index 3aba4d1..bf55dae 100644
 +<translation id="3419207103953714408">Como você prefere?</translation>
 +<translation id="4652188390596718334">O tema vale para todo o navegador. O plano de fundo é o da nova guia.</translation>
 +<translation id="604124094241169006">Automático</translation>
-+<translation id="6939353897808315600">Segue o Windows</translation>
-+<translation id="7388587595116724654">Um plano de fundo fixo</translation>
 +<translation id="1411685770219128469">Escolha o plano de fundo</translation>
 +<translation id="1911836451136535444"><ph name="NAME" />, noite</translation>
 +<translation id="2592938837814123081"><ph name="NAME" />, dia</translation>
@@ -42,10 +40,8 @@ index 3aba4d1..bf55dae 100644
 +<translation id="2183197258929908778">Bloqueia mais, alguns sites podem falhar</translation>
 +<translation id="3570750894388875975">Os cookies de terceiros estão bloqueados. Você pode permiti-los para um site pelo escudo.</translation>
 +<translation id="5811750797187914944">Tudo pronto</translation>
-+<translation id="2118586493063735579">Estas são suas escolhas. Você pode mudá-las quando quiser nas Configurações.</translation>
++<translation id="8290711727008018853">Você pode mudar tudo quando quiser nas Configurações.</translation>
 +<translation id="8649808328038186143">Nada</translation>
-+<translation id="3017079585324758401">Plano de fundo</translation>
-+<translation id="1661166296150256363">Escudo</translation>
 +<translation id="2512258056128265818">Usar o Elvind como navegador padrão</translation>
 +<translation id="431353356986428168">As configurações do Windows se abrem: escolha o Elvind lá</translation>
 +<translation id="665359059113552184">Configurar o Elvind de novo</translation>

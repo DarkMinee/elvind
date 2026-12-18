@@ -28,7 +28,7 @@ index 31569ec..538dba6 100644
  #include "ui/base/accelerators/accelerator.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/color/color_provider.h"
-@@ -90,6 +95,101 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+@@ -90,6 +95,96 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
  
    source->AddLocalizedStrings(kStrings);
  
@@ -87,11 +87,9 @@ index 31569ec..538dba6 100644
 +      {"elvindWelcomeLookTitle", IDS_ELVIND_WELCOME_LOOK_TITLE},
 +      {"elvindWelcomeLookText", IDS_ELVIND_WELCOME_LOOK_TEXT},
 +      {"elvindWelcomeAuto", IDS_ELVIND_WELCOME_AUTO},
-+      {"elvindWelcomeAutoSub", IDS_ELVIND_WELCOME_AUTO_SUB},
 +      {"elvindWelcomeLight", IDS_ELVIND_WELCOME_LIGHT},
 +      {"elvindWelcomeDark", IDS_ELVIND_WELCOME_DARK},
 +      {"elvindWelcomeCustom", IDS_ELVIND_WELCOME_CUSTOM},
-+      {"elvindWelcomeCustomSub", IDS_ELVIND_WELCOME_CUSTOM_SUB},
 +      {"elvindWelcomePick", IDS_ELVIND_WELCOME_PICK},
 +      {"elvindWelcomeNightOf", IDS_ELVIND_WELCOME_NIGHT_OF},
 +      {"elvindWelcomeDayOf", IDS_ELVIND_WELCOME_DAY_OF},
@@ -111,12 +109,9 @@ index 31569ec..538dba6 100644
 +      {"elvindWelcomeDoneStep", IDS_ELVIND_WELCOME_DONE_STEP},
 +      {"elvindWelcomeDoneTitle", IDS_ELVIND_WELCOME_DONE_TITLE},
 +      {"elvindWelcomeDoneText", IDS_ELVIND_WELCOME_DONE_TEXT},
-+      {"elvindWelcomeSumImported", IDS_ELVIND_WELCOME_SUM_IMPORTED},
 +      {"elvindWelcomeSumNothing", IDS_ELVIND_WELCOME_SUM_NOTHING},
 +      {"elvindWelcomeSumTheme", IDS_ELVIND_WELCOME_SUM_THEME},
-+      {"elvindWelcomeSumBackground", IDS_ELVIND_WELCOME_SUM_BACKGROUND},
 +      {"elvindWelcomeSumSearch", IDS_ELVIND_WELCOME_SUM_SEARCH},
-+      {"elvindWelcomeSumShield", IDS_ELVIND_WELCOME_SUM_SHIELD},
 +      {"elvindWelcomeDefault", IDS_ELVIND_WELCOME_DEFAULT},
 +      {"elvindWelcomeDefaultSub", IDS_ELVIND_WELCOME_DEFAULT_SUB},
 +      {"elvindWelcomeGo", IDS_ELVIND_WELCOME_GO},

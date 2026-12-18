@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..f563355 100644
+index 1044c32..16d4311 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..f563355 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,769 @@
+@@ -30,27 +59,838 @@
        }
  
        body {
@@ -213,7 +213,7 @@ index 1044c32..f563355 100644
 +        display: flex;
 +        font: 700 clamp(44px, 7vw, 72px) / 1 'Elvind Sora', system-ui,
 +              sans-serif;
-         margin: 0;
++        margin: 0;
 +        text-shadow: var(--name-shadow);
 +        user-select: none;
 +      }
@@ -223,7 +223,7 @@ index 1044c32..f563355 100644
 +      }
 +
 +      form {
-+        margin: 0;
+         margin: 0;
 +        width: min(560px, 84vw);
 +      }
 +
@@ -345,6 +345,16 @@ index 1044c32..f563355 100644
 +        min-height: min(500px, 92vh);
 +      }
 +
++      #welcome .card.steps .body {
++        display: flex;
++        flex: 1;
++        flex-direction: column;
++      }
++
++      #welcome .card:not(.steps) .dots {
++        display: none;
++      }
++
 +      #welcome .dots {
 +        display: flex;
 +        gap: 6px;
@@ -398,6 +408,7 @@ index 1044c32..f563355 100644
 +        display: flex;
 +        gap: 4px;
 +        padding: 4px;
++        position: relative;
 +      }
 +
 +      html[day] #welcome .segmented {
@@ -422,13 +433,31 @@ index 1044c32..f563355 100644
 +      }
 +
 +      #welcome .segmented .opt[aria-pressed=true] {
-+        background: rgba(124, 77, 255, .24);
-+        box-shadow: inset 0 0 0 1px #B49BFF;
++        background: transparent;
++        box-shadow: none;
 +      }
 +
-+      html[day] #welcome .segmented .opt[aria-pressed=true] {
++      /* The highlight of the chosen theme slides from one to the other. */
++      #welcome .segmented .thumb {
++        background: rgba(124, 77, 255, .24);
++        border-radius: 10px;
++        bottom: 4px;
++        box-shadow: inset 0 0 0 1px #B49BFF;
++        inset-inline-start: 4px;
++        position: absolute;
++        top: 4px;
++        transform: translateX(calc(var(--i) * (100% + 4px)));
++        transition: transform 300ms cubic-bezier(.2, .8, .2, 1);
++        width: calc((100% - 20px) / 4);
++      }
++
++      html[day] #welcome .segmented .thumb {
 +        background: #fff;
 +        box-shadow: inset 0 0 0 1px #7C4DFF, 0 1px 4px rgba(27, 34, 48, .1);
++      }
++
++      #welcome .segmented .opt {
++        position: relative;
 +      }
 +
 +      #welcome .welcomeName {
@@ -701,10 +730,84 @@ index 1044c32..f563355 100644
 +        border-color: rgba(124, 77, 255, .45);
 +      }
 +
-+      #welcome input[type=checkbox] {
-+        accent-color: #7C4DFF;
++      /* Check boxes: a rounded square that fills with the helium gradient
++         while the tick draws in. */
++      #welcome .checks input {
++        appearance: none;
++        border: 1.5px solid rgba(255, 255, 255, .35);
++        border-radius: 6px;
++        display: grid;
++        flex: none;
 +        height: 18px;
++        margin: 0;
++        place-content: center;
++        transition: background 200ms, border-color 200ms;
 +        width: 18px;
++      }
++
++      html[day] #welcome .checks input {
++        border-color: rgba(27, 34, 48, .3);
++      }
++
++      #welcome .checks input::after {
++        border-bottom: 2px solid #fff;
++        border-inline-start: 2px solid #fff;
++        content: '';
++        height: 4px;
++        transform: translateY(-1px) rotate(-45deg) scale(0);
++        transition: transform 220ms cubic-bezier(.2, .8, .2, 1);
++        width: 9px;
++      }
++
++      #welcome .checks input:checked {
++        background: linear-gradient(135deg, #7C4DFF, #FF8A5C);
++        border-color: transparent;
++      }
++
++      #welcome .checks input:checked::after {
++        transform: translateY(-1px) rotate(-45deg) scale(1);
++      }
++
++      /* The default browser switch: a track with a knob that slides. */
++      #welcome .switch input {
++        appearance: none;
++        background: rgba(255, 255, 255, .18);
++        border-radius: 999px;
++        flex: none;
++        height: 24px;
++        margin: 0;
++        position: relative;
++        transition: background 220ms;
++        width: 42px;
++      }
++
++      html[day] #welcome .switch input {
++        background: rgba(27, 34, 48, .18);
++      }
++
++      #welcome .switch input::after {
++        background: #fff;
++        border-radius: 50%;
++        box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
++        content: '';
++        height: 18px;
++        inset-inline-start: 3px;
++        position: absolute;
++        top: 3px;
++        transition: transform 260ms cubic-bezier(.2, .8, .2, 1);
++        width: 18px;
++      }
++
++      #welcome .switch input:checked {
++        background: linear-gradient(120deg, #7C4DFF, #FF8A5C);
++      }
++
++      #welcome .switch input:checked::after {
++        transform: translateX(18px);
++      }
++
++      [dir=rtl] #welcome .switch input:checked::after {
++        transform: translateX(-18px);
 +      }
 +
 +      #welcome .switch {
@@ -727,40 +830,6 @@ index 1044c32..f563355 100644
 +        display: block;
 +        font-size: 13px;
 +        opacity: .7;
-+      }
-+
-+      #welcome .summary {
-+        display: grid;
-+        gap: 8px;
-+        grid-template-columns: repeat(3, minmax(0, 1fr));
-+        margin: 0;
-+      }
-+
-+      #welcome .summary div {
-+        background: rgba(255, 255, 255, .04);
-+        border: 1px solid rgba(255, 255, 255, .1);
-+        border-radius: 12px;
-+        padding: 10px 12px;
-+      }
-+
-+      html[day] #welcome .summary div {
-+        background: rgba(255, 255, 255, .5);
-+        border-color: rgba(27, 34, 48, .1);
-+      }
-+
-+      #welcome .summary dt {
-+        font-size: 12px;
-+        margin: 0 0 2px;
-+        opacity: .6;
-+      }
-+
-+      #welcome .summary dd {
-+        font-size: 14px;
-+        font-weight: 600;
-+        margin: 0;
-+        overflow: hidden;
-+        text-overflow: ellipsis;
-+        white-space: nowrap;
 +      }
 +
 +      #welcome .ring {

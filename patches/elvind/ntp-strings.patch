@@ -4,7 +4,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 index 44e7153..159315f 100644
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -351,6 +351,209 @@
+@@ -351,6 +351,194 @@
      <message name="IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON" desc="Label of the switch that shows a toolbar button opening and closing the side panel.">
        Show the side panel button
      </message>
@@ -103,9 +103,6 @@ index 44e7153..159315f 100644
 +    <message name="IDS_ELVIND_WELCOME_AUTO" desc="First run, theme step: the theme follows Windows.">
 +      Automatic
 +    </message>
-+    <message name="IDS_ELVIND_WELCOME_AUTO_SUB" desc="First run, theme step: under Automatic.">
-+      Follows Windows
-+    </message>
 +    <message name="IDS_ELVIND_WELCOME_LIGHT" desc="First run, theme step: light theme.">
 +      Light
 +    </message>
@@ -114,9 +111,6 @@ index 44e7153..159315f 100644
 +    </message>
 +    <message name="IDS_ELVIND_WELCOME_CUSTOM" desc="First run, theme step: one of the four backgrounds, fixed.">
 +      Custom
-+    </message>
-+    <message name="IDS_ELVIND_WELCOME_CUSTOM_SUB" desc="First run, theme step: under Custom.">
-+      One fixed background
 +    </message>
 +    <message name="IDS_ELVIND_WELCOME_PICK" desc="First run, theme step: title above the four backgrounds of Custom.">
 +      Choose the background
@@ -172,26 +166,17 @@ index 44e7153..159315f 100644
 +    <message name="IDS_ELVIND_WELCOME_DONE_TITLE" desc="First run, last step: title.">
 +      All set
 +    </message>
-+    <message name="IDS_ELVIND_WELCOME_DONE_TEXT" desc="First run, last step: the summary of the choices follows.">
-+      Here are your choices. You can change them any time in Settings.
++    <message name="IDS_ELVIND_WELCOME_DONE_TEXT" desc="First run, last step: under the title.">
++      You can change everything any time in Settings.
 +    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_IMPORTED" desc="First run, last step, summary: label of what was imported.">
-+      Imported
-+    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_NOTHING" desc="First run, last step, summary: nothing was imported.">
++    <message name="IDS_ELVIND_WELCOME_SUM_NOTHING" desc="First run, import step: title when nothing could be imported.">
 +      Nothing
 +    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_THEME" desc="First run, last step, summary: label of the theme.">
++    <message name="IDS_ELVIND_WELCOME_SUM_THEME" desc="First run, theme step: title above the theme choices.">
 +      Theme
 +    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_BACKGROUND" desc="First run, last step, summary: label of the new tab background.">
-+      Background
-+    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_SEARCH" desc="First run, last step, summary: label of the search engine.">
++    <message name="IDS_ELVIND_WELCOME_SUM_SEARCH" desc="First run, search step: title above the search engines.">
 +      Search
-+    </message>
-+    <message name="IDS_ELVIND_WELCOME_SUM_SHIELD" desc="First run, last step, summary: label of the shield level.">
-+      Shield
 +    </message>
 +    <message name="IDS_ELVIND_WELCOME_DEFAULT" desc="First run, last step: switch that makes Elvind the default browser.">
 +      Use Elvind as default browser
