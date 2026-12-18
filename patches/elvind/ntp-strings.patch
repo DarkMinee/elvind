@@ -22,7 +22,7 @@ index 44e7153..159315f 100644
 +      Night or day version
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_NTP_FOLLOW_THEME" desc="Option: the new tab page background is the night version with the dark theme and the day version with the light theme.">
-+      Follows the theme (night when dark, day when light)
++      Follows the theme
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_NTP_NIGHT" desc="Option: the new tab page background is always the night version.">
 +      Always night

@@ -6,7 +6,8 @@ diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third
 index 31569ec..538dba6 100644
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,8 @@
++#include "base/strings/strcat.h"
  #include "build/build_config.h"
  #include "chrome/browser/browser_features.h"
  #include "chrome/browser/profiles/profile.h"
@@ -125,13 +126,18 @@ index 31569ec..538dba6 100644
  #if BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/572046023): Add support for custom background images.
    // The ThemeProvider lookup methods are not available for Android, as they
-@@ -181,6 +281,9 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+@@ -181,6 +281,14 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
    webui::SetupWebUIDataSource(
        source, kNewTabPageThirdPartyResources,
        IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML);
 +  // Elvind: the font of the name is inside the page.
 +  source->OverrideContentSecurityPolicy(
 +      network::mojom::CSPDirectiveName::FontSrc, "font-src 'self' data:;");
++  // Elvind: the first run builds its steps from its own escaped templates,
++  // through its own Trusted Types policy.
++  source->OverrideContentSecurityPolicy(
++      network::mojom::CSPDirectiveName::TrustedTypes,
++      base::StrCat({webui::kDefaultTrustedTypesPolicies, " elvind-welcome;"}));
  }
  }  // namespace
  

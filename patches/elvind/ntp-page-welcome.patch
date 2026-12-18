@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..de19d29
+index 0000000..d6393b9
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,687 @@
+@@ -0,0 +1,700 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -52,6 +52,19 @@ index 0000000..de19d29
 +}
 +
 +const THEMES: Theme[] = ['auto', 'light', 'dark', 'custom'];
++
++// The steps are built from templates whose every piece of text goes through
++// escape(); the page allows this one Trusted Types policy for them.
++let policy: TrustedTypePolicy|null = null;
++
++function trusted(html: string): string {
++  if (!window.trustedTypes) {
++    return html;
++  }
++  policy ??= window.trustedTypes.createPolicy(
++      'elvind-welcome', {createHTML: (html: string) => html});
++  return policy.createHTML(html) as unknown as string;
++}
 +
 +function escape(s: string): string {
 +  return s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -378,7 +391,7 @@ index 0000000..de19d29
 +    this.line_.style.width = `${progress}%`;
 +    const body = document.createElement('div');
 +    body.className = 'body';
-+    body.innerHTML = content ?? this.render_(step);
++    body.innerHTML = trusted(content ?? this.render_(step));
 +    const old = this.body_;
 +    this.body_ = body;
 +    // A step left halfway: only the one leaving now stays to animate.
@@ -433,7 +446,7 @@ index 0000000..de19d29
 +      return;
 +    }
 +    const scroll = card.scrollTop;
-+    body.innerHTML = this.render_(this.step_);
++    body.innerHTML = trusted(this.render_(this.step_));
 +    card.scrollTop = scroll;
 +    this.afterRender_(body);
 +  }
@@ -456,7 +469,7 @@ index 0000000..de19d29
 +                            String((x as HTMLElement).dataset['value'] ===
 +                                   theme)));
 +    const from = card.offsetHeight;
-+    below.innerHTML = this.below_();
++    below.innerHTML = trusted(this.below_());
 +    this.afterRender_(body);
 +    if (!this.animate_) {
 +      return;
@@ -584,7 +597,7 @@ index 0000000..de19d29
 +  onLookChanged() {
 +    const below = this.body_?.querySelector<HTMLElement>('.below');
 +    if (this.step_ === 2 && this.choices_.theme !== 'custom' && below) {
-+      below.innerHTML = this.below_();
++      below.innerHTML = trusted(this.below_());
 +      this.afterRender_(this.body_!);
 +    }
 +  }
