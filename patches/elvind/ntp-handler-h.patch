@@ -1,11 +1,17 @@
-Elvind (ADR 14): the handler of the new tab page follows its prefs and opens
-what was typed in the search box.
+Elvind (ADR 14): the handler of the new tab page follows its prefs, opens
+what was typed in the search box and runs the first run steps.
 
 diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
-index 8677de7..d085aae 100644
+index 8677de7..1c1c654 100644
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
-@@ -9,6 +9,7 @@
+@@ -5,10 +5,13 @@
+ #ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
+ #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
+ 
++#include <memory>
++
+ #include "base/memory/raw_ptr.h"
  #include "build/build_config.h"
  #include "chrome/browser/themes/theme_service_observer.h"
  #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
@@ -13,20 +19,48 @@ index 8677de7..d085aae 100644
  #include "content/public/browser/web_contents.h"
  #include "mojo/public/cpp/bindings/pending_receiver.h"
  #include "mojo/public/cpp/bindings/pending_remote.h"
-@@ -51,6 +52,7 @@ class NewTabPageThirdPartyHandler
+@@ -24,6 +27,10 @@
+ 
+ class Profile;
+ 
++namespace elvind::welcome {
++class WelcomeSteps;
++}  // namespace elvind::welcome
++
+ namespace content {
+ class WebContents;
+ }  // namespace content
+@@ -51,6 +58,21 @@ class NewTabPageThirdPartyHandler
  
    // new_tab_page_third_party::mojom::PageHandler:
    void UpdateTheme() override;
 +  void Navigate(const std::string& text) override;
++  void GetWelcomeState(GetWelcomeStateCallback callback) override;
++  void GetImportSources(GetImportSourcesCallback callback) override;
++  void Import(int32_t index,
++              bool favorites,
++              bool passwords,
++              bool history,
++              bool autofill,
++              ImportCallback callback) override;
++  void SetColorScheme(int32_t scheme) override;
++  void SetNewTabLook(int32_t background, int32_t variant) override;
++  void SetSearchEngine(int64_t id) override;
++  void SetAggressiveBlocking(bool aggressive) override;
++  void SetAsDefaultBrowser() override;
++  void FinishWelcome() override;
  
   private:
    // ThemeServiceObserver:
-@@ -70,6 +72,8 @@ class NewTabPageThirdPartyHandler
+@@ -70,6 +92,11 @@ class NewTabPageThirdPartyHandler
  
    raw_ptr<Profile> profile_;
    raw_ptr<content::WebContents> web_contents_;
 +  // Elvind: the new tab page prefs (background, night or day, shortcuts).
 +  PrefChangeRegistrar elvind_prefs_;
++  // Elvind: the first run, created when the page asks for it.
++  elvind::welcome::WelcomeSteps& welcome();
++  std::unique_ptr<elvind::welcome::WelcomeSteps> welcome_;
  
  #if BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/571788628): On Android a light/dark switch is an Activity

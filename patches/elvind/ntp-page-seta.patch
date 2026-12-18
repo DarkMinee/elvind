@@ -1,0 +1,79 @@
+Elvind (ADR 14): "Seta", the ribbons of threads of the new tab page, drawn
+for the page and for the small previews of the first run.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/seta.ts b/chrome/browser/resources/new_tab_page_third_party/seta.ts
+new file mode 100644
+index 0000000..20c318e
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/seta.ts
+@@ -0,0 +1,70 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Elvind (ADR 14): "Seta", ribbons of hundreds of fine threads that float;
++// near the mouse they lean towards it. Same drawing as the approved preview.
++
++const TAU = Math.PI * 2;
++
++function mix(t: number, day: boolean): number[] {
++  const from = day ? [91, 46, 230] : [124, 77, 255];
++  const to = day ? [232, 90, 50] : [255, 138, 92];
++  return from.map((x, i) => Math.round(x + (to[i]! - x) * t));
++}
++
++// Draws one frame in `width` x `height` (CSS pixels). `mouseX` is -999 when
++// the mouse is away. Small canvases (the previews of the first run) get
++// fewer threads.
++export function drawSeta(
++    context: CanvasRenderingContext2D, width: number, height: number,
++    day: boolean, time: number, mouseX: number, mouseY: number) {
++  if (day) {
++    const g = context.createLinearGradient(0, 0, width, height);
++    g.addColorStop(0, '#E6DEFF');
++    g.addColorStop(1, '#FFE6DA');
++    context.fillStyle = g;
++  } else {
++    context.fillStyle = '#0E1726';
++  }
++  context.fillRect(0, 0, width, height);
++  context.globalCompositeOperation = day ? 'source-over' : 'lighter';
++  context.lineWidth = day ? 1.2 : 1;
++  const small = width < 300;
++  const threads = small ? 18 : 44;
++  const step = small ? 6 : 12;
++  // The previews keep the look of the full page, scaled down.
++  const scale = small ? height / 600 : 1;
++  for (let r = 0; r < 3; r++) {
++    const base = height * (.3 + r * .22);
++    const amp = height * (.12 + r * .03);
++    for (let k = 0; k < threads; k++) {
++      const phase = k * .045 * 44 / threads;
++      context.beginPath();
++      for (let x = 0; x <= width; x += step) {
++        let y = base +
++            Math.sin(x / width * TAU * (1 + r * .3) + time / (2600 + r * 700) +
++                     phase + r) *
++                amp * (1 - k / (small ? threads * 2 : 90)) +
++            Math.sin(x / (small ? width / 7 : 170) + time / 1900 + r * 2) *
++                18 * scale +
++            k * 1.6 * (44 / threads) * scale;
++        if (mouseX > -900) {
++          const d = x - mouseX;
++          y += Math.exp(-d * d / 16000) * (mouseY - y) * .12;
++        }
++        if (x) {
++          context.lineTo(x, y);
++        } else {
++          context.moveTo(x, y);
++        }
++      }
++      const c = mix((k / threads + r * .3) % 1, day);
++      const alpha = (day ? .26 : .12) +
++          (day ? .08 : .06) * Math.sin(k * .3 + time / 1500);
++      context.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
++      context.stroke();
++    }
++  }
++  context.globalCompositeOperation = 'source-over';
++}

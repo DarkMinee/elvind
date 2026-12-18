@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..474e23b 100644
+index 8cfc7a0..95741ff 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,247 @@
+@@ -2,31 +2,228 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -20,10 +20,13 @@ index 8cfc7a0..474e23b 100644
 +import type {MostVisitedElement} from 'chrome://resources/cr_components/most_visited/most_visited.js';
  import {assert} from 'chrome://resources/js/assert.js';
  import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
  
  import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
- 
 -
++import {drawSeta} from './seta.js';
++import {Welcome} from './welcome.js';
+ 
  const {callbackRouter, handler} = browserProxyFactory.getInstance();
  
 +const html = document.documentElement;
@@ -39,64 +42,11 @@ index 8cfc7a0..474e23b 100644
 +assert(seta);
 +const context = seta.getContext('2d');
 +assert(context);
-+const TAU = Math.PI * 2;
 +let width = 0;
 +let height = 0;
 +let mouseX = -999;
 +let mouseY = -999;
 +let frame = 0;
-+
-+function mix(t: number, day: boolean): number[] {
-+  const from = day ? [91, 46, 230] : [124, 77, 255];
-+  const to = day ? [232, 90, 50] : [255, 138, 92];
-+  return from.map((x, i) => Math.round(x + (to[i]! - x) * t));
-+}
-+
-+function drawSeta(time: number) {
-+  assert(context);
-+  const day = html.hasAttribute('day');
-+  if (day) {
-+    const g = context.createLinearGradient(0, 0, width, height);
-+    g.addColorStop(0, '#E6DEFF');
-+    g.addColorStop(1, '#FFE6DA');
-+    context.fillStyle = g;
-+  } else {
-+    context.fillStyle = '#0E1726';
-+  }
-+  context.fillRect(0, 0, width, height);
-+  context.globalCompositeOperation = day ? 'source-over' : 'lighter';
-+  context.lineWidth = day ? 1.2 : 1;
-+  for (let r = 0; r < 3; r++) {
-+    const base = height * (.3 + r * .22);
-+    const amp = height * (.12 + r * .03);
-+    for (let k = 0; k < 44; k++) {
-+      const phase = k * .045;
-+      context.beginPath();
-+      for (let x = 0; x <= width; x += 12) {
-+        let y = base +
-+            Math.sin(x / width * TAU * (1 + r * .3) + time / (2600 + r * 700) +
-+                     phase + r) *
-+                amp * (1 - k / 90) +
-+            Math.sin(x / 170 + time / 1900 + r * 2) * 18 + k * 1.6;
-+        if (mouseX > -900) {
-+          const d = x - mouseX;
-+          y += Math.exp(-d * d / 16000) * (mouseY - y) * .12;
-+        }
-+        if (x) {
-+          context.lineTo(x, y);
-+        } else {
-+          context.moveTo(x, y);
-+        }
-+      }
-+      const c = mix((k / 44 + r * .3) % 1, day);
-+      const alpha = (day ? .26 : .12) +
-+          (day ? .08 : .06) * Math.sin(k * .3 + time / 1500);
-+      context.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
-+      context.stroke();
-+    }
-+  }
-+  context.globalCompositeOperation = 'source-over';
-+}
 +
 +function setaShown(): boolean {
 +  return html.hasAttribute('seta') &&
@@ -108,7 +58,9 @@ index 8cfc7a0..474e23b 100644
 +  if (!setaShown()) {
 +    return;
 +  }
-+  drawSeta(time);
++  assert(context);
++  drawSeta(context, width, height, html.hasAttribute('day'), time, mouseX,
++           mouseY);
 +  if (!document.hidden && !reducedMotion.matches) {
 +    frame = requestAnimationFrame(loop);
 +  }
@@ -148,40 +100,76 @@ index 8cfc7a0..474e23b 100644
 +resizeSeta();
 +
 +// The entrance: "elvind" letter by letter, the search box condenses, then the
-+// shortcuts rise one after the other.
++// shortcuts rise one after the other. At the first run it comes after the
++// steps of welcome.ts.
 +const animate = !reducedMotion.matches;
++const main = document.querySelector('main');
 +const nameElement = document.querySelector('#name');
-+assert(nameElement);
-+[...'elvind'].forEach((letter, i) => {
-+  const span = document.createElement('span');
-+  span.textContent = letter;
-+  span.setAttribute('aria-hidden', 'true');
-+  nameElement.appendChild(span);
-+  if (animate) {
-+    span.animate(
-+        [
-+          {opacity: 0, transform: 'translateY(34px) rotate(8deg)',
-+           filter: 'blur(12px)'},
-+          {opacity: 1, transform: 'none', filter: 'blur(0)'},
-+        ],
-+        {duration: 900, delay: 150 + i * 75,
-+         easing: 'cubic-bezier(.2, .9, .2, 1.15)', fill: 'backwards'});
-+  }
-+});
-+
 +const form = document.querySelector<HTMLFormElement>('#search');
 +const query = document.querySelector<HTMLInputElement>('#query');
-+assert(form && query);
-+if (animate) {
-+  form.animate(
-+      [
-+        {opacity: 0, transform: 'scale(1.25)', filter: 'blur(16px)'},
-+        {opacity: .6, filter: 'blur(6px)', offset: .5},
-+        {opacity: 1, transform: 'none', filter: 'blur(0)'},
-+      ],
-+      {duration: 1100, delay: 500, easing: 'cubic-bezier(.2, .8, .2, 1)',
-+       fill: 'backwards'});
++assert(main && nameElement && form && query);
++
++let entranceStart = -1;
++let tilesShown = false;
++
++// The tiles arrive after the page: each rises in turn, ~0.9 s after the
++// entrance started, as in the preview.
++function riseTiles() {
++  if (tilesShown || !animate || !mostVisited || entranceStart < 0) {
++    return;
++  }
++  const tiles = mostVisited.shadowRoot?.querySelectorAll<HTMLElement>('.tile');
++  if (!tiles || tiles.length === 0) {
++    return;
++  }
++  tilesShown = true;
++  const late = performance.now() - entranceStart;
++  tiles.forEach((tile, i) => {
++    tile.animate(
++        [
++          {opacity: 0, transform: 'translateY(16px) scale(.8)'},
++          {opacity: 1, transform: 'none'},
++        ],
++        {duration: 600, delay: Math.max(0, 900 - late) + i * 60,
++         easing: 'cubic-bezier(.2, .9, .25, 1)', fill: 'backwards'});
++  });
 +}
++new MutationObserver(riseTiles)
++    .observe(mostVisited, {attributes: true, attributeFilter: ['visible_']});
++
++function enter() {
++  assert(main && nameElement && form);
++  main.hidden = false;
++  entranceStart = performance.now();
++  [...'elvind'].forEach((letter, i) => {
++    const span = document.createElement('span');
++    span.textContent = letter;
++    span.setAttribute('aria-hidden', 'true');
++    nameElement.appendChild(span);
++    if (animate) {
++      span.animate(
++          [
++            {opacity: 0, transform: 'translateY(34px) rotate(8deg)',
++             filter: 'blur(12px)'},
++            {opacity: 1, transform: 'none', filter: 'blur(0)'},
++          ],
++          {duration: 900, delay: 150 + i * 75,
++           easing: 'cubic-bezier(.2, .9, .2, 1.15)', fill: 'backwards'});
++    }
++  });
++  if (animate) {
++    form.animate(
++        [
++          {opacity: 0, transform: 'scale(1.25)', filter: 'blur(16px)'},
++          {opacity: .6, filter: 'blur(6px)', offset: .5},
++          {opacity: 1, transform: 'none', filter: 'blur(0)'},
++        ],
++        {duration: 1100, delay: 500, easing: 'cubic-bezier(.2, .8, .2, 1)',
++         fill: 'backwards'});
++  }
++  riseTiles();
++}
++
 +form.addEventListener('submit', e => {
 +  e.preventDefault();
 +  const text = query.value.trim();
@@ -195,32 +183,24 @@ index 8cfc7a0..474e23b 100644
 +  }
 +});
 +
-+// The tiles arrive after the page: each rises in turn, at most ~0.9 s after
-+// the page opened, as in the preview.
-+const pageStart = performance.now();
-+let tilesShown = false;
-+function riseTiles() {
-+  if (tilesShown || !animate || !mostVisited) {
-+    return;
-+  }
-+  const tiles = mostVisited.shadowRoot?.querySelectorAll<HTMLElement>('.tile');
-+  if (!tiles || tiles.length === 0) {
-+    return;
-+  }
-+  tilesShown = true;
-+  const late = performance.now() - pageStart;
-+  tiles.forEach((tile, i) => {
-+    tile.animate(
-+        [
-+          {opacity: 0, transform: 'translateY(16px) scale(.8)'},
-+          {opacity: 1, transform: 'none'},
-+        ],
-+        {duration: 600, delay: Math.max(0, 900 - late) + i * 60,
-+         easing: 'cubic-bezier(.2, .9, .25, 1)', fill: 'backwards'});
++let welcome: Welcome|null = null;
++if (loadTimeData.getBoolean('elvindWelcome')) {
++  main.hidden = true;
++  welcome = new Welcome(handler, animate, engine => {
++    welcome = null;
++    // The search engine may have changed meanwhile.
++    if (engine) {
++      const hint =
++          loadTimeData.getStringF('elvindSearchHintTemplate', engine);
++      query.placeholder = hint;
++      query.setAttribute('aria-label', hint);
++    }
++    enter();
 +  });
++  welcome.start();
++} else {
++  enter();
 +}
-+new MutationObserver(riseTiles)
-+    .observe(mostVisited, {attributes: true, attributeFilter: ['visible_']});
 +
  callbackRouter.setTheme.addListener(theme => {
 -  const html = document.documentElement;
@@ -248,6 +228,7 @@ index 8cfc7a0..474e23b 100644
 +  html.toggleAttribute('day', !theme.elvindNight);
 +  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);
 +  restartSeta();
++  welcome?.onLookChanged();
  
 -  const mostVisitedElement = document.querySelector('cr-most-visited');
 -  assert(mostVisitedElement);

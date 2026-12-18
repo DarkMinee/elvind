@@ -1,16 +1,55 @@
-Elvind (ADR 14): translations (fr) of the new tab page settings, at the top
-of the file so that they do not clash with the other Elvind translations
-added at its end. The ids are the grit fingerprints of the English text in
-settings_strings.grdp.
+Elvind (ADR 14): translations (fr) of the new tab page settings and of the
+first run, at the top of the file so that they do not clash with the other
+Elvind translations added at its end. The ids are the grit fingerprints of the
+English text in settings_strings.grdp; texts Chromium already translates
+(Back, Continue, Skip...) keep Chromium's translation.
 
 diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
-index a2f23fc..991bfbb 100644
+index a2f23fc..7402759 100644
 --- a/chrome/app/resources/generated_resources_fr.xtb
 +++ b/chrome/app/resources/generated_resources_fr.xtb
-@@ -1,6 +1,14 @@
+@@ -1,6 +1,52 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="fr">
++<translation id="4301177609557866007">Le nom vient de « el », l'hélium qui fait voler, et de « vind », le vent en vieux norrois. Un vent léger : rapide, propre, à vous.</translation>
++<translation id="8917206728483513117">Deux minutes pour le régler à votre goût. Vous pourrez tout changer plus tard.</translation>
++<translation id="7215711147734272146">Commençons</translation>
++<translation id="952573698819391461">Étape <ph name="CURRENT" /> sur <ph name="TOTAL" /></translation>
++<translation id="6451110365427709164">Emportez vos données</translation>
++<translation id="6606122763470994443">Elvind a trouvé ces navigateurs sur l’ordinateur. Choisissez celui depuis lequel importer.</translation>
++<translation id="4303341404047911726">Aucun autre navigateur n’a été trouvé sur l’ordinateur.</translation>
++<translation id="437352378653044603">Données de formulaires</translation>
++<translation id="6688736389137190887">Importation depuis <ph name="BROWSER" />…</translation>
++<translation id="6860310686966400837">Vous retrouverez tout dans les favoris et l’historique.</translation>
++<translation id="1679179780095758567">Rien n’a été importé. Vous pourrez réessayer plus tard dans les Paramètres.</translation>
++<translation id="3419207103953714408">Comment l’aimez-vous ?</translation>
++<translation id="4652188390596718334">Le thème vaut pour tout le navigateur. L’arrière-plan est celui du nouvel onglet.</translation>
++<translation id="604124094241169006">Automatique</translation>
++<translation id="6939353897808315600">Suit Windows</translation>
++<translation id="7388587595116724654">Un arrière-plan fixe</translation>
++<translation id="1411685770219128469">Choisissez l’arrière-plan</translation>
++<translation id="1911836451136535444"><ph name="NAME" />, nuit</translation>
++<translation id="2592938837814123081"><ph name="NAME" />, jour</translation>
++<translation id="7296754317757037028">Avec un arrière-plan de nuit le navigateur est sombre, avec un de jour il est clair.</translation>
++<translation id="375453313143024193">Nuit et jour selon le thème de Windows.</translation>
++<translation id="7087716213978373608">Toujours la version jour.</translation>
++<translation id="1707152883324594289">Toujours la version nuit.</translation>
++<translation id="2907480385288739106">Recherche et protection</translation>
++<translation id="7813905048240825208">Le moteur que vous utilisez depuis la barre d’adresse et le nouvel onglet.</translation>
++<translation id="7145685032020665152">Bouclier contre les pubs et le pistage</translation>
++<translation id="7692718525747105963">Bloque pubs et traqueurs, les sites fonctionnent</translation>
++<translation id="2183197258929908778">Bloque davantage, certains sites peuvent casser</translation>
++<translation id="3570750894388875975">Les cookies tiers sont bloqués. Vous pouvez les autoriser pour un site depuis le bouclier.</translation>
++<translation id="5811750797187914944">Tout est prêt</translation>
++<translation id="2118586493063735579">Voici vos choix. Vous pouvez les modifier à tout moment dans les Paramètres.</translation>
++<translation id="8649808328038186143">Rien</translation>
++<translation id="3017079585324758401">Arrière-plan</translation>
++<translation id="1661166296150256363">Bouclier</translation>
++<translation id="2512258056128265818">Utiliser Elvind comme navigateur par défaut</translation>
++<translation id="431353356986428168">Les paramètres de Windows s’ouvrent : choisissez Elvind</translation>
++<translation id="665359059113552184">Reconfigurer Elvind</translation>
++<translation id="9054347806609684204">Les étapes du premier lancement s’affichent dans le prochain nouvel onglet</translation>
 +<translation id="6378977256581323921">Arrière-plan du nouvel onglet</translation>
 +<translation id="180639584286527332">Aurore boréale</translation>
 +<translation id="2496014765823819802">Soie</translation>

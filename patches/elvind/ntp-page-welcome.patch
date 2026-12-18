@@ -1,0 +1,617 @@
+Elvind (ADR 14): the first run, shown by the new tab page until it is over:
+welcome, import, theme and background, search engine and shield, done.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+new file mode 100644
+index 0000000..2e2879f
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+@@ -0,0 +1,608 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Elvind (ADR 14): the first run. Short steps in a card over the background
++// of the new tab page: welcome, import, theme and background, search engine
++// and shield, done. The step that ends slides away and fades (the wind takes
++// it away), the next one comes "A fuoco" (from blurred to sharp, ADR 10).
++// The choices apply at once: the background behind the card follows them.
++
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
++
++import type {PageHandlerRemote, WelcomeBrowser, WelcomeEngine} from './new_tab_page_third_party.mojom-webui.js';
++import {drawSeta} from './seta.js';
++
++type Theme = 'auto'|'light'|'dark'|'custom';
++// Background and version of "Custom": 'aurora-n', 'aurora-d', 'seta-n',
++// 'seta-d'.
++type Custom = string;
++
++interface Choices {
++  theme: Theme;
++  background: number;
++  custom: Custom;
++  engine: bigint;
++  aggressive: boolean;
++  imported: string;
++  setDefault: boolean;
++}
++
++// What to import.
++interface What {
++  favorites: boolean;
++  passwords: boolean;
++  history: boolean;
++  autofill: boolean;
++}
++
++const STEPS = 3;
++
++function text(id: string): string {
++  return loadTimeData.getString(id);
++}
++
++function escape(s: string): string {
++  return s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
++}
++
++export class Welcome {
++  private handler_: PageHandlerRemote;
++  // Called with the name of the search engine chosen.
++  private onDone_: (engine: string) => void;
++  private root_: HTMLElement;
++  private line_: HTMLElement;
++  private step_ = -1;
++  // The card of the current step (already there while the old one leaves).
++  private card_: HTMLElement|null = null;
++  private choices_: Choices;
++  private engines_: WelcomeEngine[] = [];
++  private recommended_: bigint = 0n;
++  private browsers_: WelcomeBrowser[]|null = null;
++  private browser_ = 0;
++  private what_: What =
++      {favorites: true, passwords: true, history: true, autofill: false};
++  private animate_: boolean;
++  private minis_: Array<{canvas: HTMLCanvasElement, day: boolean}> = [];
++  private frame_ = 0;
++
++  constructor(handler: PageHandlerRemote, animate: boolean,
++              onDone: (engine: string) => void) {
++    this.handler_ = handler;
++    this.onDone_ = onDone;
++    this.animate_ = animate;
++    const html = document.documentElement;
++    this.choices_ = {
++      theme: 'auto',
++      background: html.hasAttribute('seta') ? 1 : 0,
++      custom: 'aurora-n',
++      engine: 0n,
++      aggressive: false,
++      imported: '',
++      setDefault: true,
++    };
++    this.root_ = document.createElement('div');
++    this.root_.id = 'welcome';
++    this.line_ = document.createElement('div');
++    this.line_.id = 'welcomeLine';
++    document.body.append(this.line_, this.root_);
++    this.root_.addEventListener('click', e => this.onClick_(e));
++    this.root_.addEventListener('change', e => this.onChange_(e));
++  }
++
++  async start() {
++    const {state} = await this.handler_.getWelcomeState();
++    this.engines_ = state.engines;
++    this.recommended_ = this.engines_[0]?.id ?? 0n;
++    this.choices_.engine = this.recommended_;
++    this.choices_.aggressive = state.aggressiveBlocking;
++    this.choices_.theme =
++        (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
++    this.show_(0, 0);
++  }
++
++  // --- Steps ---------------------------------------------------------------
++
++  private stepLabel_(n: number): string {
++    return `<p class="step">${
++        escape(loadTimeData.getStringF('elvindWelcomeStep', n, STEPS))}</p>`;
++  }
++
++  private head_(n: number, title: string, sub: string): string {
++    return this.stepLabel_(n) + `<h2>${escape(text(title))}</h2>` +
++        `<p class="sub">${escape(text(sub))}</p>`;
++  }
++
++  private option_(group: string, value: string, label: string,
++                  pressed: boolean, sub = ''): string {
++    return `<button type="button" class="opt" data-group="${group}" ` +
++        `data-value="${escape(value)}" aria-pressed="${pressed}">` +
++        `${escape(label)}${sub ? `<small>${escape(sub)}</small>` : ''}` +
++        `</button>`;
++  }
++
++  private buttons_(back: boolean, next: string): string {
++    return `<div class="row">${
++               back ? `<button type="button" class="btn secondary" ` +
++                       `data-act="back">${escape(text('elvindWelcomeBack'))}` +
++                       `</button>` :
++                      ''}${next}</div>`;
++  }
++
++  private next_(label = 'elvindWelcomeContinue'): string {
++    return `<button type="button" class="btn primary" data-act="next">${
++        escape(text(label))}</button>`;
++  }
++
++  private backgroundName_(value: number): string {
++    return text(value === 1 ? 'elvindNtpSeta' : 'elvindNtpAurora');
++  }
++
++  private customName_(custom: Custom): string {
++    const [kind, version] = custom.split('-');
++    return loadTimeData.getStringF(
++        version === 'd' ? 'elvindWelcomeDayOf' : 'elvindWelcomeNightOf',
++        this.backgroundName_(kind === 'seta' ? 1 : 0));
++  }
++
++  private tile_(group: string, value: string, label: string, kind: string,
++                day: boolean, pressed: boolean): string {
++    const preview = kind === 'seta' ?
++        `<canvas data-day="${day}"></canvas>` :
++        `<div class="aurora mini${day ? ' day' : ''}"><div class="curtains">` +
++            `<i></i><i></i><i></i><i></i></div></div>`;
++    return `<button type="button" class="tile${day ? ' day' : ''}" ` +
++        `data-group="${group}" data-value="${value}" ` +
++        `aria-pressed="${pressed}">${preview}<b>${escape(label)}</b></button>`;
++  }
++
++  private render_(step: number): string {
++    const c = this.choices_;
++    switch (step) {
++      case 0:
++        return `<div class="center"><h1 class="welcomeName" ` +
++            `aria-label="Elvind"></h1><p class="sub story">${
++                   escape(text('elvindWelcomeStory'))}</p>` +
++            `<p class="note">${escape(text('elvindWelcomeTime'))}</p>` +
++            `<div class="row center"><button type="button" class="link" ` +
++            `data-act="skip">${escape(text('elvindWelcomeSkip'))}</button>` +
++            `<button type="button" class="btn primary" data-act="next">${
++                   escape(text('elvindWelcomeStart'))}</button></div></div>`;
++      case 1: {
++        const head = this.head_(1, 'elvindWelcomeImportTitle',
++                                'elvindWelcomeImportText');
++        if (this.browsers_ === null) {
++          return head + `<div class="list loading"></div>`;
++        }
++        if (this.browsers_.length === 0) {
++          return this.head_(1, 'elvindWelcomeImportTitle',
++                            'elvindWelcomeImportNone') +
++              this.buttons_(true, this.next_());
++        }
++        const b = this.browsers_[this.browser_]!;
++        const checks = [
++          ['favorites', 'elvindWelcomeFavorites', b.favorites],
++          ['passwords', 'elvindWelcomePasswords', b.passwords],
++          ['history', 'elvindWelcomeHistory', b.history],
++          ['autofill', 'elvindWelcomeAutofill', b.autofill],
++        ] as Array<[keyof What, string, boolean]>;
++        return head + `<div class="list">${
++                   this.browsers_
++                       .map((x, i) => this.option_(
++                                'browser', String(i), x.name,
++                                i === this.browser_, x.profile))
++                       .join('')}</div>` +
++            `<div class="checks">${
++                   checks.filter(([, , ok]) => ok)
++                       .map(([key, label]) => `<label><input type="checkbox" ` +
++                                `data-what="${key}"${
++                                    this.what_[key] ? ' checked' : ''}>${
++                                    escape(text(label))}</label>`)
++                       .join('')}</div>` +
++            `<div class="row"><button type="button" class="btn secondary" ` +
++            `data-act="back">${escape(text('elvindWelcomeBack'))}</button>` +
++            `<button type="button" class="link" data-act="next">${
++                   escape(text('elvindWelcomeNotNow'))}</button>` +
++            `<button type="button" class="btn primary" data-act="import">${
++                   escape(text('elvindWelcomeImport'))}</button></div>`;
++      }
++      case 2: {
++        const themes = this.option_('theme', 'auto', text('elvindWelcomeAuto'),
++                                    c.theme === 'auto',
++                                    text('elvindWelcomeAutoSub')) +
++            this.option_('theme', 'light', text('elvindWelcomeLight'),
++                         c.theme === 'light') +
++            this.option_('theme', 'dark', text('elvindWelcomeDark'),
++                         c.theme === 'dark') +
++            this.option_('theme', 'custom', text('elvindWelcomeCustom'),
++                         c.theme === 'custom', text('elvindWelcomeCustomSub'));
++        let below: string;
++        if (c.theme === 'custom') {
++          below = `<h3>${escape(text('elvindWelcomePick'))}</h3>` +
++              `<div class="tiles">${
++                      ['aurora-n', 'aurora-d', 'seta-n', 'seta-d']
++                          .map(v => this.tile_(
++                                   'custom', v, this.customName_(v),
++                                   v.split('-')[0]!, v.endsWith('-d'),
++                                   c.custom === v))
++                          .join('')}</div>` +
++              `<p class="note">${escape(text('elvindWelcomeNoteCustom'))}</p>`;
++        } else {
++          const day = document.documentElement.hasAttribute('day');
++          const note = {
++            auto: 'elvindWelcomeNoteAuto',
++            light: 'elvindWelcomeNoteLight',
++            dark: 'elvindWelcomeNoteDark',
++          }[c.theme];
++          below = `<h3>${escape(text('elvindNtpBackground'))}</h3>` +
++              `<div class="tiles">${
++                      [0, 1].map(v => this.tile_(
++                                     'background', String(v),
++                                     this.backgroundName_(v),
++                                     v === 1 ? 'seta' : 'aurora', day,
++                                     c.background === v))
++                          .join('')}</div>` +
++              `<p class="note">${escape(text(note))}</p>`;
++        }
++        return this.head_(2, 'elvindWelcomeLookTitle',
++                          'elvindWelcomeLookText') +
++            `<div class="grid">${themes}</div>${below}` +
++            this.buttons_(true, this.next_());
++      }
++      case 3:
++        return this.head_(3, 'elvindWelcomeSearchTitle',
++                          'elvindWelcomeSearchText') +
++            `<div class="grid">${
++                   this.engines_
++                       .map(e => this.option_(
++                                'engine', String(e.id), e.name,
++                                e.id === c.engine,
++                                e.id === this.recommended_ ?
++                                    text('elvindWelcomeRecommended') :
++                                    ''))
++                       .join('')}</div>` +
++            `<h3>${escape(text('elvindWelcomeShield'))}</h3><div class="grid">${
++                   this.option_('shield', 'standard',
++                                text('elvindWelcomeStandard'), !c.aggressive,
++                                text('elvindWelcomeStandardSub')) +
++                this.option_('shield', 'aggressive',
++                             text('elvindWelcomeAggressive'), c.aggressive,
++                             text('elvindWelcomeAggressiveSub'))}</div>` +
++            `<p class="note">${escape(text('elvindWelcomeCookies'))}</p>` +
++            this.buttons_(true, this.next_());
++      case 4: {
++        const theme = {
++          auto: 'elvindWelcomeAuto',
++          light: 'elvindWelcomeLight',
++          dark: 'elvindWelcomeDark',
++          custom: 'elvindWelcomeCustom',
++        }[c.theme];
++        const engine =
++            this.engines_.find(e => e.id === c.engine)?.name ?? '';
++        const rows: Array<[string, string]> = [
++          ['elvindWelcomeSumImported',
++           c.imported || text('elvindWelcomeSumNothing')],
++          ['elvindWelcomeSumTheme', text(theme)],
++          ['elvindWelcomeSumBackground',
++           c.theme === 'custom' ? this.customName_(c.custom) :
++                                  this.backgroundName_(c.background)],
++          ['elvindWelcomeSumSearch', engine],
++          ['elvindWelcomeSumShield',
++           text(c.aggressive ? 'elvindWelcomeAggressive' :
++                               'elvindWelcomeStandard')],
++        ];
++        return `<p class="step">${escape(text('elvindWelcomeDoneStep'))}</p>` +
++            `<h2>${escape(text('elvindWelcomeDoneTitle'))}</h2>` +
++            `<p class="sub">${escape(text('elvindWelcomeDoneText'))}</p>` +
++            `<dl class="summary">${
++                   rows.map(([k, v]) => `<dt>${escape(text(k))}</dt><dd>${
++                                escape(v)}</dd>`)
++                       .join('')}</dl>` +
++            `<label class="switch"><span>${
++                   escape(text('elvindWelcomeDefault'))}<small>${
++                   escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
++            `<input type="checkbox" data-what="default"${
++                   c.setDefault ? ' checked' : ''}></label>` +
++            `<div class="row"><button type="button" class="btn secondary" ` +
++            `data-act="back">${escape(text('elvindWelcomeBack'))}</button>` +
++            `<button type="button" class="btn primary" data-act="finish">${
++                   escape(text('elvindWelcomeGo'))}</button></div>`;
++      }
++    }
++    return '';
++  }
++
++  private importing_(name: string): string {
++    return `<div class="center"><svg class="ring" viewBox="0 0 64 64" ` +
++        `aria-hidden="true"><defs><linearGradient id="elio" x1="0" x2="1">` +
++        `<stop offset="0" stop-color="#8B5CF6"/>` +
++        `<stop offset="1" stop-color="#FFA985"/></linearGradient></defs>` +
++        `<circle cx="32" cy="32" r="24" class="track"/>` +
++        `<circle cx="32" cy="32" r="24" class="arc"/>` +
++        `<path d="M22 33l7 7 13-15" class="tick"/></svg>` +
++        `<h2 class="importTitle">${
++               escape(loadTimeData.getStringF('elvindWelcomeImporting',
++                                              name))}</h2>` +
++        `<p class="sub importText"></p><div class="row center importRow" ` +
++        `hidden>${this.next_()}</div></div>`;
++  }
++
++  // --- Moving between steps --------------------------------------------------
++
++  // Shows `step` (or the import in progress, -2); `direction` 1 forward,
++  // -1 back, 0 without the step animation.
++  private show_(step: number, direction: number, content?: string) {
++    const old = this.card_;
++    const card = document.createElement('div');
++    this.card_ = card;
++    this.step_ = step;
++    card.className = 'card';
++    card.setAttribute('role', 'dialog');
++    card.setAttribute('aria-modal', 'false');
++    card.innerHTML = content ?? this.render_(step);
++    const progress = step === -2 ? 26 : [0, 18, 40, 70, 96][step] ?? 0;
++    this.line_.style.width = `${progress}%`;
++    const put = () => {
++      old?.remove();
++      if (this.card_ !== card) {
++        return;  // A newer step came meanwhile.
++      }
++      this.root_.append(card);
++      this.afterRender_(card);
++      if (this.animate_ && direction !== 0) {
++        card.animate(
++            [
++              {opacity: 0, filter: 'blur(14px)', transform: 'scale(.97)'},
++              {opacity: 1, filter: 'blur(0)', transform: 'none'},
++            ],
++            {duration: 360, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++      card.querySelector<HTMLElement>('.btn.primary, .opt')?.focus(
++          {preventScroll: true});
++    };
++    if (old && this.animate_ && direction !== 0) {
++      old.animate(
++             [
++               {opacity: 1, transform: 'none', filter: 'blur(0)'},
++               {opacity: 0,
++                transform: `translateX(${direction > 0 ? -60 : 60}px)`,
++                filter: 'blur(8px)'},
++             ],
++             {duration: 260, easing: 'cubic-bezier(.4, 0, 1, 1)',
++              fill: 'forwards'})
++          .finished.then(put);
++    } else {
++      put();
++    }
++  }
++
++  // Redraws the current step in place (a choice changed what it shows).
++  private refresh_() {
++    const card = this.card_;
++    if (!card) {
++      return;
++    }
++    const scroll = card.scrollTop;
++    card.innerHTML = this.render_(this.step_);
++    card.scrollTop = scroll;
++    this.afterRender_(card);
++  }
++
++  private afterRender_(card: HTMLElement) {
++    const name = card.querySelector('.welcomeName');
++    if (name) {
++      [...'elvind'].forEach((letter, i) => {
++        const span = document.createElement('span');
++        span.textContent = letter;
++        span.setAttribute('aria-hidden', 'true');
++        name.appendChild(span);
++        if (this.animate_) {
++          span.animate(
++              [
++                {opacity: 0, transform: 'translateY(34px) rotate(8deg)',
++                 filter: 'blur(12px)'},
++                {opacity: 1, transform: 'none', filter: 'blur(0)'},
++              ],
++              {duration: 900, delay: 150 + i * 75,
++               easing: 'cubic-bezier(.2, .9, .2, 1.15)', fill: 'backwards'});
++        }
++      });
++    }
++    this.minis_ = [...card.querySelectorAll<HTMLCanvasElement>('canvas')].map(
++        canvas => ({canvas, day: canvas.dataset['day'] === 'true'}));
++    if (this.minis_.length && !this.frame_) {
++      this.frame_ = requestAnimationFrame(t => this.drawMinis_(t));
++    }
++  }
++
++  private drawMinis_(time: number) {
++    this.frame_ = 0;
++    const live = this.minis_.filter(m => m.canvas.isConnected);
++    for (const {canvas, day} of live) {
++      const w = canvas.clientWidth;
++      const h = canvas.clientHeight;
++      if (!w || !h) {
++        continue;
++      }
++      if (canvas.width !== w * 2) {
++        canvas.width = w * 2;
++        canvas.height = h * 2;
++      }
++      const context = canvas.getContext('2d');
++      if (context) {
++        context.setTransform(2, 0, 0, 2, 0, 0);
++        drawSeta(context, w, h, day, time, -999, -999);
++      }
++    }
++    if (live.length && this.animate_ && !document.hidden) {
++      this.frame_ = requestAnimationFrame(t => this.drawMinis_(t));
++    }
++  }
++
++  private async loadBrowsers_() {
++    if (this.browsers_ !== null) {
++      return;
++    }
++    const {browsers} = await this.handler_.getImportSources();
++    this.browsers_ = browsers;
++    if (this.step_ === 1) {
++      this.refresh_();
++    }
++  }
++
++  private async import_() {
++    const b = this.browsers_?.[this.browser_];
++    if (!b) {
++      return;
++    }
++    const w = this.what_;
++    this.show_(-2, 1, this.importing_(b.name));
++    const {success} = await this.handler_.import(
++        b.index, w.favorites && b.favorites, w.passwords && b.passwords,
++        w.history && b.history, w.autofill && b.autofill);
++    const card = this.card_;
++    if (!card || this.step_ !== -2) {
++      return;
++    }
++    card.classList.add(success ? 'imported' : 'failed');
++    card.querySelector('.importTitle')!.textContent = text(
++        success ? 'elvindWelcomeImported' : 'elvindWelcomeSumNothing');
++    card.querySelector('.importText')!.textContent = text(
++        success ? 'elvindWelcomeImportedText' : 'elvindWelcomeImportFailed');
++    if (success) {
++      this.choices_.imported = b.name;
++      setTimeout(() => {
++        if (this.step_ === -2) {
++          this.show_(2, 1);
++        }
++      }, 1100);
++    } else {
++      card.querySelector<HTMLElement>('.importRow')!.hidden = false;
++    }
++  }
++
++  // --- Choices -----------------------------------------------------------------
++
++  private applyLook_() {
++    const c = this.choices_;
++    if (c.theme === 'custom') {
++      const [kind, version] = c.custom.split('-');
++      const day = version === 'd';
++      this.handler_.setColorScheme(day ? 1 : 2);
++      this.handler_.setNewTabLook(kind === 'seta' ? 1 : 0, day ? 2 : 1);
++    } else {
++      this.handler_.setColorScheme({auto: 0, light: 1, dark: 2}[c.theme]);
++      this.handler_.setNewTabLook(c.background, 0);
++    }
++  }
++
++  // The background behind the card changed (night or day): the previews of
++  // the theme step follow it.
++  onLookChanged() {
++    if (this.step_ === 2 && this.choices_.theme !== 'custom') {
++      this.refresh_();
++    }
++  }
++
++  private onClick_(e: Event) {
++    const button = (e.target as HTMLElement).closest<HTMLElement>('button');
++    if (!button || !this.root_.contains(button)) {
++      return;
++    }
++    const group = button.dataset['group'];
++    const value = button.dataset['value'] ?? '';
++    const c = this.choices_;
++    if (group) {
++      switch (group) {
++        case 'browser':
++          this.browser_ = Number(value);
++          this.refresh_();
++          return;
++        case 'theme':
++          c.theme = value as Theme;
++          this.applyLook_();
++          this.refresh_();
++          return;
++        case 'background':
++          c.background = Number(value);
++          this.applyLook_();
++          break;
++        case 'custom':
++          c.custom = value;
++          this.applyLook_();
++          break;
++        case 'engine':
++          c.engine = BigInt(value);
++          this.handler_.setSearchEngine(c.engine);
++          break;
++        case 'shield':
++          c.aggressive = value === 'aggressive';
++          this.handler_.setAggressiveBlocking(c.aggressive);
++          break;
++      }
++      button.parentElement?.querySelectorAll(`[data-group="${group}"]`)
++          .forEach(x => x.setAttribute('aria-pressed', String(x === button)));
++      return;
++    }
++    const step = this.step_ === -2 ? 1 : this.step_;
++    switch (button.dataset['act']) {
++      case 'next':
++        this.show_(step + 1, 1);
++        if (step + 1 === 1) {
++          this.loadBrowsers_();
++        }
++        break;
++      case 'back':
++        this.show_(step - 1, -1);
++        break;
++      case 'import':
++        this.import_();
++        break;
++      case 'skip':
++        this.finish_();
++        break;
++      case 'finish':
++        if (c.setDefault) {
++          this.handler_.setAsDefaultBrowser();
++        }
++        this.finish_();
++        break;
++    }
++  }
++
++  private onChange_(e: Event) {
++    const input = e.target as HTMLInputElement;
++    const what = input.dataset['what'];
++    if (what === 'default') {
++      this.choices_.setDefault = input.checked;
++    } else if (what && what in this.what_) {
++      this.what_[what as keyof What] = input.checked;
++    }
++  }
++
++  // The card dissolves and the new tab page comes in.
++  private finish_() {
++    this.handler_.finishWelcome();
++    this.line_.style.width = '100%';
++    const card = this.card_;
++    const done = () => {
++      this.root_.remove();
++      this.line_.animate([{opacity: 1}, {opacity: 0}], {duration: 300})
++          .finished.then(() => this.line_.remove());
++      this.onDone_(
++          this.engines_.find(e => e.id === this.choices_.engine)?.name ?? '');
++    };
++    if (card && this.animate_) {
++      card.animate(
++             [
++               {opacity: 1, transform: 'none', filter: 'blur(0)'},
++               {opacity: 0, transform: 'scale(.92)', filter: 'blur(10px)'},
++             ],
++             {duration: 420, easing: 'cubic-bezier(.4, 0, .2, 1)',
++              fill: 'forwards'})
++          .finished.then(done);
++    } else {
++      done();
++    }
++  }
++}

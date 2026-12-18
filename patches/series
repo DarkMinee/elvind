@@ -213,6 +213,9 @@ elvind/ntp-ui.patch
 elvind/ntp-gn.patch
 elvind/ntp-page-html.patch
 elvind/ntp-page.patch
+elvind/ntp-page-seta.patch
+elvind/ntp-page-welcome.patch
+elvind/ntp-page-gn.patch
 elvind/ntp-settings-page.patch
 elvind/ntp-settings-page-html.patch
 elvind/ntp-strings.patch

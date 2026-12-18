@@ -1,16 +1,55 @@
-Elvind (ADR 14): translations (de) of the new tab page settings, at the top
-of the file so that they do not clash with the other Elvind translations
-added at its end. The ids are the grit fingerprints of the English text in
-settings_strings.grdp.
+Elvind (ADR 14): translations (de) of the new tab page settings and of the
+first run, at the top of the file so that they do not clash with the other
+Elvind translations added at its end. The ids are the grit fingerprints of the
+English text in settings_strings.grdp; texts Chromium already translates
+(Back, Continue, Skip...) keep Chromium's translation.
 
 diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
-index 3a1c3f1..8565f4c 100644
+index 3a1c3f1..badab53 100644
 --- a/chrome/app/resources/generated_resources_de.xtb
 +++ b/chrome/app/resources/generated_resources_de.xtb
-@@ -1,6 +1,14 @@
+@@ -1,6 +1,52 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="de">
++<translation id="4301177609557866007">Der Name kommt von „el“, dem Helium, das fliegen lässt, und von „vind“, dem Wind auf Altnordisch. Ein leichter Wind: schnell, sauber, deiner.</translation>
++<translation id="8917206728483513117">Zwei Minuten, um es nach deinem Geschmack einzurichten. Du kannst später alles ändern.</translation>
++<translation id="7215711147734272146">Los geht’s</translation>
++<translation id="952573698819391461">Schritt <ph name="CURRENT" /> von <ph name="TOTAL" /></translation>
++<translation id="6451110365427709164">Nimm deine Daten mit</translation>
++<translation id="6606122763470994443">Elvind hat diese Browser auf dem Computer gefunden. Wähle aus, aus welchem importiert wird.</translation>
++<translation id="4303341404047911726">Auf dem Computer wurde kein anderer Browser gefunden.</translation>
++<translation id="437352378653044603">Formulardaten</translation>
++<translation id="6688736389137190887">Import aus <ph name="BROWSER" />…</translation>
++<translation id="6860310686966400837">Du findest alles in den Lesezeichen und im Verlauf.</translation>
++<translation id="1679179780095758567">Es wurde nichts importiert. Du kannst es später in den Einstellungen erneut versuchen.</translation>
++<translation id="3419207103953714408">Wie gefällt es dir?</translation>
++<translation id="4652188390596718334">Das Design gilt für den ganzen Browser. Der Hintergrund ist der des neuen Tabs.</translation>
++<translation id="604124094241169006">Automatisch</translation>
++<translation id="6939353897808315600">Wie Windows</translation>
++<translation id="7388587595116724654">Ein fester Hintergrund</translation>
++<translation id="1411685770219128469">Wähle den Hintergrund</translation>
++<translation id="1911836451136535444"><ph name="NAME" />, Nacht</translation>
++<translation id="2592938837814123081"><ph name="NAME" />, Tag</translation>
++<translation id="7296754317757037028">Mit einem Nachthintergrund ist der Browser dunkel, mit einem Taghintergrund hell.</translation>
++<translation id="375453313143024193">Nacht und Tag, je nach Windows-Design.</translation>
++<translation id="7087716213978373608">Immer die Tagversion.</translation>
++<translation id="1707152883324594289">Immer die Nachtversion.</translation>
++<translation id="2907480385288739106">Suche und Schutz</translation>
++<translation id="7813905048240825208">Die Suchmaschine für die Adressleiste und den neuen Tab.</translation>
++<translation id="7145685032020665152">Schutzschild gegen Werbung und Tracking</translation>
++<translation id="7692718525747105963">Blockiert Werbung und Tracker, Websites funktionieren</translation>
++<translation id="2183197258929908778">Blockiert mehr, manche Websites können Fehler zeigen</translation>
++<translation id="3570750894388875975">Drittanbieter-Cookies sind blockiert. Du kannst sie für eine Website über das Schutzschild erlauben.</translation>
++<translation id="5811750797187914944">Alles bereit</translation>
++<translation id="2118586493063735579">Das hast du gewählt. Du kannst es jederzeit in den Einstellungen ändern.</translation>
++<translation id="8649808328038186143">Nichts</translation>
++<translation id="3017079585324758401">Hintergrund</translation>
++<translation id="1661166296150256363">Schutzschild</translation>
++<translation id="2512258056128265818">Elvind als Standardbrowser verwenden</translation>
++<translation id="431353356986428168">Die Windows-Einstellungen öffnen sich: Wähle dort Elvind</translation>
++<translation id="665359059113552184">Elvind neu einrichten</translation>
++<translation id="9054347806609684204">Die Schritte des ersten Starts erscheinen im nächsten neuen Tab</translation>
 +<translation id="6378977256581323921">Hintergrund des neuen Tabs</translation>
 +<translation id="180639584286527332">Polarlicht</translation>
 +<translation id="2496014765823819802">Seide</translation>

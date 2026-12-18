@@ -1,11 +1,12 @@
 Elvind (ADR 14): the new tab page in Settings > Appearance, under the
-theme: background, night or day version, shortcuts.
+theme: background, night or day version, shortcuts, and "Rifai la
+configurazione iniziale".
 
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-index 9417e41..5c2385c 100644
+index 9417e41..56d0376 100644
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-@@ -79,6 +79,28 @@ export function getHtml(this: SettingsAppearancePageElement) {
+@@ -79,6 +79,41 @@ export function getHtml(this: SettingsAppearancePageElement) {
          `)}
        </select>
      </div>
@@ -31,6 +32,19 @@ index 9417e41..5c2385c 100644
 +    <settings-toggle-button id="elvindNtpShortcuts"
 +        pref-key="elvind.ntp.show_shortcuts" label="$i18n{elvindNtpShortcuts}">
 +    </settings-toggle-button>
++    <div class="cr-row">
++      <div class="flex cr-padded-text">
++        <div id="elvindWelcomeRedoLabel">$i18n{elvindWelcomeRedo}</div>
++        <div class="secondary" ?hidden="${!this.elvindWelcomeRedone_}">
++          $i18n{elvindWelcomeRedoSub}
++        </div>
++      </div>
++      <cr-button id="elvindWelcomeRedo" aria-describedby="elvindWelcomeRedoLabel"
++          @click="${this.onElvindWelcomeRedo_}"
++          ?disabled="${this.elvindWelcomeRedone_}">
++        $i18n{elvindWelcomeRedoButton}
++      </cr-button>
++    </div>
      <div class="hr"
          ?hidden="${!this.showHr_(
              this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">

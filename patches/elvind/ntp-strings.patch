@@ -1,10 +1,10 @@
-Elvind (ADR 14): texts of the new tab page settings.
+Elvind (ADR 14): texts of the new tab page settings and of the first run.
 
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
-index 44e7153..62cb8ef 100644
+index 44e7153..159315f 100644
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -351,6 +351,31 @@
+@@ -351,6 +351,209 @@
      <message name="IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON" desc="Label of the switch that shows a toolbar button opening and closing the side panel.">
        Show the side panel button
      </message>
@@ -32,6 +32,184 @@ index 44e7153..62cb8ef 100644
 +    </message>
 +    <message name="IDS_SETTINGS_ELVIND_NTP_SHORTCUTS" desc="Label of the switch that shows the most visited sites under the search box of the new tab page.">
 +      Show shortcuts on the new tab page
++    </message>
++    <!-- Elvind: the first run (ADR 14), shown by the new tab page. -->
++    <message name="IDS_ELVIND_WELCOME_STORY" desc="First run, welcome step: the story of the name Elvind.">
++      The name comes from "el", the helium that makes things fly, and "vind", the wind in Old Norse. A light wind: fast, clean, yours.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_TIME" desc="First run, welcome step: how long it takes.">
++      Two minutes to set it up the way you like. You can change everything later.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SKIP" desc="First run: button that skips all the steps and keeps the default choices.">
++      Skip
++    </message>
++    <message name="IDS_ELVIND_WELCOME_START" desc="First run, welcome step: button that starts the steps.">
++      Let's start
++    </message>
++    <message name="IDS_ELVIND_WELCOME_STEP" desc="First run: which step this is, for example: Step 1 of 3.">
++      Step <ph name="CURRENT">$1<ex>1</ex></ph> of <ph name="TOTAL">$2<ex>3</ex></ph>
++    </message>
++    <message name="IDS_ELVIND_WELCOME_BACK" desc="First run: button that goes back one step.">
++      Back
++    </message>
++    <message name="IDS_ELVIND_WELCOME_CONTINUE" desc="First run: button that goes to the next step.">
++      Continue
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NOT_NOW" desc="First run: button that goes on without importing.">
++      Not now
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORT_TITLE" desc="First run, import step: title.">
++      Bring your data with you
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORT_TEXT" desc="First run, import step: the browsers found on this computer are listed below.">
++      Elvind found these browsers on this computer. Choose one to import from.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORT_NONE" desc="First run, import step: no other browser was found.">
++      No other browser was found on this computer.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_FAVORITES" desc="First run, import step: check box for bookmarks.">
++      Bookmarks
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORDS" desc="First run, import step: check box for passwords.">
++      Passwords
++    </message>
++    <message name="IDS_ELVIND_WELCOME_HISTORY" desc="First run, import step: check box for the browsing history.">
++      History
++    </message>
++    <message name="IDS_ELVIND_WELCOME_AUTOFILL" desc="First run, import step: check box for the data saved in forms.">
++      Form data
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORT" desc="First run, import step: button that imports.">
++      Import
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORTING" desc="First run, import step: while importing from a browser.">
++      Importing from <ph name="BROWSER">$1<ex>Brave</ex></ph>…
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORTED" desc="First run, import step: the import is done.">
++      Imported
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORTED_TEXT" desc="First run, import step: where the imported data is.">
++      You'll find everything in your bookmarks and history.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_IMPORT_FAILED" desc="First run, import step: nothing could be imported.">
++      Nothing was imported. You can try again later from Settings.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_LOOK_TITLE" desc="First run, theme step: title.">
++      How do you like it?
++    </message>
++    <message name="IDS_ELVIND_WELCOME_LOOK_TEXT" desc="First run, theme step: what the theme and the background are.">
++      The theme is for the whole browser. The background is the one of the new tab page.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_AUTO" desc="First run, theme step: the theme follows Windows.">
++      Automatic
++    </message>
++    <message name="IDS_ELVIND_WELCOME_AUTO_SUB" desc="First run, theme step: under Automatic.">
++      Follows Windows
++    </message>
++    <message name="IDS_ELVIND_WELCOME_LIGHT" desc="First run, theme step: light theme.">
++      Light
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DARK" desc="First run, theme step: dark theme.">
++      Dark
++    </message>
++    <message name="IDS_ELVIND_WELCOME_CUSTOM" desc="First run, theme step: one of the four backgrounds, fixed.">
++      Custom
++    </message>
++    <message name="IDS_ELVIND_WELCOME_CUSTOM_SUB" desc="First run, theme step: under Custom.">
++      One fixed background
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PICK" desc="First run, theme step: title above the four backgrounds of Custom.">
++      Choose the background
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NIGHT_OF" desc="First run, theme step: the night version of a background, for example: Northern lights, night.">
++      <ph name="NAME">$1<ex>Aurora</ex></ph>, night
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DAY_OF" desc="First run, theme step: the day version of a background, for example: Northern lights, day.">
++      <ph name="NAME">$1<ex>Aurora</ex></ph>, day
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NOTE_CUSTOM" desc="First run, theme step: what Custom does to the browser.">
++      With a night background the browser is dark, with a day background it is light.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NOTE_AUTO" desc="First run, theme step: what Automatic does to the background.">
++      Night and day, following the Windows theme.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NOTE_LIGHT" desc="First run, theme step: what Light does to the background.">
++      Always the day version.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_NOTE_DARK" desc="First run, theme step: what Dark does to the background.">
++      Always the night version.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SEARCH_TITLE" desc="First run, search step: title.">
++      Search and protection
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SEARCH_TEXT" desc="First run, search step: what the search engine is for.">
++      The engine you use from the address bar and the new tab page.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_RECOMMENDED" desc="First run, search step: under the suggested search engine.">
++      Recommended
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SHIELD" desc="First run, search step: title above the blocking levels of the shield.">
++      Shield against ads and tracking
++    </message>
++    <message name="IDS_ELVIND_WELCOME_STANDARD" desc="First run, search step: standard blocking level.">
++      Standard
++    </message>
++    <message name="IDS_ELVIND_WELCOME_STANDARD_SUB" desc="First run, search step: under Standard.">
++      Blocks ads and trackers, sites work
++    </message>
++    <message name="IDS_ELVIND_WELCOME_AGGRESSIVE" desc="First run, search step: aggressive blocking level.">
++      Aggressive
++    </message>
++    <message name="IDS_ELVIND_WELCOME_AGGRESSIVE_SUB" desc="First run, search step: under Aggressive.">
++      Blocks more, some sites may break
++    </message>
++    <message name="IDS_ELVIND_WELCOME_COOKIES" desc="First run, search step: note on third-party cookies.">
++      Third-party cookies are blocked. You can allow them for a site from the shield.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DONE_STEP" desc="First run, last step: small label above the title.">
++      Done
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DONE_TITLE" desc="First run, last step: title.">
++      All set
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DONE_TEXT" desc="First run, last step: the summary of the choices follows.">
++      Here are your choices. You can change them any time in Settings.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_IMPORTED" desc="First run, last step, summary: label of what was imported.">
++      Imported
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_NOTHING" desc="First run, last step, summary: nothing was imported.">
++      Nothing
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_THEME" desc="First run, last step, summary: label of the theme.">
++      Theme
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_BACKGROUND" desc="First run, last step, summary: label of the new tab background.">
++      Background
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_SEARCH" desc="First run, last step, summary: label of the search engine.">
++      Search
++    </message>
++    <message name="IDS_ELVIND_WELCOME_SUM_SHIELD" desc="First run, last step, summary: label of the shield level.">
++      Shield
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DEFAULT" desc="First run, last step: switch that makes Elvind the default browser.">
++      Use Elvind as default browser
++    </message>
++    <message name="IDS_ELVIND_WELCOME_DEFAULT_SUB" desc="First run, last step: under the default browser switch.">
++      The Windows settings open: choose Elvind there
++    </message>
++    <message name="IDS_ELVIND_WELCOME_GO" desc="First run, last step: button that ends the steps and shows the new tab page.">
++      Start browsing
++    </message>
++    <message name="IDS_ELVIND_WELCOME_REDO" desc="Settings > Appearance: button that shows the first-run steps again.">
++      Set up Elvind again
++    </message>
++    <message name="IDS_ELVIND_WELCOME_REDO_BUTTON" desc="Settings > Appearance: the button that shows the first-run steps again.">
++      Start
++    </message>
++    <message name="IDS_ELVIND_WELCOME_REDO_SUB" desc="Settings > Appearance: under the button that shows the first-run steps again.">
++      The first-run steps show on the next new tab
 +    </message>
      <message name="IDS_SETTINGS_ELVIND_TAB_WIDTH" desc="Label of the drop-down menu that chooses how wide tabs are in the tab strip.">
        Tab width

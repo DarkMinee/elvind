@@ -1,7 +1,8 @@
 # ADR 14: New tab page and first run
 
-Status: new tab page accepted (David, 2026-12-09) and built; first run
-proposed (preview of 2026-12-18), waiting for David's approval.
+Status: new tab page accepted (David, 2026-12-09) and written; first run
+proposed (preview of 2026-12-18) and written as in the preview, waiting for
+David's approval. Both still to be built and checked in the real browser.
 
 ## Context
 
@@ -48,9 +49,9 @@ altri sfondi" and "Elvind: notte e giorno":
 
 ### First run (proposed)
 
-Preview: "Elvind: primo avvio". Six short steps in one tab
-(`elvind://welcome`) over the new tab page background, which changes live
-with the theme choices:
+Preview: "Elvind: primo avvio". Short steps shown by the new tab page itself
+(no page of its own), in a glass card over its background, which changes live
+with the theme choices, until they are over (`elvind.welcome.done`):
 
 1. Welcome: the name and its story.
 2. Import from another browser (the browsers found, what to bring).
@@ -63,8 +64,16 @@ with the theme choices:
    the new tab page.
 
 The step that ends slides away and fades (the wind takes it away); the next
-comes "A fuoco" (ADR 10). Skipping keeps the defaults. It shows once; Settings
-> Appearance gets "Rifai la configurazione iniziale".
+comes "A fuoco" (ADR 10). A line of helium at the top grows with the steps.
+Skipping keeps the defaults. At the end the card dissolves and the new tab page
+comes in as usual. Settings > Appearance has "Rifai la configurazione
+iniziale": the steps show again on the next new tab.
+
+What each step changes (`elvind/welcome/welcome_steps.cc`): the browser color
+scheme (Custom: dark with a night background, light with a day one) and the
+new tab prefs; the default search engine; the shield level (Local State,
+ADR 9); the import, with Chromium's importer and the browsers it finds (ADR 6);
+the default browser, through the Windows settings.
 
 ## Consequences
 

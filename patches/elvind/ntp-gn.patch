@@ -1,11 +1,22 @@
 Elvind (ADR 14): what the new tab page handler now uses (address bar
-classifier, search engines).
+classifier, search engines) and the first run steps (elvind/welcome).
 
 diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
-index 964590c..dc561b4 100644
+index 964590c..fdc31ab 100644
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
-@@ -43,8 +43,10 @@ source_set("impl") {
+@@ -36,6 +36,10 @@ source_set("impl") {
+   sources = [
+     "new_tab_page_third_party_handler.cc",
+     "new_tab_page_third_party_ui.cc",
++
++    # Elvind: the first run (ADR 14).
++    "//elvind/welcome/welcome_steps.cc",
++    "//elvind/welcome/welcome_steps.h",
+   ]
+   deps = [
+     ":mojo_bindings",
+@@ -43,8 +47,10 @@ source_set("impl") {
      "//base",
      "//chrome/app/theme:theme_resources",
      "//chrome/browser:browser_features",
@@ -16,7 +27,7 @@ index 964590c..dc561b4 100644
      "//chrome/browser/themes",
      "//chrome/browser/ui/color:color_headers",
      "//chrome/browser/ui/search",
-@@ -54,9 +56,14 @@ source_set("impl") {
+@@ -54,9 +60,14 @@ source_set("impl") {
      "//chrome/browser/ui/webui/page_not_available_for_guest",
      "//chrome/common",
      "//components/favicon_base",

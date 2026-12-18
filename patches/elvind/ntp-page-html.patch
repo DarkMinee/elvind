@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..ecf21ed 100644
+index 1044c32..c2e47e9 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..ecf21ed 100644
        }
  
        html[has-custom-background] {
-@@ -30,17 +59,180 @@
+@@ -30,27 +59,602 @@
        }
  
        body {
@@ -82,18 +82,28 @@ index 1044c32..ecf21ed 100644
 +        position: relative;
 +      }
 +
-+      /* Aurora: curtains of light that sway. */
++      /* Aurora: curtains of light that sway. Also small, in the first run. */
 +      #aurora {
 +        inset: 0;
-+        overflow: hidden;
 +        position: fixed;
 +      }
 +
-+      html[day] #aurora {
++      .aurora {
++        background: #0E1726;
++        overflow: hidden;
++      }
++
++      html[day] #aurora,
++      .aurora.mini.day {
 +        background: linear-gradient(160deg, #D6CBF7, #F3D3C4);
 +      }
 +
-+      #curtains {
++      .aurora.mini {
++        inset: 0;
++        position: absolute;
++      }
++
++      .curtains {
 +        filter: blur(10px) saturate(1.4);
 +        inset: -10% -20%;
 +        mask: linear-gradient(transparent 5%, #000 35%, #000 55%,
@@ -101,11 +111,16 @@ index 1044c32..ecf21ed 100644
 +        position: absolute;
 +      }
 +
-+      html[day] #curtains {
++      html[day] #aurora .curtains,
++      .aurora.mini.day .curtains {
 +        filter: blur(7px) saturate(1.5);
 +      }
 +
-+      #curtains i {
++      .aurora.mini .curtains {
++        filter: blur(4px) saturate(1.4);
++      }
++
++      .curtains i {
 +        animation: sway var(--t) ease-in-out infinite alternate;
 +        background: repeating-linear-gradient(90deg, transparent 0 6px,
 +            var(--c) 6px 18px, transparent 18px 26px);
@@ -117,15 +132,20 @@ index 1044c32..ecf21ed 100644
 +        width: 42%;
 +      }
 +
-+      #curtains i:nth-child(1) { --c: #7C4DFF; --t: 9s; left: 0; }
-+      #curtains i:nth-child(2) { --c: #B49BFF; --t: 12s; left: 28%; }
-+      #curtains i:nth-child(3) { --c: #FF8A5C; --t: 10s; --o: .7; left: 52%; }
-+      #curtains i:nth-child(4) { --c: #3FA9FF; --t: 14s; --o: .6; left: 70%; }
-+      html[day] #curtains i { --o: 1; }
-+      html[day] #curtains i:nth-child(1) { --c: #6A3BEF; }
-+      html[day] #curtains i:nth-child(2) { --c: #8761F2; }
-+      html[day] #curtains i:nth-child(3) { --c: #EE6F3E; }
-+      html[day] #curtains i:nth-child(4) { --c: #2B8BDB; }
++      .curtains i:nth-child(1) { --c: #7C4DFF; --t: 9s; left: 0; }
++      .curtains i:nth-child(2) { --c: #B49BFF; --t: 12s; left: 28%; }
++      .curtains i:nth-child(3) { --c: #FF8A5C; --t: 10s; --o: .7; left: 52%; }
++      .curtains i:nth-child(4) { --c: #3FA9FF; --t: 14s; --o: .6; left: 70%; }
++      html[day] #aurora .curtains i,
++      .aurora.mini.day .curtains i { --o: 1; }
++      html[day] #aurora .curtains i:nth-child(1),
++      .aurora.mini.day .curtains i:nth-child(1) { --c: #6A3BEF; }
++      html[day] #aurora .curtains i:nth-child(2),
++      .aurora.mini.day .curtains i:nth-child(2) { --c: #8761F2; }
++      html[day] #aurora .curtains i:nth-child(3),
++      .aurora.mini.day .curtains i:nth-child(3) { --c: #EE6F3E; }
++      html[day] #aurora .curtains i:nth-child(4),
++      .aurora.mini.day .curtains i:nth-child(4) { --c: #2B8BDB; }
 +
 +      @keyframes sway {
 +        0% { transform: translateX(-8%) skewX(-12deg) scaleY(.9); }
@@ -163,12 +183,12 @@ index 1044c32..ecf21ed 100644
 +      }
 +
 +      /* Nothing moves while the tab is hidden, nor with reduced motion. */
-+      html.still #curtains i {
++      html.still .curtains i {
 +        animation-play-state: paused;
 +      }
 +
 +      @media (prefers-reduced-motion: reduce) {
-+        #curtains i {
++        .curtains i {
 +          animation: none;
 +        }
 +      }
@@ -182,6 +202,10 @@ index 1044c32..ecf21ed 100644
 +        height: 100%;
          justify-content: center;
 +        position: relative;
++      }
++
++      main[hidden] {
++        display: none;
 +      }
 +
 +      h1 {
@@ -254,12 +278,388 @@ index 1044c32..ecf21ed 100644
        }
  
        html[has-custom-background] cr-most-visited {
-@@ -49,8 +241,21 @@
+         --most-visited-text-shadow: 0 0 16px rgba(0, 0, 0, .3);
+       }
++
++      /* The first run (welcome.ts): a glass card over the background. */
++      #welcomeLine {
++        background: linear-gradient(90deg, #7C4DFF, #FF8A5C);
++        height: 2px;
++        left: 0;
++        position: fixed;
++        top: 0;
++        transition: width 600ms cubic-bezier(.2, .8, .2, 1);
++        width: 0;
++        z-index: 2;
++      }
++
++      #welcome {
++        display: grid;
++        inset: 0;
++        place-items: center;
++        position: fixed;
++      }
++
++      #welcome .card {
++        backdrop-filter: blur(22px) saturate(1.2);
++        background: rgba(14, 23, 38, .7);
++        border: 1px solid rgba(255, 255, 255, .12);
++        border-radius: 20px;
++        box-sizing: border-box;
++        color: #EEF2FA;
++        font: 15px/1.5 system-ui, sans-serif;
++        max-height: 92vh;
++        overflow: auto;
++        padding: clamp(22px, 3vw, 36px);
++        width: min(620px, 92vw);
++      }
++
++      html[day] #welcome .card {
++        background: rgba(255, 255, 255, .77);
++        border-color: rgba(27, 34, 48, .1);
++        color: #1B2230;
++      }
++
++      #welcome h2 {
++        font: 700 clamp(24px, 3vw, 32px) / 1.12 'Elvind Sora', system-ui,
++              sans-serif;
++        margin: 0 0 8px;
++      }
++
++      #welcome h3 {
++        font-size: 14px;
++        font-weight: 600;
++        margin: 18px 0 8px;
++        opacity: .85;
++      }
++
++      #welcome .welcomeName {
++        display: flex;
++        font: 700 clamp(46px, 8vw, 78px) / 1 'Elvind Sora', system-ui,
++              sans-serif;
++        justify-content: center;
++        margin: 6px 0 14px;
++      }
++
++      #welcome .welcomeName span {
++        display: inline-block;
++      }
++
++      #welcome .step {
++        font-size: 13px;
++        margin: 0 0 6px;
++        opacity: .65;
++      }
++
++      #welcome .sub {
++        margin: 0 0 20px;
++        opacity: .8;
++      }
++
++      #welcome .story {
++        margin: 0 auto 6px;
++        max-width: 44ch;
++      }
++
++      #welcome .note {
++        font-size: 13px;
++        margin: 10px 0 0;
++        opacity: .7;
++      }
++
++      #welcome .center {
++        text-align: center;
++      }
++
++      #welcome [hidden] {
++        display: none;
++      }
++
++      #welcome .row {
++        align-items: center;
++        display: flex;
++        flex-wrap: wrap;
++        gap: 10px;
++        justify-content: flex-end;
++        margin-top: 22px;
++      }
++
++      #welcome .row.center {
++        justify-content: center;
++      }
++
++      #welcome .btn {
++        border: 1px solid transparent;
++        border-radius: 12px;
++        cursor: pointer;
++        font: 600 15px system-ui, sans-serif;
++        min-height: 44px;
++        padding: 0 20px;
++      }
++
++      #welcome .primary {
++        background: linear-gradient(120deg, #7C4DFF, #FF8A5C);
++        color: #fff;
++      }
++
++      #welcome .secondary {
++        background: transparent;
++        border-color: rgba(255, 255, 255, .2);
++        color: inherit;
++      }
++
++      html[day] #welcome .secondary {
++        border-color: rgba(27, 34, 48, .2);
++      }
++
++      #welcome .link {
++        background: none;
++        border: 0;
++        color: inherit;
++        cursor: pointer;
++        font: 500 14px system-ui, sans-serif;
++        min-height: 44px;
++        opacity: .75;
++        padding: 0 6px;
++        text-decoration: underline;
++        text-underline-offset: 3px;
++      }
++
++      #welcome button:focus-visible,
++      #welcome input:focus-visible {
++        outline: 2px solid #B49BFF;
++        outline-offset: 2px;
++      }
++
++      #welcome .grid {
++        display: grid;
++        gap: 10px;
++        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
++      }
++
++      #welcome .list {
++        display: flex;
++        flex-direction: column;
++        gap: 8px;
++        min-height: 44px;
++      }
++
++      #welcome .opt {
++        background: rgba(255, 255, 255, .04);
++        border: 1px solid rgba(255, 255, 255, .15);
++        border-radius: 12px;
++        color: inherit;
++        cursor: pointer;
++        display: flex;
++        flex-direction: column;
++        font: 500 15px system-ui, sans-serif;
++        gap: 4px;
++        min-height: 44px;
++        padding: 12px 14px;
++        text-align: start;
++        transition: border-color 200ms, background 200ms;
++      }
++
++      #welcome .list .opt {
++        align-items: center;
++        flex-direction: row;
++        justify-content: space-between;
++      }
++
++      html[day] #welcome .opt {
++        background: rgba(255, 255, 255, .5);
++        border-color: rgba(27, 34, 48, .13);
++      }
++
++      #welcome .opt small {
++        font-size: 13px;
++        font-weight: 400;
++        opacity: .7;
++      }
++
++      #welcome .opt[aria-pressed=true] {
++        background: rgba(124, 77, 255, .18);
++        border-color: #B49BFF;
++        box-shadow: inset 0 0 0 1px #B49BFF;
++      }
++
++      html[day] #welcome .opt[aria-pressed=true] {
++        background: rgba(124, 77, 255, .1);
++        border-color: #7C4DFF;
++        box-shadow: inset 0 0 0 1px #7C4DFF;
++      }
++
++      #welcome .tiles {
++        display: grid;
++        gap: 10px;
++        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
++      }
++
++      #welcome .tile {
++        aspect-ratio: 16 / 10;
++        background: #0E1726;
++        border: 2px solid transparent;
++        border-radius: 12px;
++        cursor: pointer;
++        overflow: hidden;
++        padding: 0;
++        position: relative;
++      }
++
++      #welcome .tile canvas {
++        display: block;
++        height: 100%;
++        width: 100%;
++      }
++
++      #welcome .tile b {
++        bottom: 6px;
++        color: #fff;
++        font: 600 12px system-ui, sans-serif;
++        left: 8px;
++        position: absolute;
++        right: 8px;
++        text-align: start;
++        text-shadow: 0 1px 6px rgba(0, 0, 0, .6);
++        z-index: 1;
++      }
++
++      #welcome .tile.day b {
++        color: #1B2230;
++        text-shadow: 0 1px 6px #fff;
++      }
++
++      #welcome .tile[aria-pressed=true] {
++        border-color: #B49BFF;
++      }
++
++      html[day] #welcome .tile[aria-pressed=true] {
++        border-color: #7C4DFF;
++      }
++
++      #welcome .checks {
++        display: grid;
++        gap: 6px 14px;
++        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
++        margin-top: 12px;
++      }
++
++      #welcome .checks label {
++        align-items: center;
++        cursor: pointer;
++        display: flex;
++        gap: 10px;
++        min-height: 36px;
++      }
++
++      #welcome input[type=checkbox] {
++        accent-color: #7C4DFF;
++        height: 18px;
++        width: 18px;
++      }
++
++      #welcome .switch {
++        align-items: center;
++        border: 1px solid rgba(255, 255, 255, .15);
++        border-radius: 12px;
++        cursor: pointer;
++        display: flex;
++        gap: 14px;
++        justify-content: space-between;
++        margin-top: 14px;
++        padding: 12px 14px;
++      }
++
++      html[day] #welcome .switch {
++        border-color: rgba(27, 34, 48, .13);
++      }
++
++      #welcome .switch small {
++        display: block;
++        font-size: 13px;
++        opacity: .7;
++      }
++
++      #welcome .summary {
++        display: grid;
++        font-size: 14px;
++        gap: 4px 14px;
++        grid-template-columns: auto minmax(0, 1fr);
++        margin: 4px 0 0;
++      }
++
++      #welcome .summary dt {
++        opacity: .65;
++      }
++
++      #welcome .summary dd {
++        margin: 0;
++      }
++
++      #welcome .ring {
++        display: block;
++        height: 64px;
++        margin: 6px auto 4px;
++        width: 64px;
++      }
++
++      #welcome .ring circle {
++        fill: none;
++        stroke-width: 4;
++      }
++
++      #welcome .ring .track {
++        stroke: rgba(128, 128, 160, .25);
++      }
++
++      #welcome .ring .arc {
++        animation: welcomeSpin 1.6s linear infinite;
++        stroke: url(#elio);
++        stroke-dasharray: 60 151;
++        stroke-linecap: round;
++        transform-origin: 32px 32px;
++      }
++
++      #welcome .imported .ring .arc {
++        animation: none;
++        stroke-dasharray: 151 151;
++        transition: stroke-dasharray 400ms;
++      }
++
++      #welcome .failed .ring .arc {
++        animation: none;
++        opacity: 0;
++      }
++
++      #welcome .ring .tick {
++        fill: none;
++        stroke: #B49BFF;
++        stroke-dasharray: 40;
++        stroke-dashoffset: 40;
++        stroke-linecap: round;
++        stroke-linejoin: round;
++        stroke-width: 4;
++      }
++
++      #welcome .imported .ring .tick {
++        stroke-dashoffset: 0;
++        transition: stroke-dashoffset 350ms 300ms;
++      }
++
++      @keyframes welcomeSpin {
++        to { transform: rotate(360deg); }
++      }
++
++      @media (prefers-reduced-motion: reduce) {
++        #welcome .ring .arc {
++          animation: none;
++        }
++      }
      </style>
    </head>
    <body>
-+    <div id="aurora" aria-hidden="true">
-+      <div id="curtains"><i></i><i></i><i></i><i></i></div>
++    <div id="aurora" class="aurora" aria-hidden="true">
++      <div class="curtains"><i></i><i></i><i></i><i></i></div>
 +      <div id="grain"></div>
 +    </div>
 +    <canvas id="seta" aria-hidden="true"></canvas>

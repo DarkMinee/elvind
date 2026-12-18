@@ -21,6 +21,10 @@ inline constexpr char kBackgroundPref[] = "elvind.ntp.background";
 inline constexpr char kVariantPref[] = "elvind.ntp.variant";
 // Whether the most visited sites show under the search box.
 inline constexpr char kShowShortcutsPref[] = "elvind.ntp.show_shortcuts";
+// Whether the first run is over (finished or skipped). Until then the new tab
+// page shows its steps (elvind/welcome). "Rifai la configurazione iniziale" in
+// Settings > Appearance turns it off again.
+inline constexpr char kWelcomeDonePref[] = "elvind.welcome.done";
 
 enum class Background {
   // Curtains of light that sway (default).
@@ -42,6 +46,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kVariantPref,
                                 static_cast<int>(Variant::kFollowTheme));
   registry->RegisterBooleanPref(kShowShortcutsPref, true);
+  registry->RegisterBooleanPref(kWelcomeDonePref, false);
 }
 
 inline Background GetBackground(const PrefService* prefs) {

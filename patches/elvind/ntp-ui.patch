@@ -1,8 +1,9 @@
-Elvind (ADR 14): the new tab page knows its look before the first frame, names
-the default search engine in its search box, and may use its own font.
+Elvind (ADR 14): the new tab page knows its look before the first frame,
+names the default search engine in its search box, may use its own font, and
+gets the texts of the first run and whether to show it.
 
 diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
-index 31569ec..9144fb7 100644
+index 31569ec..538dba6 100644
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
 @@ -10,6 +10,7 @@
@@ -27,7 +28,7 @@ index 31569ec..9144fb7 100644
  #include "ui/base/accelerators/accelerator.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/color/color_provider.h"
-@@ -90,6 +95,33 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+@@ -90,6 +95,101 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
  
    source->AddLocalizedStrings(kStrings);
  
@@ -58,10 +59,78 @@ index 31569ec..9144fb7 100644
 +                      elvind::ntp::ShowShortcuts(prefs) ? "" : "no-shortcuts");
 +  }
 +
++  // Elvind: the first run, until it is over (elvind/welcome).
++  source->AddBoolean(
++      "elvindWelcome",
++      !profile->GetPrefs()->GetBoolean(elvind::ntp::kWelcomeDonePref));
++  static constexpr webui::LocalizedString kElvindWelcomeStrings[] = {
++      {"elvindWelcomeStory", IDS_ELVIND_WELCOME_STORY},
++      {"elvindWelcomeTime", IDS_ELVIND_WELCOME_TIME},
++      {"elvindWelcomeSkip", IDS_ELVIND_WELCOME_SKIP},
++      {"elvindWelcomeStart", IDS_ELVIND_WELCOME_START},
++      {"elvindWelcomeStep", IDS_ELVIND_WELCOME_STEP},
++      {"elvindWelcomeBack", IDS_ELVIND_WELCOME_BACK},
++      {"elvindWelcomeContinue", IDS_ELVIND_WELCOME_CONTINUE},
++      {"elvindWelcomeNotNow", IDS_ELVIND_WELCOME_NOT_NOW},
++      {"elvindWelcomeImportTitle", IDS_ELVIND_WELCOME_IMPORT_TITLE},
++      {"elvindWelcomeImportText", IDS_ELVIND_WELCOME_IMPORT_TEXT},
++      {"elvindWelcomeImportNone", IDS_ELVIND_WELCOME_IMPORT_NONE},
++      {"elvindWelcomeFavorites", IDS_ELVIND_WELCOME_FAVORITES},
++      {"elvindWelcomePasswords", IDS_ELVIND_WELCOME_PASSWORDS},
++      {"elvindWelcomeHistory", IDS_ELVIND_WELCOME_HISTORY},
++      {"elvindWelcomeAutofill", IDS_ELVIND_WELCOME_AUTOFILL},
++      {"elvindWelcomeImport", IDS_ELVIND_WELCOME_IMPORT},
++      {"elvindWelcomeImporting", IDS_ELVIND_WELCOME_IMPORTING},
++      {"elvindWelcomeImported", IDS_ELVIND_WELCOME_IMPORTED},
++      {"elvindWelcomeImportedText", IDS_ELVIND_WELCOME_IMPORTED_TEXT},
++      {"elvindWelcomeImportFailed", IDS_ELVIND_WELCOME_IMPORT_FAILED},
++      {"elvindWelcomeLookTitle", IDS_ELVIND_WELCOME_LOOK_TITLE},
++      {"elvindWelcomeLookText", IDS_ELVIND_WELCOME_LOOK_TEXT},
++      {"elvindWelcomeAuto", IDS_ELVIND_WELCOME_AUTO},
++      {"elvindWelcomeAutoSub", IDS_ELVIND_WELCOME_AUTO_SUB},
++      {"elvindWelcomeLight", IDS_ELVIND_WELCOME_LIGHT},
++      {"elvindWelcomeDark", IDS_ELVIND_WELCOME_DARK},
++      {"elvindWelcomeCustom", IDS_ELVIND_WELCOME_CUSTOM},
++      {"elvindWelcomeCustomSub", IDS_ELVIND_WELCOME_CUSTOM_SUB},
++      {"elvindWelcomePick", IDS_ELVIND_WELCOME_PICK},
++      {"elvindWelcomeNightOf", IDS_ELVIND_WELCOME_NIGHT_OF},
++      {"elvindWelcomeDayOf", IDS_ELVIND_WELCOME_DAY_OF},
++      {"elvindWelcomeNoteCustom", IDS_ELVIND_WELCOME_NOTE_CUSTOM},
++      {"elvindWelcomeNoteAuto", IDS_ELVIND_WELCOME_NOTE_AUTO},
++      {"elvindWelcomeNoteLight", IDS_ELVIND_WELCOME_NOTE_LIGHT},
++      {"elvindWelcomeNoteDark", IDS_ELVIND_WELCOME_NOTE_DARK},
++      {"elvindWelcomeSearchTitle", IDS_ELVIND_WELCOME_SEARCH_TITLE},
++      {"elvindWelcomeSearchText", IDS_ELVIND_WELCOME_SEARCH_TEXT},
++      {"elvindWelcomeRecommended", IDS_ELVIND_WELCOME_RECOMMENDED},
++      {"elvindWelcomeShield", IDS_ELVIND_WELCOME_SHIELD},
++      {"elvindWelcomeStandard", IDS_ELVIND_WELCOME_STANDARD},
++      {"elvindWelcomeStandardSub", IDS_ELVIND_WELCOME_STANDARD_SUB},
++      {"elvindWelcomeAggressive", IDS_ELVIND_WELCOME_AGGRESSIVE},
++      {"elvindWelcomeAggressiveSub", IDS_ELVIND_WELCOME_AGGRESSIVE_SUB},
++      {"elvindWelcomeCookies", IDS_ELVIND_WELCOME_COOKIES},
++      {"elvindWelcomeDoneStep", IDS_ELVIND_WELCOME_DONE_STEP},
++      {"elvindWelcomeDoneTitle", IDS_ELVIND_WELCOME_DONE_TITLE},
++      {"elvindWelcomeDoneText", IDS_ELVIND_WELCOME_DONE_TEXT},
++      {"elvindWelcomeSumImported", IDS_ELVIND_WELCOME_SUM_IMPORTED},
++      {"elvindWelcomeSumNothing", IDS_ELVIND_WELCOME_SUM_NOTHING},
++      {"elvindWelcomeSumTheme", IDS_ELVIND_WELCOME_SUM_THEME},
++      {"elvindWelcomeSumBackground", IDS_ELVIND_WELCOME_SUM_BACKGROUND},
++      {"elvindWelcomeSumSearch", IDS_ELVIND_WELCOME_SUM_SEARCH},
++      {"elvindWelcomeSumShield", IDS_ELVIND_WELCOME_SUM_SHIELD},
++      {"elvindWelcomeDefault", IDS_ELVIND_WELCOME_DEFAULT},
++      {"elvindWelcomeDefaultSub", IDS_ELVIND_WELCOME_DEFAULT_SUB},
++      {"elvindWelcomeGo", IDS_ELVIND_WELCOME_GO},
++      {"elvindSearchHintTemplate", IDS_OMNIBOX_PLACEHOLDER_TEXT},
++      {"elvindNtpAurora", IDS_SETTINGS_ELVIND_NTP_AURORA},
++      {"elvindNtpSeta", IDS_SETTINGS_ELVIND_NTP_SETA},
++      {"elvindNtpBackground", IDS_SETTINGS_ELVIND_NTP_BACKGROUND},
++  };
++  source->AddLocalizedStrings(kElvindWelcomeStrings);
++
  #if BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/572046023): Add support for custom background images.
    // The ThemeProvider lookup methods are not available for Android, as they
-@@ -181,6 +213,9 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+@@ -181,6 +281,9 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
    webui::SetupWebUIDataSource(
        source, kNewTabPageThirdPartyResources,
        IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML);

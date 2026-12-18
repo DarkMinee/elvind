@@ -1,19 +1,21 @@
-Elvind (ADR 14): the choices of the new tab page in Settings > Appearance.
+Elvind (ADR 14): the choices of the new tab page in Settings > Appearance, and
+the button that shows the first run again.
 
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
-index 990a3d2..aa651c8 100644
+index 990a3d2..47c6218 100644
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
-@@ -164,6 +164,8 @@ export class SettingsAppearancePageElement extends
+@@ -164,6 +164,9 @@ export class SettingsAppearancePageElement extends
        elvindTabShowIconPref_: {type: Object},
        elvindTabShowTitlePref_: {type: Object},
        elvindTabWidthOptions_: {type: Array},
 +      elvindNtpBackgroundOptions_: {type: Array},
 +      elvindNtpVariantOptions_: {type: Array},
++      elvindWelcomeRedone_: {type: Boolean},
        elvindTabCloseOptions_: {type: Array},
        elvindTabCustomWidthTicks_: {type: Array},
        elvindTabCornerRadiusTicks_: {type: Array},
-@@ -267,6 +269,17 @@ export class SettingsAppearancePageElement extends
+@@ -267,6 +270,19 @@ export class SettingsAppearancePageElement extends
      {value: 1, name: loadTimeData.getString('elvindAlignCenter')},
      {value: 2, name: loadTimeData.getString('elvindAlignRight')},
    ];
@@ -28,6 +30,21 @@ index 990a3d2..aa651c8 100644
 +    {value: 1, name: loadTimeData.getString('elvindNtpNight')},
 +    {value: 2, name: loadTimeData.getString('elvindNtpDay')},
 +  ];
++  // Elvind: "Rifai la configurazione iniziale" was pressed.
++  protected accessor elvindWelcomeRedone_: boolean = false;
    protected accessor elvindTabWidthOptions_: DropdownMenuOptionList = [
      {value: 0, name: loadTimeData.getString('elvindTabWidthDefault')},
      {value: 1, name: loadTimeData.getString('elvindTabWidthAdaptive')},
+@@ -553,6 +569,12 @@ export class SettingsAppearancePageElement extends
+         this.defaultFontSizePref_!.value - SIZE_DIFFERENCE_FIXED_STANDARD);
+   }
+ 
++  // Elvind: the first-run steps show again on the next new tab (ADR 14).
++  protected onElvindWelcomeRedo_() {
++    PrefService.getInstance().setPrefValue('elvind.welcome.done', false);
++    this.elvindWelcomeRedone_ = true;
++  }
++
+   protected onThemeClick_() {
+     this.appearanceBrowserProxy_.openCustomizeChrome();
+   }
