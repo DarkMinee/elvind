@@ -40,7 +40,7 @@ index 990a3d2..47c6218 100644
    }
  
 +  // Elvind: the first-run steps show again on the next new tab (ADR 14).
-+  protected onElvindWelcomeRedo_() {
++  protected onElvindWelcomeRedoClick_() {
 +    PrefService.getInstance().setPrefValue('elvind.welcome.done', false);
 +    this.elvindWelcomeRedone_ = true;
 +  }

@@ -40,7 +40,7 @@ index 9417e41..56d0376 100644
 +        </div>
 +      </div>
 +      <cr-button id="elvindWelcomeRedo" aria-describedby="elvindWelcomeRedoLabel"
-+          @click="${this.onElvindWelcomeRedo_}"
++          @click="${this.onElvindWelcomeRedoClick_}"
 +          ?disabled="${this.elvindWelcomeRedone_}">
 +        $i18n{elvindWelcomeRedoButton}
 +      </cr-button>
