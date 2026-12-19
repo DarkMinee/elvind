@@ -1,0 +1,21 @@
+Elvind (ADR 13): uninstalling never deletes the folder above Elvind's, even
+when empty: it is the one the user chose in the installer, not ours.
+diff --git a/chrome/installer/setup/uninstall.cc b/chrome/installer/setup/uninstall.cc
+--- a/chrome/installer/setup/uninstall.cc
++++ b/chrome/installer/setup/uninstall.cc
+@@ -581,13 +581,9 @@ DeleteResult DeleteChromeDirectoriesIfEmpty(
+     // For example Google\Chrome or Chromium
+     const base::FilePath product_directory(application_directory.DirName());
+     if (!product_directory.empty()) {
++      // Elvind: there is no vendor folder above it, only the user's own (the
++      // folder chosen in the installer, or a whole disk).
+       result = DeleteEmptyDir(product_directory);
+-      if (result == DELETE_SUCCEEDED) {
+-        const base::FilePath vendor_directory(product_directory.DirName());
+-        if (!vendor_directory.empty()) {
+-          result = DeleteEmptyDir(vendor_directory);
+-        }
+-      }
+     }
+   }
+   if (result == DELETE_NOT_EMPTY) {

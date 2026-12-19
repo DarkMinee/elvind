@@ -198,6 +198,9 @@ elvind/motion-permission-options.patch
 elvind/cookies-block-third-party.patch
 elvind/updater.patch
 elvind/installer-scope-choice.patch
+elvind/installer-folder-switch.patch
+elvind/installer-folder-setup.patch
+elvind/installer-uninstall-folder.patch
 elvind/version-elvind-release.patch
 elvind/elvind-scheme.patch
 elvind/executable-name.patch

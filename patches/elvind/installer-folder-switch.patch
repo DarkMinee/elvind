@@ -1,0 +1,15 @@
+Elvind (ADR 13): the switch of setup.exe with the folder chosen in the
+installer.
+diff --git a/chrome/installer/util/util_constants.h b/chrome/installer/util/util_constants.h
+--- a/chrome/installer/util/util_constants.h
++++ b/chrome/installer/util/util_constants.h
+@@ -291,6 +291,9 @@ inline constexpr char kUdd[] = "udd";
+ // Specify the file path of Chrome initial preference file.
+ inline constexpr char kInstallerData[] = "installerdata";
+ 
++// Elvind: the folder to install in, for this user only.
++inline constexpr char kElvindInstallDir[] = "install-dir";
++
+ // What install level to create shortcuts for, if "create-shortcuts" is present.
+ inline constexpr char kInstallLevel[] = "install-level";
+ 

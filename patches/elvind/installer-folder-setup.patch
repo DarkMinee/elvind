@@ -1,0 +1,35 @@
+Elvind (ADR 13): a new installation for this user goes to the folder chosen
+in the installer (--install-dir), always in Elvind\Application inside it:
+uninstalling deletes that whole folder. Updates stay where Elvind is.
+diff --git a/chrome/installer/setup/installer_state.cc b/chrome/installer/setup/installer_state.cc
+--- a/chrome/installer/setup/installer_state.cc
++++ b/chrome/installer/setup/installer_state.cc
+@@ -81,6 +81,28 @@ void InstallerState::Initialize(const base::CommandLine& command_line,
+   const bool is_uninstall = command_line.HasSwitch(switches::kUninstall);
+ 
+   target_path_ = GetChromeInstallPathWithPrefs(system_install(), prefs);
++  // Elvind (ADR 13): the folder chosen in the installer, only for this user
++  // and only for a new installation; updates stay where Elvind is.
++  if (!is_uninstall && !system_install() &&
++      command_line.HasSwitch(switches::kElvindInstallDir) &&
++      GetInstalledDirectory(/*system_install=*/false).empty()) {
++    base::FilePath folder =
++        command_line.GetSwitchValuePath(switches::kElvindInstallDir)
++            .StripTrailingSeparators();
++    if (folder.IsAbsolute() && !folder.IsNetwork() &&
++        !folder.ReferencesParent()) {
++      const std::wstring product =
++          install_static::GetChromeInstallSubDirectory();
++      if (!base::FilePath::CompareEqualIgnoreCase(folder.BaseName().value(),
++                                                  product)) {
++        folder = folder.Append(product);
++      }
++      target_path_ = folder.Append(kInstallBinaryDir);
++    } else {
++      LOG(ERROR) << "Folder not valid, installing in the default one: "
++                 << folder.value();
++    }
++  }
+ 
+   state_key_ = install_static::GetClientStateKeyPath();
+ 

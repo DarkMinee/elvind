@@ -1,19 +1,22 @@
 Elvind (ADR 13): opened with a double click, the installer asks whether to
-install for this user only or for everyone on the PC; for everyone it runs
-itself again as administrator with --system-level, then starts Elvind as
-the user.
+install for this user only, for everyone on the PC, or for this user in a
+folder of their choice. For everyone it runs itself again as administrator
+with --system-level, then starts Elvind as the user; for a chosen folder it
+runs itself again with --install-dir (installer-folder-setup.patch).
 diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
 --- a/chrome/installer/mini_installer/mini_installer.cc
 +++ b/chrome/installer/mini_installer/mini_installer.cc
-@@ -34,6 +34,7 @@
+@@ -34,6 +34,9 @@
  
  #include <sddl.h>
  #include <shellapi.h>
 +#include <commctrl.h>
++#include <objbase.h>
++#include <shobjidl.h>
  #include <stddef.h>
  #include <stdint.h>
  #include <stdlib.h>
-@@ -44,6 +45,7 @@
+@@ -44,6 +47,7 @@
  #include "build/branding_buildflags.h"
  #include "chrome/installer/mini_installer/appid.h"
  #include "chrome/installer/mini_installer/configuration.h"
@@ -21,13 +24,29 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
  #include "chrome/installer/mini_installer/decompress.h"
  #include "chrome/installer/mini_installer/delete_with_retry.h"
  #include "chrome/installer/mini_installer/enumerate_resources.h"
-@@ -705,6 +707,105 @@ bool GetWorkDir(HMODULE module,
+@@ -705,6 +709,272 @@ bool GetWorkDir(HMODULE module,
           CreateWorkDir(base_path.get(), work_dir, exit_code);
  }
  
 +// Elvind (ADR 13): opened with a double click (no switches), the installer
 +// asks whether to install for this user only or for everyone on the PC.
-+enum class InstallScope { kUser, kAllUsers, kCancel };
++enum class InstallScope { kUser, kUserInFolder, kAllUsers, kCancel };
++
++bool IsItalian() {
++  return PRIMARYLANGID(::GetUserDefaultUILanguage()) == LANG_ITALIAN;
++}
++
++// True if Elvind is already installed for this user: an installation stays
++// where it is, so there is no folder to choose.
++bool IsInstalledForUser() {
++  PathString location;
++  return RegKey::ReadSZValue(
++             HKEY_CURRENT_USER,
++             L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
++             L"Elvind",
++             L"InstallLocation", location.get(), location.capacity()) &&
++         !location.empty();
++}
 +
 +InstallScope AskInstallScope(HMODULE module) {
 +  using TaskDialogIndirectFn =
@@ -40,11 +59,13 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +  if (!task_dialog) {
 +    return InstallScope::kUser;
 +  }
-+  const bool italian =
-+      PRIMARYLANGID(::GetUserDefaultUILanguage()) == LANG_ITALIAN;
++  const bool italian = IsItalian();
 +  constexpr int kUserButton = 1001;
 +  constexpr int kAllUsersButton = 1002;
-+  TASKDIALOG_BUTTON buttons[2] = {
++  constexpr int kUserInFolderButton = 1003;
++  // The choice of the folder comes last, to leave it out when it can't be
++  // made.
++  const TASKDIALOG_BUTTON buttons[3] = {
 +      {kUserButton,
 +       italian ? L"Solo per me\nNella tua cartella utente, senza permessi di "
 +                 L"amministratore."
@@ -55,6 +76,11 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +                 L"chiederà il permesso di amministratore."
 +               : L"For everyone on this PC\nIn Program Files. Windows will "
 +                 L"ask for administrator rights."},
++      {kUserInFolderButton,
++       italian ? L"Solo per me, in una cartella a scelta\nAnche su un altro "
++                 L"disco. Il profilo resta nella tua cartella utente."
++               : L"Just for me, in a folder of my choice\nAlso on another "
++                 L"drive. Your profile stays in your user folder."},
 +  };
 +  TASKDIALOGCONFIG config = {};
 +  config.cbSize = sizeof(config);
@@ -66,7 +92,7 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +  config.pszMainIcon = MAKEINTRESOURCEW(IDI_MINI_INSTALLER);
 +  config.pszMainInstruction = italian ? L"Per chi vuoi installare Elvind?"
 +                                      : L"Who do you want to install Elvind for?";
-+  config.cButtons = 2;
++  config.cButtons = IsInstalledForUser() ? 2 : 3;
 +  config.pButtons = buttons;
 +  config.nDefaultButton = kUserButton;
 +  int pressed = 0;
@@ -79,7 +105,151 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +  if (pressed == kAllUsersButton) {
 +    return InstallScope::kAllUsers;
 +  }
++  if (pressed == kUserInFolderButton) {
++    return InstallScope::kUserInFolder;
++  }
 +  return InstallScope::kCancel;
++}
++
++// Shows Windows' folder picker. Returns false if the user goes back.
++bool PickFolder(PathString* folder) {
++  HMODULE ole32 =
++      ::LoadLibraryExW(L"ole32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
++  if (!ole32) {
++    return false;
++  }
++  auto initialize = reinterpret_cast<decltype(&::CoInitializeEx)>(
++      ::GetProcAddress(ole32, "CoInitializeEx"));
++  auto uninitialize = reinterpret_cast<decltype(&::CoUninitialize)>(
++      ::GetProcAddress(ole32, "CoUninitialize"));
++  auto create = reinterpret_cast<decltype(&::CoCreateInstance)>(
++      ::GetProcAddress(ole32, "CoCreateInstance"));
++  auto mem_free = reinterpret_cast<decltype(&::CoTaskMemFree)>(
++      ::GetProcAddress(ole32, "CoTaskMemFree"));
++  if (!initialize || !uninitialize || !create || !mem_free ||
++      FAILED(initialize(nullptr, COINIT_APARTMENTTHREADED))) {
++    return false;
++  }
++  const bool italian = IsItalian();
++  bool picked = false;
++  IFileOpenDialog* dialog = nullptr;
++  if (SUCCEEDED(create(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
++                       __uuidof(IFileOpenDialog),
++                       reinterpret_cast<void**>(&dialog)))) {
++    DWORD options = 0;
++    dialog->GetOptions(&options);
++    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
++                       FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT);
++    dialog->SetTitle(italian ? L"Dove vuoi installare Elvind?"
++                             : L"Where do you want to install Elvind?");
++    dialog->SetOkButtonLabel(italian ? L"Installa qui" : L"Install here");
++    IShellItem* item = nullptr;
++    if (SUCCEEDED(dialog->Show(nullptr)) &&
++        SUCCEEDED(dialog->GetResult(&item))) {
++      wchar_t* path = nullptr;
++      if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
++        // A path too long to fit is refused by IsFolderUsable() as empty.
++        folder->clear();
++        folder->assign(path);
++        picked = true;
++        mem_free(path);
++      }
++      item->Release();
++    }
++    dialog->Release();
++  }
++  uninitialize();
++  return picked;
++}
++
++// True if |path| is the folder in the environment variable |variable| or is
++// inside it.
++bool IsInFolderOfVariable(const PathString& path, const wchar_t* variable) {
++  PathString root;
++  const DWORD length = ::GetEnvironmentVariableW(
++      variable, root.get(), static_cast<DWORD>(root.capacity()));
++  if (!length || length >= root.capacity() || path.length() < length) {
++    return false;
++  }
++  const wchar_t next = UNSAFE_TODO(path.get()[length]);
++  return (!next || next == L'\\') &&
++         ::CompareStringOrdinal(path.get(), static_cast<int>(length),
++                                root.get(), static_cast<int>(length),
++                                TRUE) == CSTR_EQUAL;
++}
++
++// Whether Elvind can be installed for this user only in |folder|: on a local
++// disk with permissions (the sandbox needs them), where this user can write,
++// and outside Programs, as Chromium takes an installation there for one made
++// for everyone.
++bool IsFolderUsable(const PathString& folder) {
++  // The rest of the path, down to the longest file name, needs its room.
++  constexpr size_t kMaxFolderLength = 110;
++  if (folder.length() < 3 || folder.length() > kMaxFolderLength ||
++      UNSAFE_TODO(folder.get()[1]) != L':') {
++    return false;
++  }
++  wchar_t root[] = {*folder.get(), L':', L'\\', L'\0'};
++  if (::GetDriveTypeW(root) != DRIVE_FIXED ||
++      !IsAclSupportedForPath(folder.get()) ||
++      IsInFolderOfVariable(folder, L"ProgramFiles") ||
++      IsInFolderOfVariable(folder, L"ProgramFiles(x86)") ||
++      IsInFolderOfVariable(folder, L"ProgramW6432") ||
++      IsInFolderOfVariable(folder, L"SystemRoot")) {
++    return false;
++  }
++  PathString base;
++  PathString probe;
++  ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
++  if (!base.assign(folder.get()) ||
++      (!StrEndsWith(base.get(), L"\\") && !base.append(L"\\")) ||
++      !CreateWorkDir(base.get(), &probe, &exit_code)) {
++    return false;
++  }
++  ::RemoveDirectoryW(probe.get());
++  return true;
++}
++
++// Asks for the folder until one can be used, then runs this installer again
++// with --install-dir. Returns false if the user goes back to the first
++// question.
++bool InstallInChosenFolder(HMODULE module, ProcessExitResult* exit_code) {
++  PathString folder;
++  while (true) {
++    if (!PickFolder(&folder)) {
++      return false;
++    }
++    if (IsFolderUsable(folder)) {
++      break;
++    }
++    ::MessageBoxW(
++        nullptr,
++        IsItalian()
++            ? L"Elvind non si può installare in questa cartella. Scegline una "
++              L"su un disco di questo PC dove puoi scrivere, fuori da "
++              L"Programmi e da Windows e con un percorso non troppo lungo."
++            : L"Elvind can't be installed in this folder. Choose one on a "
++              L"drive of this PC where you can write, outside Program Files "
++              L"and Windows and with a path that isn't too long.",
++        L"Elvind", MB_OK | MB_ICONWARNING);
++  }
++  PathString self;
++  const DWORD length = ::GetModuleFileNameW(
++      module, self.get(), static_cast<DWORD>(self.capacity()));
++  CommandString command;
++  // The root of a disk ends with a backslash, which would escape the quote.
++  if (!length || length >= self.capacity() || !command.append(L"\"") ||
++      !command.append(self.get()) ||
++      !command.append(L"\" --install-dir=\"") ||
++      !command.append(folder.get()) ||
++      (StrEndsWith(folder.get(), L"\\") && !command.append(L"\\")) ||
++      !command.append(L"\"")) {
++    *exit_code = ProcessExitResult(PATH_STRING_OVERFLOW);
++    return true;
++  }
++  *exit_code = RunProcessAndWait(self.get(), command.get(), GENERIC_ERROR,
++                                 GENERIC_ERROR, GENERIC_ERROR);
++  return true;
 +}
 +
 +// Runs this installer again as administrator for everyone on the PC, then
@@ -127,18 +297,25 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
  ProcessExitResult WMain(HMODULE module) {
    ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
  
-@@ -720,6 +821,18 @@ ProcessExitResult WMain(HMODULE module) {
+@@ -720,6 +990,25 @@ ProcessExitResult WMain(HMODULE module) {
      return ProcessExitResult(INVALID_OPTION);
    }
  
 +  // Elvind: started with no switches, by a double click.
-+  if (configuration.argument_count() <= 1) {
++  bool ask = configuration.argument_count() <= 1;
++  while (ask) {
 +    switch (AskInstallScope(module)) {
 +      case InstallScope::kCancel:
 +        return ProcessExitResult(GENERIC_ERROR, ERROR_CANCELLED);
 +      case InstallScope::kAllUsers:
 +        return InstallForAllUsers(module);
++      case InstallScope::kUserInFolder:
++        if (InstallInChosenFolder(module, &exit_code)) {
++          return exit_code;
++        }
++        break;  // Back to the question.
 +      case InstallScope::kUser:
++        ask = false;
 +        break;
 +    }
 +  }
