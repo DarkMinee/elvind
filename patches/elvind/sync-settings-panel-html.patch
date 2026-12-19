@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.htm
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.html.ts
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,134 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this
 +// file, You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -13,22 +13,6 @@ new file mode 100644
 +
 +import type {ElvindSyncPanelElement} from './elvind_sync_panel.js';
 +import {PanelStep} from './elvind_sync_panel.js';
-+
-+function codeBlock(this: ElvindSyncPanelElement) {
-+  return html`
-+    <div class="code-box">
-+      <ol class="words">
-+        ${this.words_().map(word => html`<li>${word}</li>`)}
-+      </ol>
-+      ${this.code_.qrDataUrl ? html`
-+        <div class="qr">
-+          <img src="${this.code_.qrDataUrl}" alt="">
-+          <div class="secondary">$i18n{elvindSyncCodeScan}</div>
-+        </div>
-+      ` : ''}
-+    </div>
-+    <div class="cr-row continuation warning">$i18n{elvindSyncCodeWarning}</div>`;
-+}
 +
 +export function getHtml(this: ElvindSyncPanelElement) {
 +  // clang-format off
@@ -58,23 +42,13 @@ new file mode 100644
 +  </div>
 +` : ''}
 +
-+${!this.status_.inChain && this.step_ === PanelStep.NEW_CODE ? html`
-+  <div class="cr-row continuation">$i18n{elvindSyncCodeTitle}</div>
-+  ${codeBlock.bind(this)()}
-+  <div class="cr-row continuation buttons">
-+    <cr-button class="action-button" @click="${this.onStartWithNewCodeClick_}">
-+      $i18n{elvindSyncStart}
-+    </cr-button>
-+    <cr-button @click="${this.onBackClick_}">$i18n{cancel}</cr-button>
-+  </div>
-+` : ''}
-+
 +${!this.status_.inChain && this.step_ === PanelStep.JOIN ? html`
 +  <div class="cr-row continuation column">
 +    <cr-textarea id="joinWords" label="$i18n{elvindSyncJoinHint}"
 +        .value="${this.joinWords_}" @input="${this.onJoinWordsInput_}"
 +        ?invalid="${this.joinInvalid_}"
-+        error-message="$i18n{elvindSyncJoinInvalid}"
++        first-footer="${this.joinInvalid_ ?
++                        this.i18n('elvindSyncJoinInvalid') : ''}"
 +        spellcheck="false" autocapitalize="off" autocomplete="off">
 +    </cr-textarea>
 +  </div>
@@ -121,17 +95,46 @@ new file mode 100644
 +    </cr-button>
 +    <cr-button @click="${this.onLeaveClick_}">$i18n{elvindSyncLeave}</cr-button>
 +  </div>
-+  ${this.showCode_ ? codeBlock.bind(this)() : ''}
++` : ''}
 +
-+  ${this.confirmLeave_ ? html`
-+    <div class="cr-row continuation warning">$i18n{elvindSyncLeaveConfirm}</div>
-+    <div class="cr-row continuation buttons">
-+      <cr-button class="action-button" @click="${this.onLeaveConfirmClick_}">
-+        $i18n{elvindSyncLeave}
-+      </cr-button>
-+      <cr-button @click="${this.onLeaveCancelClick_}">$i18n{cancel}</cr-button>
++${!this.status_.inChain && this.step_ === PanelStep.NEW_CODE ? html`
++  <div class="cr-row continuation">$i18n{elvindSyncCodeTitle}</div>
++` : ''}
++
++${(this.status_.inChain ? this.showCode_ :
++                         this.step_ === PanelStep.NEW_CODE) ? html`
++  <div class="code-box">
++    <ol class="words">
++      ${this.words_().map(word => html`<li>${word}</li>`)}
++    </ol>
++    ${this.code_.qrDataUrl ? html`
++      <div class="qr">
++        <img src="${this.code_.qrDataUrl}" alt="">
++        <div class="secondary">$i18n{elvindSyncCodeScan}</div>
++      </div>
++    
++` : ''}
 +    </div>
-+  ` : ''}
++    <div class="cr-row continuation warning">$i18n{elvindSyncCodeWarning}</div>
++` : ''}
++
++${!this.status_.inChain && this.step_ === PanelStep.NEW_CODE ? html`
++  <div class="cr-row continuation buttons">
++    <cr-button class="action-button" @click="${this.onStartWithNewCodeClick_}">
++      $i18n{elvindSyncStart}
++    </cr-button>
++    <cr-button @click="${this.onBackClick_}">$i18n{cancel}</cr-button>
++  </div>
++` : ''}
++
++${this.status_.inChain && this.confirmLeave_ ? html`
++  <div class="cr-row continuation warning">$i18n{elvindSyncLeaveConfirm}</div>
++  <div class="cr-row continuation buttons">
++    <cr-button class="action-button" @click="${this.onLeaveConfirmClick_}">
++      $i18n{elvindSyncLeave}
++    </cr-button>
++    <cr-button @click="${this.onLeaveCancelClick_}">$i18n{cancel}</cr-button>
++  </div>
 +` : ''}
 +<!--_html_template_end_-->`;
 +  // clang-format on

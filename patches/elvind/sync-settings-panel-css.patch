@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,102 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -44,14 +44,34 @@ new file mode 100644
 +  padding: 8px var(--cr-section-padding, 20px);
 +}
 +
++/* 24 words in 3 columns of 8, numbered down each column. The numbers are
++ * drawn inside each cell so they never run into the previous column. */
 +.words {
-+  column-count: 3;
-+  column-gap: 24px;
++  column-gap: 32px;
++  counter-reset: word;
++  display: grid;
 +  font-family: monospace;
 +  font-size: 14px;
++  grid-auto-flow: column;
++  grid-template-rows: repeat(8, auto);
 +  line-height: 1.8;
++  list-style: none;
 +  margin: 0;
-+  padding-inline-start: 2.5em;
++  padding: 0;
++}
++
++.words li {
++  counter-increment: word;
++  white-space: nowrap;
++}
++
++.words li::before {
++  color: var(--cr-secondary-text-color);
++  content: counter(word) ".";
++  display: inline-block;
++  margin-inline-end: 6px;
++  min-width: 2.2em;
++  text-align: end;
 +}
 +
 +.qr {

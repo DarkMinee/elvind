@@ -4,6 +4,7 @@
 
 #include "elvind/sync/elvind_sync_handler.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -323,7 +324,7 @@ void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
   }
   const GURL status_url(spec + "status");
   if (!status_url.is_valid() || !status_url.SchemeIsHTTPOrHTTPS()) {
-    OnServerStatus(nullptr);
+    OnServerStatus(std::nullopt);
     return;
   }
   auto request = std::make_unique<network::ResourceRequest>();
@@ -344,7 +345,7 @@ void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
       /*max_body_size=*/1024);
 }
 
-void ElvindSyncHandler::OnServerStatus(std::unique_ptr<std::string> body) {
+void ElvindSyncHandler::OnServerStatus(std::optional<std::string> body) {
   status_loader_.reset();
   const bool busy = body && IsBusy(*body);
   std::vector<base::Value> callbacks;
