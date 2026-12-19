@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..d82d77b 100644
+index 8cfc7a0..aee08ac 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,299 @@
+@@ -2,31 +2,322 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -22,6 +22,7 @@ index 8cfc7a0..d82d77b 100644
  import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
 +import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
  
++import type {Theme} from './new_tab_page_third_party.mojom-webui.js';
  import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
 -
 +import {drawSeta} from './seta.js';
@@ -252,13 +253,35 @@ index 8cfc7a0..d82d77b 100644
 +    ghost.append(curtains);
 +  }
 +  seta.after(ghost);
++  // The curtains go on swaying from where they were, not from the start.
++  const real = aurora?.querySelectorAll('.curtains i') ?? [];
++  ghost.querySelectorAll('.curtains i').forEach((curtain, i) => {
++    const time = real[i]?.getAnimations()[0]?.currentTime;
++    const sway = curtain.getAnimations()[0];
++    if (sway && time !== null && time !== undefined) {
++      sway.currentTime = time;
++    }
++  });
 +  ghost.animate([{opacity: 1}, {opacity: 0}],
 +                {duration: 700, easing: 'ease-in-out'})
 +      .finished.finally(() => ghost.remove());
 +}
 +
++// One choice can change two prefs (background, then night or day), and each
++// sends a theme: after the first, themes are taken together, so the fade goes
++// from the old look straight to the new one.
++let themeTimer = 0;
  callbackRouter.setTheme.addListener(theme => {
 -  const html = document.documentElement;
++  clearTimeout(themeTimer);
++  if (!themed) {
++    applyTheme(theme);
++  } else {
++    themeTimer = setTimeout(() => applyTheme(theme), 40);
++  }
++});
++
++function applyTheme(theme: Theme) {
    html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
    const style = html.style;
 -  style.backgroundColor = theme.colorBackground;
@@ -277,7 +300,11 @@ index 8cfc7a0..d82d77b 100644
 +    style.removeProperty('background-color');
 +    style.removeProperty('--ntp-theme-text-color');
 +  }
-+
+ 
+-  const mostVisitedElement = document.querySelector('cr-most-visited');
+-  assert(mostVisitedElement);
+-  mostVisitedElement.theme = theme.mostVisited;
+-});
 +  // Elvind: background, night or day, shortcuts. From Aurora to Seta and
 +  // back the two cross over: Seta, above, fades in or out. When night and
 +  // day change, the old background as it was fades out over the new one.
@@ -298,10 +325,7 @@ index 8cfc7a0..d82d77b 100644
 +  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);
 +  restartSeta();
 +  welcome?.onLookChanged();
- 
--  const mostVisitedElement = document.querySelector('cr-most-visited');
--  assert(mostVisitedElement);
--  mostVisitedElement.theme = theme.mostVisited;
++
 +  assert(mostVisited);
 +  mostVisited.theme = theme.hasCustomBackground ? theme.mostVisited : {
 +    // The tiles are glass over the background. The component paints this
@@ -311,5 +335,5 @@ index 8cfc7a0..d82d77b 100644
 +    useWhiteTileIcon: theme.elvindNight,
 +    isDark: theme.elvindNight,
 +  };
- });
++}
  handler.updateTheme();
