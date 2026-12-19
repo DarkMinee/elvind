@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.htm
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.html.ts
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,134 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this
 +// file, You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -47,7 +47,8 @@ new file mode 100644
 +    <cr-textarea id="joinWords" label="$i18n{elvindSyncJoinHint}"
 +        .value="${this.joinWords_}" @input="${this.onJoinWordsInput_}"
 +        ?invalid="${this.joinInvalid_}"
-+        error-message="$i18n{elvindSyncJoinInvalid}"
++        first-footer="${this.joinInvalid_ ?
++                        this.i18n('elvindSyncJoinInvalid') : ''}"
 +        spellcheck="false" autocapitalize="off" autocomplete="off">
 +    </cr-textarea>
 +  </div>

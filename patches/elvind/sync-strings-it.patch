@@ -9,7 +9,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
  <translation id="5524002380686433318">Aggiorna Elvind automaticamente</translation>
  <translation id="7962454368881904862">Una volta al giorno, dalle versioni di Elvind pubblicate su GitHub</translation>
  <translation id="1929134333661661884">Non è stato possibile aggiornare Elvind. Riproverà più tardi.</translation>
-+<translation id="3375506196219896558">Mantieni preferiti, password e impostazioni uguali su tutti i tuoi dispositivi. Tutto viene cifrato su questo dispositivo con un codice di 24 parole: nessun altro può leggerlo, nemmeno noi.</translation>
++<translation id="4712385316602998829">Mantieni preferiti, password e impostazioni uguali su tutti i tuoi dispositivi. I tuoi dati vengono cifrati su questo dispositivo con un codice di 24 parole: nessun altro può leggerli, nemmeno noi. Il server vede solo nome e versione di ogni dispositivo.</translation>
 +<translation id="1389800851488206273">Crea un nuovo gruppo</translation>
 +<translation id="5901820239164945063">Collega questo dispositivo</translation>
 +<translation id="6385971788173812722">Le 24 parole che vedi sull'altro dispositivo</translation>

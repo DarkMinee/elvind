@@ -9,6 +9,7 @@
 #define ELVIND_SYNC_ELVIND_SYNC_HANDLER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -64,7 +65,7 @@ class ElvindSyncHandler : public settings::SettingsPageUIHandler,
   // plan (GET <sync url>/status, public). The page then shows a discreet
   // "servers are busy" notice. Resolves false on any error.
   void HandleGetServerBusy(const base::ListValue& args);
-  void OnServerStatus(std::unique_ptr<std::string> body);
+  void OnServerStatus(std::optional<std::string> body);
 
   base::DictValue GetStatus() const;
   void PushStatus();

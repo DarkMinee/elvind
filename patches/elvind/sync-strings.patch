@@ -12,7 +12,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    Sync
 +  </message>
 +  <message name="IDS_SETTINGS_ELVIND_SYNC_DESCRIPTION" desc="Elvind sync settings: elvindSyncDescription.">
-+    Keep bookmarks, passwords and settings the same on all your devices. Everything is encrypted on this device with a 24-word code: nobody else can read it, not even us.
++    Keep bookmarks, passwords and settings the same on all your devices. Your data is encrypted on this device with a 24-word code: nobody else can read it, not even us. The server only sees the name and version of each device.
 +  </message>
 +  <message name="IDS_SETTINGS_ELVIND_SYNC_CREATE" desc="Elvind sync settings: elvindSyncCreate.">
 +    Start a new sync group

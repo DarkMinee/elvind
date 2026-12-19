@@ -30,7 +30,25 @@ diff --git a/components/sync/service/sync_auth_manager.cc b/components/sync/serv
  
    // If there's already a persistent auth error, also propagate that into our
    // local state. Note that (as of 2021-01) this shouldn't happen in practice:
-@@ -505,7 +514,7 @@ void SyncAuthManager::ResetRequestAccessTokenBackoffForTest() {
+@@ -273,6 +282,17 @@ void SyncAuthManager::ConnectionOpened() {
+   DCHECK(!ongoing_access_token_fetch_);
+   DCHECK(!request_access_token_retry_timer_.IsRunning());
+ 
++  // Elvind: the token is signed on this device, so it would be ready at once,
++  // before the sync engine has initialized, and the engine would drop it.
++  // Hand it over on the next task instead, as a network fetch would.
++  if (elvind_keys_) {
++    request_access_token_retry_timer_.Start(
++        FROM_HERE, base::TimeDelta(),
++        base::BindOnce(&SyncAuthManager::RequestAccessToken,
++                       weak_ptr_factory_.GetWeakPtr()));
++    return;
++  }
++
+   RequestAccessToken();
+ }
+ 
+@@ -505,7 +525,7 @@ void SyncAuthManager::ResetRequestAccessTokenBackoffForTest() {
  bool SyncAuthManager::UpdateSyncAccountIfNecessary() {
    DCHECK(registered_for_auth_notifications_);
  
@@ -39,7 +57,7 @@ diff --git a/components/sync/service/sync_auth_manager.cc b/components/sync/serv
  
    if (sync_account_.Get().account_info.account_id !=
        new_account.account_info.account_id) {
-@@ -555,6 +564,26 @@ void SyncAuthManager::RequestAccessToken() {
+@@ -555,6 +575,26 @@ void SyncAuthManager::RequestAccessToken() {
    DCHECK(registered_for_auth_notifications_);
    DCHECK(connection_open_);
  
@@ -66,7 +84,7 @@ diff --git a/components/sync/service/sync_auth_manager.cc b/components/sync/serv
    // Only one active request at a time.
    if (ongoing_access_token_fetch_) {
      DCHECK(access_token_info_.token.empty());
-@@ -641,4 +670,33 @@ void SyncAuthManager::NotifyAccessTokenCallbacks(
+@@ -641,4 +681,33 @@ void SyncAuthManager::NotifyAccessTokenCallbacks(
    access_token_callbacks_.clear();
  }
  
