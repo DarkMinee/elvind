@@ -116,6 +116,26 @@ def write(path, text):
     f.write(text)
 
 
+TRANSLATION = re.compile(r'[ \t]*<translation id="(\d+)"([^>]*)>.*?</translation>\r?\n?',
+                         re.S)
+
+
+def drop_duplicate_translations(text):
+  """Keeps one translation per id: after renaming, two English messages that
+  differed only by "Chrome" / "Chromium" can become the same message, and
+  grit refuses two translations of one message."""
+  seen = set()
+
+  def keep_first(m):
+    key = (m.group(1), m.group(2))
+    if key in seen:
+      return ''
+    seen.add(key)
+    return m.group(0)
+
+  return TRANSLATION.sub(keep_first, text)
+
+
 def rebrand_grd(src, grd_rel):
   grd = os.path.join(src, grd_rel)
   old_ids = message_ids(grd)
@@ -148,6 +168,7 @@ def rebrand_grd(src, grd_rel):
         lambda m: f'<translation id="{id_map.get(m.group(1), m.group(1))}"',
         text)
     text, _ = rename(text)
+    text = drop_duplicate_translations(text)
     write(xtb, text)
   print(f'{grd_rel}: {len(xtbs)} translation files updated')
   return files + xtbs
