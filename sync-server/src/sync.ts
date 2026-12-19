@@ -175,6 +175,13 @@ export class ChainStore {
     ).toArray().length > 0;
   }
 
+  liveByClientTag(tag: string, dataType: number): StoredEntity | undefined {
+    const r = this.sql.exec(
+      `SELECT * FROM entities WHERE client_tag = ? AND data_type = ? AND deleted = 0`, tag, dataType,
+    ).toArray()[0];
+    return r ? rowToEntity(r) : undefined;
+  }
+
   hasServerTag(tag: string): boolean {
     return this.sql.exec(`SELECT 1 FROM entities WHERE server_tag = ?`, tag).toArray().length > 0;
   }
@@ -561,4 +568,48 @@ export function handleMessage(
   const h = new ChainHandler(store, limits, now);
   const response = h.handle(msg);
   return { response, chainDeleted: h.chainDeleted };
+}
+
+// ------------------------------------------------------- leaving a chain
+
+// An EntitySpecifics holding only an empty device_info field.
+function emptyDeviceInfoSpecifics(): Uint8Array {
+  const bytes: number[] = [];
+  let key = DataType.DEVICE_INFO * 8 + 2; // field number, length-delimited
+  while (key >= 0x80) {
+    bytes.push((key & 0x7f) | 0x80);
+    key = Math.floor(key / 128);
+  }
+  bytes.push(key, 0);
+  return new Uint8Array(bytes);
+}
+
+// The client tag hash Chromium gives a device's DEVICE_INFO entity
+// (ClientTagHash::FromUnhashed, DeviceInfoUtil::SpecificsToTag): base64 of
+// SHA-1 over an empty device_info EntitySpecifics + "DeviceInfo_" + cache GUID.
+export async function deviceInfoTagHash(cacheGuid: string): Promise<string> {
+  const prefix = emptyDeviceInfoSpecifics();
+  const tag = new TextEncoder().encode("DeviceInfo_" + cacheGuid);
+  const input = new Uint8Array(prefix.length + tag.length);
+  input.set(prefix);
+  input.set(tag, prefix.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", input));
+  return btoa(String.fromCharCode(...digest));
+}
+
+// A device that leaves the chain asks the server to delete its DEVICE_INFO,
+// so it disappears from the other devices' lists at their next sync instead
+// of after 14 days. The tombstone keeps no device name.
+export function removeDevice(store: ChainStore, tagHash: string, now: number): boolean {
+  const st = store.state();
+  if (st.disabled) return false;
+  const e = store.liveByClientTag(tagHash, DataType.DEVICE_INFO);
+  if (!e) return false;
+  const specifics = emptyDeviceInfoSpecifics();
+  st.seq++;
+  store.update({ ...e, version: st.seq, mtime: now, deleted: true, specifics, size: specifics.length });
+  st.objects--;
+  st.bytes += specifics.length - e.size;
+  store.saveState(st);
+  return true;
 }

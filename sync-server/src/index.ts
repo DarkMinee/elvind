@@ -5,6 +5,8 @@
 // Elvind sync server: Chromium's sync protocol on Cloudflare Workers.
 //
 //   POST <base>/command/   the sync protocol (base: e.g. /v2, as in Brave)
+//   POST <base>/leave/     {"device": cache GUID}: this device leaves the
+//                          chain; its DEVICE_INFO is deleted for the others
 //   GET  <base>/status     {"busy": bool}, public: today's usage is past
 //                          CLOSE_SIGNUPS_AT (the browser shows a notice)
 //   GET  /admin/status     usage and sign-up state      (ADMIN_TOKEN)
@@ -18,7 +20,7 @@ import { DurableObject } from "cloudflare:workers";
 import { authenticate } from "./auth.ts";
 import { ErrorType, decodeClientToServerMessage, encodeClientToServerResponse } from "./proto.ts";
 import { Registry, type RegistryConfig, utcDay } from "./registry.ts";
-import { ChainStore, DEFAULT_LIMITS, handleMessage, type Limits } from "./sync.ts";
+import { ChainStore, DEFAULT_LIMITS, deviceInfoTagHash, handleMessage, type Limits, removeDevice } from "./sync.ts";
 
 export interface Env {
   CHAIN: DurableObjectNamespace<ChainObject>;
@@ -116,6 +118,14 @@ export class ChainObject extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const now = Date.now();
     const wait = this.throttled(now);
+    if (new URL(request.url).pathname === "/leave") {
+      if (wait !== null) return new Response("too many requests", { status: 429 });
+      const { tag } = (await request.json()) as { tag: string };
+      const sql = this.ctx.storage.sql;
+      const removed = ChainStore.exists(sql) &&
+        this.ctx.storage.transactionSync(() => removeDevice(new ChainStore(sql), tag, now));
+      return Response.json({ removed });
+    }
     if (wait !== null) return protoResponse(ErrorType.THROTTLED, "Too many requests from this sync chain.", wait);
 
     let msg;
@@ -238,6 +248,24 @@ export default {
       if (body === null) return new Response("payload too large", { status: 413 });
       const chain = env.CHAIN.get(env.CHAIN.idFromName(auth.chainId));
       return chain.fetch("https://chain/command", { method: "POST", body });
+    }
+
+    if (request.method === "POST" && /\/leave\/?$/.test(url.pathname)) {
+      if (await overIpLimit(env.IP_LIMIT_SYNC, request)) return TOO_MANY();
+      const auth = await authenticate(request.headers.get("authorization"));
+      if (!auth.ok) return new Response(auth.reason, { status: 401 });
+      let device: unknown;
+      try {
+        ({ device } = (await request.json()) as { device?: unknown });
+      } catch {
+        device = undefined;
+      }
+      if (typeof device !== "string" || device.length === 0 || device.length > 128) {
+        return new Response("expected {\"device\": cache GUID}", { status: 400 });
+      }
+      const chain = env.CHAIN.get(env.CHAIN.idFromName(auth.chainId));
+      const tag = await deviceInfoTagHash(device);
+      return chain.fetch("https://chain/leave", { method: "POST", body: JSON.stringify({ tag }) });
     }
 
     if (request.method === "GET" && /\/status\/?$/.test(url.pathname)) {

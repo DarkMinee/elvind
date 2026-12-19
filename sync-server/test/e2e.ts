@@ -41,6 +41,24 @@ const b = await post(chain.header, getUpdatesRequest([{ type: T.BOOKMARK }], { o
 assert.ok(b.entries.some((e) => e.idString === c.commit[0].id && e.parentIdString === bar.idString));
 console.log("two devices share a chain: ok");
 
+// Device B registers itself, then leaves: device A gets the deletion.
+const { deviceInfoTagHash } = await import("../src/sync.ts");
+const dm = (await post(chain.header, getUpdatesRequest([{ type: T.DEVICE_INFO }]))).markers[0].token;
+await post(chain.header, commitRequest(
+  [{ idString: "d", version: 0, clientTagHash: await deviceInfoTagHash("device-B"), specifics: specifics(T.DEVICE_INFO, "PC B") }],
+  "device-B", a.birthday));
+const dm2 = (await post(chain.header, getUpdatesRequest([{ type: T.DEVICE_INFO, token: dm }]))).markers[0].token;
+const leave = await fetch(`${base}/v2/leave/`, {
+  method: "POST", headers: { authorization: chain.header, "content-type": "application/json" },
+  body: JSON.stringify({ device: "device-B" }),
+});
+assert.deepEqual(await leave.json(), { removed: true });
+const gone = await post(chain.header, getUpdatesRequest([{ type: T.DEVICE_INFO, token: dm2 }]));
+assert.equal(gone.entries.length, 1);
+assert.equal(gone.entries[0].deleted, true);
+assert.equal((await fetch(`${base}/v2/leave/`, { method: "POST", body: "{}" })).status, 401);
+console.log("a device that leaves is deleted for the others: ok");
+
 // Bad tokens are refused.
 const res = await fetch(`${base}/v2/command/`, { method: "POST", headers: { authorization: "Bearer nope" }, body: new Uint8Array() });
 assert.equal(res.status, 401);

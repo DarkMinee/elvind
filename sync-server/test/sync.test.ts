@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { authenticate } from "../src/auth.ts";
 import { CommitResponseType as C, ErrorType, decodeClientToServerMessage, encodeClientToServerResponse } from "../src/proto.ts";
 import { Registry } from "../src/registry.ts";
-import { ChainStore, DEFAULT_LIMITS, handleMessage, type Limits } from "../src/sync.ts";
+import { ChainStore, DEFAULT_LIMITS, deviceInfoTagHash, handleMessage, type Limits, removeDevice } from "../src/sync.ts";
 import {
   T, clearRequest, commitRequest, decodeResponse, getUpdatesRequest, makeToken, memorySql, specifics,
 } from "./helpers.ts";
@@ -207,4 +207,28 @@ test("registry: caps, daily limit, usage and manual closing", () => {
   assert.equal(reg.status(day2 + 2 * 24 * 60 * 60 * 1000).signupsOpen, false);
   reg.setManualClosed(false);
   assert.equal(reg.status(day2 + 2 * 24 * 60 * 60 * 1000).signupsOpen, true);
+});
+
+test("a device that leaves is deleted for the others", async () => {
+  const { send, store, clock } = newChain();
+  const tag = await deviceInfoTagHash("cache-B");
+  assert.equal(tag, "cOlzs06DlO8GJuT0JjbbamNFjRs="); // SHA-1(d2b94b00 + "DeviceInfo_cache-B")
+  const first = send(getUpdatesRequest([{ type: T.DEVICE_INFO }], { origin: NEW_CLIENT }));
+  send(commitRequest([
+    { idString: "a", version: 0, clientTagHash: await deviceInfoTagHash("cache-A"), specifics: specifics(T.DEVICE_INFO, "PC A") },
+    { idString: "b", version: 0, clientTagHash: tag, specifics: specifics(T.DEVICE_INFO, "PC B") },
+  ]));
+  assert.equal(store.activeDevices(), 2);
+  const token = first.markers[0].token;
+  const before = send(getUpdatesRequest([{ type: T.DEVICE_INFO, token }]));
+
+  assert.equal(removeDevice(store, tag, clock.t), true);
+  assert.equal(removeDevice(store, tag, clock.t), false); // already gone
+  assert.equal(removeDevice(store, "unknown", clock.t), false);
+  assert.equal(store.activeDevices(), 1);
+
+  const after = send(getUpdatesRequest([{ type: T.DEVICE_INFO, token: before.markers[0].token }]));
+  assert.equal(after.entries.length, 1);
+  assert.equal(after.entries[0].deleted, true);
+  assert.equal(after.entries[0].clientTagHash, tag);
 });
