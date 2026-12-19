@@ -58,9 +58,7 @@ with the theme choices, until they are over (`elvind.welcome.done`):
 3. Theme (Automatic / Light / Dark / Custom with the four backgrounds) and
    new tab background (Aurora / Seta).
 4. Search engine and shield level (Standard / Aggressive).
-5. Sync: link with the 24 words, start here, or later (only once sync is in
-   the browser, ADR 7).
-6. Done: password manager extensions to install (Bitwarden, Proton Pass,
+5. Done: password manager extensions to install (Bitwarden, Proton Pass,
    1Password, Dashlane, KeePassXC: tiles with a coloured letter, any number,
    none chosen installs nothing), with "stop saving passwords in Elvind" when
    one is chosen; "use Elvind as default browser" (no summary: the choices
@@ -71,7 +69,8 @@ fades, the next slides in, the card takes the new height, and the long dot of
 the step dots slides along with them. In the theme step the highlight slides to
 the chosen theme and the backgrounds below cross over. A line of helium at the top grows with the steps.
 Skipping keeps the defaults. At the end the card dissolves and the new tab page
-comes in as usual. Settings > Appearance has "Rifai la configurazione
+comes in as usual. Sync is not a step (David, 2026-12-19): whoever wants it
+turns it on in Settings. Settings > Appearance has "Rifai la configurazione
 iniziale": the steps show again on the next new tab.
 
 What each step changes (`elvind/welcome/welcome_steps.cc`): the browser color
