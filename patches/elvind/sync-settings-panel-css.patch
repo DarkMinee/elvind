@@ -4,7 +4,7 @@ diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,103 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -29,6 +29,7 @@ new file mode 100644
 +}
 +
 +.column cr-textarea {
++  --cr-textarea-footer-display: flex;
 +  width: 100%;
 +}
 +
@@ -67,7 +68,7 @@ new file mode 100644
 +
 +.words li::before {
 +  color: var(--cr-secondary-text-color);
-+  content: counter(word) ".";
++  content: counter(word) '.';
 +  display: inline-block;
 +  margin-inline-end: 6px;
 +  min-width: 2.2em;
