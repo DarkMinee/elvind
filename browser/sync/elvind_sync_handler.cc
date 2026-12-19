@@ -11,6 +11,7 @@
 #include "base/base64.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
@@ -30,6 +31,8 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_ui.h"
 #include "elvind/sync/sync_code.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -119,6 +122,75 @@ constexpr net::NetworkTrafficAnnotationTag kStatusAnnotation =
         setting: "Only sent while the Sync settings page is open."
         policy_exception_justification: "Not implemented."
       })");
+
+constexpr net::NetworkTrafficAnnotationTag kLeaveAnnotation =
+    net::DefineNetworkTrafficAnnotation("elvind_sync_leave", R"(
+      semantics {
+        sender: "Elvind Sync settings"
+        description:
+          "Tells Elvind's sync server that this device leaves its sync group, "
+          "so that the other devices stop listing it."
+        trigger: "The user chooses Leave in Settings > Sync."
+        data:
+          "The sync group's access token (signed on this device) and this "
+          "device's random sync id. No sync data."
+        destination: OTHER
+        destination_other: "Elvind's sync server."
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Only sent when the user leaves the sync group."
+        policy_exception_justification: "Not implemented."
+      })");
+
+// <sync url>/<path>: the sync URL ends with /v2 for Elvind's server.
+GURL SyncServerUrl(const std::string& path) {
+  std::string spec = syncer::GetSyncServiceURL(
+                         *base::CommandLine::ForCurrentProcess(),
+                         chrome::GetChannel())
+                         .spec();
+  if (!spec.ends_with('/')) {
+    spec += '/';
+  }
+  const GURL url(spec + path);
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS() ? url : GURL();
+}
+
+// Fire and forget: the loader owns itself until the answer (or an error)
+// arrives, so leaving works even if the Settings page closes at once.
+void SendLeave(Profile* profile, const std::string& words,
+               const std::string& cache_guid) {
+  const std::optional<Seed> seed = WordsToSeed(words);
+  const GURL url = SyncServerUrl("leave/");
+  if (!seed || cache_guid.empty() || !url.is_valid()) {
+    return;
+  }
+  const std::string token = MakeAccessToken(
+      DeriveAuthKeys(*seed),
+      base::Time::Now().InMillisecondsSinceUnixEpoch());
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = url;
+  request->method = "POST";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                             "Bearer " + token);
+  std::unique_ptr<network::SimpleURLLoader> loader =
+      network::SimpleURLLoader::Create(std::move(request), kLeaveAnnotation);
+  loader->AttachStringForUpload(
+      base::WriteJson(base::DictValue().Set("device", cache_guid))
+          .value_or("{}"),
+      "application/json");
+  loader->SetTimeoutDuration(base::Seconds(10));
+  network::SimpleURLLoader* raw = loader.get();
+  raw->DownloadHeadersOnly(
+      profile->GetDefaultStoragePartition()
+          ->GetURLLoaderFactoryForBrowserProcess()
+          .get(),
+      base::BindOnce(
+          [](std::unique_ptr<network::SimpleURLLoader>,
+             scoped_refptr<net::HttpResponseHeaders>) {},
+          std::move(loader)));
+}
 
 // {"busy": true} from the server. A plain text check: the answer is tiny and
 // fixed, so there is no need to run a JSON parser in the browser process.
@@ -305,9 +377,22 @@ void ElvindSyncHandler::HandleSetType(const base::ListValue& args) {
 }
 
 void ElvindSyncHandler::HandleLeave(const base::ListValue& args) {
-  if (auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service())) {
-    sync->SetElvindSyncCode(std::string());
+  auto* sync = static_cast<syncer::SyncServiceImpl*>(sync_service());
+  if (!sync) {
+    return;
   }
+  // Ask the server to remove this device from the others' lists, while the
+  // code (and so the access token) is still known.
+  std::string cache_guid;
+  if (syncer::DeviceInfoSyncService* service =
+          DeviceInfoSyncServiceFactory::GetForProfile(profile_)) {
+    if (const syncer::DeviceInfo* local =
+            service->GetLocalDeviceInfoProvider()->GetLocalDeviceInfo()) {
+      cache_guid = local->guid();
+    }
+  }
+  SendLeave(profile_, sync->GetElvindSyncCode(), cache_guid);
+  sync->SetElvindSyncCode(std::string());
 }
 
 void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
@@ -316,14 +401,8 @@ void ElvindSyncHandler::HandleGetServerBusy(const base::ListValue& args) {
   if (status_loader_) {
     return;  // A request is already on its way.
   }
-  const GURL sync_url = syncer::GetSyncServiceURL(
-      *base::CommandLine::ForCurrentProcess(), chrome::GetChannel());
-  std::string spec = sync_url.spec();
-  if (!spec.ends_with('/')) {
-    spec += '/';
-  }
-  const GURL status_url(spec + "status");
-  if (!status_url.is_valid() || !status_url.SchemeIsHTTPOrHTTPS()) {
+  const GURL status_url = SyncServerUrl("status");
+  if (!status_url.is_valid()) {
     OnServerStatus(std::nullopt);
     return;
   }
