@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..ca778e1
+index 0000000..580c154
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,836 @@
+@@ -0,0 +1,871 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -183,11 +183,6 @@ index 0000000..ca778e1
 +    const step2 = document.createElement('div');
 +    step2.innerHTML = trusted(this.render_(2));
 +    step2.querySelector('.below')?.replaceChildren();
-+    // The blur of the new tab's entrance ("Condensa") and of the card that
-+    // dissolves: each radius has its own shader.
-+    const blurs = [2, 4, 6, 8, 10, 12, 14, 16, 20, 28]
-+                      .map(r => `<span style="filter: blur(${r}px)">E</span>`)
-+                      .join('');
 +    // What the first clicks need comes first.
 +    const pieces = [
 +      [this.render_(1), ''],
@@ -202,12 +197,11 @@ index 0000000..ca778e1
 +                                false)}</div>`,
 +                 '',
 +               ]),
-+      [`<h2>${blurs}</h2>`, ''],
 +    ];
 +    this.choices_.theme = theme;
 +    for (const [html, extra] of pieces) {
 +      await calmFrames();
-+      if (this.step_ !== 0) {
++      if (!this.root_.isConnected) {
 +        return;
 +      }
 +      const layer = document.createElement('div');
@@ -230,6 +224,47 @@ index 0000000..ca778e1
 +      this.minis_ =
 +          minis.concat(this.minis_.filter(m => m.canvas.isConnected));
 +    }
++    await this.warmEntrance_();
++  }
++
++  // The new tab's entrance blurs as it moves (letters 12 px, the search box
++  // "Condensa" from 16 px), and every radius on the way needs its own
++  // shader: they are prepared by running the same animations, unseen.
++  private async warmEntrance_() {
++    await calmFrames();
++    if (!this.root_.isConnected) {
++      return;
++    }
++    const layer = document.createElement('div');
++    layer.className = 'warm';
++    layer.setAttribute('aria-hidden', 'true');
++    layer.inert = true;
++    const letters = document.createElement('h1');
++    letters.className = 'warmName';
++    const box = document.createElement('div');
++    box.className = 'warmBox';
++    layer.append(letters, box);
++    const animations = [...'Elvind'].map(letter => {
++      const span = document.createElement('span');
++      span.textContent = letter;
++      letters.append(span);
++      return span.animate(
++          [
++            {transform: 'translateY(34px) rotate(8deg)', filter: 'blur(12px)'},
++            {transform: 'none', filter: 'blur(0)'},
++          ],
++          {duration: 900});
++    });
++    animations.push(box.animate(
++        [
++          {transform: 'scale(1.25)', filter: 'blur(16px)'},
++          {filter: 'blur(6px)', offset: .5},
++          {transform: 'none', filter: 'blur(0)'},
++        ],
++        {duration: 1100}));
++    this.root_.append(layer);
++    await Promise.all(animations.map(a => a.finished.catch(() => {})));
++    layer.remove();
 +  }
 +
 +  // --- Steps ---------------------------------------------------------------
@@ -832,8 +867,8 @@ index 0000000..ca778e1
 +    if (card && this.animate_) {
 +      card.animate(
 +             [
-+               {opacity: 1, transform: 'none', filter: 'blur(0)'},
-+               {opacity: 0, transform: 'scale(.92)', filter: 'blur(10px)'},
++               {opacity: 1, transform: 'none'},
++               {opacity: 0, transform: 'scale(.92)'},
 +             ],
 +             {duration: 420, easing: 'cubic-bezier(.4, 0, .2, 1)',
 +              fill: 'forwards'})
