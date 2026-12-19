@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..c12b08f 100644
+index 1044c32..d5a7909 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..c12b08f 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,1051 @@
+@@ -30,27 +61,1052 @@
        }
  
        body {
@@ -329,10 +329,10 @@ index 1044c32..c12b08f 100644
 +      #welcome .card {
 +        backdrop-filter: blur(22px) saturate(1.2);
 +        /* Night and day change gently, like the background. */
-+        /* The text turns over quickly while the card is mid way, so it never
++        /* The text turns over in one go when the card is half way, so it never
 +           fades into it. */
 +        transition: background-color 500ms, border-color 500ms,
-+                    color 150ms 170ms;
++                    color 0s 250ms;
 +        background: rgba(14, 23, 38, .7);
 +        border: 1px solid rgba(255, 255, 255, .12);
 +        border-radius: 20px;
@@ -498,7 +498,8 @@ index 1044c32..c12b08f 100644
 +
 +      #welcome .segmented .opt {
 +        position: relative;
-+        transition: color 500ms;
++        /* Like the card's text: in one go, half way through. */
++        transition: color 0s 250ms;
 +      }
 +
 +      #welcome .welcomeName {
@@ -907,7 +908,8 @@ index 1044c32..c12b08f 100644
 +        width: 18px;
 +      }
 +
-+      #welcome .switch input:checked {
++      #welcome .switch input:checked,
++      html[day] #welcome .switch input:checked {
 +        background: linear-gradient(120deg, #7C4DFF, #FF8A5C);
 +      }
 +
@@ -949,7 +951,6 @@ index 1044c32..c12b08f 100644
 +
 +      #welcome .pm {
 +        align-items: center;
-+        aspect-ratio: 1;
 +        background: rgba(255, 255, 255, .03);
 +        border: 1px solid rgba(255, 255, 255, .12);
 +        border-radius: 14px;
@@ -961,8 +962,8 @@ index 1044c32..c12b08f 100644
 +        font-size: 13px;
 +        font-weight: 500;
 +        gap: 9px;
++        height: 112px;
 +        justify-content: center;
-+        max-height: 112px;
 +        min-width: 0;
 +        padding: 6px;
 +        position: relative;

@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..c6e5ebf
+index 0000000..aaa94e8
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,991 @@
+@@ -0,0 +1,1003 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -217,6 +217,9 @@ index 0000000..c6e5ebf
 +                 '',
 +                 1,
 +               ]),
++      // The last step with a password manager chosen: its tiles, the
++      // gradient tick and the switch that comes in.
++      [this.withPasswordManager_(() => this.render_(4)), '', 3],
 +    ];
 +    this.choices_.theme = theme;
 +    for (const [html, extra, from] of pieces) {
@@ -551,6 +554,15 @@ index 0000000..c6e5ebf
 +                        escape(text('elvindWelcomeGo'))}</button>`);
 +    }
 +    return '';
++  }
++
++  // `render` as if a password manager were chosen, for the warm-up.
++  private withPasswordManager_(render: () => string): string {
++    const chosen = this.choices_.passwordManagers;
++    this.choices_.passwordManagers = [PASSWORD_MANAGERS[0]![0]];
++    const html = render();
++    this.choices_.passwordManagers = chosen;
++    return html;
 +  }
 +
 +  private pmNote_(): string {
