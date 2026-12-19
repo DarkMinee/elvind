@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..79f3a9c
+index 0000000..db8b480
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,728 @@
+@@ -0,0 +1,734 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -127,9 +127,15 @@ index 0000000..79f3a9c
 +
 +  async start() {
 +    const {state} = await this.handler_.getWelcomeState();
-+    this.engines_ = state.engines;
++    // DuckDuckGo is the one recommended, and comes first, whatever engine
++    // is in use (another one if the first run is done again). The engine in
++    // use stays selected.
++    const ddg = state.engines.find(e => /duckduckgo/i.test(e.name));
++    this.engines_ =
++        ddg ? [ddg, ...state.engines.filter(e => e !== ddg)] : state.engines;
 +    this.recommended_ = this.engines_[0]?.id ?? 0n;
-+    this.choices_.engine = this.recommended_;
++    this.choices_.engine =
++        state.engines.find(e => e.isDefault)?.id ?? this.recommended_;
 +    this.choices_.aggressive = state.aggressiveBlocking;
 +    this.choices_.theme =
 +        (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
