@@ -204,6 +204,7 @@ elvind/elvind-scheme.patch
 elvind/executable-name.patch
 # Elvind: the new tab page (ADR 14).
 elvind/ntp-always-elvind.patch
+elvind/ntp-no-reload-on-engine.patch
 elvind/ntp-prefs.patch
 elvind/ntp-prefs-allowlist.patch
 elvind/ntp-last-tab.patch

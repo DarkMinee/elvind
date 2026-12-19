@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..c9ff043 100644
+index 1044c32..d293b8e 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..c9ff043 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,868 @@
+@@ -30,27 +61,882 @@
        }
  
        body {
@@ -182,6 +182,12 @@ index 1044c32..c9ff043 100644
 +      html[has-custom-background] #seta,
 +      html[has-custom-background] #aurora {
 +        display: none;
++      }
++
++      /* From one background to the other, the one leaving stays a moment. */
++      html #aurora.leaving,
++      html #seta.leaving {
++        display: block;
 +      }
 +
 +      /* Nothing moves while the tab is hidden, nor with reduced motion. */
@@ -311,7 +317,9 @@ index 1044c32..c9ff043 100644
 +        color: #EEF2FA;
 +        font: 15px/1.5 system-ui, sans-serif;
 +        max-height: 92vh;
-+        overflow: auto;
++        /* The steps slide sideways inside the card: never a scrollbar. */
++        overflow-x: hidden;
++        overflow-y: auto;
 +        padding: clamp(22px, 3vw, 36px);
 +        width: min(780px, 94vw);
 +      }
@@ -351,6 +359,12 @@ index 1044c32..c9ff043 100644
 +        display: flex;
 +        flex: 1;
 +        flex-direction: column;
++      }
++
++      /* The import in progress (and its result) sits in the middle. */
++      #welcome .card.steps .body > .center:only-child {
++        margin: auto 0;
++        padding-bottom: 24px;
 +      }
 +
 +      #welcome .card:not(.steps) .dots {

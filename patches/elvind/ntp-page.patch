@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..b05d567 100644
+index 8cfc7a0..42928b8 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,230 @@
+@@ -2,31 +2,263 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -53,14 +53,21 @@ index 8cfc7a0..b05d567 100644
 +      !html.hasAttribute('has-custom-background');
 +}
 +
++// While the first run is open the threads are seen through the blurred card:
++// half the frames are enough, and the card's own animations stay smooth.
++let lastDrawn = 0;
++
 +function loop(time: number) {
 +  frame = 0;
-+  if (!setaShown()) {
++  if (!setaShown() && !seta?.classList.contains('leaving')) {
 +    return;
 +  }
-+  assert(context);
-+  drawSeta(context, width, height, html.hasAttribute('day'), time, mouseX,
-+           mouseY);
++  if (!welcome || time - lastDrawn > 30) {
++    lastDrawn = time;
++    assert(context);
++    drawSeta(context, width, height, html.hasAttribute('day'), time, mouseX,
++             mouseY);
++  }
 +  if (!document.hidden && !reducedMotion.matches) {
 +    frame = requestAnimationFrame(loop);
 +  }
@@ -202,6 +209,25 @@ index 8cfc7a0..b05d567 100644
 +  enter();
 +}
 +
++const aurora = document.querySelector<HTMLElement>('#aurora');
++let crossing: Animation|null = null;
++// The first theme only sets the page up: nothing to cross from.
++let themed = false;
++
++function crossBackgrounds(toSeta: boolean) {
++  assert(seta && aurora);
++  crossing?.cancel();
++  const leaving = toSeta ? aurora : seta;
++  leaving.classList.add('leaving');
++  crossing = seta.animate([{opacity: toSeta ? 0 : 1}, {opacity: toSeta ? 1 : 0}],
++                          {duration: 450, easing: 'ease-in-out'});
++  const done = () => {
++    leaving.classList.remove('leaving');
++    crossing = null;
++  };
++  crossing.finished.then(done, done);
++}
++
  callbackRouter.setTheme.addListener(theme => {
 -  const html = document.documentElement;
    html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
@@ -223,8 +249,15 @@ index 8cfc7a0..b05d567 100644
 +    style.removeProperty('--ntp-theme-text-color');
 +  }
 +
-+  // Elvind: background, night or day, shortcuts.
-+  html.toggleAttribute('seta', theme.elvindBackground === 1);
++  // Elvind: background, night or day, shortcuts. From Aurora to Seta and
++  // back the two cross over: Seta, above, fades in or out.
++  const toSeta = theme.elvindBackground === 1;
++  if (animate && toSeta !== html.hasAttribute('seta') &&
++      !theme.hasCustomBackground && themed) {
++    crossBackgrounds(toSeta);
++  }
++  html.toggleAttribute('seta', toSeta);
++  themed = true;
 +  html.toggleAttribute('day', !theme.elvindNight);
 +  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);
 +  restartSeta();

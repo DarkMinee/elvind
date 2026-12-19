@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"  // nogncheck
 #include "chrome/browser/importer/external_process_importer_host.h"  // nogncheck
 #include "chrome/browser/importer/importer_list.h"  // nogncheck
@@ -24,6 +25,7 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/user_data_importer/common/importer_data_types.h"  // nogncheck
+#include "components/user_data_importer/common/importer_type.h"  // nogncheck
 #include "elvind/adblock/adblock_prefs.h"  // nogncheck
 #include "elvind/ntp/ntp_prefs.h"  // nogncheck
 
@@ -101,6 +103,13 @@ void WelcomeSteps::OnBrowsersDetected(
     if (source.importer_type == user_data_importer::TYPE_BOOKMARKS_FILE) {
       continue;
     }
+#if BUILDFLAG(IS_WIN)
+    // Chromium lists Internet Explorer whether it is there or not; nobody
+    // starts a new browser to bring over its favorites.
+    if (source.importer_type == user_data_importer::TYPE_IE) {
+      continue;
+    }
+#endif
     const uint16_t services = source.services_supported;
     Browser b;
     b.index = static_cast<int>(i);

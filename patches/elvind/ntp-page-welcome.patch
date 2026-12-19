@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..4d34f90
+index 0000000..79f3a9c
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,701 @@
+@@ -0,0 +1,728 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -98,6 +98,8 @@ index 0000000..4d34f90
 +  private animate_: boolean;
 +  private minis_: Array<{canvas: HTMLCanvasElement, day: boolean}> = [];
 +  private frame_ = 0;
++  private lastMini_ = 0;
++  private lookTimer_ = 0;
 +
 +  constructor(handler: PageHandlerInterface, animate: boolean,
 +              onDone: (engine: string) => void) {
@@ -410,13 +412,18 @@ index 0000000..4d34f90
 +      card.append(body);
 +      this.afterRender_(body);
 +      if (this.animate_ && direction !== 0) {
-+        card.animate([{height: `${from}px`}, {height: `${card.offsetHeight}px`}],
-+                     {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        // Only opacity and movement: a blur over the blurred card costs
++        // frames even on a fast PC.
++        const to = card.offsetHeight;
++        if (to !== from) {
++          card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                       {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        }
 +        body.animate(
 +            [
-+              {opacity: 0, filter: 'blur(8px)',
++              {opacity: 0,
 +               transform: `translateX(${direction > 0 ? 48 : -48}px)`},
-+              {opacity: 1, filter: 'blur(0)', transform: 'none'},
++              {opacity: 1, transform: 'none'},
 +            ],
 +            {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
 +      }
@@ -426,10 +433,9 @@ index 0000000..4d34f90
 +    if (old && this.animate_ && direction !== 0) {
 +      old.animate(
 +             [
-+               {opacity: 1, transform: 'none', filter: 'blur(0)'},
++               {opacity: 1, transform: 'none'},
 +               {opacity: 0,
-+                transform: `translateX(${direction > 0 ? -48 : 48}px)`,
-+                filter: 'blur(8px)'},
++                transform: `translateX(${direction > 0 ? -48 : 48}px)`},
 +             ],
 +             {duration: 200, easing: 'cubic-bezier(.4, 0, 1, 1)',
 +              fill: 'forwards'})
@@ -475,12 +481,15 @@ index 0000000..4d34f90
 +    if (!this.animate_) {
 +      return;
 +    }
-+    card.animate([{height: `${from}px`}, {height: `${card.offsetHeight}px`}],
-+                 {duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++    const to = card.offsetHeight;
++    if (to !== from) {
++      card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                   {duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++    }
 +    below.animate(
 +        [
-+          {opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)'},
-+          {opacity: 1, filter: 'blur(0)', transform: 'none'},
++          {opacity: 0, transform: 'translateY(8px)'},
++          {opacity: 1, transform: 'none'},
 +        ],
 +        {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
 +  }
@@ -515,7 +524,12 @@ index 0000000..4d34f90
 +  private drawMinis_(time: number) {
 +    this.frame_ = 0;
 +    const live = this.minis_.filter(m => m.canvas.isConnected);
-+    for (const {canvas, day} of live) {
++    // Small previews: half the frames look the same and cost half.
++    const draw = time - this.lastMini_ > 30;
++    if (draw) {
++      this.lastMini_ = time;
++    }
++    for (const {canvas, day} of draw ? live : []) {
 +      const w = canvas.clientWidth;
 +      const h = canvas.clientHeight;
 +      if (!w || !h) {
@@ -554,9 +568,14 @@ index 0000000..4d34f90
 +    }
 +    const w = this.what_;
 +    this.show_(-2, 1, this.importing_(b.name));
-+    const {success} = await this.handler_.import(
-+        b.index, w.favorites && b.favorites, w.passwords && b.passwords,
-+        w.history && b.history, w.autofill && b.autofill);
++    // A small profile imports in an instant: the ring still turns a moment,
++    // so the step is seen.
++    const [{success}] = await Promise.all([
++      this.handler_.import(b.index, w.favorites && b.favorites,
++                           w.passwords && b.passwords, w.history && b.history,
++                           w.autofill && b.autofill),
++      new Promise(resolve => setTimeout(resolve, this.animate_ ? 1400 : 0)),
++    ]);
 +    const card = this.body_;
 +    if (!card || this.step_ !== -2) {
 +      return;
@@ -568,14 +587,11 @@ index 0000000..4d34f90
 +        success ? 'elvindWelcomeImportedText' : 'elvindWelcomeImportFailed');
 +    if (success) {
 +      this.choices_.imported = b.name;
-+      setTimeout(() => {
-+        if (this.step_ === -2) {
-+          this.show_(2, 1);
-+        }
-+      }, 1100);
-+    } else {
-+      card.querySelector<HTMLElement>('.importRow')!.hidden = false;
 +    }
++    // It goes on when the person says so, never by itself.
++    const row = card.querySelector<HTMLElement>('.importRow')!;
++    row.hidden = false;
++    row.querySelector<HTMLElement>('.btn.primary')?.focus({preventScroll: true});
 +  }
 +
 +  // --- Choices -----------------------------------------------------------------
@@ -597,10 +613,17 @@ index 0000000..4d34f90
 +  // the theme step follow it.
 +  onLookChanged() {
 +    const below = this.body_?.querySelector<HTMLElement>('.below');
-+    if (this.step_ === 2 && this.choices_.theme !== 'custom' && below) {
-+      below.innerHTML = trusted(this.below_());
-+      this.afterRender_(this.body_!);
++    if (this.step_ !== 2 || this.choices_.theme === 'custom' || !below) {
++      return;
 +    }
++    // In place: rebuilding the previews would cut short their animation.
++    const day = document.documentElement.hasAttribute('day');
++    below.querySelectorAll<HTMLElement>('.tile').forEach(tile => {
++      tile.classList.toggle('day', day);
++      tile.querySelector('.aurora')?.classList.toggle('day', day);
++      tile.querySelector('canvas')?.setAttribute('data-day', String(day));
++    });
++    this.minis_.forEach(mini => mini.day = day);
 +  }
 +
 +  private onClick_(e: Event) {
@@ -622,8 +645,12 @@ index 0000000..4d34f90
 +            return;
 +          }
 +          c.theme = value as Theme;
-+          this.applyLook_();
 +          this.changeTheme_();
++          // The whole browser repaints when the theme changes: let the
++          // highlight and the previews finish moving first.
++          clearTimeout(this.lookTimer_);
++          this.lookTimer_ = setTimeout(() => this.applyLook_(),
++                                       this.animate_ ? 340 : 0);
 +          return;
 +        case 'background':
 +          c.background = Number(value);
