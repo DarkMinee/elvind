@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..331913a 100644
+index 1044c32..c9ff043 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -65,7 +65,7 @@ index 1044c32..331913a 100644
 +        --box-hint: rgba(58, 66, 82, .75);
 +        /* Tinted, not white: the white parts of icons such as the Web Store
 +           would vanish on a white disc. */
-+        --tile-bg: rgba(27, 34, 48, .09);
++        --tile-bg: rgba(27, 34, 48, .12);
 +        --tile-border: rgba(27, 34, 48, .1);
 +        --name-color: #1B2230;
 +        --name-shadow: 0 2px 24px rgba(255, 255, 255, .67);
@@ -74,7 +74,7 @@ index 1044c32..331913a 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,866 @@
+@@ -30,27 +61,868 @@
        }
  
        body {
@@ -581,6 +581,8 @@ index 1044c32..331913a 100644
 +         one takes two, for its label. */
 +      #welcome .grid.engines {
 +        display: grid;
++        /* Wide cells never leave a hole: two rows whatever the order. */
++        grid-auto-flow: row dense;
 +        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 +      }
 +

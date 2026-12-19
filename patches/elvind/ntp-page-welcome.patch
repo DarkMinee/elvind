@@ -3,7 +3,7 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..0a4eb55
+index 0000000..4d34f90
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 @@ -0,0 +1,701 @@
@@ -168,7 +168,7 @@ index 0000000..0a4eb55
 +            escape(badge)}</span></span>` :
 +        escape(label);
 +    // A badge or a long name takes two cells instead of wrapping.
-+    const wide = badge || label.length > 13;
++    const wide = badge || label.length > 14;
 +    return `<button type="button" class="opt${wide ? ' wide' : ''}" ` +
 +        `data-group="${group}" ` +
 +        `data-value="${escape(value)}" aria-pressed="${pressed}">` +

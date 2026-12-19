@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..a7bfc51 100644
+index 8cfc7a0..b05d567 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,228 @@
+@@ -2,31 +2,230 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -235,8 +235,10 @@ index 8cfc7a0..a7bfc51 100644
 -  mostVisitedElement.theme = theme.mostVisited;
 +  assert(mostVisited);
 +  mostVisited.theme = theme.hasCustomBackground ? theme.mostVisited : {
-+    // The tiles are glass over the background: their color comes from CSS.
-+    backgroundColor: {value: 0},
++    // The tiles are glass over the background. The component paints this
++    // color itself, over the page's CSS, so it must be the same as --tile-bg:
++    // ARGB, .25 of the night color by night, .12 of the ink by day.
++    backgroundColor: {value: theme.elvindNight ? 0x400E1726 : 0x1F1B2230},
 +    useWhiteTileIcon: theme.elvindNight,
 +    isDark: theme.elvindNight,
 +  };
