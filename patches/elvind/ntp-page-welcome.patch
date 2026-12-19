@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..56d4499
+index 0000000..c94aaa9
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,896 @@
+@@ -0,0 +1,901 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -184,24 +184,27 @@ index 0000000..56d4499
 +    const step2 = document.createElement('div');
 +    step2.innerHTML = trusted(this.render_(2));
 +    step2.querySelector('.below')?.replaceChildren();
-+    // What the first clicks need comes first.
-+    const pieces = [
-+      [this.render_(1), ''],
-+      [this.importing_(''), ''],
-+      [this.importing_(''), ' imported'],
-+      [step2.innerHTML, ''],
++    // Each piece is prepared one step ahead, while the step before it is
++    // read: the welcome only pays for the import, the import step for the
++    // theme, and so on. The background pauses less on any one page.
++    const pieces: Array<[string, string, number]> = [
++      [this.render_(1), '', 0],
++      [this.importing_(''), '', 0],
++      [this.importing_(''), ' imported', 0],
++      [step2.innerHTML, '', 1],
 +      ...(['seta-n', 'seta-d', 'aurora-n', 'aurora-d'] as Custom[])
-+          .map(v => [
++          .map((v): [string, string, number] => [
 +                 `<div class="tiles">${
 +                     this.tile_('custom', v, this.customName_(v),
 +                                v.split('-')[0]!, v.endsWith('-d'),
 +                                false)}</div>`,
 +                 '',
++                 1,
 +               ]),
 +    ];
 +    this.choices_.theme = theme;
-+    for (const [html, extra] of pieces) {
-+      await this.quietMoment_();
++    for (const [html, extra, from] of pieces) {
++      await this.quietMoment_(from);
 +      if (!this.root_.isConnected) {
 +        return;
 +      }
@@ -234,7 +237,7 @@ index 0000000..56d4499
 +  // "Condensa" from 16 px), and every radius on the way needs its own
 +  // shader: they are prepared by running the same animations, unseen.
 +  private async warmEntrance_() {
-+    await this.quietMoment_();
++    await this.quietMoment_(2);
 +    if (!this.root_.isConnected) {
 +      return;
 +    }
@@ -278,13 +281,15 @@ index 0000000..56d4499
 +    layer.remove();
 +  }
 +
-+  // Calm frames, and not right after a step changed: the warm-up never
-+  // lands on a step that is moving.
-+  private async quietMoment_() {
++  // Calm frames, on step `from` or later, and not right after a step
++  // changed: the warm-up never lands on a step that is moving.
++  private async quietMoment_(from: number) {
 +    for (;;) {
 +      await calmFrames();
-+      const wait = this.stepChanged_ + 600 - performance.now();
-+      if (wait <= 0) {
++      const step = this.step_ === -2 ? 1 : this.step_;
++      const wait = step < from ? 300 :
++                                 this.stepChanged_ + 600 - performance.now();
++      if (wait <= 0 || !this.root_.isConnected) {
 +        return;
 +      }
 +      await new Promise(resolve => setTimeout(resolve, wait));

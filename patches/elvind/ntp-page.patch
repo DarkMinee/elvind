@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..42928b8 100644
+index 8cfc7a0..b0ee731 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,263 @@
+@@ -2,31 +2,282 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -228,6 +228,19 @@ index 8cfc7a0..42928b8 100644
 +  crossing.finished.then(done, done);
 +}
 +
++// A veil of the old background color, between the background and the page,
++// that fades out.
++function fadeFrom(color: string) {
++  assert(seta);
++  const veil = document.createElement('div');
++  veil.style.cssText =
++      `position: fixed; inset: 0; pointer-events: none; background: ${color}`;
++  seta.after(veil);
++  veil.animate([{opacity: 1}, {opacity: 0}],
++               {duration: 600, easing: 'ease-out'})
++      .finished.finally(() => veil.remove());
++}
++
  callbackRouter.setTheme.addListener(theme => {
 -  const html = document.documentElement;
    html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
@@ -257,6 +270,12 @@ index 8cfc7a0..42928b8 100644
 +    crossBackgrounds(toSeta);
 +  }
 +  html.toggleAttribute('seta', toSeta);
++  // From night to day and back: the old sky fades away over the new one.
++  const toDay = !theme.elvindNight;
++  if (animate && themed && toDay !== html.hasAttribute('day') &&
++      !theme.hasCustomBackground) {
++    fadeFrom(html.hasAttribute('day') ? '#E9DDF2' : '#0E1726');
++  }
 +  themed = true;
 +  html.toggleAttribute('day', !theme.elvindNight);
 +  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);
