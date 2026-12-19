@@ -1,0 +1,78 @@
+Elvind (ADR 14): the new tab page learns its background, night or day and
+the shortcuts with the theme, can open what was typed in its search box, and
+drives the steps of the first run (elvind/welcome).
+
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index 807082e..0ba41c5 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -25,6 +25,36 @@ struct Theme {
+ 
+   // Theme settings for the NTP MV tiles.
+   most_visited.mojom.MostVisitedTheme most_visited;
++
++  // Elvind (ADR 14): the background (0 Aurora, 1 Seta), its night or day
++  // version, and whether the shortcuts show.
++  int32 elvind_background;
++  bool elvind_night;
++  bool elvind_shortcuts;
++};
++
++// Elvind (ADR 14): what the first run needs to know.
++struct WelcomeEngine {
++  int64 id;
++  string name;
++  bool is_default;
++};
++
++struct WelcomeBrowser {
++  int32 index;
++  string name;
++  string profile;
++  bool favorites;
++  bool passwords;
++  bool history;
++  bool autofill;
++};
++
++struct WelcomeState {
++  array<WelcomeEngine> engines;
++  // 0 follows the system, 1 light, 2 dark.
++  int32 color_scheme;
++  bool aggressive_blocking;
+ };
+ 
+ // Used by the WebUI page to bootstrap bidirectional communication.
+@@ -39,6 +69,32 @@ interface PageHandlerFactory {
+ interface PageHandler {
+   // Called to update the theme.
+   UpdateTheme();
++
++  // Elvind: opens what was typed in the page's search box in this tab, as
++  // the address bar would: a web address, or a search with the default
++  // search engine.
++  Navigate(string text);
++
++  // Elvind: the steps of the first run (ADR 14), shown by the page until
++  // FinishWelcome().
++  GetWelcomeState() => (WelcomeState state);
++  // The browsers found on this computer.
++  GetImportSources() => (array<WelcomeBrowser> browsers);
++  // Imports from GetImportSources()[index]; `success` when something came.
++  Import(int32 index, bool favorites, bool passwords, bool history,
++         bool autofill) => (bool success);
++  // 0 follows the system, 1 light, 2 dark.
++  SetColorScheme(int32 scheme);
++  // elvind::ntp::Background and elvind::ntp::Variant.
++  SetNewTabLook(int32 background, int32 variant);
++  SetSearchEngine(int64 id);
++  SetAggressiveBlocking(bool aggressive);
++  SetAsDefaultBrowser();
++  // Installs these password manager extensions (Chrome Web Store ids), each
++  // after the usual confirmation; with `stop_saving`, once one is installed,
++  // Elvind stops offering to save passwords.
++  InstallPasswordManagers(array<string> ids, bool stop_saving);
++  FinishWelcome();
+ };
+ 
+ // WebUI-side handler for requests from the browser.

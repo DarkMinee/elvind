@@ -1,0 +1,21 @@
+Elvind (ADR 14): changing the search engine does not reload the new tab page.
+Elvind's new tab is the same page whatever the engine, so the reload only
+threw away what was on it, such as the first run halfway through.
+
+diff --git a/chrome/browser/ui/browser_instant_controller.cc b/chrome/browser/ui/browser_instant_controller.cc
+--- a/chrome/browser/ui/browser_instant_controller.cc
++++ b/chrome/browser/ui/browser_instant_controller.cc
+@@ -59,10 +59,11 @@
+     const auto& principal = contents->GetPrimaryMainFrame()
+                                 ->GetSiteInstance()
+                                 ->GetSecurityPrincipal();
++    // Elvind: chrome://new-tab-page-third-party is the new tab for every
++    // engine, so it is not navigated again (and not reloaded).
+     bool is_ntp =
+         principal.SchemeIs(content::kChromeUIScheme) &&
+-        (principal.GetHost() == chrome::kChromeUINewTabPageHost ||
+-         principal.GetHost() == chrome::kChromeUINewTabPageThirdPartyHost);
++        principal.GetHost() == chrome::kChromeUINewTabPageHost;
+ 
+     if (!is_ntp) {
+       InstantService* instant_service =

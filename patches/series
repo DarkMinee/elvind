@@ -187,6 +187,7 @@ elvind/settings-no-google-leftovers.patch
 elvind/no-reading-mode-translate.patch
 elvind/page-font-size.patch
 elvind/startup-continue.patch
+elvind/startup-no-restore-infobar.patch
 elvind/motion-tab-close-button.patch
 elvind/tab-colors-inactive-window.patch
 elvind/last-tab-keeps-window.patch
@@ -201,3 +202,28 @@ elvind/installer-scope-choice.patch
 elvind/version-elvind-release.patch
 elvind/elvind-scheme.patch
 elvind/executable-name.patch
+# Elvind: the new tab page (ADR 14).
+elvind/ntp-always-elvind.patch
+elvind/ntp-no-reload-on-engine.patch
+elvind/ntp-prefs.patch
+elvind/ntp-prefs-allowlist.patch
+elvind/ntp-last-tab.patch
+elvind/ntp-mojom.patch
+elvind/ntp-handler-h.patch
+elvind/ntp-handler.patch
+elvind/ntp-ui.patch
+elvind/ntp-gn.patch
+elvind/ntp-page-html.patch
+elvind/ntp-page.patch
+elvind/ntp-page-seta.patch
+elvind/ntp-page-welcome.patch
+elvind/ntp-page-gn.patch
+elvind/ntp-settings-page.patch
+elvind/ntp-settings-page-html.patch
+elvind/ntp-strings.patch
+elvind/ntp-strings-provider.patch
+elvind/ntp-strings-it.patch
+elvind/ntp-strings-es.patch
+elvind/ntp-strings-fr.patch
+elvind/ntp-strings-de.patch
+elvind/ntp-strings-pt-BR.patch
