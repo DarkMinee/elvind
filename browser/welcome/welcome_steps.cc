@@ -4,9 +4,9 @@
 
 #include "elvind/welcome/welcome_steps.h"
 
+#include <algorithm>
 #include <utility>
 
-#include "base/containers/contains.h"
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -305,7 +305,7 @@ void WelcomeSteps::InstallPasswordManagers(
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   std::vector<std::string> offered;
   for (const char* id : kPasswordManagers) {
-    if (base::Contains(ids, id) && !base::Contains(offered, id)) {
+    if (std::ranges::contains(ids, id) && !std::ranges::contains(offered, id)) {
       offered.emplace_back(id);
     }
   }
