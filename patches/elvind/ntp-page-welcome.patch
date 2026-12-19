@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..580c154
+index 0000000..56d4499
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,871 @@
+@@ -0,0 +1,896 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -120,6 +120,7 @@ index 0000000..580c154
 +  private frame_ = 0;
 +  private lastMini_ = 0;
 +  private lookTimer_ = 0;
++  private stepChanged_ = 0;
 +  // When "Elvind" has finished coming in, letter by letter.
 +  private nameDone_: Promise<unknown> = Promise.resolve();
 +
@@ -200,7 +201,7 @@ index 0000000..580c154
 +    ];
 +    this.choices_.theme = theme;
 +    for (const [html, extra] of pieces) {
-+      await calmFrames();
++      await this.quietMoment_();
 +      if (!this.root_.isConnected) {
 +        return;
 +      }
@@ -213,6 +214,8 @@ index 0000000..580c154
 +      this.root_.append(layer);
 +      const minis = this.minis_;
 +      this.afterRender_(layer);
++      // The step's own previews keep moving meanwhile.
++      this.minis_ = minis.concat(this.minis_);
 +      layer.querySelector('.body')?.animate(
 +          [
 +            {opacity: 0, transform: 'translateX(48px)'},
@@ -231,7 +234,7 @@ index 0000000..580c154
 +  // "Condensa" from 16 px), and every radius on the way needs its own
 +  // shader: they are prepared by running the same animations, unseen.
 +  private async warmEntrance_() {
-+    await calmFrames();
++    await this.quietMoment_();
 +    if (!this.root_.isConnected) {
 +      return;
 +    }
@@ -263,8 +266,29 @@ index 0000000..580c154
 +        ],
 +        {duration: 1100}));
 +    this.root_.append(layer);
-+    await Promise.all(animations.map(a => a.finished.catch(() => {})));
++    const done = (list: Animation[]) =>
++        Promise.all(list.map(a => a.finished.catch(() => {})));
++    await done(animations);
++    // The end of a blur, under a pixel, uses other shaders again: the real
++    // entrance eases out and lingers there.
++    await done([...letters.children, box].map(
++        element => element.animate(
++            [{filter: 'blur(1px)'}, {filter: 'blur(.05px)'}],
++            {duration: 1000, iterations: 2})));
 +    layer.remove();
++  }
++
++  // Calm frames, and not right after a step changed: the warm-up never
++  // lands on a step that is moving.
++  private async quietMoment_() {
++    for (;;) {
++      await calmFrames();
++      const wait = this.stepChanged_ + 600 - performance.now();
++      if (wait <= 0) {
++        return;
++      }
++      await new Promise(resolve => setTimeout(resolve, wait));
++    }
 +  }
 +
 +  // --- Steps ---------------------------------------------------------------
@@ -508,6 +532,7 @@ index 0000000..580c154
 +  // slides out, the new one slides in, and the card takes its new height.
 +  private show_(step: number, direction: number, content?: string) {
 +    this.step_ = step;
++    this.stepChanged_ = performance.now();
 +    let card = this.card_;
 +    if (!card) {
 +      card = document.createElement('div');
