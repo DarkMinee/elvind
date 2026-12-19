@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..b0ee731 100644
+index 8cfc7a0..6548b13 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,282 @@
+@@ -2,31 +2,283 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -112,7 +112,8 @@ index 8cfc7a0..b0ee731 100644
 +const animate = !reducedMotion.matches;
 +const main = document.querySelector('main');
 +const nameElement = document.querySelector('#name');
-+const form = document.querySelector<HTMLFormElement>('#search');
++// Not "#search": the shared icon set in the head has an icon with that id.
++const form = document.querySelector<HTMLFormElement>('form#elvindSearch');
 +const query = document.querySelector<HTMLInputElement>('#query');
 +assert(main && nameElement && form && query);
 +

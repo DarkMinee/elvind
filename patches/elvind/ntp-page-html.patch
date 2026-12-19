@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..0d8ed37 100644
+index 1044c32..7fd738a 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -985,7 +985,7 @@ index 1044c32..0d8ed37 100644
 +    <canvas id="seta" aria-hidden="true"></canvas>
 +    <main>
 +      <h1 id="name" aria-label="Elvind"></h1>
-+      <form id="search" role="search">
++      <form id="elvindSearch" role="search">
 +        <input id="query" type="search" autocomplete="off" spellcheck="false"
 +            placeholder="$i18n{elvindSearchHint}"
 +            aria-label="$i18n{elvindSearchHint}">
