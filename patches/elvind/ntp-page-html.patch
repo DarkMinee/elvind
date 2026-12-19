@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..d293b8e 100644
+index 1044c32..c673e63 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..d293b8e 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,882 @@
+@@ -30,27 +61,898 @@
        }
  
        body {
@@ -519,7 +519,23 @@ index 1044c32..d293b8e 100644
 +      }
 +
 +      #welcome [hidden] {
-+        display: none;
++        /* Above .row and the like, which set their own display. */
++        display: none !important;
++      }
++
++      /* Steps painted once, nearly invisible, while the welcome is read: the
++         GPU prepares their effects then, not at the first click. */
++      #welcome .warm {
++        display: grid;
++        inset: 0;
++        opacity: .01;
++        place-items: center;
++        pointer-events: none;
++        position: absolute;
++      }
++
++      #welcome .warm > .card {
++        grid-area: 1 / 1;
 +      }
 +
 +      #welcome .row {

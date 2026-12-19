@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..db8b480
+index 0000000..2db864d
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,734 @@
+@@ -0,0 +1,764 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -140,6 +140,36 @@ index 0000000..db8b480
 +    this.choices_.theme =
 +        (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
 +    this.show_(0, 0);
++    // After the name has come in, so that this costs it no frame.
++    setTimeout(() => this.warmUp_(), 1800);
++  }
++
++  // The first time a step or a preview is painted the GPU compiles what it
++  // needs, and the first click stutters. Painting them once, nearly
++  // invisible, while the welcome is on screen does that work in advance.
++  private warmUp_() {
++    if (!this.animate_ || this.step_ !== 0) {
++      return;
++    }
++    const layer = document.createElement('div');
++    layer.className = 'warm';
++    layer.setAttribute('aria-hidden', 'true');
++    layer.inert = true;
++    const theme = this.choices_.theme;
++    this.choices_.theme = 'custom';
++    const card = (html: string, extra = '') =>
++        `<div class="card steps"><div class="body${extra}">${html}</div></div>`;
++    layer.innerHTML = trusted(card(this.render_(1)) + card(this.render_(2)) +
++                              card(this.importing_(''), ' imported'));
++    this.choices_.theme = theme;
++    this.root_.append(layer);
++    const minis = this.minis_;
++    this.afterRender_(layer);
++    setTimeout(() => {
++      layer.remove();
++      this.minis_ = minis.concat(
++          this.minis_.filter(m => m.canvas.isConnected));
++    }, 700);
 +  }
 +
 +  // --- Steps ---------------------------------------------------------------
