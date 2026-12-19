@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..7fd738a 100644
+index 1044c32..c9bcf85 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..7fd738a 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,920 @@
+@@ -30,27 +61,940 @@
        }
  
        body {
@@ -120,6 +120,24 @@ index 1044c32..7fd738a 100644
 +
 +      .aurora.mini .curtains {
 +        filter: blur(4px) saturate(1.4);
++      }
++
++      /* The old background, full size, fading out over the new one. */
++      .aurora.mini.ghost,
++      canvas.ghost {
++        height: 100%;
++        inset: 0;
++        pointer-events: none;
++        position: fixed;
++        width: 100%;
++      }
++
++      .aurora.mini.ghost .curtains {
++        filter: blur(10px) saturate(1.4);
++      }
++
++      .aurora.mini.ghost.day .curtains {
++        filter: blur(7px) saturate(1.5);
 +      }
 +
 +      .curtains i {
@@ -310,6 +328,8 @@ index 1044c32..7fd738a 100644
 +
 +      #welcome .card {
 +        backdrop-filter: blur(22px) saturate(1.2);
++        /* Night and day change gently, like the background. */
++        transition: background-color 500ms, border-color 500ms, color 500ms;
 +        background: rgba(14, 23, 38, .7);
 +        border: 1px solid rgba(255, 255, 255, .12);
 +        border-radius: 20px;

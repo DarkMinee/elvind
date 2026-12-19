@@ -3,10 +3,10 @@ letter by letter, the search box "Condensa", the shortcuts rise in turn.
 Nothing moves while the tab is hidden or with reduced motion.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-index 8cfc7a0..6548b13 100644
+index 8cfc7a0..d82d77b 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
-@@ -2,31 +2,283 @@
+@@ -2,31 +2,299 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
@@ -229,17 +229,32 @@ index 8cfc7a0..6548b13 100644
 +  crossing.finished.then(done, done);
 +}
 +
-+// A veil of the old background color, between the background and the page,
-+// that fades out.
-+function fadeFrom(color: string) {
++// From night to day and back: a copy of the old background (the last frame
++// of Seta, or Aurora in its old colors) lies over the new one and fades out.
++function fadeOldBackground(wasSeta: boolean, wasDay: boolean) {
 +  assert(seta);
-+  const veil = document.createElement('div');
-+  veil.style.cssText =
-+      `position: fixed; inset: 0; pointer-events: none; background: ${color}`;
-+  seta.after(veil);
-+  veil.animate([{opacity: 1}, {opacity: 0}],
-+               {duration: 600, easing: 'ease-out'})
-+      .finished.finally(() => veil.remove());
++  let ghost: HTMLElement;
++  if (wasSeta) {
++    const copy = document.createElement('canvas');
++    copy.width = seta.width;
++    copy.height = seta.height;
++    copy.getContext('2d')?.drawImage(seta, 0, 0);
++    copy.className = 'ghost';
++    ghost = copy;
++  } else {
++    ghost = document.createElement('div');
++    ghost.className = `aurora mini ghost${wasDay ? ' day' : ''}`;
++    const curtains = document.createElement('div');
++    curtains.className = 'curtains';
++    for (let i = 0; i < 4; i++) {
++      curtains.append(document.createElement('i'));
++    }
++    ghost.append(curtains);
++  }
++  seta.after(ghost);
++  ghost.animate([{opacity: 1}, {opacity: 0}],
++                {duration: 700, easing: 'ease-in-out'})
++      .finished.finally(() => ghost.remove());
 +}
 +
  callbackRouter.setTheme.addListener(theme => {
@@ -264,19 +279,20 @@ index 8cfc7a0..6548b13 100644
 +  }
 +
 +  // Elvind: background, night or day, shortcuts. From Aurora to Seta and
-+  // back the two cross over: Seta, above, fades in or out.
++  // back the two cross over: Seta, above, fades in or out. When night and
++  // day change, the old background as it was fades out over the new one.
 +  const toSeta = theme.elvindBackground === 1;
-+  if (animate && toSeta !== html.hasAttribute('seta') &&
-+      !theme.hasCustomBackground && themed) {
-+    crossBackgrounds(toSeta);
++  const toDay = !theme.elvindNight;
++  const wasSeta = html.hasAttribute('seta');
++  const wasDay = html.hasAttribute('day');
++  if (animate && themed && !theme.hasCustomBackground) {
++    if (toDay !== wasDay) {
++      fadeOldBackground(wasSeta, wasDay);
++    } else if (toSeta !== wasSeta) {
++      crossBackgrounds(toSeta);
++    }
 +  }
 +  html.toggleAttribute('seta', toSeta);
-+  // From night to day and back: the old sky fades away over the new one.
-+  const toDay = !theme.elvindNight;
-+  if (animate && themed && toDay !== html.hasAttribute('day') &&
-+      !theme.hasCustomBackground) {
-+    fadeFrom(html.hasAttribute('day') ? '#E9DDF2' : '#0E1726');
-+  }
 +  themed = true;
 +  html.toggleAttribute('day', !theme.elvindNight);
 +  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);

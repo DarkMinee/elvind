@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..c94aaa9
+index 0000000..668abd4
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,901 @@
+@@ -0,0 +1,904 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -212,8 +212,11 @@ index 0000000..c94aaa9
 +      layer.className = 'warm';
 +      layer.setAttribute('aria-hidden', 'true');
 +      layer.inert = true;
-+      layer.innerHTML = trusted(`<div class="card steps"><div class="body${
-+          extra}">${html}</div></div>`);
++      // The dots of the steps too: the long one is a gradient.
++      layer.innerHTML = trusted(
++          `<div class="card steps"><div class="dots"><i class="past"></i>` +
++          `<i class="on"></i><i></i></div><div class="body${extra}">${
++              html}</div></div>`);
 +      this.root_.append(layer);
 +      const minis = this.minis_;
 +      this.afterRender_(layer);
