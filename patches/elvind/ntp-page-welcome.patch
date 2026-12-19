@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..2db864d
+index 0000000..084d57a
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,764 @@
+@@ -0,0 +1,816 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -75,6 +75,26 @@ index 0000000..2db864d
 +      .join(' ');
 +}
 +
++// Resolves once three frames in a row came on time (or after 1.5 s): the
++// page has finished its heavy start and an animation will be seen whole.
++function calmFrames(): Promise<void> {
++  return new Promise(resolve => {
++    const start = performance.now();
++    let last = start;
++    let calm = 0;
++    const tick = (time: number) => {
++      calm = time - last < 34 ? calm + 1 : 0;
++      last = time;
++      if (calm >= 3 || time - start > 1500) {
++        resolve();
++      } else {
++        requestAnimationFrame(tick);
++      }
++    };
++    requestAnimationFrame(tick);
++  });
++}
++
 +export class Welcome {
 +  private handler_: PageHandlerInterface;
 +  // Called with the name of the search engine chosen.
@@ -100,6 +120,8 @@ index 0000000..2db864d
 +  private frame_ = 0;
 +  private lastMini_ = 0;
 +  private lookTimer_ = 0;
++  // When "Elvind" has finished coming in, letter by letter.
++  private nameDone_: Promise<unknown> = Promise.resolve();
 +
 +  constructor(handler: PageHandlerInterface, animate: boolean,
 +              onDone: (engine: string) => void) {
@@ -140,36 +162,54 @@ index 0000000..2db864d
 +    this.choices_.theme =
 +        (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
 +    this.show_(0, 0);
-+    // After the name has come in, so that this costs it no frame.
-+    setTimeout(() => this.warmUp_(), 1800);
++    this.warmUp_();
 +  }
 +
 +  // The first time a step or a preview is painted the GPU compiles what it
 +  // needs, and the first click stutters. Painting them once, nearly
-+  // invisible, while the welcome is on screen does that work in advance.
-+  private warmUp_() {
-+    if (!this.animate_ || this.step_ !== 0) {
++  // invisible and moving as they will, while the welcome is read does that
++  // work in advance: one piece at a time, each when the frames are calm, so
++  // no pause is long.
++  private async warmUp_() {
++    if (!this.animate_) {
 +      return;
 +    }
-+    const layer = document.createElement('div');
-+    layer.className = 'warm';
-+    layer.setAttribute('aria-hidden', 'true');
-+    layer.inert = true;
++    await this.nameDone_;
++    await this.loadBrowsers_();
 +    const theme = this.choices_.theme;
 +    this.choices_.theme = 'custom';
-+    const card = (html: string, extra = '') =>
-+        `<div class="card steps"><div class="body${extra}">${html}</div></div>`;
-+    layer.innerHTML = trusted(card(this.render_(1)) + card(this.render_(2)) +
-+                              card(this.importing_(''), ' imported'));
++    const pieces = [
++      [this.render_(1), ''],
++      [this.render_(2), ''],
++      [this.importing_(''), ''],
++      [this.importing_(''), ' imported'],
++    ];
 +    this.choices_.theme = theme;
-+    this.root_.append(layer);
-+    const minis = this.minis_;
-+    this.afterRender_(layer);
-+    setTimeout(() => {
++    for (const [html, extra] of pieces) {
++      await calmFrames();
++      if (this.step_ !== 0) {
++        return;
++      }
++      const layer = document.createElement('div');
++      layer.className = 'warm';
++      layer.setAttribute('aria-hidden', 'true');
++      layer.inert = true;
++      layer.innerHTML = trusted(`<div class="card steps"><div class="body${
++          extra}">${html}</div></div>`);
++      this.root_.append(layer);
++      const minis = this.minis_;
++      this.afterRender_(layer);
++      layer.querySelector('.body')?.animate(
++          [
++            {opacity: 0, transform: 'translateX(48px)'},
++            {opacity: 1, transform: 'none'},
++          ],
++          {duration: 320, iterations: Infinity});
++      await new Promise(resolve => setTimeout(resolve, 320));
 +      layer.remove();
-+      this.minis_ = minis.concat(
-+          this.minis_.filter(m => m.canvas.isConnected));
-+    }, 700);
++      this.minis_ =
++          minis.concat(this.minis_.filter(m => m.canvas.isConnected));
++    }
 +  }
 +
 +  // --- Steps ---------------------------------------------------------------
@@ -533,22 +573,34 @@ index 0000000..2db864d
 +  private afterRender_(card: HTMLElement) {
 +    const name = card.querySelector('.welcomeName');
 +    if (name) {
-+      [...'Elvind'].forEach((letter, i) => {
++      const spans = [...'Elvind'].map(letter => {
 +        const span = document.createElement('span');
 +        span.textContent = letter;
 +        span.setAttribute('aria-hidden', 'true');
 +        name.appendChild(span);
-+        if (this.animate_) {
-+          span.animate(
-+              [
-+                {opacity: 0, transform: 'translateY(34px) rotate(8deg)',
-+                 filter: 'blur(12px)'},
-+                {opacity: 1, transform: 'none', filter: 'blur(0)'},
-+              ],
-+              {duration: 900, delay: 150 + i * 75,
-+               easing: 'cubic-bezier(.2, .9, .2, 1.15)', fill: 'backwards'});
-+        }
++        return span;
 +      });
++      if (this.animate_) {
++        // A new profile starts heavy: the letters wait for steady frames,
++        // or most of their entrance would be lost.
++        spans.forEach(span => span.style.opacity = '0');
++        this.nameDone_ = calmFrames().then(
++            () => Promise.all(spans.map((span, i) => {
++              span.style.removeProperty('opacity');
++              return span
++                  .animate(
++                      [
++                        {opacity: 0,
++                         transform: 'translateY(34px) rotate(8deg)',
++                         filter: 'blur(12px)'},
++                        {opacity: 1, transform: 'none', filter: 'blur(0)'},
++                      ],
++                      {duration: 900, delay: 150 + i * 75,
++                       easing: 'cubic-bezier(.2, .9, .2, 1.15)',
++                       fill: 'backwards'})
++                  .finished.catch(() => {});
++            })));
++      }
 +    }
 +    this.minis_ = [...card.querySelectorAll<HTMLCanvasElement>('canvas')].map(
 +        canvas => ({canvas, day: canvas.dataset['day'] === 'true'}));
