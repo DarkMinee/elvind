@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..aaa94e8
+index 0000000..58219b0
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,1003 @@
+@@ -0,0 +1,1014 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -217,42 +217,53 @@ index 0000000..aaa94e8
 +                 '',
 +                 1,
 +               ]),
-+      // The last step with a password manager chosen: its tiles, the
-+      // gradient tick and the switch that comes in.
-+      [this.withPasswordManager_(() => this.render_(4)), '', 3],
 +    ];
++    // The last step with a password manager chosen (its tiles, the gradient
++    // tick, the switch that comes in), after the new tab's entrance.
++    const last = this.withPasswordManager_(() => this.render_(4));
 +    this.choices_.theme = theme;
 +    for (const [html, extra, from] of pieces) {
-+      await this.quietMoment_(from);
-+      if (!this.root_.isConnected) {
++      if (!await this.warmPiece_(html, extra, from)) {
 +        return;
 +      }
-+      const layer = document.createElement('div');
-+      layer.className = 'warm';
-+      layer.setAttribute('aria-hidden', 'true');
-+      layer.inert = true;
-+      // The dots of the steps too: the long one is a gradient.
-+      layer.innerHTML = trusted(
-+          `<div class="card steps"><div class="dots"><i class="past"></i>` +
-+          `<i class="on"></i><i></i></div><div class="body${extra}">${
-+              html}</div></div>`);
-+      this.root_.append(layer);
-+      const minis = this.minis_;
-+      this.afterRender_(layer);
-+      // The step's own previews keep moving meanwhile.
-+      this.minis_ = minis.concat(this.minis_);
-+      layer.querySelector('.body')?.animate(
-+          [
-+            {opacity: 0, transform: 'translateX(48px)'},
-+            {opacity: 1, transform: 'none'},
-+          ],
-+          {duration: 320, iterations: Infinity});
-+      await new Promise(resolve => setTimeout(resolve, 320));
-+      layer.remove();
-+      this.minis_ =
-+          minis.concat(this.minis_.filter(m => m.canvas.isConnected));
 +    }
 +    await this.warmEntrance_();
++    await this.warmPiece_(last, '', 2);
++  }
++
++  // Shows `html` unseen in a card, as a step coming in, on step `from` or
++  // later; false once the welcome is gone.
++  private async warmPiece_(html: string, extra: string, from: number):
++      Promise<boolean> {
++    await this.quietMoment_(from);
++    if (!this.root_.isConnected) {
++      return false;
++    }
++    const layer = document.createElement('div');
++    layer.className = 'warm';
++    layer.setAttribute('aria-hidden', 'true');
++    layer.inert = true;
++    // The dots of the steps too: the long one is a gradient.
++    layer.innerHTML = trusted(
++        `<div class="card steps"><div class="dots"><i class="past"></i>` +
++        `<i class="on"></i><i></i></div><div class="body${extra}">${
++            html}</div></div>`);
++    this.root_.append(layer);
++    const minis = this.minis_;
++    this.afterRender_(layer);
++    // The step's own previews keep moving meanwhile.
++    this.minis_ = minis.concat(this.minis_);
++    layer.querySelector('.body')?.animate(
++        [
++          {opacity: 0, transform: 'translateX(48px)'},
++          {opacity: 1, transform: 'none'},
++        ],
++        {duration: 320, iterations: Infinity});
++    await new Promise(resolve => setTimeout(resolve, 320));
++    layer.remove();
++    this.minis_ =
++        minis.concat(this.minis_.filter(m => m.canvas.isConnected));
++    return true;
 +  }
 +
 +  // The new tab's entrance blurs as it moves (letters 12 px, the search box

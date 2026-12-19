@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..d5a7909 100644
+index 1044c32..8558323 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..d5a7909 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,1052 @@
+@@ -30,27 +61,1057 @@
        }
  
        body {
@@ -329,10 +329,12 @@ index 1044c32..d5a7909 100644
 +      #welcome .card {
 +        backdrop-filter: blur(22px) saturate(1.2);
 +        /* Night and day change gently, like the background. */
-+        /* The text turns over in one go when the card is half way, so it never
-+           fades into it. */
++        /* The text turns over in one go, at the moment it reads equally well
++           on the old and the new card, so it never fades into it: 170 ms
++           going dark, 130 ms going light (the rule of the new theme sets
++           when). */
 +        transition: background-color 500ms, border-color 500ms,
-+                    color 0s 250ms;
++                    color 0s 170ms;
 +        background: rgba(14, 23, 38, .7);
 +        border: 1px solid rgba(255, 255, 255, .12);
 +        border-radius: 20px;
@@ -351,6 +353,8 @@ index 1044c32..d5a7909 100644
 +        background: rgba(255, 255, 255, .77);
 +        border-color: rgba(27, 34, 48, .1);
 +        color: #1B2230;
++        transition: background-color 500ms, border-color 500ms,
++                    color 0s 130ms;
 +      }
 +
 +      #welcome h2 {
@@ -469,6 +473,7 @@ index 1044c32..d5a7909 100644
 +
 +      html[day] #welcome .segmented .opt {
 +        background: transparent;
++        transition: color 0s 130ms;
 +      }
 +
 +      #welcome .segmented .opt[aria-pressed=true] {
@@ -498,8 +503,8 @@ index 1044c32..d5a7909 100644
 +
 +      #welcome .segmented .opt {
 +        position: relative;
-+        /* Like the card's text: in one go, half way through. */
-+        transition: color 0s 250ms;
++        /* Like the card's text. */
++        transition: color 0s 170ms;
 +      }
 +
 +      #welcome .welcomeName {
