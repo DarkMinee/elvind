@@ -1,0 +1,48 @@
+Elvind (sync, ADR 7): the sync account can be a sync chain made from the
+24-word code instead of a Google account.
+
+diff --git a/components/sync/service/sync_auth_manager.h b/components/sync/service/sync_auth_manager.h
+--- a/components/sync/service/sync_auth_manager.h
++++ b/components/sync/service/sync_auth_manager.h
+@@ -6,6 +6,7 @@
+ #define COMPONENTS_SYNC_SERVICE_SYNC_AUTH_MANAGER_H_
+ 
+ #include <memory>
++#include <optional>
+ #include <string>
+ #include <vector>
+ 
+@@ -21,6 +22,7 @@
+ #include "components/signin/public/identity_manager/identity_manager.h"
+ #include "components/sync/engine/connection_status.h"
+ #include "components/sync/service/sync_token_status.h"
++#include "elvind/sync/sync_code.h"
+ #include "google_apis/gaia/google_service_auth_error.h"
+ #include "net/base/backoff_entry.h"
+ 
+@@ -144,6 +146,12 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
+   void OnIdentityManagerShutdown(
+       signin::IdentityManager* identity_manager) override;
+ 
++  // Elvind (ADR 7): the 24-word sync code, or empty to leave the chain.
++  // With a code, the sync account is the chain (no Google sign-in) and access
++  // tokens are signed on the device.
++  void SetElvindSyncCode(const std::string& words);
++  bool HasElvindSyncCode() const { return elvind_keys_.has_value(); }
++
+   // Test-only methods for inspecting/modifying internal state.
+   bool IsRetryingAccessTokenFetchForTest() const;
+   void ResetRequestAccessTokenBackoffForTest();
+@@ -223,6 +231,12 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
+ 
+   void NotifyAccessTokenCallbacks(const signin::AccessTokenInfo& token);
+ 
++  // Elvind: the account to sync with, the chain if there is a sync code.
++  SyncAccountInfo DetermineAccount() const;
++
++  // Elvind: keys from the sync code; empty when not in a chain.
++  std::optional<elvind::sync::AuthKeys> elvind_keys_;
++
+   const raw_ptr<signin::IdentityManager> identity_manager_;
+   base::ScopedObservation<signin::IdentityManager,
+                           signin::IdentityManager::Observer>

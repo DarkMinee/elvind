@@ -1,0 +1,32 @@
+Elvind (sync, ADR 7): Italian translations of the Sync panel strings. The
+ids are the grit fingerprints of the English text in settings_strings.grdp;
+strings Chromium already translates are not repeated.
+
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10961,4 +10961,23 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="5524002380686433318">Aggiorna Elvind automaticamente</translation>
+ <translation id="7962454368881904862">Una volta al giorno, dalle versioni di Elvind pubblicate su GitHub</translation>
+ <translation id="1929134333661661884">Non è stato possibile aggiornare Elvind. Riproverà più tardi.</translation>
++<translation id="3375506196219896558">Mantieni preferiti, password e impostazioni uguali su tutti i tuoi dispositivi. Tutto viene cifrato su questo dispositivo con un codice di 24 parole: nessun altro può leggerlo, nemmeno noi.</translation>
++<translation id="1389800851488206273">Crea un nuovo gruppo</translation>
++<translation id="5901820239164945063">Collega questo dispositivo</translation>
++<translation id="6385971788173812722">Le 24 parole che vedi sull'altro dispositivo</translation>
++<translation id="3783431042556076512">Queste parole non sono un codice valido. Controllale e riprova.</translation>
++<translation id="1763957137417694052">Il tuo codice di sincronizzazione</translation>
++<translation id="5838331807585144167">Conserva queste parole in un posto sicuro. Sono l'unico modo per aggiungere un dispositivo e leggere i dati sincronizzati: se le perdi insieme a tutti i dispositivi, i dati non si possono recuperare.</translation>
++<translation id="7935544826799733144">Oppure inquadra questo codice con l'altro dispositivo</translation>
++<translation id="1609391494061597771">Ho salvato le parole, inizia a sincronizzare</translation>
++<translation id="3879277292101695710">Mostra il codice</translation>
++<translation id="1317974580513138864">Nascondi il codice</translation>
++<translation id="5407568664941806667">Dispositivi del gruppo</translation>
++<translation id="7813582500351498933">Cosa sincronizzare</translation>
++<translation id="77997252117517973">In arrivo</translation>
++<translation id="6576995618827584519">Connessione al server di sincronizzazione…</translation>
++<translation id="1072810285573095662">La sincronizzazione aspetta il server. Elvind riproverà più tardi.</translation>
++<translation id="8786666711446583330">Esci dal gruppo su questo dispositivo</translation>
++<translation id="1912566243162430834">Questo dispositivo smette di sincronizzare. I dati restano qui e sugli altri dispositivi.</translation>
++<translation id="4790146649728849062">I server di sincronizzazione di Elvind sono molto carichi in questo momento e potrebbero non funzionare correttamente.</translation>
+ </translationbundle>
+\ No newline at end of file
