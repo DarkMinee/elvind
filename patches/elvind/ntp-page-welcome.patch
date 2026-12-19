@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..084d57a
+index 0000000..3ee6d5e
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,816 @@
+@@ -0,0 +1,837 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -178,9 +178,22 @@ index 0000000..084d57a
 +    await this.loadBrowsers_();
 +    const theme = this.choices_.theme;
 +    this.choices_.theme = 'custom';
++    // The theme step first without its previews, then each preview alone:
++    // together they would be one long pause.
++    const step2 = document.createElement('div');
++    step2.innerHTML = trusted(this.render_(2));
++    step2.querySelector('.below')?.replaceChildren();
 +    const pieces = [
 +      [this.render_(1), ''],
-+      [this.render_(2), ''],
++      [step2.innerHTML, ''],
++      ...(['aurora-n', 'aurora-d', 'seta-n', 'seta-d'] as Custom[])
++          .map(v => [
++                 `<div class="tiles">${
++                     this.tile_('custom', v, this.customName_(v),
++                                v.split('-')[0]!, v.endsWith('-d'),
++                                false)}</div>`,
++                 '',
++               ]),
 +      [this.importing_(''), ''],
 +      [this.importing_(''), ' imported'],
 +    ];
@@ -582,11 +595,19 @@ index 0000000..084d57a
 +      });
 +      if (this.animate_) {
 +        // A new profile starts heavy: the letters wait for steady frames,
-+        // or most of their entrance would be lost.
-+        spans.forEach(span => span.style.opacity = '0');
++        // or most of their entrance would be lost. Meanwhile they are
++        // painted, nearly invisible, as they start, so the GPU has their
++        // blur ready when they move.
++        spans.forEach(span => {
++          span.style.opacity = '.01';
++          span.style.filter = 'blur(12px)';
++          span.style.transform = 'translateY(34px) rotate(8deg)';
++        });
 +        this.nameDone_ = calmFrames().then(
 +            () => Promise.all(spans.map((span, i) => {
 +              span.style.removeProperty('opacity');
++              span.style.removeProperty('filter');
++              span.style.removeProperty('transform');
 +              return span
 +                  .animate(
 +                      [
