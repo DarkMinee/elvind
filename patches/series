@@ -187,6 +187,7 @@ elvind/settings-no-google-leftovers.patch
 elvind/no-reading-mode-translate.patch
 elvind/page-font-size.patch
 elvind/startup-continue.patch
+elvind/startup-no-restore-infobar.patch
 elvind/motion-tab-close-button.patch
 elvind/tab-colors-inactive-window.patch
 elvind/last-tab-keeps-window.patch

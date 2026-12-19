@@ -1,0 +1,18 @@
+Elvind: no "continue where you left off" bar at start. Elvind already
+continues where it was left (startup-continue.patch) and the first run asks
+nothing about it, so the bar only repeats a setting. --enable-features=
+SessionRestoreInfobar brings it back.
+
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -389,7 +389,8 @@
+ BASE_FEATURE(kRespectShouldTriggerSessionRestoreOnDesktop,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+-BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_ENABLED_BY_DEFAULT);
++// Elvind: the startup bar is off; restoring tabs stays on.
++BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE_PARAM(bool,
+                    kSetDefaultToContinueSession,
