@@ -3,10 +3,10 @@ for the page and for the small previews of the first run.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/seta.ts b/chrome/browser/resources/new_tab_page_third_party/seta.ts
 new file mode 100644
-index 0000000..20c318e
+index 0000000..5f2e698
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/seta.ts
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,74 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -50,7 +50,8 @@ index 0000000..20c318e
 +    for (let k = 0; k < threads; k++) {
 +      const phase = k * .045 * 44 / threads;
 +      context.beginPath();
-+      for (let x = 0; x <= width; x += step) {
++      // The last point is always on the right edge, whatever the step.
++      for (let i = 0, x = 0; x <= width; i++, x = Math.min(i * step, width)) {
 +        let y = base +
 +            Math.sin(x / width * TAU * (1 + r * .3) + time / (2600 + r * 700) +
 +                     phase + r) *
@@ -66,6 +67,9 @@ index 0000000..20c318e
 +          context.lineTo(x, y);
 +        } else {
 +          context.moveTo(x, y);
++        }
++        if (x === width) {
++          break;
 +        }
 +      }
 +      const c = mix((k / threads + r * .3) % 1, day);

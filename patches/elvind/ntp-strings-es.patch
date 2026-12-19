@@ -1,51 +1,71 @@
 Elvind (ADR 14): translations (es) of the new tab page settings and of the
 first run, at the top of the file so that they do not clash with the other
 Elvind translations added at its end. The ids are the grit fingerprints of the
-English text in settings_strings.grdp; texts Chromium already translates
-(Back, Continue, Skip...) keep Chromium's translation.
+English text in settings_strings.grdp. The first-run messages carry the
+meaning "Elvind first run", so that short words (Custom, Recommended...) get
+their own translation here instead of one Chromium made for another place.
 
 diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
 index 7e70976..816e9ad 100644
 --- a/chrome/app/resources/generated_resources_es.xtb
 +++ b/chrome/app/resources/generated_resources_es.xtb
-@@ -1,6 +1,48 @@
+@@ -1,6 +1,67 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="es">
-+<translation id="4301177609557866007">El nombre viene de "el", el helio que hace volar, y de "vind", el viento en nórdico antiguo. Un viento ligero: rápido, limpio, tuyo.</translation>
-+<translation id="8917206728483513117">Dos minutos para dejarlo a tu gusto. Puedes cambiarlo todo más adelante.</translation>
-+<translation id="7215711147734272146">Empecemos</translation>
-+<translation id="952573698819391461">Paso <ph name="CURRENT" /> de <ph name="TOTAL" /></translation>
-+<translation id="6451110365427709164">Trae tus datos contigo</translation>
-+<translation id="6606122763470994443">Elvind ha encontrado estos navegadores en el ordenador. Elige de cuál importar.</translation>
-+<translation id="4303341404047911726">No se ha encontrado ningún otro navegador en el ordenador.</translation>
-+<translation id="437352378653044603">Datos de formularios</translation>
-+<translation id="6688736389137190887">Importando de <ph name="BROWSER" />…</translation>
-+<translation id="6860310686966400837">Lo encontrarás todo en los marcadores y el historial.</translation>
-+<translation id="1679179780095758567">No se ha importado nada. Puedes volver a intentarlo más tarde desde Configuración.</translation>
-+<translation id="3419207103953714408">¿Cómo te gusta?</translation>
-+<translation id="4652188390596718334">El tema es para todo el navegador. El fondo es el de la nueva pestaña.</translation>
-+<translation id="604124094241169006">Automático</translation>
-+<translation id="1411685770219128469">Elige el fondo</translation>
-+<translation id="1911836451136535444"><ph name="NAME" />, noche</translation>
-+<translation id="2592938837814123081"><ph name="NAME" />, día</translation>
-+<translation id="7296754317757037028">Con un fondo de noche el navegador es oscuro; con uno de día, claro.</translation>
-+<translation id="375453313143024193">De noche y de día según el tema de Windows.</translation>
-+<translation id="7087716213978373608">Siempre la versión de día.</translation>
-+<translation id="1707152883324594289">Siempre la versión de noche.</translation>
-+<translation id="2907480385288739106">Búsqueda y protección</translation>
-+<translation id="7813905048240825208">El buscador que usas desde la barra de direcciones y la nueva pestaña.</translation>
-+<translation id="7145685032020665152">Escudo contra anuncios y rastreo</translation>
-+<translation id="7692718525747105963">Bloquea anuncios y rastreadores, las webs funcionan</translation>
-+<translation id="2183197258929908778">Bloquea más, alguna web puede fallar</translation>
-+<translation id="3570750894388875975">Las cookies de terceros están bloqueadas. Puedes permitirlas para una web desde el escudo.</translation>
-+<translation id="5811750797187914944">Todo listo</translation>
-+<translation id="8290711727008018853">Puedes cambiarlo todo cuando quieras en Configuración.</translation>
-+<translation id="8649808328038186143">Nada</translation>
-+<translation id="2512258056128265818">Usar Elvind como navegador predeterminado</translation>
-+<translation id="431353356986428168">Se abre la configuración de Windows: elige Elvind allí</translation>
-+<translation id="665359059113552184">Volver a configurar Elvind</translation>
-+<translation id="9054347806609684204">Los pasos del primer inicio aparecen en la próxima pestaña nueva</translation>
++<translation id="17825023782814406">El nombre viene de "el", el helio que hace volar, y de "vind", el viento en nórdico antiguo. Un viento ligero: rápido, limpio, tuyo.</translation>
++<translation id="26511224779332817">Dos minutos para dejarlo a tu gusto. Puedes cambiarlo todo más adelante.</translation>
++<translation id="7979242177158756231">Omitir</translation>
++<translation id="5846892100135626683">Empecemos</translation>
++<translation id="2543989239160641122">Paso <ph name="CURRENT" /> de <ph name="TOTAL" /></translation>
++<translation id="1408945439867068471">Atrás</translation>
++<translation id="5358457893742526096">Continuar</translation>
++<translation id="7597947370128655877">Ahora no</translation>
++<translation id="4317690535522500719">Trae tus datos contigo</translation>
++<translation id="4627715331609071277">Elvind ha encontrado estos navegadores en el ordenador. Elige de cuál importar.</translation>
++<translation id="22152612762905843">No se ha encontrado ningún otro navegador en el ordenador.</translation>
++<translation id="9057104618887479191">Marcadores</translation>
++<translation id="5475088697701022076">Contraseñas</translation>
++<translation id="3927990251596262847">Historial</translation>
++<translation id="1513546598827947406">Datos de formularios</translation>
++<translation id="7965546712901231117">Importar</translation>
++<translation id="4792942582941464166">Importando de <ph name="BROWSER" />…</translation>
++<translation id="1437200165004414664">Importado</translation>
++<translation id="5136091178599884065">Lo encontrarás todo en los marcadores y el historial.</translation>
++<translation id="3997201401713375333">No se ha importado nada. Puedes volver a intentarlo más tarde desde Configuración.</translation>
++<translation id="7477256049429287016">¿Cómo te gusta?</translation>
++<translation id="719846585860519059">El tema es para todo el navegador. El fondo es el de la nueva pestaña.</translation>
++<translation id="1847090030004196211">Automático</translation>
++<translation id="4253334155890296324">Claro</translation>
++<translation id="5468615322106398394">Oscuro</translation>
++<translation id="2994568112217426298">Personalizado</translation>
++<translation id="3462213381960115138">Elige el fondo</translation>
++<translation id="4462514743794929088"><ph name="NAME" />, noche</translation>
++<translation id="5824719517150104362"><ph name="NAME" />, día</translation>
++<translation id="6008978440181156447">Con un fondo de noche el navegador es oscuro; con uno de día, claro.</translation>
++<translation id="1389748467807906585">De noche y de día según el tema de Windows.</translation>
++<translation id="5590902232623829608">Siempre la versión de día.</translation>
++<translation id="4053147608171046778">Siempre la versión de noche.</translation>
++<translation id="6453802612099336411">Búsqueda y protección</translation>
++<translation id="7043279901148732808">El buscador que usas desde la barra de direcciones y la nueva pestaña.</translation>
++<translation id="6011861401432445031">Recomendado</translation>
++<translation id="5706839868708412696">Escudo contra anuncios y rastreo</translation>
++<translation id="6897461922721308034">Estándar</translation>
++<translation id="6800906856161294318">Bloquea anuncios y rastreadores, las webs funcionan</translation>
++<translation id="8796318314096301055">Agresivo</translation>
++<translation id="5005236359381675756">Bloquea más, alguna web puede fallar</translation>
++<translation id="7780343630299610150">Las cookies de terceros están bloqueadas. Puedes permitirlas para una web desde el escudo.</translation>
++<translation id="8876712559342810622">Hecho</translation>
++<translation id="3038971399042912280">Todo listo</translation>
++<translation id="7996893258683120098">Puedes cambiarlo todo cuando quieras en Configuración.</translation>
++<translation id="8715086460743454678">Nada</translation>
++<translation id="3972326775400236208">Tema</translation>
++<translation id="3406594657405461661">Búsqueda</translation>
++<translation id="5663357953778389835">Usar Elvind como navegador predeterminado</translation>
++<translation id="1501548555494714536">Se abre la configuración de Windows: elige Elvind allí</translation>
++<translation id="5158265122473003160">Empezar a navegar</translation>
++<translation id="1969559959748962568">Volver a configurar Elvind</translation>
++<translation id="300793381031674992">Los pasos del primer inicio aparecen en la próxima pestaña nueva</translation>
 +<translation id="6378977256581323921">Fondo de la nueva pestaña</translation>
 +<translation id="180639584286527332">Aurora boreal</translation>
 +<translation id="2496014765823819802">Seda</translation>

@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..9a53607
+index 0000000..92164da
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,698 @@
+@@ -0,0 +1,699 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -167,7 +167,8 @@ index 0000000..9a53607
 +        `<span class="name">${escape(label)}<span class="badge">${
 +            escape(badge)}</span></span>` :
 +        escape(label);
-+    return `<button type="button" class="opt" data-group="${group}" ` +
++    return `<button type="button" class="opt${badge ? ' wide' : ''}" ` +
++        `data-group="${group}" ` +
 +        `data-value="${escape(value)}" aria-pressed="${pressed}">` +
 +        `${name}${sub ? `<small>${escape(sub)}</small>` : ''}` +
 +        `</button>`;
@@ -316,7 +317,7 @@ index 0000000..9a53607
 +        return this.head_('elvindWelcomeSearchTitle',
 +                          'elvindWelcomeSearchText') +
 +            `<h3>${escape(text('elvindWelcomeSumSearch'))}</h3>` +
-+            `<div class="grid">${
++            `<div class="grid engines">${
 +                   this.engines_
 +                       .map(e => this.option_(
 +                                'engine', String(e.id), e.name,

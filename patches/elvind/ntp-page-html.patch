@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..16d4311 100644
+index 1044c32..ee968b5 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,55 @@
@@ -72,7 +72,7 @@ index 1044c32..16d4311 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,838 @@
+@@ -30,27 +59,853 @@
        }
  
        body {
@@ -213,7 +213,7 @@ index 1044c32..16d4311 100644
 +        display: flex;
 +        font: 700 clamp(44px, 7vw, 72px) / 1 'Elvind Sora', system-ui,
 +              sans-serif;
-+        margin: 0;
+         margin: 0;
 +        text-shadow: var(--name-shadow);
 +        user-select: none;
 +      }
@@ -223,7 +223,7 @@ index 1044c32..16d4311 100644
 +      }
 +
 +      form {
-         margin: 0;
++        margin: 0;
 +        width: min(560px, 84vw);
 +      }
 +
@@ -342,7 +342,7 @@ index 1044c32..16d4311 100644
 +      #welcome .card.steps {
 +        display: flex;
 +        flex-direction: column;
-+        min-height: min(500px, 92vh);
++        min-height: min(560px, 92vh);
 +      }
 +
 +      #welcome .card.steps .body {
@@ -573,6 +573,21 @@ index 1044c32..16d4311 100644
 +      #welcome .grid > * {
 +        flex: 1 1 0;
 +        min-width: max-content;
++      }
++
++      /* However many engines there are, rows of equal cells; the recommended
++         one takes two, for its label. */
++      #welcome .grid.engines {
++        display: grid;
++        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
++      }
++
++      #welcome .grid.engines > * {
++        min-width: 0;
++      }
++
++      #welcome .grid.engines > .wide {
++        grid-column: span 2;
 +      }
 +
 +      #welcome .list {
