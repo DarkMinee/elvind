@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..92164da
+index 0000000..0a4eb55
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,699 @@
+@@ -0,0 +1,701 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -167,7 +167,9 @@ index 0000000..92164da
 +        `<span class="name">${escape(label)}<span class="badge">${
 +            escape(badge)}</span></span>` :
 +        escape(label);
-+    return `<button type="button" class="opt${badge ? ' wide' : ''}" ` +
++    // A badge or a long name takes two cells instead of wrapping.
++    const wide = badge || label.length > 13;
++    return `<button type="button" class="opt${wide ? ' wide' : ''}" ` +
 +        `data-group="${group}" ` +
 +        `data-value="${escape(value)}" aria-pressed="${pressed}">` +
 +        `${name}${sub ? `<small>${escape(sub)}</small>` : ''}` +

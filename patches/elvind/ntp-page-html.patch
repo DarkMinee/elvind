@@ -3,10 +3,10 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..ee968b5 100644
+index 1044c32..331913a 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-@@ -1,26 +1,55 @@
+@@ -1,26 +1,57 @@
  <!doctype html>
 +<!-- Elvind (ADR 14): the new tab page. Aurora (default) or Seta behind the
 +     name and the search box, night or day; the shortcuts underneath. -->
@@ -63,7 +63,9 @@ index 1044c32..ee968b5 100644
 +        --box-border: rgba(27, 34, 48, .13);
 +        --box-text: #2A3142;
 +        --box-hint: rgba(58, 66, 82, .75);
-+        --tile-bg: rgba(255, 255, 255, .53);
++        /* Tinted, not white: the white parts of icons such as the Web Store
++           would vanish on a white disc. */
++        --tile-bg: rgba(27, 34, 48, .09);
 +        --tile-border: rgba(27, 34, 48, .1);
 +        --name-color: #1B2230;
 +        --name-shadow: 0 2px 24px rgba(255, 255, 255, .67);
@@ -72,7 +74,7 @@ index 1044c32..ee968b5 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +59,853 @@
+@@ -30,27 +61,866 @@
        }
  
        body {
@@ -583,6 +585,9 @@ index 1044c32..ee968b5 100644
 +      }
 +
 +      #welcome .grid.engines > * {
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
 +        min-width: 0;
 +      }
 +
@@ -671,6 +676,8 @@ index 1044c32..ee968b5 100644
 +      #welcome .tile {
 +        height: 120px;
 +        background: #0E1726;
++        /* The border is clear around the card, not the dark fill behind. */
++        background-clip: padding-box;
 +        border: 2px solid transparent;
 +        border-radius: 12px;
 +        cursor: pointer;
@@ -695,6 +702,14 @@ index 1044c32..ee968b5 100644
 +        text-align: start;
 +        text-shadow: 0 1px 6px rgba(0, 0, 0, .6);
 +        z-index: 1;
++      }
++
++      #welcome .tile.day {
++        background-color: #E9DDF2;
++      }
++
++      html[day] #welcome .tile:not([aria-pressed=true]) {
++        border-color: rgba(27, 34, 48, .1);
 +      }
 +
 +      #welcome .tile.day b {
