@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..3ee6d5e
+index 0000000..ca778e1
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,837 @@
+@@ -0,0 +1,836 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -183,10 +183,18 @@ index 0000000..3ee6d5e
 +    const step2 = document.createElement('div');
 +    step2.innerHTML = trusted(this.render_(2));
 +    step2.querySelector('.below')?.replaceChildren();
++    // The blur of the new tab's entrance ("Condensa") and of the card that
++    // dissolves: each radius has its own shader.
++    const blurs = [2, 4, 6, 8, 10, 12, 14, 16, 20, 28]
++                      .map(r => `<span style="filter: blur(${r}px)">E</span>`)
++                      .join('');
++    // What the first clicks need comes first.
 +    const pieces = [
 +      [this.render_(1), ''],
++      [this.importing_(''), ''],
++      [this.importing_(''), ' imported'],
 +      [step2.innerHTML, ''],
-+      ...(['aurora-n', 'aurora-d', 'seta-n', 'seta-d'] as Custom[])
++      ...(['seta-n', 'seta-d', 'aurora-n', 'aurora-d'] as Custom[])
 +          .map(v => [
 +                 `<div class="tiles">${
 +                     this.tile_('custom', v, this.customName_(v),
@@ -194,8 +202,7 @@ index 0000000..3ee6d5e
 +                                false)}</div>`,
 +                 '',
 +               ]),
-+      [this.importing_(''), ''],
-+      [this.importing_(''), ' imported'],
++      [`<h2>${blurs}</h2>`, ''],
 +    ];
 +    this.choices_.theme = theme;
 +    for (const [html, extra] of pieces) {
@@ -595,26 +602,18 @@ index 0000000..3ee6d5e
 +      });
 +      if (this.animate_) {
 +        // A new profile starts heavy: the letters wait for steady frames,
-+        // or most of their entrance would be lost. Meanwhile they are
-+        // painted, nearly invisible, as they start, so the GPU has their
-+        // blur ready when they move.
-+        spans.forEach(span => {
-+          span.style.opacity = '.01';
-+          span.style.filter = 'blur(12px)';
-+          span.style.transform = 'translateY(34px) rotate(8deg)';
-+        });
++        // or most of their entrance would be lost. No blur here: each blur
++        // radius would cost the GPU a new shader, on its very first page.
++        spans.forEach(span => span.style.opacity = '0');
 +        this.nameDone_ = calmFrames().then(
 +            () => Promise.all(spans.map((span, i) => {
 +              span.style.removeProperty('opacity');
-+              span.style.removeProperty('filter');
-+              span.style.removeProperty('transform');
 +              return span
 +                  .animate(
 +                      [
 +                        {opacity: 0,
-+                         transform: 'translateY(34px) rotate(8deg)',
-+                         filter: 'blur(12px)'},
-+                        {opacity: 1, transform: 'none', filter: 'blur(0)'},
++                         transform: 'translateY(34px) rotate(8deg)'},
++                        {opacity: 1, transform: 'none'},
 +                      ],
 +                      {duration: 900, delay: 150 + i * 75,
 +                       easing: 'cubic-bezier(.2, .9, .2, 1.15)',
