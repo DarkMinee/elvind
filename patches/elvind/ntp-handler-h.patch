@@ -30,7 +30,7 @@ index 8677de7..1c1c654 100644
  namespace content {
  class WebContents;
  }  // namespace content
-@@ -51,6 +58,21 @@ class NewTabPageThirdPartyHandler
+@@ -51,6 +58,23 @@ class NewTabPageThirdPartyHandler
  
    // new_tab_page_third_party::mojom::PageHandler:
    void UpdateTheme() override;
@@ -48,11 +48,13 @@ index 8677de7..1c1c654 100644
 +  void SetSearchEngine(int64_t id) override;
 +  void SetAggressiveBlocking(bool aggressive) override;
 +  void SetAsDefaultBrowser() override;
++  void InstallPasswordManagers(const std::vector<std::string>& ids,
++                               bool stop_saving) override;
 +  void FinishWelcome() override;
  
   private:
    // ThemeServiceObserver:
-@@ -70,6 +92,11 @@ class NewTabPageThirdPartyHandler
+@@ -70,6 +94,11 @@ class NewTabPageThirdPartyHandler
  
    raw_ptr<Profile> profile_;
    raw_ptr<content::WebContents> web_contents_;

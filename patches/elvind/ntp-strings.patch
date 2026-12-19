@@ -4,7 +4,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 index 44e7153..159315f 100644
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -351,6 +351,194 @@
+@@ -351,6 +351,209 @@
      <message name="IDS_SETTINGS_ELVIND_SIDE_PANEL_BUTTON" desc="Label of the switch that shows a toolbar button opening and closing the side panel.">
        Show the side panel button
      </message>
@@ -183,6 +183,21 @@ index 44e7153..159315f 100644
 +    </message>
 +    <message name="IDS_ELVIND_WELCOME_DEFAULT_SUB" desc="First run, last step: under the default browser switch." meaning="Elvind first run">
 +      The Windows settings open: choose Elvind there
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORD_MANAGERS" desc="First run, last step: heading above the password manager extensions the user can install." meaning="Elvind first run">
++      Password extensions
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_NONE" desc="First run, last step: note when no password manager extension is chosen." meaning="Elvind first run">
++      Nothing chosen: you use the password manager built into Elvind.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_SOME" desc="First run, last step: note when at least one password manager extension is chosen." meaning="Elvind first run">
++      When you start, Elvind asks you to confirm each one and installs it from the Chrome Web Store.
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_OFF" desc="First run, last step: switch that stops Elvind from offering to save passwords, shown when a password manager extension is chosen." meaning="Elvind first run">
++      Stop saving passwords in Elvind
++    </message>
++    <message name="IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_OFF_SUB" desc="First run, last step: under the switch that stops Elvind from offering to save passwords." meaning="Elvind first run">
++      So you are not asked to save each password twice
 +    </message>
 +    <message name="IDS_ELVIND_WELCOME_GO" desc="First run, last step: button that ends the steps and shows the new tab page." meaning="Elvind first run">
 +      Start browsing

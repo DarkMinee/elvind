@@ -9,7 +9,7 @@ diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resour
 index a2f23fc..7402759 100644
 --- a/chrome/app/resources/generated_resources_fr.xtb
 +++ b/chrome/app/resources/generated_resources_fr.xtb
-@@ -1,6 +1,67 @@
+@@ -1,6 +1,72 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="fr">
@@ -63,6 +63,11 @@ index a2f23fc..7402759 100644
 +<translation id="3406594657405461661">Recherche</translation>
 +<translation id="5663357953778389835">Utiliser Elvind comme navigateur par défaut</translation>
 +<translation id="1501548555494714536">Les paramètres de Windows s’ouvrent : choisissez Elvind</translation>
++<translation id="1439958506210832810">Extensions de mots de passe</translation>
++<translation id="6448152233458127579">Aucun choix : vous utilisez le gestionnaire de mots de passe intégré à Elvind.</translation>
++<translation id="2894504189486543966">Au démarrage, Elvind vous demande de confirmer chacune et l’installe depuis le Chrome Web Store.</translation>
++<translation id="1244168969683439688">Ne plus enregistrer les mots de passe dans Elvind</translation>
++<translation id="8254218106569912685">Ainsi, on ne vous demande pas d’enregistrer chaque mot de passe deux fois</translation>
 +<translation id="5158265122473003160">Commencer à naviguer</translation>
 +<translation id="1969559959748962568">Reconfigurer Elvind</translation>
 +<translation id="300793381031674992">Les étapes du premier lancement s’affichent dans le prochain nouvel onglet</translation>

@@ -27,11 +27,12 @@ index 964590c..fdc31ab 100644
      "//chrome/browser/themes",
      "//chrome/browser/ui/color:color_headers",
      "//chrome/browser/ui/search",
-@@ -54,9 +60,14 @@ source_set("impl") {
+@@ -54,9 +60,15 @@ source_set("impl") {
      "//chrome/browser/ui/webui/page_not_available_for_guest",
      "//chrome/common",
      "//components/favicon_base",
 +    "//components/omnibox/browser",
++    "//components/password_manager/core/common",
      "//components/prefs",
      "//components/search",
 +    "//components/search_engines",

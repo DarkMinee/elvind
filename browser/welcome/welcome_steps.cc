@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/containers/contains.h"
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -20,16 +22,86 @@
 #include "chrome/browser/shell_integration.h"  // nogncheck
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/user_data_importer/common/importer_data_types.h"  // nogncheck
 #include "components/user_data_importer/common/importer_type.h"  // nogncheck
+#include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"  // nogncheck
 #include "elvind/ntp/ntp_prefs.h"  // nogncheck
+#include "extensions/buildflags/buildflags.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/extensions/webstore_install_with_prompt.h"  // nogncheck
+#include "extensions/browser/webstore_install_result.h"  // nogncheck
+#endif
 
 namespace elvind::welcome {
+
+namespace {
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+// The password managers the first run offers, by Chrome Web Store id:
+// Bitwarden, Proton Pass, 1Password, Dashlane, KeePassXC-Browser.
+constexpr const char* kPasswordManagers[] = {
+    "nngceckbapebfimnlniiiahkandclblb",
+    "ghmbeldphafepmbegfdlkpapadhbakde",
+    "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+    "fdjamakpfbbddfjaooikfcpapjohcfmg",
+    "oboonakemofpalcgghocfoadofidjkkk",
+};
+
+// The usual confirmation, but no bubble after: the next one may follow.
+class QuietWebstoreInstall : public extensions::WebstoreInstallWithPrompt {
+ public:
+  QuietWebstoreInstall(const std::string& id,
+                       Profile* profile,
+                       gfx::NativeWindow parent,
+                       Callback callback)
+      : WebstoreInstallWithPrompt(id, profile, parent, std::move(callback)) {
+    set_show_post_install_ui(false);
+  }
+
+ private:
+  ~QuietWebstoreInstall() override = default;
+};
+
+void InstallNext(base::WeakPtr<Profile> profile,
+                 gfx::NativeWindow parent,
+                 std::vector<std::string> ids,
+                 size_t next,
+                 bool stop_saving,
+                 bool installed) {
+  if (!profile) {
+    return;
+  }
+  if (next == ids.size()) {
+    if (stop_saving && installed) {
+      profile->GetPrefs()->SetBoolean(
+          password_manager::prefs::kCredentialsEnableService, false);
+    }
+    return;
+  }
+  const std::string id = ids[next];
+  base::MakeRefCounted<QuietWebstoreInstall>(
+      id, profile.get(), parent,
+      base::BindOnce(
+          [](base::WeakPtr<Profile> profile, gfx::NativeWindow parent,
+             std::vector<std::string> ids, size_t next, bool stop_saving,
+             bool installed, bool success, const std::string& /*error*/,
+             extensions::webstore_install::Result /*result*/) {
+            InstallNext(profile, parent, std::move(ids), next + 1,
+                        stop_saving, installed || success);
+          },
+          profile, parent, std::move(ids), next, stop_saving, installed))
+      ->BeginInstall();
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+
+}  // namespace
 
 WelcomeSteps::WelcomeSteps(Profile* profile) : profile_(profile) {}
 
@@ -224,6 +296,27 @@ void WelcomeSteps::SetAggressiveBlocking(bool aggressive) {
 void WelcomeSteps::SetAsDefaultBrowser() {
   base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
       ->StartSetAsDefault(base::DoNothing());
+}
+
+void WelcomeSteps::InstallPasswordManagers(
+    content::WebContents* web_contents,
+    const std::vector<std::string>& ids,
+    bool stop_saving) {
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  std::vector<std::string> offered;
+  for (const char* id : kPasswordManagers) {
+    if (base::Contains(ids, id) && !base::Contains(offered, id)) {
+      offered.emplace_back(id);
+    }
+  }
+  if (offered.empty()) {
+    return;
+  }
+  InstallNext(profile_->GetWeakPtr(),
+              web_contents ? web_contents->GetTopLevelNativeWindow()
+                           : gfx::NativeWindow(),
+              std::move(offered), 0, stop_saving, false);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 }
 
 void WelcomeSteps::Finish() {

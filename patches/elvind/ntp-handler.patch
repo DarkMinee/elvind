@@ -54,7 +54,7 @@ index c33be69..d945384 100644
  #if BUILDFLAG(IS_ANDROID)
    native_theme_observation_.Observe(ui::NativeTheme::GetInstanceForNativeUi());
    Observe(web_contents);
-@@ -51,6 +73,100 @@ void NewTabPageThirdPartyHandler::UpdateTheme() {
+@@ -51,6 +73,106 @@ void NewTabPageThirdPartyHandler::UpdateTheme() {
    NotifyAboutTheme();
  }
  
@@ -148,6 +148,12 @@ index c33be69..d945384 100644
 +  welcome().SetAsDefaultBrowser();
 +}
 +
++void NewTabPageThirdPartyHandler::InstallPasswordManagers(
++    const std::vector<std::string>& ids,
++    bool stop_saving) {
++  welcome().InstallPasswordManagers(web_contents_, ids, stop_saving);
++}
++
 +void NewTabPageThirdPartyHandler::FinishWelcome() {
 +  welcome().Finish();
 +}
@@ -155,7 +161,7 @@ index c33be69..d945384 100644
  void NewTabPageThirdPartyHandler::OnThemeChanged() {
    NotifyAboutTheme();
  }
-@@ -96,5 +212,12 @@ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
+@@ -96,5 +218,12 @@ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
    }
  #endif  // BUILDFLAG(IS_ANDROID)
    theme->most_visited = std::move(most_visited);

@@ -9,7 +9,7 @@ diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/res
 index 3aba4d1..bf55dae 100644
 --- a/chrome/app/resources/generated_resources_pt-BR.xtb
 +++ b/chrome/app/resources/generated_resources_pt-BR.xtb
-@@ -1,6 +1,67 @@
+@@ -1,6 +1,72 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="pt-BR">
@@ -63,6 +63,11 @@ index 3aba4d1..bf55dae 100644
 +<translation id="3406594657405461661">Pesquisa</translation>
 +<translation id="5663357953778389835">Usar o Elvind como navegador padrão</translation>
 +<translation id="1501548555494714536">As configurações do Windows se abrem: escolha o Elvind lá</translation>
++<translation id="1439958506210832810">Extensões de senhas</translation>
++<translation id="6448152233458127579">Nada escolhido: você usa o gerenciador de senhas incluído no Elvind.</translation>
++<translation id="2894504189486543966">Ao começar, o Elvind pede confirmação para cada uma e a instala pela Chrome Web Store.</translation>
++<translation id="1244168969683439688">Não salvar mais senhas no Elvind</translation>
++<translation id="8254218106569912685">Assim ninguém pede para salvar cada senha duas vezes</translation>
 +<translation id="5158265122473003160">Começar a navegar</translation>
 +<translation id="1969559959748962568">Configurar o Elvind de novo</translation>
 +<translation id="300793381031674992">As etapas do primeiro uso aparecem na próxima nova guia</translation>

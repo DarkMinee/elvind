@@ -5,7 +5,7 @@
 // The first run of Elvind (ADR 14): the steps the new tab page shows the first
 // time, over its background. What each step changes in the browser: theme,
 // new tab background, search engine, shield, data imported from another
-// browser, default browser. Owned by the new tab page handler.
+// browser, password manager extensions, default browser. Owned by the new tab page handler.
 
 #ifndef ELVIND_WELCOME_WELCOME_STEPS_H_
 #define ELVIND_WELCOME_WELCOME_STEPS_H_
@@ -23,6 +23,10 @@
 class ExternalProcessImporterHost;
 class ImporterList;
 class Profile;
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace elvind::welcome {
 
@@ -73,6 +77,15 @@ class WelcomeSteps : public importer::ImporterProgressObserver {
   // On Windows 10 and later this opens the Windows settings, where the user
   // picks Elvind.
   void SetAsDefaultBrowser();
+  // Installs the password manager extensions `ids` from the Chrome Web Store,
+  // one after the other, each after the usual confirmation, without the
+  // bubble that follows. Only the extensions offered by the first run are
+  // installed. With `stop_saving`, once at least one is installed, Elvind
+  // stops offering to save passwords (they stay filled in). Goes on if the
+  // page closes.
+  void InstallPasswordManagers(content::WebContents* web_contents,
+                               const std::vector<std::string>& ids,
+                               bool stop_saving);
   // The first run is over: elvind::ntp::kWelcomeDonePref.
   void Finish();
 

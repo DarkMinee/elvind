@@ -60,8 +60,11 @@ with the theme choices, until they are over (`elvind.welcome.done`):
 4. Search engine and shield level (Standard / Aggressive).
 5. Sync: link with the 24 words, start here, or later (only once sync is in
    the browser, ADR 7).
-6. Done: "use Elvind as default browser" (no summary: the choices were just
-   made), then the tab turns into the new tab page.
+6. Done: password manager extensions to install (Bitwarden, Proton Pass,
+   1Password, Dashlane, KeePassXC: tiles with a coloured letter, any number,
+   none chosen installs nothing), with "stop saving passwords in Elvind" when
+   one is chosen; "use Elvind as default browser" (no summary: the choices
+   were just made), then the tab turns into the new tab page.
 
 The card stays for the whole first run: the step that ends slides away and
 fades, the next slides in, the card takes the new height, and the long dot of
@@ -75,7 +78,12 @@ What each step changes (`elvind/welcome/welcome_steps.cc`): the browser color
 scheme (Custom: dark with a night background, light with a day one) and the
 new tab prefs; the default search engine; the shield level (Local State,
 ADR 9); the import, with Chromium's importer and the browsers it finds (ADR 6);
-the default browser, through the Windows settings.
+the default browser, through the Windows settings; the password managers, from
+the Chrome Web Store (an agreed exception to ADR 8, and only after "Start
+browsing": no store icon is fetched before), each after Chromium's usual
+confirmation, one after the other. Only once one is installed, and if the
+switch is on, Elvind stops offering to save passwords
+(`credentials_enable_service`); saved ones are still filled in.
 
 ## Consequences
 

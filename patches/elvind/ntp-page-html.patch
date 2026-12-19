@@ -3,7 +3,7 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..4563cf7 100644
+index 1044c32..c12b08f 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 @@ -1,26 +1,57 @@
@@ -74,7 +74,7 @@ index 1044c32..4563cf7 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,942 @@
+@@ -30,27 +61,1051 @@
        }
  
        body {
@@ -329,7 +329,10 @@ index 1044c32..4563cf7 100644
 +      #welcome .card {
 +        backdrop-filter: blur(22px) saturate(1.2);
 +        /* Night and day change gently, like the background. */
-+        transition: background-color 500ms, border-color 500ms, color 500ms;
++        /* The text turns over quickly while the card is mid way, so it never
++           fades into it. */
++        transition: background-color 500ms, border-color 500ms,
++                    color 150ms 170ms;
 +        background: rgba(14, 23, 38, .7);
 +        border: 1px solid rgba(255, 255, 255, .12);
 +        border-radius: 20px;
@@ -936,6 +939,112 @@ index 1044c32..4563cf7 100644
 +        display: block;
 +        font-size: 13px;
 +        opacity: .7;
++      }
++
++      #welcome .pms {
++        display: grid;
++        gap: 10px;
++        grid-template-columns: repeat(5, 1fr);
++      }
++
++      #welcome .pm {
++        align-items: center;
++        aspect-ratio: 1;
++        background: rgba(255, 255, 255, .03);
++        border: 1px solid rgba(255, 255, 255, .12);
++        border-radius: 14px;
++        color: inherit;
++        cursor: pointer;
++        display: flex;
++        flex-direction: column;
++        font: inherit;
++        font-size: 13px;
++        font-weight: 500;
++        gap: 9px;
++        justify-content: center;
++        max-height: 112px;
++        min-width: 0;
++        padding: 6px;
++        position: relative;
++        transition: border-color 200ms, background-color 200ms;
++      }
++
++      #welcome .pm:hover {
++        background: rgba(255, 255, 255, .07);
++      }
++
++      #welcome .pm[aria-pressed=true] {
++        background: rgba(124, 77, 255, .13);
++        border-color: #B49BFF;
++      }
++
++      html[day] #welcome .pm {
++        background: rgba(255, 255, 255, .5);
++        border-color: rgba(27, 34, 48, .13);
++      }
++
++      html[day] #welcome .pm:hover {
++        background: rgba(255, 255, 255, .7);
++      }
++
++      html[day] #welcome .pm[aria-pressed=true] {
++        background: rgba(124, 77, 255, .07);
++        border-color: #7C4DFF;
++      }
++
++      #welcome .pmi {
++        border-radius: 11px;
++        box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
++        color: #fff;
++        display: grid;
++        font-size: 20px;
++        font-weight: 700;
++        height: 44px;
++        place-items: center;
++        width: 44px;
++      }
++
++      #welcome .pmn {
++        max-width: 100%;
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
++      }
++
++      /* The check: an empty ring, then the Elvind gradient with a tick. */
++      #welcome .pm::after {
++        border: 1.5px solid rgba(255, 255, 255, .25);
++        border-radius: 50%;
++        box-sizing: border-box;
++        content: '';
++        height: 18px;
++        inset-inline-end: 8px;
++        position: absolute;
++        top: 8px;
++        transition: border-color 200ms, background-color 200ms;
++        width: 18px;
++      }
++
++      html[day] #welcome .pm::after {
++        border-color: rgba(27, 34, 48, .25);
++      }
++
++      #welcome .pm[aria-pressed=true]::after {
++        background: linear-gradient(135deg, #8B5CF6, #FFA985);
++        border-width: 0;
++      }
++
++      #welcome .pm[aria-pressed=true]::before {
++        border-bottom: 2px solid #fff;
++        border-left: 2px solid #fff;
++        content: '';
++        height: 4px;
++        inset-inline-end: 12.5px;
++        position: absolute;
++        top: 13px;
++        transform: rotate(-45deg);
++        width: 8px;
++        z-index: 1;
 +      }
 +
 +      #welcome .ring {

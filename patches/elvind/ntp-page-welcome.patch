@@ -3,10 +3,10 @@ welcome, import, theme and background, search engine and shield, done.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 new file mode 100644
-index 0000000..668abd4
+index 0000000..c6e5ebf
 --- /dev/null
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-@@ -0,0 +1,904 @@
+@@ -0,0 +1,991 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -35,7 +35,21 @@ index 0000000..668abd4
 +  aggressive: boolean;
 +  imported: string;
 +  setDefault: boolean;
++  // The password manager extensions to install, by Chrome Web Store id.
++  passwordManagers: string[];
++  stopSaving: boolean;
 +}
++
++// The password managers the first run offers: Chrome Web Store id, name, and
++// the colour and letter of the tile (no icon is fetched from the store before
++// the user installs one).
++const PASSWORD_MANAGERS: Array<[string, string, string, string]> = [
++  ['nngceckbapebfimnlniiiahkandclblb', 'Bitwarden', '#175DDC', 'B'],
++  ['ghmbeldphafepmbegfdlkpapadhbakde', 'Proton Pass', '#6D4AFF', 'P'],
++  ['aeblfdkhhhdcdjpifhhbdiojplfjncoa', '1Password', '#0572EC', '1'],
++  ['fdjamakpfbbddfjaooikfcpapjohcfmg', 'Dashlane', '#0E353D', 'D'],
++  ['oboonakemofpalcgghocfoadofidjkkk', 'KeePassXC', '#5C9E3A', 'K'],
++];
 +
 +// What to import.
 +interface What {
@@ -138,6 +152,8 @@ index 0000000..668abd4
 +      aggressive: false,
 +      imported: '',
 +      setDefault: true,
++      passwordManagers: [],
++      stopSaving: true,
 +    };
 +    this.root_ = document.createElement('div');
 +    this.root_.id = 'welcome';
@@ -504,6 +520,25 @@ index 0000000..668abd4
 +            this.buttons_(true, this.next_());
 +      case 4:
 +        return this.head_('elvindWelcomeDoneTitle', 'elvindWelcomeDoneText') +
++            `<h3>${escape(text('elvindWelcomePasswordManagers'))}</h3>` +
++            `<div class="pms">${
++                   PASSWORD_MANAGERS
++                       .map(([id, name, color, letter]) =>
++                                `<button type="button" class="pm" ` +
++                                `data-pm="${id}" aria-pressed="${
++                                    c.passwordManagers.includes(id)}">` +
++                                `<span class="pmi" style="background:${
++                                    color}">${letter}</span>` +
++                                `<span class="pmn">${escape(name)}</span>` +
++                                `</button>`)
++                       .join('')}</div>` +
++            `<p class="note pmNote">${escape(this.pmNote_())}</p>` +
++            `<label class="switch pmOff"${
++                   c.passwordManagers.length ? '' : ' hidden'}><span>${
++                   escape(text('elvindWelcomePasswordManagersOff'))}<small>${
++                   escape(text('elvindWelcomePasswordManagersOffSub'))}` +
++            `</small></span><input type="checkbox" data-what="stopSaving"${
++                   c.stopSaving ? ' checked' : ''}></label>` +
 +            `<label class="switch"><span>${
 +                   escape(text('elvindWelcomeDefault'))}<small>${
 +                   escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
@@ -516,6 +551,47 @@ index 0000000..668abd4
 +                        escape(text('elvindWelcomeGo'))}</button>`);
 +    }
 +    return '';
++  }
++
++  private pmNote_(): string {
++    return text(this.choices_.passwordManagers.length ?
++                    'elvindWelcomePasswordManagersSome' :
++                    'elvindWelcomePasswordManagersNone');
++  }
++
++  // A password manager tile: chosen or not, any number of them.
++  private togglePasswordManager_(button: HTMLElement) {
++    const id = button.dataset['pm'] ?? '';
++    const c = this.choices_;
++    c.passwordManagers = c.passwordManagers.includes(id) ?
++        c.passwordManagers.filter(x => x !== id) :
++        [...c.passwordManagers, id];
++    button.setAttribute('aria-pressed',
++                        String(c.passwordManagers.includes(id)));
++    const note = this.body_?.querySelector('.pmNote');
++    if (note) {
++      note.textContent = this.pmNote_();
++    }
++    const off = this.body_?.querySelector<HTMLElement>('.pmOff');
++    const hide = !c.passwordManagers.length;
++    if (off && off.hidden !== hide) {
++      const card = this.card_;
++      const from = card?.offsetHeight ?? 0;
++      off.hidden = hide;
++      const to = card?.offsetHeight ?? 0;
++      if (card && to !== from && this.animate_) {
++        card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                     {duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++      if (!hide && this.animate_) {
++        off.animate(
++            [
++              {opacity: 0, transform: 'translateY(-6px)'},
++              {opacity: 1, transform: 'none'},
++            ],
++            {duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++    }
 +  }
 +
 +  private importing_(name: string): string {
@@ -807,6 +883,10 @@ index 0000000..668abd4
 +    if (!button || !this.root_.contains(button)) {
 +      return;
 +    }
++    if (button.dataset['pm']) {
++      this.togglePasswordManager_(button);
++      return;
++    }
 +    const group = button.dataset['group'];
 +    const value = button.dataset['value'] ?? '';
 +    const c = this.choices_;
@@ -867,6 +947,11 @@ index 0000000..668abd4
 +        this.finish_();
 +        break;
 +      case 'finish':
++        // Each one asks for confirmation over the browser window.
++        if (c.passwordManagers.length) {
++          this.handler_.installPasswordManagers(c.passwordManagers,
++                                                c.stopSaving);
++        }
 +        if (c.setDefault) {
 +          this.handler_.setAsDefaultBrowser();
 +        }
@@ -880,6 +965,8 @@ index 0000000..668abd4
 +    const what = input.dataset['what'];
 +    if (what === 'default') {
 +      this.choices_.setDefault = input.checked;
++    } else if (what === 'stopSaving') {
++      this.choices_.stopSaving = input.checked;
 +    } else if (what && what in this.what_) {
 +      this.what_[what as keyof What] = input.checked;
 +    }

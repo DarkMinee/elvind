@@ -43,7 +43,7 @@ index 807082e..0ba41c5 100644
  };
  
  // Used by the WebUI page to bootstrap bidirectional communication.
-@@ -39,6 +69,28 @@ interface PageHandlerFactory {
+@@ -39,6 +69,32 @@ interface PageHandlerFactory {
  interface PageHandler {
    // Called to update the theme.
    UpdateTheme();
@@ -68,6 +68,10 @@ index 807082e..0ba41c5 100644
 +  SetSearchEngine(int64 id);
 +  SetAggressiveBlocking(bool aggressive);
 +  SetAsDefaultBrowser();
++  // Installs these password manager extensions (Chrome Web Store ids), each
++  // after the usual confirmation; with `stop_saving`, once one is installed,
++  // Elvind stops offering to save passwords.
++  InstallPasswordManagers(array<string> ids, bool stop_saving);
 +  FinishWelcome();
  };
  

@@ -9,7 +9,7 @@ diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resour
 index 7e70976..816e9ad 100644
 --- a/chrome/app/resources/generated_resources_es.xtb
 +++ b/chrome/app/resources/generated_resources_es.xtb
-@@ -1,6 +1,67 @@
+@@ -1,6 +1,72 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="es">
@@ -63,6 +63,11 @@ index 7e70976..816e9ad 100644
 +<translation id="3406594657405461661">Búsqueda</translation>
 +<translation id="5663357953778389835">Usar Elvind como navegador predeterminado</translation>
 +<translation id="1501548555494714536">Se abre la configuración de Windows: elige Elvind allí</translation>
++<translation id="1439958506210832810">Extensiones de contraseñas</translation>
++<translation id="6448152233458127579">Nada elegido: usas el gestor de contraseñas incluido en Elvind.</translation>
++<translation id="2894504189486543966">Al empezar, Elvind te pide confirmar cada una y la instala desde Chrome Web Store.</translation>
++<translation id="1244168969683439688">No guardar más contraseñas en Elvind</translation>
++<translation id="8254218106569912685">Así no te pide guardar cada contraseña dos veces</translation>
 +<translation id="5158265122473003160">Empezar a navegar</translation>
 +<translation id="1969559959748962568">Volver a configurar Elvind</translation>
 +<translation id="300793381031674992">Los pasos del primer inicio aparecen en la próxima pestaña nueva</translation>
