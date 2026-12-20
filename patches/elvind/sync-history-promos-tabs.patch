@@ -1,0 +1,16 @@
+Elvind (sync, ADR 7): hide Chromium's Google sign-in and "Sync history" promos in History (synced_device_manager.css); Elvind's sync lives in Settings > Sync.
+
+diff --git a/chrome/browser/resources/history/synced_device_manager.css b/chrome/browser/resources/history/synced_device_manager.css
+--- a/chrome/browser/resources/history/synced_device_manager.css
++++ b/chrome/browser/resources/history/synced_device_manager.css
+@@ -163,3 +163,10 @@ history-synced-device-card {
+   margin: 16px 0;
+ }
+ </if>
++
++/* Elvind: no Google sign-in or "Sync history" promos under the tabs from
++ * other devices. Elvind's sync is set up in Settings > Sync (ADR 7). */
++#signInGuide,
++#history-sync-optin {
++  display: none !important;
++}
