@@ -251,3 +251,5 @@ elvind/sync-settings-people-page-html.patch
 elvind/sync-strings-provider.patch
 elvind/sync-strings.patch
 elvind/sync-strings-it.patch
+elvind/sync-history-promos-tabs.patch
+elvind/sync-history-promos-app.patch
