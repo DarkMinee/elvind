@@ -32,6 +32,9 @@ inline constexpr char kKeepWindowOpenPref[] = "elvind.tabs.keep_window_open";
 inline constexpr char kVerticalModePref[] = "elvind.tabs.vertical_mode";
 // The side of the window the vertical tabs column is on: 0 left, 1 right.
 inline constexpr char kVerticalSidePref[] = "elvind.tabs.vertical_side";
+// How far from the strip, or from the column, a dragged tab has to be to leave
+// it (ADR 10, "Goccia"): 0 short, 1 medium, 2 long.
+inline constexpr char kDetachDistancePref[] = "elvind.tabs.detach_distance";
 // The icons of the saved tab groups, by sync id (group_icons.h).
 inline constexpr char kGroupIconsPref[] = "elvind.tabs.group_icons";
 
@@ -77,6 +80,14 @@ inline VerticalMode GetVerticalMode(const PrefService* prefs) {
 inline bool IsVerticalIconsOnly(const PrefService* prefs) {
   const VerticalMode mode = GetVerticalMode(prefs);
   return mode == VerticalMode::kIcons || mode == VerticalMode::kIconsFixed;
+}
+
+// In DIP, from the edge of the strip or of the column.
+inline int GetDetachDistance(const PrefService* prefs) {
+  const int choice = prefs && prefs->FindPreference(kDetachDistancePref)
+                         ? prefs->GetInteger(kDetachDistancePref)
+                         : 0;
+  return choice == 2 ? 100 : choice == 1 ? 60 : 40;
 }
 
 enum class CloseButton {
@@ -129,6 +140,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kVerticalModePref,
                                 static_cast<int>(VerticalMode::kIcons));
   registry->RegisterIntegerPref(kVerticalSidePref, 0);
+  registry->RegisterIntegerPref(kDetachDistancePref, 0);
   registry->RegisterDictionaryPref(kGroupIconsPref);
 }
 
