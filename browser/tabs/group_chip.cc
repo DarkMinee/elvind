@@ -18,6 +18,7 @@
 #include "elvind/motion/per_frame.h"
 #include "elvind/tabs/group_icons.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "elvind/tabs/tab_motion.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect.h"
@@ -28,6 +29,7 @@
 #include "ui/gfx/text_utils.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/style/typography_provider.h"
+#include "ui/views/widget/widget.h"
 
 namespace elvind::tabs {
 
@@ -86,16 +88,84 @@ void GroupChip::SetLook(const Look& look) {
   SchedulePaint();
 }
 
+void GroupChip::SetSwellChanged(base::RepeatingClosure changed) {
+  swell_changed_ = std::move(changed);
+}
+
+int GroupChip::ShownTabs() const {
+  return counting_ ? std::min(counted_, look_.tabs) : look_.tabs;
+}
+
+void GroupChip::CountStep() {
+  if (counted_ >= look_.tabs) {
+    StopCounting();
+    return;
+  }
+  ++counted_;
+  if (counted_ == 1) {
+    elvind::motion::StepPerFrame(closed_, GetWidget());
+    closed_.Show();
+  }
+  // 3.5% for each tab, at most 6 tabs.
+  SwellTo(1 + 0.035f * std::min(counted_, 6), base::Milliseconds(120),
+          gfx::Tween::LINEAR);
+  count_timer_.Start(FROM_HERE,
+                     counted_ < look_.tabs ? GroupFoldStep(look_.tabs)
+                                           : base::Milliseconds(370),
+                     base::BindOnce(&GroupChip::CountStep,
+                                    base::Unretained(this)));
+  SchedulePaint();
+}
+
+void GroupChip::StopCounting() {
+  if (!counting_) {
+    return;
+  }
+  counting_ = false;
+  count_timer_.Stop();
+  SwellTo(1, base::Milliseconds(260), elvind::motion::kSoftTween);
+  SchedulePaint();
+}
+
+void GroupChip::SwellTo(float swell,
+                        base::TimeDelta duration,
+                        gfx::Tween::Type tween) {
+  swelling_.Stop();
+  swell_from_ = swell_;
+  swell_to_ = swell;
+  swell_tween_ = tween;
+  swelling_.SetDuration(duration);
+  elvind::motion::StepPerFrame(swelling_, GetWidget());
+  swelling_.Start();
+}
+
 void GroupChip::SetClosed(bool closed, bool animate) {
+  const bool closes = closed && !is_closed_;
   if (closed != is_closed_) {
     is_closed_ = closed;
     UpdateText();
   }
-  if (!animate || !GetWidget() || !elvind::motion::ShouldAnimate()) {
+  if (!closed) {
+    StopCounting();
+  }
+  if (!animate || !GetWidget() || !GetWidget()->IsVisible() ||
+      !elvind::motion::ShouldAnimate()) {
+    StopCounting();
     if (!closed_.is_animating() || closed != closed_.IsShowing()) {
       closed_.Reset(closed ? 1 : 0);
       SchedulePaint();
     }
+    return;
+  }
+  if (closes && look_.tabs > 0) {
+    counting_ = true;
+    counted_ = 0;
+    count_timer_.Start(
+        FROM_HERE, kGroupFoldFirst,
+        base::BindOnce(&GroupChip::CountStep, base::Unretained(this)));
+    return;
+  }
+  if (counting_) {
     return;
   }
   elvind::motion::StepPerFrame(closed_, GetWidget());
@@ -252,7 +322,7 @@ void GroupChip::OnPaint(gfx::Canvas* canvas) {
     flags.setColor(Faded(look_.count_fill, closed));
     canvas->DrawRoundRect(count, kCountHeight / 2.0f, flags);
     canvas->DrawStringRectWithFlags(
-        base::NumberToString16(look_.tabs), count_font_,
+        base::NumberToString16(ShownTabs()), count_font_,
         Faded(look_.count_ink, closed), gfx::ToRoundedRect(count),
         gfx::Canvas::TEXT_ALIGN_CENTER | kTextFlags);
   }
@@ -269,11 +339,20 @@ gfx::Rect GroupChip::GetAnchorBoundsInScreen() const {
 }
 
 void GroupChip::AnimationProgressed(const gfx::Animation* animation) {
+  if (animation == &swelling_) {
+    swell_ = gfx::Tween::FloatValueBetween(
+        gfx::Tween::CalculateValue(swell_tween_, animation->GetCurrentValue()),
+        swell_from_, swell_to_);
+    if (swell_changed_) {
+      swell_changed_.Run();
+    }
+    return;
+  }
   SchedulePaint();
 }
 
 void GroupChip::AnimationEnded(const gfx::Animation* animation) {
-  SchedulePaint();
+  AnimationProgressed(animation);
 }
 
 BEGIN_METADATA(GroupChip)

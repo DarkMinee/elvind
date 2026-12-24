@@ -17,12 +17,17 @@
 
 #include <string>
 
+#include "base/functional/callback.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/animation/animation_delegate.h"
+#include "ui/gfx/animation/linear_animation.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/animation/tween.h"
 #include "ui/gfx/font_list.h"
 #include "ui/views/view.h"
 
@@ -67,7 +72,15 @@ class GroupChip : public views::View, public gfx::AnimationDelegate {
   ~GroupChip() override;
 
   void SetLook(const Look& look);
+  // Closing, the number counts the tabs as they go in, one at a time, and the
+  // square swells a little for each (ADR 10, "Pulita col numero che cresce").
   void SetClosed(bool closed, bool animate);
+  // How much larger the coloured shape is, from its middle. It goes beyond the
+  // chip, so the parent paints it behind the chip: `changed` runs when it has
+  // to.
+  float swell() const { return swell_; }
+  SkColor fill() const { return look_.fill; }
+  void SetSwellChanged(base::RepeatingClosure changed);
   // `open` goes from 0, the square, to 1, the whole name, no wider than
   // `max_width`. `column_width` is the width of the column now.
   void SetOpen(float open, int max_width, int column_width);
@@ -87,6 +100,11 @@ class GroupChip : public views::View, public gfx::AnimationDelegate {
   void AnimationEnded(const gfx::Animation* animation) override;
 
  private:
+  void CountStep();
+  void StopCounting();
+  void SwellTo(float swell, base::TimeDelta duration, gfx::Tween::Type tween);
+  // The number that is shown.
+  int ShownTabs() const;
   int CountWidth() const;
   float WidthWhenOpen(bool closed) const;
   // Cuts the name to the room it has.
@@ -97,6 +115,16 @@ class GroupChip : public views::View, public gfx::AnimationDelegate {
   const gfx::FontList count_font_;
   gfx::SlideAnimation closed_{this};
   bool is_closed_ = false;
+  // While it counts, how many tabs are in.
+  base::OneShotTimer count_timer_;
+  bool counting_ = false;
+  int counted_ = 0;
+  gfx::LinearAnimation swelling_{this};
+  gfx::Tween::Type swell_tween_ = gfx::Tween::LINEAR;
+  float swell_ = 1;
+  float swell_from_ = 1;
+  float swell_to_ = 1;
+  base::RepeatingClosure swell_changed_;
   float open_ = 1;
   int max_width_ = 0;
   int column_width_ = 0;

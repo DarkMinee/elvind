@@ -159,6 +159,26 @@ as in the logo and the shield.
   site icon comes into focus in the middle (blur 4 px → 0, scale 0.7 → 1,
   360 ms).
 
+**Vertical tabs** (David, 2026-12-24): the same choreographies, code and
+timings, with the axis turned.
+
+- Open, and the slots that open, close and move: as above (260 ms, soft
+  curve). A tab opened in the background comes into focus too.
+- Close: the dust is blown towards the page and passes over it; from a
+  column on the right it is eroded from right to left. The tab is gone in
+  250 ms instead of 450: the one below comes up under all of it at once.
+- Duplicate: the piece comes off the bottom of the tab.
+- Move: lift and shadow for tabs, groups, split and pinned tabs.
+- Tear: the drop is pulled towards the page, right or left. The threshold is
+  counted from the edge of the column. In a wide column the first 20 px
+  sideways do nothing, since the pointer wanders while it moves a tab.
+- Groups: the tabs fold one by one from the last, and the chip grows 3.5%
+  for each; it is square in a column of icons, so it grows on every side.
+- Pin and unpin: the tab flies between the two areas, as in the strip.
+- In a column of icons what moves is the square of 28 px, not all the row.
+  It keeps its icon while it is dragged, and can be dragged from the X too,
+  that under the pointer takes most of it.
+
 #### Address bar and navigation
 
 - **Address bar: "Barra curata + frecce + linea"** (`barra-cd`). The bar

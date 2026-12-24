@@ -18,6 +18,7 @@ source_set("tab_motion") {
     "//components/viz/common",
     "//elvind/motion",
     "//elvind/motion:flight",
+    "//ui/base",
     "//ui/compositor",
     "//ui/gfx",
     "//ui/gfx/animation",
@@ -99,6 +100,7 @@ source_set("group_chip") {
   ]
   deps = [
     ":group_icons",
+    ":tab_motion",
     "//base",
     "//base:i18n",
     "//cc/paint",

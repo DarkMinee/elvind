@@ -46,8 +46,6 @@ namespace {
 
 // Room around the tab for the blur and the shadow.
 constexpr int kMargin = 30;
-// Less than this is still a move along the strip.
-constexpr float kSlack = 6;
 
 float Mix(float a, float b, float t) {
   return a + (b - a) * t;
@@ -63,8 +61,15 @@ class HangEffect : public ui::LayerDelegate,
                    public views::ViewObserver,
                    public gfx::AnimationDelegate {
  public:
-  HangEffect(views::View* tab, const gfx::RectF& body, float radius)
-      : tab_(tab), body_(body), radius_(radius), size_(tab->size()) {
+  HangEffect(views::View* tab,
+             const gfx::RectF& body,
+             float radius,
+             Place place)
+      : tab_(tab),
+        body_(body),
+        radius_(radius),
+        size_(tab->size()),
+        place_(place) {
     g_hang = this;
     tab_observation_.Observe(tab);
     auto list = base::MakeRefCounted<cc::DisplayItemList>();
@@ -76,6 +81,9 @@ class HangEffect : public ui::LayerDelegate,
       if (child->GetVisible() && !child->layer()) {
         child->Paint(info);
       }
+    }
+    if (place != Place::kStrip) {
+      PaintFadingChildren(tab, context);
     }
     list->Finalize();
     record_ = list->paint_op_buffer().DeepCopyAsRecord();
@@ -97,12 +105,16 @@ class HangEffect : public ui::LayerDelegate,
 
   views::View* tab() { return tab_; }
 
-  void Update(SkColor color, float grab, float pull, float reach) {
+  void Update(SkColor color,
+              float grab,
+              float pull,
+              float reach,
+              float slack) {
     color_ = color;
     grab_ = std::clamp(grab, 0.0f, 1.0f);
     reach_ = std::max(reach, 10.0f);
-    target_ = pull > kSlack ? std::min(pull, reach_) : 0;
-    Place();
+    target_ = pull > slack ? std::min(pull, reach_) : 0;
+    PlaceLayer();
   }
 
   void Release() { target_ = 0; }
@@ -113,7 +125,11 @@ class HangEffect : public ui::LayerDelegate,
       Finish();
       return;
     }
-    Place();
+    if (place_ == Place::kStrip) {
+      PlaceLayer();
+    }
+    // The column has already taken the tab from the pointer: the drop stays
+    // where it was last seen.
     snapped_ = true;
     shown_ = std::max(shown_, reach_ * 0.98f);
     ms_ = 0;
@@ -123,14 +139,23 @@ class HangEffect : public ui::LayerDelegate,
   }
 
  private:
-  void Place() {
+  void PlaceLayer() {
     if (!tab_ || !parent_) {
       return;
     }
     gfx::Rect bounds = tab_->ConvertRectToWidget(tab_->GetLocalBounds());
     bounds.Outset(kMargin);
-    bounds.set_height(bounds.height() + base::ClampCeil(reach_) +
-                      size_.height());
+    if (place_ == Place::kStrip) {
+      bounds.set_height(bounds.height() + base::ClampCeil(reach_) +
+                        size_.height());
+    } else {
+      const int room = base::ClampCeil(reach_) + size_.width();
+      bounds.set_width(bounds.width() + room);
+      if (place_ == Place::kColumnOnRight) {
+        bounds.set_x(bounds.x() - room);
+      }
+      left_room_ = place_ == Place::kColumnOnRight ? room : 0;
+    }
     layer_->SetBounds(bounds);
     parent_->StackAtTop(layer_.get());
   }
@@ -164,7 +189,7 @@ class HangEffect : public ui::LayerDelegate,
     ui::PaintRecorder recorder(context, layer_->size());
     gfx::Canvas* canvas = recorder.canvas();
     gfx::ScopedCanvas scoped(canvas);
-    canvas->Translate(gfx::Vector2d(kMargin, kMargin));
+    canvas->Translate(gfx::Vector2d(kMargin + left_room_, kMargin));
 
     const float w = body_.width(), h = body_.height();
     const float q = std::min(shown_ / reach_, 1.0f);
@@ -178,17 +203,35 @@ class HangEffect : public ui::LayerDelegate,
     const float neck_top = sy + sh - 2;
     // The drop.
     float dw = w * (1 - 0.18f * q), dh = h * (1 + 0.25f * q);
-    const float dx = body_.x() + ox * (1 - dw / w);
-    const float dy = body_.y() + shown_;
+    float dx = body_.x() + ox * (1 - dw / w);
+    float dy = body_.y() + shown_;
+    // In a column the drop goes to the side, `way` the page is.
+    const bool aside = place_ != Place::kStrip;
+    const float way = place_ == Place::kColumnOnRight ? -1 : 1;
+    const float cy = body_.CenterPoint().y();
+    if (aside) {
+      sy = cy - sh / 2;
+      dx += way * shown_;
+      dy = cy - dh / 2;
+    }
 
     float drop_alpha = 1;
     if (snapped_) {
       const float t = std::min(ms_ / 160, 1.0f);
       const float e = 1 - std::pow(1 - t, 3.0f);
-      sy -= sh * 0.3f * e;
-      sh *= 1 - e;
-      sx += sw * 0.3f * e;
-      sw *= 1 - 0.6f * e;
+      if (aside) {
+        // Drawn back to the side it was pulled from.
+        const float held = way > 0 ? sx : sx + sw;
+        sw *= 1 - e;
+        sx = way > 0 ? held : held - sw;
+        sh *= 1 - 0.6f * e;
+        sy = cy - sh / 2;
+      } else {
+        sy -= sh * 0.3f * e;
+        sh *= 1 - e;
+        sx += sw * 0.3f * e;
+        sw *= 1 - 0.6f * e;
+      }
       drop_alpha = 1 - std::clamp((ms_ - 160) / 120, 0.0f, 1.0f);
     }
 
@@ -211,9 +254,9 @@ class HangEffect : public ui::LayerDelegate,
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     flags.setColor(SkColorSetA(color_, SK_AlphaOPAQUE));
-    if (sh > 0.5f) {
+    if (sh > 0.5f && sw > 0.5f) {
       canvas->DrawRoundRect(gfx::RectF(sx, sy, sw, sh),
-                            std::min(radius_, sh / 2), flags);
+                            std::min({radius_, sh / 2, sw / 2}), flags);
     }
     canvas->DrawRoundRect(gfx::RectF(dx, dy, dw, dh), radius_, flags);
     if (!snapped_ && q < 0.98f) {
@@ -223,7 +266,12 @@ class HangEffect : public ui::LayerDelegate,
         const float r = h * 0.5f * std::pow(1 - q, 0.55f) *
                             (1 - std::abs(k - 0.5f) * 0.9f) +
                         1.5f;
-        canvas->DrawCircle(gfx::PointF(px, Mix(neck_top, dy + 3, k)), r, flags);
+        const gfx::PointF at =
+            aside ? gfx::PointF(way > 0 ? Mix(sx + sw - 2, dx + 3, k)
+                                        : Mix(sx + 2, dx + dw - 3, k),
+                                cy)
+                  : gfx::PointF(px, Mix(neck_top, dy + 3, k));
+        canvas->DrawCircle(at, r, flags);
       }
     }
     canvas->sk_canvas()->restore();
@@ -234,7 +282,18 @@ class HangEffect : public ui::LayerDelegate,
       if (drop_alpha < 1) {
         canvas->SaveLayerAlpha(static_cast<uint8_t>(255 * drop_alpha));
       }
-      canvas->sk_canvas()->translate(0, shown_ + (dh - h) / 2);
+      if (aside) {
+        // A lone icon stays in the middle of the drop.
+        canvas->sk_canvas()->translate(
+            w < 60 ? dx + dw / 2 - body_.CenterPoint().x() : way * shown_, 0);
+        if (w >= 60) {
+          // The icon goes along with the edge of the drop, that would cut it.
+          canvas->sk_canvas()->translate(
+              std::max(0.0f, dx - body_.x() - way * shown_), 0);
+        }
+      } else {
+        canvas->sk_canvas()->translate(0, shown_ + (dh - h) / 2);
+      }
       canvas->sk_canvas()->drawPicture(record_);
       if (drop_alpha < 1) {
         canvas->Restore();
@@ -251,6 +310,13 @@ class HangEffect : public ui::LayerDelegate,
   }
 
   // views::ViewObserver:
+  void OnViewBoundsChanged(views::View* view) override {
+    // The column opens or closes under a tab just brought into it: the picture
+    // no longer has its size, and with the pointer still nothing updates it.
+    if (place_ != Place::kStrip && view->width() != size_.width()) {
+      Finish();
+    }
+  }
   void OnViewIsDeleting(views::View* view) override {
     tab_observation_.Reset();
     tab_ = nullptr;
@@ -278,7 +344,7 @@ class HangEffect : public ui::LayerDelegate,
         Finish();
         return;
       }
-      Place();
+      PlaceLayer();
     }
     layer_->SchedulePaint(gfx::Rect(layer_->size()));
   }
@@ -287,6 +353,9 @@ class HangEffect : public ui::LayerDelegate,
   const gfx::RectF body_;
   const float radius_;
   const gfx::Size size_;
+  const Place place_;
+  // How much of the layer is on the left of the tab, besides the margin.
+  int left_room_ = 0;
   SkColor color_ = SK_ColorGRAY;
   float grab_ = 0.5f;
   float reach_ = 40;
@@ -389,17 +458,19 @@ void Hang(views::View* tab,
           SkColor color,
           float grab,
           float pull,
-          float reach) {
+          float reach,
+          Place place,
+          float slack) {
   if (!g_hang || g_hang->tab() != tab) {
-    if (pull <= kSlack || !tab || !tab->GetWidget() || body.IsEmpty() ||
+    if (pull <= slack || !tab || !tab->GetWidget() || body.IsEmpty() ||
         !motion::ShouldAnimate()) {
       return;
     }
     HangRelease();
     // Owns itself; see Finish().
-    new HangEffect(tab, body, radius);
+    new HangEffect(tab, body, radius, place);
   }
-  g_hang->Update(color, grab, pull, reach);
+  g_hang->Update(color, grab, pull, reach, slack);
 }
 
 void HangRelease() {

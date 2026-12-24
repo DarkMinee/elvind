@@ -1,0 +1,972 @@
+Elvind (ADR 10, "Vertical tabs"): the tabs of the column move as those of the
+horizontal strip, which have views of their own: new tabs come into focus,
+closed ones turn to dust, a duplicate comes off its source, dragged ones lift
+and stretch into a drop towards the page, pinned ones fly, groups fold one tab
+at a time. The effects are in elvind/tabs (tab_motion.h, tab_hang.h,
+group_chip.h). With --disable-features=ElvindMotion Chromium's own come back.
+
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -88,6 +88,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+ #include "content/public/browser/web_contents.h"
+ #include "components/prefs/pref_change_registrar.h"
++#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/tabs/tab_appearance.h"
+@@ -1171,6 +1172,10 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+       GetLayoutConstant(
+           LayoutConstant::kVerticalTabStripUncollapsedVerticalPadding) -
+       tab_strip_draggable_bounds.y());
++  // Elvind (ADR 10, "Goccia"): a tab leaves the column as far from it as it
++  // leaves the horizontal strip.
++  tab_strip_draggable_bounds.Outset(
++      gfx::Outsets::VH(0, TabDragController::kVerticalDetachMagnetism));
+   return tab_strip_draggable_bounds;
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
+--- a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
++++ b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
+@@ -21,7 +21,15 @@
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
+ #include "chrome/browser/ui/views/tabs/dragging/drag_session_data.h"
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_target.h"
++#include "chrome/browser/ui/views/tabs/tab_style_views.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
++#include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
++#include "chrome/browser/ui/views/tabs/common/tab_view.h"
++#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
++#include "elvind/tabs/tab_appearance.h"
++#include "elvind/tabs/tab_hang.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/geometry/point.h"
+ #include "ui/gfx/geometry/vector2d.h"
+@@ -148,6 +156,7 @@ void DraggedTabsContainer::ApplyUpdatesForDragPositionChange() {
+                         dragged_bounds_in_container));
+ 
+   UpdateDraggingViewTransforms(point_in_container);
++  ElvindHang();
+ 
+   HandleTabDragInContainer(dragged_bounds_in_container, point_in_container);
+ }
+@@ -458,7 +467,7 @@ void DraggedTabsContainer::ResetDragState() {
+   // than relying on `DraggedTabsContainer` to lay them out with
+   // transforms.
+   for (auto& [view, visual_data] : dragging_views_) {
+-    view->SetTransform(gfx::Transform());
++    ElvindCarry(view, gfx::Transform());
+ 
+     // The next layout update should allow the view to be shown by the host.
+     visual_data.should_hide = false;
+@@ -505,7 +514,50 @@ void DraggedTabsContainer::UpdateDraggingViewTransform(
+   transform.Translate(position.x() - dragged_view->GetMirroredX(),
+                       position.y() - dragged_view->y());
+ 
+-  dragged_view->SetTransform(transform);
++  ElvindCarry(dragged_view, transform);
++}
++
++void DraggedTabsContainer::ElvindCarry(views::View* view,
++                                       const gfx::Transform& where) {
++  gfx::RectF body(view->GetLocalBounds());
++  if (const auto* const tab = views::AsViewClass<TabView>(view)) {
++    body = tab->ElvindFill();
++  } else if (const auto* const group = views::AsViewClass<TabGroupView>(view)) {
++    body = group->ElvindChipBounds();
++  }
++  elvind::tabs::MoveCarried(view, where, body);
++}
++
++void DraggedTabsContainer::ElvindHang() {
++  TabDragController* const controller = GetDragHandler().GetDragController();
++  if (drag_layout_ == DragLayout::kHorizontal || dragging_views_.size() != 1 ||
++      !controller) {
++    return;
++  }
++  const DragSessionData& data = controller->GetSessionData();
++  auto* const tab = views::AsViewClass<TabView>(
++      data.source_view_drag_data()->attached_view.get());
++  TabStripView* const strip = GetTabStripView(base::to_address(host_view_));
++  if (!tab || !strip || !dragging_views_.contains(tab)) {
++    return;
++  }
++  const bool on_right = collection_node_->GetController()->ElvindOnRight();
++  const gfx::Rect column = strip->GetBoundsInScreen();
++  const float grab_x = tab->GetBoundsInScreen().x() +
++                       data.mouse_offset_to_size_ratios.x() * tab->width();
++  const float pull = last_drag_point_in_screen_.x() - grab_x;
++  const float reach =
++      (on_right ? grab_x - column.x() : column.right() - grab_x) +
++      TabDragController::kVerticalDetachMagnetism;
++  // In an open column the pointer wanders more while it moves a tab.
++  constexpr int kNarrow = 100;
++  elvind::tabs::Hang(
++      tab, tab->ElvindFill(), elvind::tabs::kDefaultCornerRadius,
++      tab->tab_styling()->CalculateTargetColors().background_color,
++      data.mouse_offset_to_size_ratios.x(), on_right ? -pull : pull, reach,
++      on_right ? elvind::tabs::Place::kColumnOnRight
++               : elvind::tabs::Place::kColumnOnLeft,
++      column.width() < kNarrow ? 6 : 20);
+ }
+ 
+ gfx::Rect DraggedTabsContainer::GetDraggingViewsBoundsAtPoint(
+diff --git a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.h b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.h
+--- a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.h
++++ b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.h
+@@ -125,6 +125,11 @@ class DraggedTabsContainer : public TabDragTarget,
+   tabs::VerticalTabStripCollapseState GetTabStripCollapseState() const;
+ 
+  private:
++  // Elvind (ADR 10, "Trascina" and "Goccia"): the dragged view goes to `where`
++  // with its lift; pulled towards the page, a tab stretches into a drop.
++  void ElvindCarry(views::View* view, const gfx::Transform& where);
++  void ElvindHang();
++
+   // Returns the scroll view for the container.
+   virtual views::ScrollView* GetScrollViewForContainer() const = 0;
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
+--- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
++++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_view.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/motion/motion.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/views/controls/scroll_view.h"
+@@ -60,7 +61,10 @@ PinnedTabContainerView::PinnedTabContainerView(
+               ? TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal
+               : TabCollectionAnimatingLayoutManager::AnimationAxis::
+                     kHorizontalWrappingVertically,
+-          /*animate_host_size=*/false))) {
++          // Elvind: the tabs below move along with the slot of a tab that is
++          // pinned, instead of jumping.
++          /*animate_host_size=*/orientation_ == TabStripOrientation::kVertical &&
++              elvind::motion::ShouldAnimate()))) {
+   collection_node->set_remove_child_from_node(base::BindRepeating(
+       &TabCollectionAnimatingLayoutManager::AnimateAndDestroyChildView,
+       base::Unretained(base::to_address(layout_manager_))));
+@@ -116,7 +120,9 @@ bool PinnedTabContainerView::ShouldAnimateOpacityForAddAndRemove(
+     return false;
+   }
+   // Only animate opacity for tab views.
+-  return views::IsViewClass<TabView>(&child_view);
++  // Elvind: they come into focus and turn to dust instead (tab_motion.h).
++  return views::IsViewClass<TabView>(&child_view) &&
++         !elvind::motion::ShouldAnimate();
+ }
+ 
+ bool PinnedTabContainerView::ShouldSnapToTarget(
+diff --git a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
+--- a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
++++ b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
+@@ -11,6 +11,9 @@
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
++#include "chrome/browser/ui/views/tabs/common/tab_view.h"
++#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
++#include "chrome/browser/ui/views/tabs/tab_style_views.h"
+ #include "components/tab_groups/tab_group_id.h"
+ #include "components/tabs/public/split_tab_data.h"
+ #include "components/tabs/public/tab_collection.h"
+@@ -18,6 +21,12 @@
+ #include "components/tabs/public/tab_group.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/motion/motion.h"
++#include "elvind/tabs/tab_appearance.h"
++#include "elvind/tabs/tab_motion.h"
++#include "ui/views/view_tracker.h"
++#include "ui/views/view_utils.h"
++#include "ui/views/widget/widget.h"
+ 
+ namespace {
+ 
+@@ -104,9 +113,90 @@ void RootTabCollectionNode::OnChildrenAdded(
+         ->AddNewChild(GetPassKey(), child, position.index,
+                       /*perform_initialization=*/insert_from_detached);
+   }
++  ElvindShowNew(position, handles);
+   on_children_added_callback_list_.Notify(handles);
+ }
+ 
++void RootTabCollectionNode::ElvindShowNew(
++    const tabs::TabCollection::Position& position,
++    const tabs::TabCollectionNodes& handles) {
++  const elvind::tabs::Duplicated duplicated = elvind::tabs::TakeDuplicating();
++  const views::Widget* const widget = view() ? view()->GetWidget() : nullptr;
++  if (orientation() != TabStripOrientation::kVertical ||
++      !elvind::motion::ShouldAnimate() || !widget || !widget->IsVisible() ||
++      TabDragController::IsActive()) {
++    return;
++  }
++  TabCollectionNode* const parent = GetNodeForHandle(position.parent_handle);
++  for (const auto& handle : handles) {
++    TabCollectionNode* const node = GetNodeForHandle(handle);
++    if (!node) {
++      continue;
++    }
++    if (node->type() != Type::TAB) {
++      for (const auto& child : node->children()) {
++        if (child->type() == Type::TAB) {
++          elvind::tabs::FocusIn(child->view());
++        }
++      }
++      continue;
++    }
++    auto* const tab = views::AsViewClass<TabView>(node->view());
++    if (!tab) {
++      continue;
++    }
++    // Pinned tabs are side by side in an open column.
++    TabView* source = nullptr;
++    if (duplicated != elvind::tabs::Duplicated::kNone && position.index > 0 &&
++        parent && parent->type() != Type::PINNED &&
++        parent->type() != Type::SPLIT) {
++      const auto& before = parent->children()[position.index - 1];
++      source = before->type() == Type::TAB
++                   ? views::AsViewClass<TabView>(before->view())
++                   : nullptr;
++    }
++    if (source && !source->GetVisibleBounds().IsEmpty()) {
++      auto open_slot = [](std::unique_ptr<views::ViewTracker> tracker) {
++        if (auto* const copy = views::AsViewClass<TabView>(tracker->view())) {
++          copy->ElvindHoldSlot(false);
++          elvind::tabs::FocusIn(copy);
++        }
++      };
++      if (elvind::tabs::SplitOff(
++              source, tab, source->ElvindFill(),
++              elvind::tabs::kDefaultCornerRadius, duplicated,
++              base::BindRepeating(
++                  [](TabView* copy) {
++                    return copy->tab_styling()
++                        ->CalculateTargetColors()
++                        .background_color;
++                  },
++                  base::Unretained(tab)),
++              base::BindOnce(open_slot,
++                             std::make_unique<views::ViewTracker>(tab)),
++              /*down=*/true)) {
++        // Invisible until its slot opens. The task is for when it never does
++        // (the source tab is closed meanwhile).
++        tab->ElvindHoldSlot(true);
++        elvind::tabs::FocusIn(tab, base::Seconds(2));
++        base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++            FROM_HERE,
++            base::BindOnce(
++                [](std::unique_ptr<views::ViewTracker> tracker) {
++                  if (auto* const copy =
++                          views::AsViewClass<TabView>(tracker->view())) {
++                    copy->ElvindHoldSlot(false);
++                  }
++                },
++                std::make_unique<views::ViewTracker>(tab)),
++            base::Milliseconds(800));
++        continue;
++      }
++    }
++    elvind::tabs::FocusIn(tab);
++  }
++}
++
+ void RootTabCollectionNode::OnChildrenRemoved(
+     const tabs::TabCollection::Position& position,
+     const tabs::TabCollectionNodes& handles) {
+@@ -153,11 +243,23 @@ void RootTabCollectionNode::OnChildMoved(
+   if (pin_state_changed) {
+     // Pin state change is treated as a remove and add instead of an attach and
+     // detach since we have separate concurrent animations in each container.
++    // Elvind: the tab flies from one to the other, as in the horizontal strip.
++    base::OnceCallback<void(views::View*)> land;
++    TabCollectionNode* const moved = GetNodeForHandle(moved_node_handle);
++    if (orientation() == TabStripOrientation::kVertical && moved &&
++        moved->type() == Type::TAB && !TabDragController::IsActive()) {
++      land = elvind::tabs::PickUp(moved->view());
++    }
+     src_parent_node->RemoveChild(GetPassKey(), moved_node_handle,
+                                  /*perform_deinitialization=*/false);
+     dst_parent_node->AddNewChild(
+         GetPassKey(), GetNodeFromHandle(moved_node_handle), to_position.index,
+         /*perform_initialization=*/true);
++    if (land) {
++      views::View* const landed = GetNodeForHandle(moved_node_handle)->view();
++      elvind::tabs::FocusIn(landed, base::Milliseconds(60));
++      std::move(land).Run(landed);
++    }
+   } else if (src_parent_node == dst_parent_node) {
+     // Moves within the same container treated as a reorder of views e.g. within
+     // unpinned or group containers.
+diff --git a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
+--- a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
++++ b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
+@@ -77,6 +77,11 @@ class RootTabCollectionNode : public TabCollectionNode,
+       std::optional<tab_groups::TabGroupId> new_focused_group_id,
+       std::optional<tab_groups::TabGroupId> old_focused_group_id) override;
+ 
++  // Elvind (ADR 10): the new tabs come into focus ("A fuoco"); a copy of the
++  // tab above is a piece that comes off it ("Si stacca un pezzo").
++  void ElvindShowNew(const tabs::TabCollection::Position& position,
++                     const tabs::TabCollectionNodes& handles);
++
+   void NotifyTabSelectionChanged(
+       const std::set<tabs::TabInterface*>& changed_tabs);
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc b/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.cc
+@@ -11,6 +11,9 @@
+ #include "base/check_deref.h"
+ #include "base/containers/flat_map.h"
+ #include "base/containers/flat_set.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
+ #include "ui/base/class_property.h"
+ #include "ui/compositor/layer.h"
+@@ -48,6 +51,13 @@ DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(
+     TabCollectionAnimatingLayoutManager::SourceLayoutInfo,
+     kSourceLayoutInfo)
+ 
++// Elvind (ADR 10): the slots open, close and move in 260 ms on the soft curve,
++// as in the horizontal strip.
++base::TimeDelta ElvindSlotDuration() {
++  return gfx::Animation::RichAnimationDuration(base::Milliseconds(
++      elvind::motion::ShouldAnimate() ? 260 : 200));
++}
++
+ TabCollectionAnimatingLayoutManager* GetParentAnimatingLayoutManager(
+     const views::View* view) {
+   if (!view || !view->parent() ||
+@@ -97,9 +107,10 @@ bool TabCollectionAnimatingLayoutManager::Delegate::ShouldAnimateLayout() {
+ TabCollectionAnimatingLayoutManager::AnimationCoordinator::AnimationCoordinator(
+     views::View& view)
+     : views::AnimationDelegateViews(&view) {
+-  animation_.SetSlideDuration(
+-      gfx::Animation::RichAnimationDuration(base::Milliseconds(200)));
+-  animation_.SetTweenType(gfx::Tween::EASE_IN_OUT);
++  animation_.SetSlideDuration(ElvindSlotDuration());
++  animation_.SetTweenType(elvind::motion::ShouldAnimate()
++                              ? elvind::motion::kSoftTween
++                              : gfx::Tween::EASE_IN_OUT);
+ }
+ 
+ TabCollectionAnimatingLayoutManager::AnimationCoordinator::
+@@ -153,8 +164,7 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
+       }
+     }
+     animation_.Reset(0.0);
+-    animation_.SetSlideDuration(
+-        gfx::Animation::RichAnimationDuration(base::Milliseconds(200)));
++    animation_.SetSlideDuration(ElvindSlotDuration());
+     animation_.Show();
+   } else {
+     // We are still early in the animation. Simply update the starting offset
+@@ -767,7 +777,8 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
+         // should handle layout and animations as needed.
+         // In the case a drag starts on a view mid-animation ensure it snaps to
+         // being opaque.
+-        if (child_view->layer() && (child_view->layer()->opacity() != 1.0f)) {
++        if (child_view->layer() && !elvind::tabs::OwnsLayer(child_view) &&
++            (child_view->layer()->opacity() != 1.0f)) {
+           child_view->layer()->SetOpacity(1.0f);
+         }
+       } else if (auto start_it = start_view_layout_map_.find(child_view);
+@@ -781,7 +792,8 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
+         // In the case layouts are updated mid-animation, ensure any previously
+         // added views that are now treated as moved views are snapped to being
+         // opaque.
+-        if (child_view->layer() && (child_view->layer()->opacity() != 1.0f)) {
++        if (child_view->layer() && !elvind::tabs::OwnsLayer(child_view) &&
++            (child_view->layer()->opacity() != 1.0f)) {
+           child_view->layer()->SetOpacity(1.0f);
+         }
+       } else if (!delegate_->ShouldSnapToTarget(*child_view)) {
+@@ -810,7 +822,7 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
+           }
+           interpolated_child.bounds = host_offsets.InterpolateChildBounds(
+               value, initial_bounds, target_it->second.bounds);
+-          if (child_view->layer()) {
++          if (child_view->layer() && !elvind::tabs::OwnsLayer(child_view)) {
+             child_view->layer()->SetOpacity(static_cast<float>(value));
+           }
+         }
+@@ -819,7 +831,12 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
+         // (e.g. drag-and-drop or split-tabs which explicitly requires no
+         // animated transition).
+       }
+-      if (!interpolated_child.bounds.IsEmpty()) {
++      // Elvind: a pinned tab that comes in widens at its full height, and the
++      // row for it opens little by little.
++      const bool opens_row =
++          animation_axis_ == AnimationAxis::kHorizontalWrappingVertically &&
++          !start_view_layout_map_.contains(child_view);
++      if (!interpolated_child.bounds.IsEmpty() && !opens_row) {
+         current_layout_content_size_ =
+             std::max(current_layout_content_size_,
+                      get_animation_axis_end(interpolated_child.bounds));
+@@ -856,11 +873,13 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
+       }
+       interpolated_child.bounds = host_offsets.InterpolateChildBounds(
+           value, start_it->second.bounds, target_bounds);
+-      if (child_view->layer()) {
++      if (child_view->layer() && !elvind::tabs::OwnsLayer(child_view)) {
+         child_view->layer()->SetOpacity(static_cast<float>(1.0 - value));
+       }
+ 
+-      if (!interpolated_child.bounds.IsEmpty()) {
++      // Elvind: the row of a pinned tab that goes away closes little by little.
++      if (!interpolated_child.bounds.IsEmpty() &&
++          animation_axis_ != AnimationAxis::kHorizontalWrappingVertically) {
+         current_layout_content_size_ =
+             std::max(current_layout_content_size_,
+                      get_animation_axis_end(interpolated_child.bounds));
+@@ -1089,7 +1108,9 @@ void TabCollectionAnimatingLayoutManager::ClearViewAnimationMetadata() {
+ 
+ void TabCollectionAnimatingLayoutManager::ClearViewAnimationMetadataForView(
+     views::View* view) {
+-  if (!delegate_->IsViewDragging(*view)) {
++  // Elvind: an effect that is still running removes the layer at its end.
++  if (!delegate_->IsViewDragging(*view) &&
++      !elvind::tabs::OwnsLayer(view, /*leave=*/true)) {
+     view->DestroyLayer();
+   }
+   view->ClearProperty(kPreviousCollectionBounds);
+diff --git a/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc b/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc
+@@ -38,6 +38,8 @@
+ #include "components/tabs/public/tab_group_tab_collection.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/tabs/tab_hang.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "ui/base/class_property.h"
+ #include "ui/base/clipboard/clipboard_constants.h"
+ #include "ui/base/dragdrop/drag_drop_types.h"
+@@ -748,6 +750,14 @@ void TabDragHandler::StartedDragging(const std::vector<views::View*>& views) {
+                            source_view_origin_in_screen;
+     dragged_view->SetProperty(kOffsetAtTabDragStart, offset);
+   }
++  // Elvind (ADR 10, "Trascina"): what is dragged lifts over a soft shadow.
++  if (root_node_->orientation() == TabStripOrientation::kVertical) {
++    for (views::View* const view : views) {
++      elvind::tabs::LiftCarried(GetDraggedViewForAttachedView(view), true);
++      // The icon takes the place of the X now, before the drop has its picture.
++      view->InvalidateLayout();
++    }
++  }
+ 
+   GetWidget()->LayoutRootViewIfNecessary();
+ }
+@@ -758,6 +768,8 @@ void TabDragHandler::DraggedTabsDetached() {
+ }
+ 
+ void TabDragHandler::StoppedDragging() {
++  // Elvind: dropped before its neck snapped, the tab goes back.
++  elvind::tabs::HangRelease();
+   expand_on_hover_lock_.reset();
+   scroll_synchronizers_.clear();
+ 
+@@ -772,7 +784,10 @@ void TabDragHandler::StoppedDragging() {
+     // If the dragged view's parent is animating, its animating layout manager
+     // will be responsible for destroying the layer once the animation
+     // finishes.
+-    if (!TabCollectionAnimatingLayoutManager::IsViewAnimating(
++    // Elvind: so is the lift, that settles back.
++    elvind::tabs::LiftCarried(dragged_view, false);
++    if (!elvind::tabs::OwnsLayer(dragged_view, /*leave=*/true) &&
++        !TabCollectionAnimatingLayoutManager::IsViewAnimating(
+             dragged_view->parent())) {
+       dragged_view->DestroyLayer();
+     }
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
+ 
++#include "cc/paint/paint_flags.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+@@ -36,11 +37,16 @@
+ #include "components/tabs/public/tab_group.h"
+ #include "components/tabs/public/tab_group_tab_collection.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/motion/motion.h"
+ #include "elvind/tabs/group_chip.h"
+ #include "elvind/tabs/group_icons.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/list_selection_model.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/geometry/outsets_f.h"
+ #include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/rect_f.h"
+ #include "ui/views/controls/button/label_button.h"
+ #include "ui/views/controls/scroll_view.h"
+ #include "ui/views/layout/delegating_layout_manager.h"
+@@ -131,6 +137,9 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
+       base::FeatureList::IsEnabled(elvind::tabs::kElvindVerticalGroupChips)) {
+     elvind_chip_ = true;
+     group_header_->ElvindUseChip();
++    group_header_->elvind_chip()->SetSwellChanged(base::BindRepeating(
++        [](TabGroupView* group) { group->SchedulePaint(); },
++        base::Unretained(this)));
+     if (BrowserView* const browser_view =
+             collection_node_->GetController()->GetBrowserView()) {
+       elvind_icons_subscription_ =
+@@ -210,6 +219,72 @@ double TabGroupView::ElvindOpenness(int width) const {
+       1.0);
+ }
+ 
++// Behind the chip, that would cut it.
++void TabGroupView::OnPaint(gfx::Canvas* canvas) {
++  TabCollectionZOrderManager::OnPaint(canvas);
++  if (!ElvindShowsChip()) {
++    return;
++  }
++  const elvind::tabs::GroupChip* const chip = group_header_->elvind_chip();
++  if (chip->swell() <= 1) {
++    return;
++  }
++  gfx::RectF shape = ElvindChipBounds();
++  shape.Outset(gfx::OutsetsF::VH(shape.height() * (chip->swell() - 1) / 2,
++                                 shape.height() * (chip->swell() - 1) / 2));
++  cc::PaintFlags flags;
++  flags.setAntiAlias(true);
++  flags.setColor(chip->fill());
++  canvas->DrawRoundRect(
++      shape, elvind::tabs::GroupChip::kCornerRadius * chip->swell(), flags);
++}
++
++gfx::RectF TabGroupView::ElvindChipBounds() const {
++  if (!ElvindShowsChip()) {
++    return gfx::RectF(GetLocalBounds());
++  }
++  return gfx::RectF(group_header_->x(), group_header_->y(),
++                    group_header_->elvind_chip()->CurrentWidth(),
++                    elvind::tabs::GroupChip::kSize);
++}
++
++void TabGroupView::ElvindFold(bool collapse) {
++  const int tabs =
++      static_cast<int>(collection_node_->GetDirectChildren().size());
++  if (!ElvindShowsChip() || !elvind::motion::ShouldAnimate() || tabs < 2 ||
++      IsDragging() || !GetWidget() || !GetWidget()->IsVisible()) {
++    ElvindEndFold();
++    return;
++  }
++  elvind_open_tabs_ =
++      collapse ? std::min(elvind_open_tabs_.value_or(tabs), tabs - 1)
++               : std::max(elvind_open_tabs_.value_or(0), 1);
++  elvind_fold_timer_.Start(FROM_HERE,
++                           collapse ? elvind::tabs::GroupFoldStep(tabs)
++                                    : elvind::tabs::GroupUnfoldStep(tabs),
++                           this, &TabGroupView::ElvindFoldNext);
++}
++
++void TabGroupView::ElvindFoldNext() {
++  if (!collection_node_ || !elvind_open_tabs_) {
++    ElvindEndFold();
++    return;
++  }
++  const int tabs =
++      static_cast<int>(collection_node_->GetDirectChildren().size());
++  *elvind_open_tabs_ += IsCollapsed() ? -1 : 1;
++  if (*elvind_open_tabs_ <= 0 || *elvind_open_tabs_ >= tabs) {
++    ElvindEndFold();
++  }
++  auto animate = collection_node_->GetController()->ScopedAnimateLayout();
++  InvalidateLayout();
++}
++
++void TabGroupView::ElvindEndFold() {
++  elvind_fold_timer_.Stop();
++  elvind_open_tabs_.reset();
++}
++
+ int TabGroupView::ElvindHeaderHeightForDrag() const {
+   return ElvindShowsChip() ? elvind::tabs::GroupChip::kSize
+                            : group_header_->height();
+@@ -336,7 +411,9 @@ bool TabGroupView::ShouldAnimateOpacityForAddAndRemove(
+     return false;
+   }
+   // Only animate opacity for tab views.
+-  return views::IsViewClass<TabView>(&child_view);
++  // Elvind: they come into focus and turn to dust instead (tab_motion.h).
++  return views::IsViewClass<TabView>(&child_view) &&
++         !elvind::motion::ShouldAnimate();
+ }
+ 
+ bool TabGroupView::ShouldSnapToTarget(const views::View& child_view) const {
+@@ -352,7 +429,7 @@ int TabGroupView::GetCrossoverWidth() const {
+ void TabGroupView::OnAnimationEnded() {
+   // For collapsed tab groups update child visibility only once animations have
+   // completed. This allows tabs to remain visible as the group animates closed.
+-  if (tab_group_visual_data_.is_collapsed()) {
++  if (tab_group_visual_data_.is_collapsed() && !elvind_open_tabs_) {
+     UpdateChildVisibilityForCollapseState(true);
+   }
+ }
+@@ -402,6 +479,7 @@ void TabGroupView::ResetCollectionNode() {
+   collapsed_state_changed_subscription_ = {};
+   tab_group_data_changed_subscription_ = {};
+   elvind_icons_subscription_ = {};
++  ElvindEndFold();
+   tab_group_data_observer_.reset();
+   collection_node_ = nullptr;
+ }
+@@ -424,15 +502,17 @@ void TabGroupView::OnDataChanged() {
+     unfocus_header_->SetGroupColorData(tab_group_visual_data_.color(),
+                                        is_ephemeral_);
+   }
+-  ElvindUpdateIcon();
+-  group_header_->OnDataChanged(tab_group_data);
+-
++  // Elvind: before the header changes, that lays the group out again.
+   std::optional<base::AutoReset<bool>> allow_animation;
+   if (has_collapse_state_changed) {
+     allow_animation.emplace(
+         collection_node_->GetController()->ScopedAnimateLayout());
++    ElvindFold(tab_group_visual_data_.is_collapsed());
+   }
+ 
++  ElvindUpdateIcon();
++  group_header_->OnDataChanged(tab_group_data);
++
+   // If the tab group is not collapsed (or if we are not animating the collapse)
+   // update child visibility immediately.
+   if (!tab_group_visual_data_.is_collapsed() || !ShouldAnimateLayout()) {
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.h b/chrome/browser/ui/views/tabs/common/tab_group_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.h
+@@ -7,6 +7,7 @@
+ 
+ #include "base/callback_list.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/timer/timer.h"
+ #include "chrome/browser/ui/views/frame/browser_root_view.h"
+ #include "chrome/browser/ui/views/tabs/common/dragged_tabs_container.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
+@@ -63,6 +64,7 @@ class TabGroupView : public TabCollectionZOrderManager,
+   void OnThemeChanged() override;
+   void OnGestureEvent(ui::GestureEvent* event) override;
+   void Layout(PassKey) override;
++  void OnPaint(gfx::Canvas* canvas) override;
+ 
+   // Elvind: whether the header is a chip (elvind::tabs::GroupChip), and how far
+   // a column `width` wide is open, from icons (0) to its full width (1).
+@@ -70,6 +72,8 @@ class TabGroupView : public TabCollectionZOrderManager,
+   double ElvindOpenness(int width) const;
+   // Elvind: the header is as tall as the chip and the number on its corner.
+   int ElvindHeaderHeightForDrag() const;
++  // Elvind: the coloured shape of the chip, or all of the group without it.
++  gfx::RectF ElvindChipBounds() const;
+ 
+   // TabGroupHeaderView::Delegate:
+   void ToggleCollapsedState(ToggleTabGroupCollapsedStateOrigin origin) override;
+@@ -157,6 +161,11 @@ class TabGroupView : public TabCollectionZOrderManager,
+   void ExitFocusMode();
+   int ElvindOpenWidth() const;
+   void ElvindUpdateIcon();
++  // Elvind (ADR 10, "Pulita col numero che cresce"): the tabs fold one at a
++  // time, from the last, and unfold from the first.
++  void ElvindFold(bool collapse);
++  void ElvindFoldNext();
++  void ElvindEndFold();
+ 
+   const TabStripOrientation orientation_;
+   raw_ptr<TabCollectionNode> collection_node_ = nullptr;
+@@ -179,6 +188,9 @@ class TabGroupView : public TabCollectionZOrderManager,
+   base::CallbackListSubscription paint_as_active_subscription_;
+   base::CallbackListSubscription elvind_icons_subscription_;
+   bool elvind_chip_ = false;
++  base::RepeatingTimer elvind_fold_timer_;
++  // How many tabs have room now, while they fold or unfold.
++  std::optional<int> elvind_open_tabs_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_GROUP_VIEW_H_
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.h"
+ 
++#include <limits>
++
+ #include <algorithm>
+ 
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -207,6 +209,11 @@ views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
+ 
+   const int tabs_top = kTop + GroupChip::kSize + kGapToTabs;
+   int y = tabs_top;
++  // Where the open part of the group ends, while its tabs fold one at a time:
++  // the others stay where they are, and the group cuts them.
++  int end = tabs_top;
++  int left = TabGroupView().elvind_open_tabs_.value_or(
++      TabGroupView().IsCollapsed() ? 0 : std::numeric_limits<int>::max());
+   const auto children =
+       TabGroupView().collection_node_
+           ? TabGroupView().collection_node_->GetDirectChildren()
+@@ -219,14 +226,17 @@ views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
+         gfx::Rect(padding, drag_data ? drag_data->offset.y() : y,
+                   std::max(0, width - 2 * padding), height));
+     y += height + kTabVerticalPadding;
++    if (left > 0) {
++      --left;
++      end = y;
++    }
+   }
+ 
+   if (TabGroupView().group_line_) {
+     // From the top of the chip to the end of the last tab. In a closed group it
+     // stays beside the chip, so that it shortens as the tabs go away.
+-    const int line_bottom = TabGroupView().IsCollapsed() || y == tabs_top
+-                                ? kTop + GroupChip::kSize
+-                                : y - kTabVerticalPadding;
++    const int line_bottom = end == tabs_top ? kTop + GroupChip::kSize
++                                            : end - kTabVerticalPadding;
+     layouts.child_layouts.emplace_back(
+         TabGroupView().group_line_.get(), true,
+         gfx::Rect(kLineX, kTop, kGroupLineWidth, line_bottom - kTop));
+@@ -234,7 +244,8 @@ views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
+ 
+   layouts.host_size = gfx::Size(
+       width,
+-      TabGroupView().IsCollapsed() ? kTop + kHeaderHeight + kTabVerticalPadding
+-                                   : y);
++      TabGroupView().IsCollapsed() && end == tabs_top
++          ? kTop + kHeaderHeight + kTabVerticalPadding
++          : end);
+   return layouts;
+ }
+diff --git a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/sessions/session_restore.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+ #include "chrome/browser/ui/browser_command_controller.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+@@ -50,6 +51,7 @@
+ #include "components/tabs/public/tab_context_menu_command.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/views/focus/focus_manager.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+@@ -946,6 +948,11 @@ int TabStripCollectionController::GetStrokeThickness() const {
+   return browser_view_ && browser_view_->ShouldDrawTabStrokes() ? 1 : 0;
+ }
+ 
++bool TabStripCollectionController::ElvindOnRight() const {
++  return elvind::tabs::IsVerticalOnRight(
++      browser_view_->GetProfile()->GetPrefs());
++}
++
+ base::AutoReset<bool> TabStripCollectionController::ScopedAnimateLayout() {
+   return base::AutoReset<bool>(&is_animating_layout_change_, true);
+ }
+diff --git a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
+@@ -149,6 +149,9 @@ class TabStripCollectionController : public TabContextMenuController::Delegate {
+   bool IsLockedForOnTask() const;
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  // Elvind: whether the column of vertical tabs is on the right of the page.
++  bool ElvindOnRight() const;
++
+   [[nodiscard]] base::AutoReset<bool> ScopedAnimateLayout();
+   bool ShouldAnimateLayout() const;
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -67,7 +67,9 @@
+ #include "components/tabs/public/tab_collection_types.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/motion/motion.h"
+ #include "elvind/tabs/group_chip.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "cc/paint/paint_flags.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+@@ -445,6 +447,11 @@ TabView::TabView(TabCollectionNode* collection_node)
+ 
+   CHECK(collection_node_->GetController());
+   if (orientation_ == TabStripOrientation::kVertical) {
++    close_button_->ElvindDragsTabUpTo(
++        2 * GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth));
++    elvind_will_detach_subscription_ = tab->RegisterWillDetach(
++        base::BindRepeating(&TabView::ElvindWillDetach,
++                            base::Unretained(this)));
+     auto* state_controller =
+         collection_node_->GetController()->GetStateController();
+     CHECK(state_controller);
+@@ -589,6 +596,45 @@ gfx::RectF TabView::ElvindFill() const {
+   return fill;
+ }
+ 
++void TabView::ElvindHoldSlot(bool held) {
++  if (elvind_slot_held_ == held) {
++    return;
++  }
++  elvind_slot_held_ = held;
++  if (!collection_node_ || !collection_node_->GetController()) {
++    return;
++  }
++  auto animate = collection_node_->GetController()->ScopedAnimateLayout();
++  InvalidateLayout();
++}
++
++void TabView::ElvindWillDetach(tabs::TabInterface* tab,
++                               tabs::TabInterface::DetachReason reason) {
++  if (!elvind::motion::ShouldAnimate() || !GetWidget() ||
++      !GetWidget()->IsVisible() || !IsDrawn() || !collection_node_ ||
++      !collection_node_->GetController() ||
++      tab->GetBrowserWindowInterface()->GetTabStripModel()->closing_all()) {
++    return;
++  }
++  if (reason != tabs::TabInterface::DetachReason::kDelete) {
++    elvind::tabs::Vanish(this);
++    return;
++  }
++  // As it looked before the click on its X.
++  elvind_dust_ = true;
++  hovered_ = false;
++  if (hover_controller_) {
++    hover_controller_->Hide(TabStyle::HideHoverStyle::kImmediate);
++  }
++  UpdateColors();
++  InvalidateLayout();
++  DeprecatedLayoutImmediately();
++  elvind::tabs::Dissolve(this,
++                         collection_node_->GetController()->ElvindOnRight()
++                             ? elvind::tabs::Place::kColumnOnRight
++                             : elvind::tabs::Place::kColumnOnLeft);
++}
++
+ SkPath TabView::GetPath() const {
+   return tab_styling()->GetPath(TabStyle::PathType::kHighlight, 1.0f,
+                                 {.render_units = TabStyle::RenderUnits::kDips});
+@@ -1121,6 +1167,7 @@ void TabView::ResetCollectionNode() {
+   tab_state_changed_subscription_ = base::CallbackListSubscription();
+   collapsed_state_changed_subscription_ = base::CallbackListSubscription();
+   node_destroyed_subscription_ = base::CallbackListSubscription();
++  elvind_will_detach_subscription_ = base::CallbackListSubscription();
+ 
+   collection_node_ = nullptr;
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.h b/chrome/browser/ui/views/tabs/common/tab_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_view.h
+@@ -101,6 +101,9 @@ class TabView : public views::View,
+   // square as big as the chip of a group, around the icon; it grows to the
+   // whole tab while the column opens.
+   gfx::RectF ElvindFill() const;
++  // Elvind (ADR 10, "Si stacca un pezzo"): the slot of a copy stays closed
++  // until its piece has swollen out of the tab above.
++  void ElvindHoldSlot(bool held);
+ 
+   const TabCollectionNode* collection_node() const { return collection_node_; }
+   TabStyleViews* tab_styling() { return tab_styling_.get(); }
+@@ -175,6 +178,11 @@ class TabView : public views::View,
+       ui::mojom::MenuSourceType source_type) override;
+ 
+   void ResetCollectionNode();
++  // Elvind (ADR 10, "Polvere"): a tab that is closed turns to dust, as it is
++  // before the model forgets it; one that goes to another window is no longer
++  // drawn.
++  void ElvindWillDetach(tabs::TabInterface* tab,
++                        tabs::TabInterface::DetachReason reason);
+ 
+   void UpdateAccessibleName();
+   void OnFrameActiveStateChanged();
+@@ -238,6 +246,9 @@ class TabView : public views::View,
+   base::CallbackListSubscription paint_as_active_subscription_;
+   base::CallbackListSubscription ax_name_changed_subscription_;
+   base::CallbackListSubscription tab_data_changed_subscription_;
++  base::CallbackListSubscription elvind_will_detach_subscription_;
++  bool elvind_slot_held_ = false;
++  bool elvind_dust_ = false;
+ 
+   tabs::TabData tab_data_;
+   bool active_ = false;
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
+@@ -114,6 +114,9 @@ views::ProposedLayout TabViewVerticalLayout::CalculateProposedLayout(
+         TabView().glic_tab_underline_view_->GetVisible(), glic_bounds);
+   }
+ 
++  if (TabView().elvind_slot_held_) {
++    layouts.host_size.set_height(0);
++  }
+   return layouts;
+ }
+ 
+@@ -143,6 +146,7 @@ void TabViewVerticalLayout::ElvindFade(views::ChildLayout& child,
+     }
+     const views::Widget* const widget = host_view()->GetWidget();
+     if (!elvind::motion::ShouldAnimate() || TabView().IsClosing() ||
++        TabView().elvind_dust_ ||
+         !host_view()->GetVisible() || !widget || !widget->IsVisible()) {
+       part.fading = false;
+       if (view->layer()) {
+@@ -269,7 +273,12 @@ bool TabViewVerticalLayout::IsChildVisible(const views::View* child_view,
+   }
+ 
+   if (child_view == TabView().close_button_) {
+-    if (TabView().pinned_) {
++    if (TabView().pinned_ || TabView().elvind_dust_) {
++      return false;
++    }
++    // Elvind: a tab that is dragged in a column of icons keeps its icon.
++    if (TabView().IsDragging() &&
++        width < GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth) * 2) {
+       return false;
+     }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+--- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
++++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/motion/motion.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/views/controls/scroll_view.h"
+@@ -278,7 +279,9 @@ bool UnpinnedTabContainerView::ShouldAnimateOpacityForAddAndRemove(
+     return false;
+   }
+   // Only animate opacity for tab views.
+-  return views::IsViewClass<TabView>(&child_view);
++  // Elvind: they come into focus and turn to dust instead (tab_motion.h).
++  return views::IsViewClass<TabView>(&child_view) &&
++         !elvind::motion::ShouldAnimate();
+ }
+ 
+ bool UnpinnedTabContainerView::ShouldSnapToTarget(
