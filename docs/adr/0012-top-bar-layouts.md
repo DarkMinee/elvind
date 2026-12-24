@@ -73,6 +73,31 @@ With vertical tabs the preview of a tab or of a group opens beside the
 column toward the page, level with the pointer, and never over the tabs. It
 follows the pointer up and down only.
 
+### Tab groups in the column (2026-12-24)
+
+- In a column of icons a group is a square chip in its colour, 28 px, on the
+  axis of the icons of the tabs, with the first letter of its name (or the
+  emoji it starts with) or the icon chosen for it. One line in the same colour
+  runs from the top of the chip to the end of the last tab of the group, always
+  on the left, also with the column on the right. When the group closes it
+  shortens with the tabs, down to the height of the chip.
+- The number of tabs of a closed group is on the corner of the square. Under
+  the pointer a small label beside the column has the whole name and the
+  number of tabs.
+- While the column opens the chip only widens: the letter stays where it is and
+  the rest of the name comes in after it; with an icon, the name comes in after
+  the icon. The chip has the same height at every width, so no tab moves up or
+  down. A column that is always wide looks like the open one.
+- The icon is chosen in the menu of the group, under the colours: "Initial",
+  the default, or one of 24 [Lucide](https://lucide.dev) icons (0.460.0, ISC,
+  `browser/third_party/lucide`). With horizontal tabs it comes before the name.
+- The icon is kept in the profile, in `elvind.tabs.group_icons`, by the sync id
+  of the saved group, so it is still there after a restart, when a saved group
+  is opened again, and in another window. It is not synced: Chromium's format
+  for synced groups has no field for it. In incognito it lasts as long as the
+  group.
+- To compare: `--disable-features=ElvindVerticalGroupChips`.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several

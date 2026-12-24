@@ -90,3 +90,25 @@ source_set("group_icon_picker") {
     "//ui/views",
   ]
 }
+
+# A tab group in the column of vertical tabs (ADR 12).
+source_set("group_chip") {
+  sources = [
+    "group_chip.cc",
+    "group_chip.h",
+  ]
+  deps = [
+    ":group_icons",
+    "//base",
+    "//base:i18n",
+    "//cc/paint",
+    "//elvind/motion",
+    "//skia",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
