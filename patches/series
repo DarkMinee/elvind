@@ -273,3 +273,4 @@ elvind/tab-detach-distance-strings.patch
 elvind/tab-detach-distance.patch
 elvind/liquid-active-tab.patch
 elvind/vertical-split-square.patch
+elvind/vertical-group-ring-layout.patch
