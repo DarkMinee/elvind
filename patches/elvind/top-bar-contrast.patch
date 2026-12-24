@@ -1,0 +1,418 @@
+Elvind: the row of the address bar has the color of the frame in every
+layout, also with vertical tabs, and the address bar and the active tab stand
+out from it by the same amount everywhere (ADR 12, "Contrast"). Off with
+--disable-features=ElvindFrameColorTopBar,ElvindTopBarContrast.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -351,7 +351,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+           label-min="200 px" label-max="1200 px">
+       </settings-slider>
+     </div>
+-    <div class="cr-row" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++    <div class="cr-row">
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarCornerRadius}
+       </div>
+diff --git a/chrome/browser/ui/color/chrome_color_mixers.cc b/chrome/browser/ui/color/chrome_color_mixers.cc
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -8,6 +8,7 @@
+ #include <string_view>
+ 
+ #include "base/containers/fixed_flat_map.h"
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/no_destructor.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -23,10 +24,57 @@
+ #include "chrome/browser/ui/color/omnibox_color_mixer.h"
+ #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
+ #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
++#include "ui/color/color_mixer.h"
++#include "ui/color/color_provider.h"
++#include "ui/color/color_provider_key.h"
+ #include "ui/color/color_provider_utils.h"
++#include "ui/color/color_recipe.h"
++#include "ui/color/color_transform.h"
+ 
+ namespace {
+ 
++// Elvind: the address bar and the active tab stand out from the row they are
++// on by the same, visible amount in every layout (ADR 12, "Contrast"). Turn it
++// off with --disable-features=ElvindTopBarContrast.
++BASE_FEATURE(kElvindTopBarContrast, base::FEATURE_ENABLED_BY_DEFAULT);
++
++// In light mode the address bar is white already, so the row gets deeper; in
++// dark mode the address bar and the active tab get lighter, and the suggestions
++// with them, as they continue the address bar. What other mixers make from
++// these colors follows.
++void AddElvindTopBarContrastMixer(ui::ColorProvider* provider,
++                                  const ui::ColorProviderKey& key) {
++  if (!base::FeatureList::IsEnabled(kElvindTopBarContrast) ||
++      key.custom_theme ||
++      key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone ||
++      key.contrast_mode != ui::ColorProviderKey::ContrastMode::kNormal) {
++    return;
++  }
++  ui::ColorMixer& mixer = provider->AddMixer();
++  // What lies flat on the row (tabs behind, new tab button) keeps its color
++  // in an inactive window too.
++  mixer[kColorTabBackgroundInactiveFrameInactive] = {ui::kColorFrameInactive};
++  if (key.color_mode == ui::ColorProviderKey::ColorMode::kDark) {
++    constexpr float kContrast = 1.7f;
++    mixer[kColorTabBackgroundActiveFrameActive] = ui::BlendForMinContrast(
++        ui::FromTransformInput(), ui::kColorFrameActive, std::nullopt,
++        kContrast);
++    mixer[kColorTabBackgroundActiveFrameInactive] = ui::BlendForMinContrast(
++        ui::FromTransformInput(), ui::kColorFrameInactive, std::nullopt,
++        kContrast);
++    mixer[kColorOmniboxResultsBackground] = {
++        kColorTabBackgroundActiveFrameActive};
++  } else {
++    constexpr float kContrast = 1.5f;
++    for (const ui::ColorId id :
++         {ui::kColorSysHeader, ui::kColorSysHeaderInactive}) {
++      mixer[id] = ui::BlendForMinContrast(
++          ui::FromTransformInput(), kColorTabBackgroundActiveFrameActive,
++          ui::ColorTransform(ui::kColorSysPrimary), kContrast);
++    }
++  }
++}
++
+ class ChromeColorProviderUtilsCallbacks
+     : public ui::ColorProviderUtilsCallbacks {
+  public:
+@@ -85,6 +133,8 @@ void AddChromeColorMixers(ui::ColorProvider* provider,
+   AddMaterialSidePanelColorMixer(provider, key);
+   AddMaterialTabStripColorMixer(provider, key);
+ 
++  AddElvindTopBarContrastMixer(provider, key);
++
+   // Must be the last one in order to override other mixer colors.
+   AddNativeChromeColorMixer(provider, key);
+ 
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -50,6 +50,7 @@
+ #include "chrome/browser/ui/views/tabs/organizer/layout_constants.h"
+ #include "chrome/browser/ui/views/tabs/organizer/organizer_panel_host.h"
+ #include "chrome/browser/ui/views/tabs/organizer/organizer_tray_view.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -75,12 +76,37 @@ namespace {
+ // off with --disable-features=ElvindSingleRowTopBar.
+ BASE_FEATURE(kElvindSingleRowTopBar, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
++// Elvind: the row of the address bar has the color of the frame in every
++// layout, not only when the tabs share it (ADR 12). Turn it off with
++// --disable-features=ElvindFrameColorTopBar.
++BASE_FEATURE(kElvindFrameColorTopBar, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ // Elvind: id of the empty view the toolbar keeps after the address bar for
+ // the tabs (the same value is in toolbar_view.cc).
+ constexpr int kElvindTabsGapViewId = 0x456C76;
+ // Elvind: the one before the address bar.
+ constexpr int kElvindLeadGapViewId = 0x456C77;
+ 
++// Elvind: shows or hides the room for the tabs in the toolbar.
++void SetElvindTabsGapVisible(views::View* toolbar, bool visible) {
++  for (const int id : {kElvindTabsGapViewId, kElvindLeadGapViewId}) {
++    if (views::View* const gap = toolbar->GetViewByID(id);
++        gap && gap->GetVisible() != visible) {
++      gap->SetVisible(visible);
++    }
++  }
++  if (auto* const toolbar_view = views::AsViewClass<ToolbarView>(toolbar)) {
++    toolbar_view->SetElvindOnFrame(
++        visible || base::FeatureList::IsEnabled(kElvindFrameColorTopBar));
++  }
++}
++
++// Elvind: whether the row of the address bar has the color of the frame.
++bool IsElvindOnFrame(const views::View* toolbar) {
++  const auto* const toolbar_view = views::AsViewClass<ToolbarView>(toolbar);
++  return toolbar_view && toolbar_view->elvind_on_frame();
++}
++
+ // Elvind: when tabs and toolbar share the row, the toolbar spans the whole
+ // row (buttons and address bar at the start, extensions, profile and menu at
+ // the end) and the tabs go in the gap it leaves in between. Returns that gap
+@@ -106,13 +132,7 @@ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+       (tabs_below ||
+        size.width() >= std::max(720, toolbar->GetMinimumSize().width() +
+                                          kMinTabsWidth + kMinAddressBarRoom));
+-  if (gap->GetVisible() != single_row) {
+-    gap->SetVisible(single_row);
+-    if (views::View* const lead_gap =
+-            toolbar->GetViewByID(kElvindLeadGapViewId)) {
+-      lead_gap->SetVisible(single_row);
+-    }
+-  }
++  SetElvindTabsGapVisible(toolbar, single_row);
+   if (!single_row) {
+     return gfx::Rect();
+   }
+@@ -1149,7 +1169,9 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+     // Elvind: the corners are shaped for a column on the left.
+     const bool top_corner_visible =
+         layout_data_->tab_strip_type == TabStripType::kVertical &&
+-        top_corner > 0.0 && !elvind_right;
++        top_corner > 0.0 && !elvind_right &&
++        // It joins the column to a toolbar of another color.
++        !IsElvindOnFrame(views().toolbar);
+ 
+     // The top corner is drawn when the tabstrip goes all the way to the top.
+     if (top_corner_visible) {
+@@ -1696,10 +1718,13 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+   // frame color to ensure visual consistency.
+   // Elvind: with tabs and toolbar on one row the top container lies under
+   // the tabs, so it takes the frame color too.
+-  if ((layout_data_->tab_strip_type == TabStripType::kHorizontal &&
+-       IsParentedTo(views().horizontal_tab_strip_region_view,
+-                    views().top_container)) ||
+-      layout_data_->single_row_toolbar_width > 0) {
++  if (IsElvindOnFrame(views().toolbar)) {
++    // Unlike the color, the theme follows the active state of the window.
++    background->SetPrimaryColor(CustomCornersBackground::FrameTheme());
++  } else if ((layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++              IsParentedTo(views().horizontal_tab_strip_region_view,
++                           views().top_container)) ||
++             layout_data_->single_row_toolbar_width > 0) {
+     background->SetPrimaryColor(ui::kColorFrameActive);
+   } else {
+     background->SetPrimaryColor(CustomCornersBackground::ToolbarTheme());
+@@ -1765,6 +1790,12 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+   layout_data_->separator_info = CalculateSeparatorInfo();
+   layout_data_->side_panel_content_animation =
+       CalculateSidePanelContentAnimation();
++  // Elvind: with tabs on their own row or column the toolbar keeps no room for
++  // them, also right after a change of layout.
++  if (layout_data_->tab_strip_type != TabStripType::kHorizontal &&
++      views().toolbar) {
++    SetElvindTabsGapVisible(views().toolbar, false);
++  }
+ }
+ 
+ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -189,10 +189,6 @@ namespace {
+ // back with --disable-features=ElvindNoOmniboxFocusRing.
+ BASE_FEATURE(kElvindNoOmniboxFocusRing, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+-// Elvind: id of the tabs gap of the toolbar, visible when tabs and toolbar
+-// share one row (see toolbar_view.cc).
+-constexpr int kElvindTabsGapViewId = 0x456C76;
+-
+ int IncrementalMinimumWidth(const views::View* view) {
+   return (view && view->GetVisible()) ? view->GetMinimumSize().width() : 0;
+ }
+@@ -746,6 +742,9 @@ const OmniboxController* LocationBarView::GetOmniboxController() const {
+ }
+ 
+ void LocationBarView::AddedToWidget() {
++  elvind_active_subscription_ =
++      GetWidget()->RegisterPaintAsActiveChangedCallback(base::BindRepeating(
++          &LocationBarView::ElvindRefreshBackground, base::Unretained(this)));
+   if (browser_ && GetFocusManager()) {
+     CHECK(!focus_manager_);
+     focus_manager_ = GetFocusManager();
+@@ -754,6 +753,7 @@ void LocationBarView::AddedToWidget() {
+ }
+ 
+ void LocationBarView::RemovedFromWidget() {
++  elvind_active_subscription_ = {};
+   // No-op unless registered (see above).
+   if (focus_manager_) {
+     focus_manager_->RemoveFocusChangeListener(this);
+@@ -887,15 +887,13 @@ void LocationBarView::Layout(PassKey) {
+   //  - The selected keyword view is *not* visible.
+   // Elvind: on the single row the icon and the text stay where they are when
+   // the suggestions open (only the width of the address bar changes).
+-  const views::View* const elvind_tabs_gap =
+-      parent() ? parent()->GetViewByID(kElvindTabsGapViewId) : nullptr;
+   const bool should_indent = (ShouldUsePopupOpenAppearance() ||
+                               omnibox_feature_configs::AdjustOmniboxIndent()
+                                   .Get()
+                                   .indent_input_when_popup_closed) &&
+                              !location_icon_view_->ShouldShowLabel() &&
+                              !ShouldShowKeywordBubble() &&
+-                             !(elvind_tabs_gap && elvind_tabs_gap->GetVisible());
++                             !elvind_on_frame_;
+   if (should_indent) {
+     icon_left += GetLayoutConstant(LayoutConstant::kLocationBarInputIconIndent);
+     icon_left += omnibox_feature_configs::AdjustOmniboxIndent()
+@@ -1535,6 +1533,17 @@ gfx::Rect LocationBarView::GetLocalBoundsWithoutEndcaps() const {
+   return bounds_without_endcaps;
+ }
+ 
++void LocationBarView::SetElvindOnFrame(bool on_frame) {
++  if (on_frame == elvind_on_frame_) {
++    return;
++  }
++  elvind_on_frame_ = on_frame;
++  if (GetColorProvider()) {
++    RefreshBackground();
++  }
++  InvalidateLayout();
++}
++
+ void LocationBarView::RefreshBackground() {
+   const double opacity = hover_animation_.GetCurrentValue();
+   const bool is_caret_visible =
+@@ -1548,13 +1557,13 @@ void LocationBarView::RefreshBackground() {
+   SkColor normal = color_provider->GetColor(kColorLocationBarBackground);
+   SkColor hovered =
+       color_provider->GetColor(kColorLocationBarBackgroundHovered);
+-  // Elvind: when tabs and toolbar share one row (in the frame color), the
+-  // address bar takes the color of the active tab, so that only tabs and
+-  // address bar stand out, and the corner radius chosen in Settings.
++  // Elvind: on a row in the frame color the address bar takes the color of the
++  // active tab, so that only tabs and address bar stand out, and the corner
++  // radius chosen in Settings.
+   int elvind_corner_radius = -1;
+-  if (const views::View* const tabs_gap =
+-          parent() ? parent()->GetViewByID(kElvindTabsGapViewId) : nullptr;
+-      tabs_gap && tabs_gap->GetVisible()) {
++  const bool elvind_inactive =
++      elvind_on_frame_ && GetWidget() && !GetWidget()->ShouldPaintAsActive();
++  if (elvind_on_frame_) {
+     elvind_corner_radius = elvind::toolbar::GetAddressBarCornerRadius(
+         profile_ ? profile_->GetPrefs() : nullptr);
+     normal = color_provider->GetColor(GetWidget() &&
+@@ -1565,12 +1574,12 @@ void LocationBarView::RefreshBackground() {
+   }
+ 
+   background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
+-  if (is_caret_visible) {
++  if (is_caret_visible && !elvind_inactive) {
+     // Match the background color to the popup if the Omnibox is visibly
+     // focused.
+     background_color_ =
+         color_provider->GetColor(kColorOmniboxResultsBackground);
+-  } else if (input_in_progress && !high_contrast) {
++  } else if (input_in_progress && !high_contrast && !elvind_inactive) {
+     // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
+     // in-progress user input, the background color matches the popup (unless
+     // high-contrast mode is enabled).
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -198,6 +198,8 @@ class LocationBarView
+   bool elvind_wants_wide_address_bar() const {
+     return elvind_wide_address_bar_;
+   }
++  // Elvind: see ToolbarView::SetElvindOnFrame().
++  void SetElvindOnFrame(bool on_frame);
+   // Elvind: recomputes the above; the omnibox calls it when it is clicked.
+   void ElvindUpdateAddressBarWidth();
+   // Elvind: the omnibox calls it when the person edits its text.
+@@ -658,6 +660,9 @@ class LocationBarView
+   bool elvind_omnibox_focused_ = false;
+   bool elvind_typed_since_focus_ = false;
+   bool elvind_wide_address_bar_ = false;
++  bool elvind_on_frame_ = false;
++  // The row has another color when the window is not active.
++  base::CallbackListSubscription elvind_active_subscription_;
+   // Elvind: the loading line at the bottom of the address bar (ADR 10).
+   raw_ptr<elvind::toolbar::LoadLineView> elvind_load_line_ = nullptr;
+   // Elvind (ADR 10): the permission capsule.
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -53,12 +53,8 @@ namespace {
+ // --disable-features=ElvindFlushOmniboxPopup.
+ BASE_FEATURE(kElvindFlushOmniboxPopup, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+-// Elvind: id of the toolbar's tabs gap, visible when tabs and toolbar share
+-// a row (see toolbar-tabs-gap.patch).
+-constexpr int kElvindTabsGapViewId = 0x456C76;
+-
+ // Elvind: the address bar's corner radius, or -1 for Chromium's frame: the
+-// one chosen in Settings on the single row, otherwise Chromium's round ends.
++// one chosen in Settings on a row in the frame color, otherwise Chromium's round ends.
+ int GetElvindAddressBarRadius(const LocationBar* const_location_bar) {
+   if (!const_location_bar ||
+       !base::FeatureList::IsEnabled(kElvindFlushOmniboxPopup)) {
+@@ -68,10 +64,9 @@ int GetElvindAddressBarRadius(const LocationBar* const_location_bar) {
+   BrowserWindowInterface* const browser = location_bar->GetBrowser();
+   BrowserView* const browser_view =
+       browser ? BrowserView::GetBrowserViewForBrowser(browser) : nullptr;
+-  views::View* const toolbar = browser_view ? browser_view->toolbar() : nullptr;
+-  const views::View* const gap =
+-      toolbar ? toolbar->GetViewByID(kElvindTabsGapViewId) : nullptr;
+-  if (gap && gap->GetVisible()) {
++  const ToolbarView* const toolbar =
++      browser_view ? browser_view->toolbar() : nullptr;
++  if (toolbar && toolbar->elvind_on_frame()) {
+     Profile* const profile = location_bar->GetProfile();
+     return elvind::toolbar::GetAddressBarCornerRadius(
+         profile ? profile->GetPrefs() : nullptr);
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1640,14 +1640,19 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+                   .WithOrder(elvind_location_bar_flex_order_)
+             : elvind_location_bar_flex_);
+   }
+-  // Elvind: when tabs and toolbar share a row, the toolbar paints no
+-  // background, so the frame behind it (the same as behind the window
+-  // buttons) shows through and only the tabs and the address bar stand out.
+-  if (child->GetID() == kElvindTabsGapViewId &&
+-      display_mode_ == DisplayMode::kNormal && background()) {
++}
++
++void ToolbarView::SetElvindOnFrame(bool on_frame) {
++  if (on_frame == elvind_on_frame_ || display_mode_ != DisplayMode::kNormal) {
++    return;
++  }
++  elvind_on_frame_ = on_frame;
++  // The toolbar paints no background, so the frame color behind it shows
++  // through.
++  if (background()) {
+     auto* const custom_background =
+         static_cast<CustomCornersBackground*>(background());
+-    if (child->GetVisible()) {
++    if (on_frame) {
+       custom_background->SetPrimaryColor(
+           CustomCornersBackground::ColorChoiceWithAlpha(
+               CustomCornersBackground::FrameTheme(), 0.0f));
+@@ -1662,6 +1667,9 @@ void ToolbarView::ChildVisibilityChanged(views::View* child) {
+               CustomCornersBackground::FrameTheme()));
+     }
+   }
++  if (location_bar_view_) {
++    location_bar_view_->SetElvindOnFrame(on_frame);
++  }
+ }
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -184,6 +184,11 @@ class ToolbarView : public views::AccessiblePaneView,
+   double elvind_tabs_below() const {
+     return elvind_tabs_below_animation_.GetCurrentValue();
+   }
++  // Elvind: the row has the color of the frame, the same as behind the window
++  // buttons and the vertical tabs, and only tabs and address bar stand out.
++  // Set by the layout of the window.
++  void SetElvindOnFrame(bool on_frame);
++  bool elvind_on_frame() const { return elvind_on_frame_; }
+   bool IsPositionInWindowCaption(const gfx::Point& test_point) const;
+ 
+   // Records user metrics based on hit test results within the toolbar view.
+@@ -433,6 +438,7 @@ class ToolbarView : public views::AccessiblePaneView,
+   void OnElvindTopBarLayoutChanged();
+   gfx::SlideAnimation elvind_tabs_below_animation_{this};
+   gfx::SlideAnimation elvind_alignment_animation_{this};
++  bool elvind_on_frame_ = false;
+   double elvind_alignment_from_ = 0;
+   double elvind_alignment_to_ = 0;
+   gfx::SlideAnimation elvind_address_bar_animation_{this};

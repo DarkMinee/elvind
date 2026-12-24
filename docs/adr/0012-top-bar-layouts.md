@@ -42,6 +42,21 @@ tabs on one row (`single-row-top-bar.patch`).
 Whatever a setting adds to the bar or removes from it appears or goes
 with an animation that moves its neighbours, never at once (ADR 10).
 
+### Contrast (2026-12-24)
+
+- In every layout the row of the address bar has the colour of the frame, the
+  same as behind the window buttons and in the vertical tabs column. Only the
+  tabs and the address bar stand out, and both have the fill of the active
+  tab. Before, vertical tabs used Chromium's toolbar colour for both row and
+  address bar, so the address bar could not be seen.
+- Between that fill and the row the contrast is the same in every layout, in
+  active and inactive windows and in incognito: 1.7 in dark, 1.5 in light. It
+  is made in the colour mixers (`chrome_color_mixers.cc`), not in the layouts.
+  In dark the fill gets lighter; in light it is white already, so the row gets
+  deeper. Themes chosen by the user and Windows high contrast are left alone.
+- To compare: `--disable-features=ElvindFrameColorTopBar` and
+  `--disable-features=ElvindTopBarContrast`.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several
