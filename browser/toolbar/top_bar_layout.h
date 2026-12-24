@@ -20,7 +20,7 @@ enum class TopBarLayout {
   kTabsBelow = 1,
 };
 
-// Where the address bar is on its row, when the tabs are below.
+// Where the address bar is on its row, when the tabs are below or in a column.
 enum class AddressBarAlignment {
   kLeft = 0,
   kCenter = 1,
@@ -36,7 +36,7 @@ inline void RegisterTopBarPrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 static_cast<int>(TopBarLayout::kSingleRow));
   registry->RegisterIntegerPref(
       kAddressBarAlignmentPref,
-      static_cast<int>(AddressBarAlignment::kCenter));
+      static_cast<int>(AddressBarAlignment::kLeft));
 }
 
 inline bool AreTabsBelow(const PrefService* prefs) {
@@ -47,7 +47,7 @@ inline bool AreTabsBelow(const PrefService* prefs) {
 
 inline AddressBarAlignment GetAddressBarAlignment(const PrefService* prefs) {
   if (!prefs || !prefs->FindPreference(kAddressBarAlignmentPref)) {
-    return AddressBarAlignment::kCenter;
+    return AddressBarAlignment::kLeft;
   }
   return static_cast<AddressBarAlignment>(
       std::clamp(prefs->GetInteger(kAddressBarAlignmentPref), 0, 2));

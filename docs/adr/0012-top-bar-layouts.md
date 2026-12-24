@@ -16,8 +16,12 @@ tabs on one row (`single-row-top-bar.patch`).
 
 - **Barra in alto** (`elvind.toolbar.layout`):
   - search and tabs on one row (default);
-  - the address bar on its own row, aligned left, centre (default) or right
+  - the address bar on its own row, aligned left (default since 2026-12-24,
+    before it was centre), centre or right
     (`elvind.toolbar.address_bar_alignment`), with the tabs on the row below.
+  With vertical tabs the address bar has the same width and the same choice of
+  alignment; before, it took the whole row. Centre is the centre of the window.
+  The empty parts of the row move the window.
 - **Posizione schede**: horizontal (default) or vertical. Vertical uses
   Chromium's vertical tab strip, with a column of four kinds
   (`elvind.tabs.vertical_mode`, previews "Schede in verticale"):
