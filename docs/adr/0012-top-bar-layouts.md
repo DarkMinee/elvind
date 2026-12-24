@@ -19,11 +19,14 @@ tabs on one row (`single-row-top-bar.patch`).
   - the address bar on its own row, aligned left, centre (default) or right
     (`elvind.toolbar.address_bar_alignment`), with the tabs on the row below.
 - **Posizione schede**: horizontal (default) or vertical. Vertical uses
-  Chromium's vertical tab strip, with a column of three kinds
+  Chromium's vertical tab strip, with a column of four kinds
   (`elvind.tabs.vertical_mode`, previews "Schede in verticale"):
   - as wide as the titles;
   - fixed width, set by dragging its edge;
-  - icons only, opening over the page on hover (default).
+  - icons only, opening over the page on hover (default);
+  - icons only, always (`3`, David, 2026-12-24): nothing opens it, neither
+    the mouse, nor the keyboard, nor a drag, and the button and the menu
+    items that open it go away. The titles are in the tab preview.
   The column can be on the left (default) or on the right
   (`elvind.tabs.vertical_side`); on the right it starts under the top bar,
   away from the window buttons, its edge to drag is on its left and it

@@ -51,6 +51,8 @@ enum class VerticalMode {
   kFixed = 1,
   // Only the icons; under the mouse the column opens over the page.
   kIcons = 2,
+  // Only the icons, always.
+  kIconsFixed = 3,
 };
 inline constexpr int kVerticalFitMaxWidth = 310;
 
@@ -65,8 +67,14 @@ inline VerticalMode GetVerticalMode(const PrefService* prefs) {
   const int mode = prefs && prefs->FindPreference(kVerticalModePref)
                        ? prefs->GetInteger(kVerticalModePref)
                        : static_cast<int>(VerticalMode::kIcons);
-  return mode >= 0 && mode <= 2 ? static_cast<VerticalMode>(mode)
+  return mode >= 0 && mode <= 3 ? static_cast<VerticalMode>(mode)
                                 : VerticalMode::kIcons;
+}
+
+// Whether the column has room for the icons alone.
+inline bool IsVerticalIconsOnly(const PrefService* prefs) {
+  const VerticalMode mode = GetVerticalMode(prefs);
+  return mode == VerticalMode::kIcons || mode == VerticalMode::kIconsFixed;
 }
 
 enum class CloseButton {
