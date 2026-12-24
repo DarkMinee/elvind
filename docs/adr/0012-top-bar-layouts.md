@@ -91,7 +91,8 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
 - The fill of a tab, active, selected or under the pointer, and the outline of a
   pinned one are squares of the same 28 px. The tab itself is still 32 px wide
   and 30 high (32 if pinned) for the pointer, so no row moves; the fill grows to
-  all of it while the column opens. Split tabs keep theirs.
+  all of it while the column opens. Split tabs have two squares; a pinned pair
+  has one outline, as wide, around both.
 - The number of tabs of a closed group is on the corner of the square. Under
   the pointer a small label beside the column has the whole name and the
   number of tabs.
