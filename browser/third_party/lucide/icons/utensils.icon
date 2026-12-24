@@ -1,0 +1,23 @@
+// Lucide 0.460.0, icons/utensils.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 3, 2,
+LINE_TO, 3, 9,
+CUBIC_TO, 3, 10.1f, 3.9f, 11, 5, 11,
+LINE_TO, 9, 11,
+ARC_TO, 2, 2, 0, 0, 0, 11, 9,
+LINE_TO, 11, 2,
+MOVE_TO, 7, 2,
+LINE_TO, 7, 22,
+MOVE_TO, 21, 15,
+LINE_TO, 21, 2,
+MOVE_TO, 21, 2,
+ARC_TO, 5, 5, 0, 0, 0, 16, 7,
+LINE_TO, 16, 13,
+CUBIC_TO, 16, 14.1f, 16.9f, 15, 18, 15,
+LINE_TO, 21, 15,
+MOVE_TO, 21, 15,
+LINE_TO, 21, 22,

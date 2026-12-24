@@ -44,3 +44,49 @@ source_set("throbber") {
     "//ui/gfx/geometry:geometry_skia",
   ]
 }
+
+# The icons of the tab groups and where they are kept (ADR 12).
+source_set("group_icons") {
+  sources = [
+    "group_icons.cc",
+    "group_icons.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/saved_tab_groups/public",
+    "//components/tab_groups",
+  ]
+  deps = [
+    "//base:i18n",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//elvind/third_party/lucide",
+    "//ui/gfx",
+  ]
+}
+
+# The choice of the icon in the editor of a group.
+source_set("group_icon_picker") {
+  sources = [
+    "group_icon_picker.cc",
+    "group_icon_picker.h",
+  ]
+  deps = [
+    ":group_icons",
+    "//base",
+    "//base:i18n",
+    "//cc/paint",
+    "//chrome/app:generated_resources",
+    "//skia",
+    "//ui/accessibility:ax_enums_mojo",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}

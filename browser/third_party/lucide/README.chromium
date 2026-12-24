@@ -1,0 +1,18 @@
+Name: Lucide
+URL: https://lucide.dev
+Version: 0.460.0
+Date: 2024-11-15
+Update Mechanism: Manual
+License: ISC
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description:
+24 icons a group of tabs can have instead of the first letter of its name
+(docs/adr/0012-top-bar-layouts.md).
+
+Local Modifications:
+The SVG files are converted to Chromium's .icon format. A sharp corner starts a
+new subpath, so that the round caps draw the round joins of the original, that
+the format cannot ask for.

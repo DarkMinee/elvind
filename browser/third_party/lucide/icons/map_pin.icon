@@ -1,0 +1,12 @@
+// Lucide 0.460.0, icons/map-pin.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 20, 10,
+CUBIC_TO, 20, 14.993f, 14.461f, 20.193f, 12.601f, 21.799f,
+ARC_TO, 1, 1, 0, 0, 1, 11.399f, 21.799f,
+CUBIC_TO, 9.539f, 20.193f, 4, 14.993f, 4, 10,
+ARC_TO, 8, 8, 0, 0, 1, 20, 10,
+CIRCLE, 12, 10, 3,

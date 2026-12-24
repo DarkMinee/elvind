@@ -32,6 +32,8 @@ inline constexpr char kKeepWindowOpenPref[] = "elvind.tabs.keep_window_open";
 inline constexpr char kVerticalModePref[] = "elvind.tabs.vertical_mode";
 // The side of the window the vertical tabs column is on: 0 left, 1 right.
 inline constexpr char kVerticalSidePref[] = "elvind.tabs.vertical_side";
+// The icons of the saved tab groups, by sync id (group_icons.h).
+inline constexpr char kGroupIconsPref[] = "elvind.tabs.group_icons";
 
 enum class WidthMode {
   // The usual Chromium width.
@@ -127,6 +129,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kVerticalModePref,
                                 static_cast<int>(VerticalMode::kIcons));
   registry->RegisterIntegerPref(kVerticalSidePref, 0);
+  registry->RegisterDictionaryPref(kGroupIconsPref);
 }
 
 // Reads the prefs, correcting values out of range. With no prefs (tests),
