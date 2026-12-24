@@ -1,0 +1,317 @@
+Elvind: the button of the saved tab groups at the top of the vertical tabs
+column takes its room, padding included, along with it, so that the tabs under
+it do not jump. The groups of the bookmarks bar come and go one step per frame,
+with their separator; in Settings the row that depends on them opens and closes
+in place.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.css b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+@@ -46,3 +46,33 @@
+ .indented-rows .cr-row {
+   padding-inline-start: 0;
+ }
++
++/* Elvind: a row that opens and closes in place, with kMedium and kSoft of
++ * cr_elements/elvind_motion.ts. */
++.elvind-fold {
++  display: grid;
++  grid-template-rows: 0fr;
++  opacity: 0;
++  transition: grid-template-rows 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
++      opacity 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++.elvind-fold[open] {
++  grid-template-rows: 1fr;
++  opacity: 1;
++}
++
++.elvind-fold[hidden] {
++  display: none;
++}
++
++.elvind-fold > div {
++  min-height: 0;
++  overflow: hidden;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .elvind-fold {
++    transition: none;
++  }
++}
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -418,11 +418,17 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         ?hidden="${this.showOrganizerPanelEnabled_}">
+     </settings-toggle-button>
+ 
+-    <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+-        pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
+-        ?hidden="${this.showOrganizerPanelEnabled_ ||
+-            !this.elvindShowTabGroupsPref_?.value}">
+-    </settings-toggle-button>
++    <!-- Elvind: it opens and closes with the button above. -->
++    <div class="elvind-fold" ?hidden="${this.showOrganizerPanelEnabled_}"
++        ?open="${this.elvindShowTabGroupsPref_?.value !== false}"
++        ?inert="${this.elvindShowTabGroupsPref_?.value === false}">
++      <div>
++        <settings-toggle-button class="hr" id="autoPinNewTabGroups"
++            pref-key="auto_pin_new_tab_groups"
++            label="$i18n{autoPinNewTabGroups}">
++        </settings-toggle-button>
++      </div>
++    </div>
+ 
+     ${this.showCtrlTabMru_ ? html`
+       <settings-toggle-button class="hr" id="ctrlTabMru"
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -58,6 +58,7 @@
+ #include "elvind/motion/flight.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/motion/per_frame.h"
+ #include "elvind/tabs/tab_motion.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
+ #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
+@@ -850,6 +851,8 @@ void BookmarkBarView::Layout(PassKey) {
+           saved_tab_groups_separator_view_pref.width(),
+           saved_tab_groups_separator_view_pref.height());
+ 
++      ElvindShowGroupsSeparatorPart();
++
+       // The right padding of the separator is included in the width.
+       x += base::ClampRound(saved_tab_groups_separator_view_pref.width() *
+                             groups_shown);
+@@ -1205,10 +1208,6 @@ bool BookmarkBarView::ElvindHoverContains(const gfx::Point& point) {
+   if (IsDrawn() && height() > 0) {
+     bottom = std::max(bottom, GetBoundsInScreen().bottom() + 6);
+   }
+-  return gfx::Rect(window.x(), window.y(), window.width(),
+-                   std::max(0, bottom - window.y()))
+-      .Contains(point);
+-}
+   // Not over the column of vertical tabs, that may have opened over them: the
+   // pointer opens one or the other.
+   const views::View* const column =
+@@ -1217,6 +1216,10 @@ bool BookmarkBarView::ElvindHoverContains(const gfx::Point& point) {
+       column->GetBoundsInScreen().Contains(point)) {
+     return false;
+   }
++  return gfx::Rect(window.x(), window.y(), window.width(),
++                   std::max(0, bottom - window.y()))
++      .Contains(point);
++}
+ 
+ bool BookmarkBarView::ElvindHoverBusy() {
+   return GetMenu() || GetContextMenu() || GetDropMenu() || drop_info_ ||
+@@ -1271,6 +1274,11 @@ void BookmarkBarView::AnimationEnded(const gfx::Animation* animation) {
+       }
+       view->SetVisible(animation->GetCurrentValue() > 0.5);
+     }
++    if (animation == &elvind_groups_animation_ &&
++        saved_tab_groups_separator_view_ &&
++        saved_tab_groups_separator_view_->layer()) {
++      saved_tab_groups_separator_view_->DestroyLayer();
++    }
+     UpdateBookmarksSeparatorVisibility();
+     LayoutAndPaint();
+     return;
+@@ -2593,6 +2601,10 @@ void BookmarkBarView::ElvindSetShown(views::View* view,
+     if (view->layer()) {
+       view->DestroyLayer();
+     }
++    if (view == saved_tab_group_bar_ && saved_tab_groups_separator_view_ &&
++        saved_tab_groups_separator_view_->layer()) {
++      saved_tab_groups_separator_view_->DestroyLayer();
++    }
+     view->SetVisible(shown);
+     UpdateBookmarksSeparatorVisibility();
+     LayoutAndPaint();
+@@ -2603,10 +2615,16 @@ void BookmarkBarView::ElvindSetShown(views::View* view,
+     animation.SetTweenType(elvind::motion::kSoftTween);
+     animation.Reset(view->GetVisible() ? 1 : 0);
+   }
++  elvind::motion::StepPerFrame(animation, GetWidget());
+   if (!view->layer()) {
+     view->SetPaintToLayer();
+     view->layer()->SetFillsBoundsOpaquely(false);
+   }
++  if (view == saved_tab_group_bar_ && saved_tab_groups_separator_view_ &&
++      !saved_tab_groups_separator_view_->layer()) {
++    saved_tab_groups_separator_view_->SetPaintToLayer();
++    saved_tab_groups_separator_view_->layer()->SetFillsBoundsOpaquely(false);
++  }
+   view->SetVisible(true);
+   if (shown) {
+     animation.Show();
+@@ -2633,6 +2651,17 @@ double BookmarkBarView::ElvindShownPart(views::View* view, int width) {
+   return value;
+ }
+ 
++void BookmarkBarView::ElvindShowGroupsSeparatorPart() {
++  views::View* const separator = saved_tab_groups_separator_view_;
++  if (!elvind_groups_animation_.is_animating() || !separator->layer()) {
++    return;
++  }
++  // As in ElvindShownPart(), but its line is at its end, so nothing is cut.
++  const double value = elvind_groups_animation_.GetCurrentValue();
++  separator->layer()->SetOpacity(
++      static_cast<float>(value < 0.3 ? 0 : (value - 0.3) / 0.7));
++}
++
+ void BookmarkBarView::SetManagedBookmarksFolderVisibility(bool visible) {
+   managed_bookmarks_pref_visible_ = visible;
+   if (UpdateOtherAndManagedButtonsVisibility()) {
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -403,6 +403,8 @@ class BookmarkBarView : public views::AccessiblePaneView,
+   double ElvindShownPart(views::View* view, int width);
+   gfx::SlideAnimation elvind_apps_animation_{this};
+   gfx::SlideAnimation elvind_groups_animation_{this};
++  // The separator after the groups comes and goes with them.
++  void ElvindShowGroupsSeparatorPart();
+ 
+   // elvind::toolbar::BookmarkBarHover::Delegate:
+   bool ElvindHoverEnabled() override;
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+@@ -6,11 +6,13 @@
+ 
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/motion/per_frame.h"
+ 
+ #include "base/check.h"
+ #include "base/i18n/rtl.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
++#include "base/numerics/safe_conversions.h"
+ #include "base/time/time.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+@@ -149,6 +151,9 @@ void TabStripComboButton::UpdateButtonsVisibility() {
+       return;
+     }
+ 
++    if (elvind::motion::ShouldAnimate() && !animation.is_animating()) {
++      elvind::motion::StepPerFrame(animation, GetWidget());
++    }
+     if (target_visible) {
+       // Elvind: a button that was never shown has its full size until the
+       // animation says otherwise: start it from nothing.
+@@ -193,8 +198,7 @@ void TabStripComboButton::SetOrientation(views::LayoutOrientation orientation) {
+ 
+   views::BoxLayout* layout = static_cast<views::BoxLayout*>(GetLayoutManager());
+   layout->SetOrientation(orientation_);
+-  layout->set_between_child_spacing(GetLayoutConstant(
+-      LayoutConstant::kVerticalTabStripFlatEdgeButtonPadding));
++  layout->set_between_child_spacing(ElvindSpacing());
+ 
+   UpdateStyles();
+ }
+@@ -519,6 +523,11 @@ void TabStripComboButton::AnimationProgressed(const gfx::Animation* animation) {
+     }
+   };
+ 
++  if (elvind::motion::ShouldAnimate()) {
++    static_cast<views::BoxLayout*>(GetLayoutManager())
++        ->set_between_child_spacing(ElvindSpacing());
++  }
++
+   if (animation == &start_button_animation_) {
+     update_buttons(start_button_, end_button_);
+   } else if (animation == &end_button_animation_) {
+@@ -537,12 +546,30 @@ void TabStripComboButton::AnimationEnded(const gfx::Animation* animation) {
+   }
+ }
+ 
++double TabStripComboButton::ElvindShownPart() const {
++  if (!elvind::motion::ShouldAnimate()) {
++    return 1.0;
++  }
++  return std::max(start_button_ ? start_button_animation_.GetCurrentValue() : 0,
++                  end_button_animation_.GetCurrentValue());
++}
++
++int TabStripComboButton::ElvindSpacing() const {
++  const int spacing =
++      GetLayoutConstant(LayoutConstant::kVerticalTabStripFlatEdgeButtonPadding);
++  if (!elvind::motion::ShouldAnimate() || !start_button_) {
++    return spacing;
++  }
++  return base::ClampRound(spacing *
++                          std::min(start_button_animation_.GetCurrentValue(),
++                                   end_button_animation_.GetCurrentValue()));
++}
++
+ gfx::Size TabStripComboButton::GetPreferredSizeForOrientation(
+     views::LayoutOrientation orientation) {
+   int width = 0;
+   int height = 0;
+-  const int spacing =
+-      GetLayoutConstant(LayoutConstant::kVerticalTabStripFlatEdgeButtonPadding);
++  const int spacing = ElvindSpacing();
+   bool has_visible_child = false;
+ 
+   for (views::View* child : children()) {
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h
+@@ -85,6 +85,10 @@ class TabStripComboButton : public views::View,
+   void AnimationProgressed(const gfx::Animation* animation) override;
+   void AnimationEnded(const gfx::Animation* animation) override;
+ 
++  // Elvind: from 0 with no button to 1 with at least one fully shown. The room
++  // around the buttons follows it.
++  double ElvindShownPart() const;
++
+   gfx::Size GetPreferredSizeForOrientation(
+       views::LayoutOrientation orientation);
+ 
+@@ -110,6 +114,9 @@ class TabStripComboButton : public views::View,
+ 
+   void UpdateStyles();
+ 
++  // Elvind: the room between the two buttons, that comes and goes with them.
++  int ElvindSpacing() const;
++
+   void OnMenuClosed();
+ 
+   void MaybeHideTabSearchButton();
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+@@ -242,8 +242,14 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+       bool end_button_visible = combo_button_->end_button() &&
+                                 combo_button_->end_button()->GetVisible();
+       if (start_button_visible || end_button_visible) {
+-        current_y += GetLayoutConstant(
++        // Elvind: the padding comes and goes with the buttons, so that nothing
++        // under them jumps when the last one is gone. The padding above them
++        // stays if there is no button over it.
++        const int elvind_padding = GetLayoutConstant(
+             LayoutConstant::kVerticalTabStripCollapsedVerticalPadding);
++        const double elvind_part = combo_button_->ElvindShownPart();
++        current_y += base::ClampRound(
++            elvind_padding * (1 - elvind_button_part * (1 - elvind_part)));
+ 
+         const gfx::Size pref_size =
+             combo_button_->GetPreferredSizeForOrientation(
+@@ -268,9 +274,7 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+         host_size.SetToMax(gfx::Size(bounds.right(), 0));
+ 
+         current_y +=
+-            pref_size.height() +
+-            GetLayoutConstant(
+-                LayoutConstant::kVerticalTabStripCollapsedVerticalPadding);
++            pref_size.height() + base::ClampRound(elvind_padding * elvind_part);
+       } else {
+         layout.child_layouts.emplace_back(combo_button_.get(),
+                                           /*visible=*/true);
