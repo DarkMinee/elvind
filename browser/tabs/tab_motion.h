@@ -47,6 +47,11 @@ bool SplitOff(views::View* source,
               base::RepeatingCallback<SkColor()> color,
               base::OnceClosure swollen);
 
+// The X of a tab, and the icon it takes the place of in a narrow tab, fade in
+// and out, in the horizontal strip and in the column.
+inline constexpr base::TimeDelta kPartFadeIn = base::Milliseconds(180);
+inline constexpr base::TimeDelta kPartFadeOut = base::Milliseconds(130);
+
 // Whether `view` was opened (FocusIn) in the last second: its page then
 // grows as a circle from under it ("A fuoco").
 bool WasJustOpened(const views::View* view);
