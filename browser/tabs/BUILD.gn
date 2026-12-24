@@ -112,3 +112,16 @@ source_set("group_chip") {
     "//ui/views",
   ]
 }
+
+# Where the bubbles beside the column of vertical tabs go (ADR 12).
+source_set("beside_column") {
+  sources = [
+    "beside_column.cc",
+    "beside_column.h",
+  ]
+  public_deps = [ "//ui/gfx/geometry" ]
+  deps = [
+    "//ui/display",
+    "//ui/views",
+  ]
+}

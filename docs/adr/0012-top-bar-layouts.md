@@ -73,6 +73,9 @@ With vertical tabs the preview of a tab or of a group opens beside the
 column toward the page, level with the pointer, and never over the tabs. It
 follows the pointer up and down only.
 
+The menu of a group opens there too, level with its chip, and so does its small
+label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
+
 ### Tab groups in the column (2026-12-24)
 
 - In a column of icons a group is a square chip in its colour, 28 px, on the
