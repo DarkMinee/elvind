@@ -12,7 +12,9 @@ BASE_FEATURE(kElvindMotion, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool ShouldAnimate() {
   return base::FeatureList::IsEnabled(kElvindMotion) &&
-         gfx::Animation::ShouldRenderRichAnimation();
+         gfx::Animation::ShouldRenderRichAnimation() &&
+         // Also with --force-prefers-reduced-motion, to try it.
+         !gfx::Animation::PrefersReducedMotion();
 }
 
 }  // namespace elvind::motion
