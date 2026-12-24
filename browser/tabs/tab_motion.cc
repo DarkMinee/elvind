@@ -31,6 +31,7 @@
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "elvind/motion/per_frame.h"
+#include "elvind/tabs/liquid.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "base/rand_util.h"
@@ -1055,6 +1056,7 @@ Duplicated g_duplicating = Duplicated::kNone;
 }  // namespace
 
 base::OnceCallback<void(views::View*)> PickUp(views::View* view) {
+  StopLiquidTo(view);
   if (!view || !motion::ShouldAnimate() || !view->GetWidget() ||
       !view->GetWidget()->IsVisible() || view->GetVisibleBounds().IsEmpty()) {
     return {};
@@ -1079,6 +1081,7 @@ void PaintFadingChildren(views::View* view, const ::ui::PaintContext& context) {
 }
 
 void Vanish(views::View* view) {
+  StopLiquidTo(view);
   if (!view) {
     return;
   }
@@ -1123,6 +1126,7 @@ bool SplitOff(views::View* source,
               base::RepeatingCallback<SkColor()> color,
               base::OnceClosure swollen,
               bool down) {
+  StopLiquidTo(source);
   if (!source || !copy || !source->GetWidget() || !motion::ShouldAnimate()) {
     return false;
   }
@@ -1135,6 +1139,9 @@ bool SplitOff(views::View* source,
 void Lift(views::View* view, bool lifted) {
   if (!view) {
     return;
+  }
+  if (lifted) {
+    StopLiquidTo(view);
   }
   auto it = LiftEffect::Lifted().find(view);
   if (!lifted) {
@@ -1151,6 +1158,9 @@ void Lift(views::View* view, bool lifted) {
 }
 
 void LiftCarried(views::View* view, bool lifted) {
+  if (lifted) {
+    StopLiquidTo(view);
+  }
   auto it = LiftEffect::Lifted().find(view);
   if (it != LiftEffect::Lifted().end()) {
     if (lifted) {
@@ -1216,6 +1226,7 @@ void FocusIn(views::View* view, base::TimeDelta delay) {
 }
 
 void Dissolve(views::View* view, Place place) {
+  StopLiquidTo(view);
   // A tab closed while it opens: the opening stops where it is.
   TabEffect::Start(view, TabEffect::Kind::kNone);
   DustBurst::Start(view, place);

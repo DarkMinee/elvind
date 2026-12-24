@@ -271,3 +271,4 @@ elvind/vertical-tab-drag-from-close.patch
 elvind/vertical-tab-motion.patch
 elvind/tab-detach-distance-strings.patch
 elvind/tab-detach-distance.patch
+elvind/liquid-active-tab.patch

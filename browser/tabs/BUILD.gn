@@ -6,6 +6,8 @@
 # and needs no target.
 source_set("tab_motion") {
   sources = [
+    "liquid.cc",
+    "liquid.h",
     "tab_hang.cc",
     "tab_hang.h",
     "tab_motion.cc",
