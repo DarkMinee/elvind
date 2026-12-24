@@ -67,6 +67,12 @@ closed column begins, on either side, and the open column is in front of it, as
 it is in front of the page; the bookmarks do not move sideways. The pointer
 over the column does not open the bar or keep it open.
 
+### The tab preview beside the column (2026-12-24)
+
+With vertical tabs the preview of a tab or of a group opens beside the
+column toward the page, level with the pointer, and never over the tabs. It
+follows the pointer up and down only.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several
