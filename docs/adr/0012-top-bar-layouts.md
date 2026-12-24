@@ -109,6 +109,14 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   group.
 - To compare: `--disable-features=ElvindVerticalGroupChips`.
 
+### Motion and buttons in the column (2026-12-24)
+
+- The tabs of the column move as those of the horizontal strip: ADR 10,
+  "Vertical tabs".
+- In a column of icons the new tab button looks like a square of 28 px, as
+  the tabs and the groups. It is still clicked in all of its 32 px, and its
+  shape grows to them while the column opens.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several
