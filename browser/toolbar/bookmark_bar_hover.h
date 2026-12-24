@@ -15,7 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "ui/events/event_observer.h"
-#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/point.h"
 
 namespace views {
 class EventMonitor;
@@ -30,9 +30,9 @@ class BookmarkBarHover : public ui::EventObserver {
    public:
     // Whether the bar is the kind that shows under the mouse.
     virtual bool ElvindHoverEnabled() = 0;
-    // Where the pointer opens the bar and keeps it open, in screen
-    // coordinates.
-    virtual gfx::Rect ElvindHoverArea() = 0;
+    // Whether the pointer at `point`, in screen coordinates, opens the bar and
+    // keeps it open.
+    virtual bool ElvindHoverContains(const gfx::Point& point) = 0;
     // Whether something hangs from the bar (a menu): it waits.
     virtual bool ElvindHoverBusy() = 0;
     virtual void ElvindSetHoverShown(bool shown) = 0;

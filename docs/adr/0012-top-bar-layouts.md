@@ -60,6 +60,13 @@ with an animation that moves its neighbours, never at once (ADR 10).
 - To compare: `--disable-features=ElvindFrameColorTopBar` and
   `--disable-features=ElvindTopBarContrast`.
 
+### The column and the bookmarks bar, both on hover (2026-12-24)
+
+The two never share a place on the screen. The bookmarks bar ends where the
+closed column begins, on either side, and the open column is in front of it, as
+it is in front of the page; the bookmarks do not move sideways. The pointer
+over the column does not open the bar or keep it open.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several
