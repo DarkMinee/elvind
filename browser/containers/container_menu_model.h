@@ -51,6 +51,8 @@ class ContainerMenuModel : public ui::SimpleMenuModel,
     std::optional<std::string> chosen;
     // "Open in Work" instead of "Work".
     bool open_in = false;
+    // From GetSite(): offers to always open it in the container `without`.
+    std::string site;
   };
   // Gets the id of the container, empty for none.
   using ChosenCallback = base::OnceCallback<void(const std::string&)>;
@@ -63,6 +65,7 @@ class ContainerMenuModel : public ui::SimpleMenuModel,
   ~ContainerMenuModel() override;
 
   // ui::SimpleMenuModel::Delegate:
+  bool IsCommandIdChecked(int command_id) const override;
   void ExecuteCommand(int command_id, int event_flags) override;
 
  private:
@@ -73,6 +76,9 @@ class ContainerMenuModel : public ui::SimpleMenuModel,
 
   raw_ptr<content::BrowserContext> browser_context_;
   ChosenCallback callback_;
+  // The site and the container of "Always open".
+  std::string site_;
+  std::string site_container_;
   // Of the items; empty for no container. nullopt is a new temporary one.
   std::vector<std::optional<std::string>> ids_;
 };

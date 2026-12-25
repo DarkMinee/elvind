@@ -12,6 +12,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/web_ui.h"
 #include "elvind/containers/container_actions.h"
 #include "elvind/containers/container_list.h"
@@ -42,6 +43,7 @@ void ContainersHandler::RegisterMessages() {
   add("setElvindContainerIcon", &ContainersHandler::HandleSetIcon);
   add("emptyElvindContainer", &ContainersHandler::HandleEmpty);
   add("deleteElvindContainer", &ContainersHandler::HandleDelete);
+  add("removeElvindContainerSite", &ContainersHandler::HandleRemoveSite);
 }
 
 void ContainersHandler::OnJavascriptAllowed() {
@@ -125,6 +127,10 @@ void ContainersHandler::HandleDelete(const base::ListValue& args) {
   DeleteContainer(profile_, args[0].GetString());
 }
 
+void ContainersHandler::HandleRemoveSite(const base::ListValue& args) {
+  ContainerStore::From(profile_)->SetContainerForSite(args[0].GetString(), "");
+}
+
 base::DictValue ContainersHandler::GetState() const {
   const ContainerStore* const store = ContainerStore::From(profile_);
   base::ListValue containers;
@@ -141,6 +147,16 @@ base::DictValue ContainersHandler::GetState() const {
             .Set("deleteLabel",
                  l10n_util::GetPluralStringFUTF16(
                      IDS_ELVIND_CONTAINER_SETTINGS_DELETE_CONFIRM, tabs)));
+  }
+  base::ListValue sites;
+  for (const auto& [site, id] : store->site_rules()) {
+    if (const Container* const container = store->Find(id)) {
+      sites.Append(base::DictValue()
+                       .Set("site", site)
+                       .Set("label", url_formatter::IDNToUnicode(site))
+                       .Set("name", container->name)
+                       .Set("color", container->color));
+    }
   }
   base::ListValue colors;
   for (const std::string_view color : GetColorIds()) {
@@ -160,6 +176,7 @@ base::DictValue ContainersHandler::GetState() const {
       .Set("offLabel", l10n_util::GetPluralStringFUTF16(
                            IDS_ELVIND_CONTAINER_SETTINGS_OFF_CONFIRM, tabs))
       .Set("containers", std::move(containers))
+      .Set("sites", std::move(sites))
       .Set("colors", std::move(colors))
       .Set("icons", std::move(icons));
 }

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "chrome/grit/generated_resources.h"
+#include "components/url_formatter/url_formatter.h"
 #include "elvind/containers/container_list.h"
 #include "elvind/containers/container_store.h"
 #include "elvind/containers/vector_icons.h"
@@ -25,8 +26,9 @@ constexpr int kIconSize = 16;
 // The containers, no container and the temporary one.
 constexpr int kLastCommandId =
     kContainerMenuCommandId + static_cast<int>(kMaxContainers) + 2;
+constexpr int kSiteCommandId = kLastCommandId + 1;
 // IDC_OTHER_DEVICE_TABS_MENU.
-static_assert(kLastCommandId < 57307);
+static_assert(kSiteCommandId < 57307);
 
 }  // namespace
 
@@ -90,9 +92,9 @@ ContainerMenuModel::ContainerMenuModel(content::BrowserContext* browser_context,
     // In a menu "&" underlines the letter after it.
     const std::u16string name = ui::EscapeMenuLabelAmpersands(container.name);
     Add(container.id,
-        options.open_in ? l10n_util::GetStringFUTF16(
-                              IDS_ELVIND_CONTAINER_OPEN_IN, name)
-                        : name,
+        options.open_in
+            ? l10n_util::GetStringFUTF16(IDS_ELVIND_CONTAINER_OPEN_IN, name)
+            : name,
         ui::ImageModel::FromVectorIcon(GetContainerIcon(container.icon),
                                        GetColor(container.color), kIconSize),
         options.chosen == container.id);
@@ -108,11 +110,37 @@ ContainerMenuModel::ContainerMenuModel(content::BrowserContext* browser_context,
   if (!options.chosen) {
     add_none();
   }
+  const Container* const container =
+      options.site.empty() ? nullptr
+                           : store->Find(options.without.value_or(""));
+  if (container) {
+    site_ = options.site;
+    site_container_ = container->id;
+    AddSeparator(ui::NORMAL_SEPARATOR);
+    AddCheckItem(
+        kSiteCommandId,
+        l10n_util::GetStringFUTF16(
+            IDS_ELVIND_CONTAINER_ALWAYS, url_formatter::IDNToUnicode(site_),
+            ui::EscapeMenuLabelAmpersands(container->name)));
+  }
 }
 
 ContainerMenuModel::~ContainerMenuModel() = default;
 
+bool ContainerMenuModel::IsCommandIdChecked(int command_id) const {
+  const ContainerStore* const store = ContainerStore::From(browser_context_);
+  return command_id == kSiteCommandId && store &&
+         store->GetContainerForSite(site_) == site_container_;
+}
+
 void ContainerMenuModel::ExecuteCommand(int command_id, int event_flags) {
+  if (command_id == kSiteCommandId) {
+    if (ContainerStore* const store = ContainerStore::From(browser_context_)) {
+      store->SetContainerForSite(
+          site_, IsCommandIdChecked(command_id) ? "" : site_container_);
+    }
+    return;
+  }
   const size_t index =
       static_cast<size_t>(command_id - kContainerMenuCommandId - 1);
   ContainerStore* const store = ContainerStore::From(browser_context_);
@@ -120,8 +148,7 @@ void ContainerMenuModel::ExecuteCommand(int command_id, int event_flags) {
     return;
   }
   // The callback may close the menu, and with it delete this.
-  const std::string id =
-      ids_[index] ? *ids_[index] : store->CreateTemporary();
+  const std::string id = ids_[index] ? *ids_[index] : store->CreateTemporary();
   std::move(callback_).Run(id);
 }
 
@@ -132,10 +159,10 @@ void ContainerMenuModel::Add(const std::string& id,
   AddItemWithIcon(kContainerMenuCommandId + 1 + static_cast<int>(ids_.size()),
                   label, icon);
   if (chosen) {
-    SetMinorIcon(GetItemCount() - 1,
-                 ui::ImageModel::FromVectorIcon(
-                     kContainerCheckIcon, ui::kColorMenuItemForeground,
-                     kIconSize));
+    SetMinorIcon(
+        GetItemCount() - 1,
+        ui::ImageModel::FromVectorIcon(
+            kContainerCheckIcon, ui::kColorMenuItemForeground, kIconSize));
   }
   ids_.push_back(id);
 }
