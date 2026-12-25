@@ -1,0 +1,237 @@
+Elvind (ADR 15): "Start Elvind with Windows" in Settings > System, off by
+default. Compiles //elvind/startup into //chrome/browser, starts it before the
+first window, adds its reason to Chromium's StartupLaunchManager, and gives
+the entry under Windows' Run key Elvind's name. The translation ids are the
+grit fingerprints of the English text.
+
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index 707a75c1..77b2a371 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10969,4 +10969,6 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="8782206611688905068">Lang</translation>
+ <translation id="3508206985964173466">Aktiviere die Synchronisierung, um hier die Tabs deiner anderen Geräte zu sehen.</translation>
+ <translation id="2858562955787589629">Synchronisierungseinstellungen öffnen</translation>
++<translation id="4241850912806450542">Elvind mit Windows starten</translation>
++<translation id="4617317687062437655">Das Fenster öffnet sich schneller, aber Elvind bleibt auch nach dem Schließen im Arbeitsspeicher. Um es ganz zu beenden, wähle im Menü „Beenden“.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index b7f8f1c6..f1eee690 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10974,4 +10974,6 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="8782206611688905068">Larga</translation>
+ <translation id="3508206985964173466">Activa la sincronización para ver aquí las pestañas abiertas en tus otros dispositivos.</translation>
+ <translation id="2858562955787589629">Abrir los ajustes de sincronización</translation>
++<translation id="4241850912806450542">Iniciar Elvind con Windows</translation>
++<translation id="4617317687062437655">La ventana se abre antes, pero Elvind permanece en memoria incluso después de cerrarlo. Para cerrarlo por completo, elige “Salir” en el menú.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index 3affaafb..5e605e10 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10975,4 +10975,6 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="8782206611688905068">Longue</translation>
+ <translation id="3508206985964173466">Activez la synchronisation pour voir ici les onglets ouverts sur vos autres appareils.</translation>
+ <translation id="2858562955787589629">Ouvrir les paramètres de synchronisation</translation>
++<translation id="4241850912806450542">Démarrer Elvind avec Windows</translation>
++<translation id="4617317687062437655">La fenêtre s'ouvre plus vite, mais Elvind reste en mémoire même après sa fermeture. Pour le quitter complètement, choisissez « Quitter » dans le menu.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+index 3b4a4521..554b22ef 100644
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11079,4 +11079,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="8782206611688905068">Lunga</translation>
+ <translation id="3508206985964173466">Attiva la sincronizzazione per vedere qui le schede aperte sugli altri tuoi dispositivi.</translation>
+ <translation id="2858562955787589629">Apri le impostazioni di sincronizzazione</translation>
++<translation id="4241850912806450542">Avvia Elvind con Windows</translation>
++<translation id="4617317687062437655">La finestra si apre prima, ma Elvind resta in memoria anche dopo che lo chiudi. Per chiuderlo del tutto, scegli “Esci” dal menu.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index bc1910e8..4b31fb05 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10992,4 +10992,6 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="8782206611688905068">Longa</translation>
+ <translation id="3508206985964173466">Ative a sincronização para ver aqui as guias abertas nos seus outros dispositivos.</translation>
+ <translation id="2858562955787589629">Abrir as configurações de sincronização</translation>
++<translation id="4241850912806450542">Iniciar o Elvind com o Windows</translation>
++<translation id="4617317687062437655">A janela abre mais rápido, mas o Elvind continua na memória mesmo depois de fechado. Para encerrar completamente, escolha “Sair” no menu.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index 51ccee2b..9e64f424 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -5050,4 +5050,11 @@
+   <message name="IDS_ELVIND_HISTORY_SYNC_OFF_LINK" desc="Link to the sync settings, under the line that says that sync is off.">
+     Open sync settings
+   </message>
++  <!-- Elvind: start with Windows (ADR 15). -->
++  <message name="IDS_SETTINGS_ELVIND_START_WITH_WINDOWS" desc="Settings, System: switch that starts Elvind in the background when the user signs in to Windows. Off by default.">
++    Start Elvind with Windows
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_START_WITH_WINDOWS_SUB" desc="Settings, System: line under the switch that starts Elvind with Windows. Exit is the last item of the browser menu.">
++    Its window opens sooner, but Elvind stays in memory even after you close it. To quit it completely, choose Exit from the menu.
++  </message>
+ </grit-part>
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 2abd5aff..825aed19 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1057,6 +1057,13 @@ source_set("core") {
+       "//elvind/updater/updater.h",
+       "//elvind/updater/version_updater_elvind.cc",
+     ]
++
++    # Elvind: start with Windows (ADR 15).
++    sources += [
++      "//elvind/startup/background_start.cc",
++      "//elvind/startup/background_start.h",
++      "//elvind/startup/background_start_prefs.h",
++    ]
+   }
+ 
+   configs += [ "//build/config:precompiled_headers" ]
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+index 39a049f9..d72d6e10 100644
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/chrome_browser_main.h"
+ 
++#include "elvind/startup/background_start.h"  // nogncheck
+ #include "elvind/updater/updater.h"  // nogncheck
+ 
+ #include <memory>
+@@ -1724,6 +1725,8 @@ void ChromeBrowserMainParts::PreBrowserStart() {
+   g_browser_process->subresource_filter_ruleset_service();
+ 
+ #if BUILDFLAG(IS_WIN)
++  // Elvind: start with Windows and stay in memory, if turned on (ADR 15).
++  elvind::startup::BackgroundStart::Get()->Start();
+   StartupLaunchManager::From(g_browser_process)->CommitLaunchOnStartupState();
+ #endif  // BUILDFLAG(IS_WIN)
+ }
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index a642ce59..a7c3af49 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -120,6 +120,7 @@
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck
+ #include "elvind/adblock/adblock_prefs.h"  // nogncheck
++#include "elvind/startup/background_start_prefs.h"  // nogncheck
+ #include "elvind/updater/updater.h"  // nogncheck
+ #include "elvind/ntp/ntp_prefs.h"  // nogncheck
+ #include "elvind/tabs/tab_appearance.h"  // nogncheck
+@@ -346,6 +347,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kNumber;
+   // Elvind: ad and tracker blocking (ADR 9).
+ #if BUILDFLAG(IS_WIN)
++  (*s_allowlist)[elvind::startup::kStartWithWindowsPref] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[elvind::updater::kEnabledPref] =
+       settings_api::PrefType::kBoolean;
+ #endif
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index d8e42d75..f6916ea2 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/prefs/browser_prefs.h"
+ 
+ #include "elvind/adblock/adblock_prefs.h"
++#include "elvind/startup/background_start.h"
+ #include "elvind/updater/updater.h"
+ #include <array>
+ #include <optional>
+@@ -1719,6 +1720,7 @@ std::string GetCountry() {
+ void RegisterLocalState(PrefRegistrySimple* registry) {
+   elvind::adblock::RegisterLocalStatePrefs(registry);
+ #if BUILDFLAG(IS_WIN)
++  elvind::startup::RegisterLocalStatePrefs(registry);
+   elvind::updater::RegisterLocalStatePrefs(registry);
+ #endif
+   // Call outs to individual subsystems that register Local State (browser-wide)
+diff --git a/chrome/browser/resources/settings/system_page/system_page.html.ts b/chrome/browser/resources/settings/system_page/system_page.html.ts
+index 55d344cd..1430e84d 100644
+--- a/chrome/browser/resources/settings/system_page/system_page.html.ts
++++ b/chrome/browser/resources/settings/system_page/system_page.html.ts
+@@ -12,6 +12,14 @@ export function getHtml(this: SettingsSystemPageElement) {
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{systemPageTitle}"
+     class="cr-centered-card-container">
++<if expr="is_win">
++  <settings-toggle-button id="elvindStartWithWindows"
++      pref-key="elvind.startup.start_with_windows"
++      label="$i18n{elvindStartWithWindows}"
++      sub-label="$i18n{elvindStartWithWindowsSub}">
++  </settings-toggle-button>
++  <div class="hr"></div>
++</if>
+ <if expr="not is_macosx">
+   <settings-toggle-button
+       pref-key="background_mode.enabled"
+diff --git a/chrome/browser/startup/startup_launch_manager.h b/chrome/browser/startup/startup_launch_manager.h
+index 789ec252..edbe6e22 100644
+--- a/chrome/browser/startup/startup_launch_manager.h
++++ b/chrome/browser/startup/startup_launch_manager.h
+@@ -33,10 +33,12 @@ enum class StartupLaunchReason {
+   kGlic = 1,
+   kForeground = 2,
+   kOmniboxEverywhere = 3,
++  // Elvind: "Start Elvind with Windows" (ADR 15).
++  kElvind = 4,
+ 
+   // Update these when adding/removing values.
+   kMinValue = kExtensions,
+-  kMaxValue = kOmniboxEverywhere,
++  kMaxValue = kElvind,
+ };
+ 
+ // StartupLaunchManager registers with the OS so that Chrome launches on device
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index b48f1894..ff1a2415 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4488,6 +4488,9 @@ void AddSystemStrings(content::WebUIDataSource* html_source) {
+       {"hardwareAccelerationLabel",
+        IDS_SETTINGS_SYSTEM_HARDWARE_ACCELERATION_LABEL},
+ #if BUILDFLAG(IS_WIN)
++      {"elvindStartWithWindows", IDS_SETTINGS_ELVIND_START_WITH_WINDOWS},
++      {"elvindStartWithWindowsSub",
++       IDS_SETTINGS_ELVIND_START_WITH_WINDOWS_SUB},
+       {"isolationStateLabel", IDS_SETTINGS_SYSTEM_ISOLATION_STATE_LABEL},
+       {"isolationStateSubLabel", IDS_SETTINGS_SYSTEM_ISOLATION_STATE_SUBLABEL},
+ #endif  // BUILDFLAG(IS_WIN)
+diff --git a/chrome/installer/util/auto_launch_util.cc b/chrome/installer/util/auto_launch_util.cc
+index 0285da49..7c8e4ed7 100644
+--- a/chrome/installer/util/auto_launch_util.cc
++++ b/chrome/installer/util/auto_launch_util.cc
+@@ -26,7 +26,7 @@
+ namespace auto_launch_util {
+ 
+ // The prefix of the Chrome Auto-launch key under the Run key.
+-constexpr wchar_t kAutolaunchKeyValue[] = L"GoogleChromeAutoLaunch";
++constexpr wchar_t kAutolaunchKeyValue[] = L"ElvindAutoLaunch";
+ 
+ // Builds a registry key name to use when deciding where to read/write the auto-
+ // launch value to/from. It takes into account the path of the profile so that
+diff --git a/chrome/installer/util/auto_launch_util_unittest.cc b/chrome/installer/util/auto_launch_util_unittest.cc
+index 5ecadc8d..871a6a47 100644
+--- a/chrome/installer/util/auto_launch_util_unittest.cc
++++ b/chrome/installer/util/auto_launch_util_unittest.cc
+@@ -13,5 +13,5 @@ TEST(AutoLaunchUtilTest, KeyNameKnownAnswer) {
+   const base::FilePath path(FILE_PATH_LITERAL("C:\\foobar"));
+   base::ScopedPathOverride path_override(chrome::DIR_USER_DATA, path);
+   EXPECT_EQ(auto_launch_util::GetAutoLaunchKeyName(),
+-            L"GoogleChromeAutoLaunch_77A34B8C72FB474DE57439E114D86EE5");
++            L"ElvindAutoLaunch_77A34B8C72FB474DE57439E114D86EE5");
+ }
