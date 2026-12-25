@@ -93,6 +93,9 @@ class WelcomeSteps : public importer::ImporterProgressObserver {
   void OnBrowsersDetected(
       base::OnceCallback<void(std::vector<Browser>)> callback);
 
+  // Data really reached the profile (not only an item that ended).
+  void OnSomethingImported();
+
   // importer::ImporterProgressObserver:
   void ImportStarted() override;
   void ImportItemStarted(user_data_importer::ImportItem item) override;

@@ -22,12 +22,15 @@
 #include "chrome/browser/shell_integration.h"  // nogncheck
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "components/autofill/core/browser/webdata/autocomplete/autocomplete_entry.h"  // nogncheck
+#include "components/password_manager/core/browser/password_form.h"  // nogncheck
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/user_data_importer/common/importer_data_types.h"  // nogncheck
+#include "components/user_data_importer/common/imported_bookmark_entry.h"  // nogncheck
 #include "components/user_data_importer/common/importer_type.h"  // nogncheck
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"  // nogncheck
@@ -42,6 +45,51 @@
 namespace elvind::welcome {
 
 namespace {
+
+// Writes what the importer found, as usual, and tells the first run when
+// something really arrived: an item that ends without any data (a profile
+// that could not be read, an empty one) is not an import.
+class CountingProfileWriter : public ProfileWriter {
+ public:
+  CountingProfileWriter(Profile* profile, base::RepeatingClosure on_write)
+      : ProfileWriter(profile), on_write_(std::move(on_write)) {}
+
+  void AddPasswordForm(const password_manager::PasswordForm& form) override {
+    ProfileWriter::AddPasswordForm(form);
+    on_write_.Run();
+  }
+
+  void AddHistoryPage(const history::URLRows& page,
+                      history::VisitSource visit_source) override {
+    ProfileWriter::AddHistoryPage(page, visit_source);
+    if (!page.empty()) {
+      on_write_.Run();
+    }
+  }
+
+  void AddBookmarks(
+      const std::vector<user_data_importer::ImportedBookmarkEntry>& bookmarks,
+      const std::u16string& top_level_folder_name) override {
+    ProfileWriter::AddBookmarks(bookmarks, top_level_folder_name);
+    if (!bookmarks.empty()) {
+      on_write_.Run();
+    }
+  }
+
+  void AddAutocompleteFormDataEntries(
+      const std::vector<autofill::AutocompleteEntry>& autocomplete_entries)
+      override {
+    ProfileWriter::AddAutocompleteFormDataEntries(autocomplete_entries);
+    if (!autocomplete_entries.empty()) {
+      on_write_.Run();
+    }
+  }
+
+ private:
+  ~CountingProfileWriter() override = default;
+
+  base::RepeatingClosure on_write_;
+};
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // The password managers the first run offers, by Chrome Web Store id:
@@ -231,15 +279,20 @@ void WelcomeSteps::Import(int index,
   import_callback_ = std::move(callback);
   importer_host_ = new ExternalProcessImporterHost();
   importer_host_->set_observer(this);
-  importer_host_->StartImportSettings(source, profile_, items,
-                                      new ProfileWriter(profile_));
+  importer_host_->StartImportSettings(
+      source, profile_, items,
+      new CountingProfileWriter(
+          profile_, base::BindRepeating(&WelcomeSteps::OnSomethingImported,
+                                        weak_factory_.GetWeakPtr())));
 }
 
 void WelcomeSteps::ImportStarted() {}
 
 void WelcomeSteps::ImportItemStarted(user_data_importer::ImportItem item) {}
 
-void WelcomeSteps::ImportItemEnded(user_data_importer::ImportItem item) {
+void WelcomeSteps::ImportItemEnded(user_data_importer::ImportItem item) {}
+
+void WelcomeSteps::OnSomethingImported() {
   imported_something_ = true;
 }
 
