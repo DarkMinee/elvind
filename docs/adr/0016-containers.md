@@ -1,7 +1,7 @@
 # 16. Containers
 
 Date: 2026-12-25. Status: plan accepted (David, 2026-12-25); phase 0, the
-technical proof, built and tried on Windows the same day.
+technical proof, and the first version built and tried on Windows the same day.
 
 ## Context
 
@@ -96,11 +96,44 @@ not show:
 - Texts in the six languages Elvind has (it, en, es, fr, de, pt-BR), as in the
   other patches. English: "container"; Italian: "contenitore".
 
+## First version: result
+
+Built and tried on Windows on 2026-12-25 (Official build, still behind the
+feature). The rules above were tried with the real browser on a hidden Windows
+desktop, tabs on top, in the column and icons only, light and dark; the trials
+of phase 0 were repeated and pass. Not tried: the container in the hover
+card of a tab, the line with reduced motion, the option of a group after a
+restart. With the feature off no menu, page or folder
+of the containers appears. The code is in `browser/containers`, the patches are
+`patches/elvind/containers-*.patch`.
+
+Choices made while building, where the preview or the rules left room:
+
+- The option of a group is one row of its editor, "Nuove schede del gruppo",
+  with the container in use; a click opens the list. The temporary container is
+  not in that list.
+- Turning the switch off asks first only if tabs of containers are open. If it
+  is turned on again before the browser closes, those tabs come back (address
+  and pinned state only).
+- "Riapri nel contenitore" replaces the page in its tab. A page that may ask
+  before closing, or a sleeping tab, opens beside instead and the old tab then
+  closes.
+- "Clear browsing data" covers the containers also while the switch is off. The
+  removal of the data of one site does not reach them.
+- The folder of a deleted container that was in use is emptied at once and
+  removed at the next start.
+- A temporary container has no shader cache on the disk
+  (`containers-storage.patch`): Chromium writes one even for a partition in
+  memory.
+- The Italian text names the dialog as Elvind does, "Elimina dati navigazione".
+
 ## Not done yet
 
 - The cookies API of the extensions sees only the default partition.
 - `<link rel="prerender">` still goes through Chromium's NoStatePrefetch, in
   the default partition.
 - `sessionStorage` does not come back after a restart in a container.
-- If the feature is turned off, saved tabs open again outside their container.
-  The real switch has to close them instead.
+- A saved group opened again after it was closed may open its tabs without
+  their container: saved groups do not know the containers.
+- An entry of the closed tabs whose container is gone does nothing.
+- Sync of the list (last phase of the plan).
