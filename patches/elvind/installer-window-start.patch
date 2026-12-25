@@ -1,0 +1,21 @@
+Elvind (ADR 17): opened with a double click, the installer shows Elvind's own
+window (browser/installer_window), which is in setup.exe: here there is no C++
+library to draw one.
+diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -499,6 +499,14 @@ ProcessExitResult RunSetup(const Configuration& configuration,
+   // on to setup.exe
+   AppendCommandLineFlags(configuration.command_line(), &cmd_line);
+ 
++  // Elvind (ADR 17): opened with a double click, with no switches, setup.exe
++  // shows the installer's window (elvind/installer_window), which then runs
++  // this program again with the person's choices.
++  if (configuration.argument_count() <= 1 &&
++      !cmd_line.append(L" --elvind-window")) {
++    return ProcessExitResult(COMMAND_STRING_OVERFLOW);
++  }
++
+   return RunProcessAndWait(setup_exe.get(), cmd_line.get(),
+                            RUN_SETUP_FAILED_FILE_NOT_FOUND,
+                            RUN_SETUP_FAILED_PATH_NOT_FOUND,

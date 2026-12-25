@@ -1,0 +1,46 @@
+Elvind (ADR 17): links the installer's window into setup.exe, which shows it
+when it is started with --elvind-window (installer-window-start.patch).
+diff --git a/chrome/installer/setup/BUILD.gn b/chrome/installer/setup/BUILD.gn
+--- a/chrome/installer/setup/BUILD.gn
++++ b/chrome/installer/setup/BUILD.gn
+@@ -43,6 +43,7 @@ if (is_win) {
+       "//components/crash/core/app:crash_export_thunks",
+       "//components/crash/core/app:run_as_crashpad_handler",
+       "//content/public/common:static_switches",
++      "//elvind/installer_window",
+       "//rlz:rlz_lib_no_network",
+       "//services/webnn:buildflags",
+       "//url",
+@@ -128,6 +129,7 @@ if (is_win) {
+       "//components/metrics:metrics_pref_names",
+       "//components/version_info:channel",
+       "//crypto",
++      "//elvind/installer_window:switches",
+       "//third_party/crashpad/crashpad/client",
+       "//third_party/crashpad/crashpad/util",
+       "//third_party/zlib/google:zip",
+diff --git a/chrome/installer/setup/setup_main.cc b/chrome/installer/setup/setup_main.cc
+--- a/chrome/installer/setup/setup_main.cc
++++ b/chrome/installer/setup/setup_main.cc
+@@ -114,6 +114,8 @@
+ #include "components/crash/core/app/crash_switches.h"
+ #include "components/crash/core/app/run_as_crashpad_handler_win.h"
+ #include "content/public/common/content_switches.h"
++#include "elvind/installer_window/installer_switches.h"
++#include "elvind/installer_window/installer_ui.h"
+ #include "services/webnn/buildflags.h"
+ #include "url/gurl.h"
+ 
+@@ -1553,6 +1555,12 @@ int SetupMain() {
+ 
+   InitializeInstallDetails(cmd_line, prefs);
+ 
++  // Elvind (ADR 17): the installer's window.
++  if (cmd_line.HasSwitch(elvind::installer_window::kWindowSwitch)) {
++    persistent_histogram_storage.Disable();
++    return elvind::installer_window::ShowInstallerWindow(cmd_line);
++  }
++
+   bool system_install = false;
+   prefs.GetBool(installer::initial_preferences::kSystemLevel, &system_install);
+   VLOG(1) << "system install is " << system_install;
