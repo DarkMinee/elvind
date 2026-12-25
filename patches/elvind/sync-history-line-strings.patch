@@ -1,0 +1,79 @@
+Elvind (sync, ADR 7): the texts of the line shown in History while sync is off,
+with their translations. The ids are the grit fingerprints of the English text.
+
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index 2e6316c2..707a75c1 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10967,4 +10967,6 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="6065701026983762731">Kurz</translation>
+ <translation id="191428617286245680">Mittel</translation>
+ <translation id="8782206611688905068">Lang</translation>
++<translation id="3508206985964173466">Aktiviere die Synchronisierung, um hier die Tabs deiner anderen Geräte zu sehen.</translation>
++<translation id="2858562955787589629">Synchronisierungseinstellungen öffnen</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index 4149c3f9..b7f8f1c6 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10972,4 +10972,6 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="6065701026983762731">Corta</translation>
+ <translation id="191428617286245680">Media</translation>
+ <translation id="8782206611688905068">Larga</translation>
++<translation id="3508206985964173466">Activa la sincronización para ver aquí las pestañas abiertas en tus otros dispositivos.</translation>
++<translation id="2858562955787589629">Abrir los ajustes de sincronización</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index fd273dc4..3affaafb 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10973,4 +10973,6 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="6065701026983762731">Courte</translation>
+ <translation id="191428617286245680">Moyenne</translation>
+ <translation id="8782206611688905068">Longue</translation>
++<translation id="3508206985964173466">Activez la synchronisation pour voir ici les onglets ouverts sur vos autres appareils.</translation>
++<translation id="2858562955787589629">Ouvrir les paramètres de synchronisation</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+index cfbc9621..3b4a4521 100644
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11077,4 +11077,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="6065701026983762731">Corta</translation>
+ <translation id="191428617286245680">Media</translation>
+ <translation id="8782206611688905068">Lunga</translation>
++<translation id="3508206985964173466">Attiva la sincronizzazione per vedere qui le schede aperte sugli altri tuoi dispositivi.</translation>
++<translation id="2858562955787589629">Apri le impostazioni di sincronizzazione</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index 4daf4796..bc1910e8 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10990,4 +10990,6 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="6065701026983762731">Curta</translation>
+ <translation id="191428617286245680">Média</translation>
+ <translation id="8782206611688905068">Longa</translation>
++<translation id="3508206985964173466">Ative a sincronização para ver aqui as guias abertas nos seus outros dispositivos.</translation>
++<translation id="2858562955787589629">Abrir as configurações de sincronização</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index 247548a3..51ccee2b 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -5043,4 +5043,11 @@
+   <message name="IDS_SETTINGS_ELVIND_SYNC_SERVER_BUSY" desc="Elvind sync settings: elvindSyncServerBusy. Discreet notice shown when the sync servers are close to their daily limit.">
+     The Elvind sync servers are very busy right now and may not work properly.
+   </message>
++  <!-- Elvind: tabs from other devices, in History, while sync is off (ADR 7). -->
++  <message name="IDS_ELVIND_HISTORY_SYNC_OFF" desc="Shown in History, under Tabs from other devices, while sync is off. Followed by a link to the sync settings.">
++    Turn on sync to see the tabs open on your other devices here.
++  </message>
++  <message name="IDS_ELVIND_HISTORY_SYNC_OFF_LINK" desc="Link to the sync settings, under the line that says that sync is off.">
++    Open sync settings
++  </message>
+ </grit-part>

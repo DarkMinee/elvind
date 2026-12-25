@@ -278,3 +278,6 @@ elvind/vertical-group-closed-edge.patch
 elvind/vertical-drag-past-list.patch
 elvind/vertical-group-drag-close.patch
 elvind/vertical-column-width.patch
+elvind/tab-group-icon-sync.patch
+elvind/sync-history-line-strings.patch
+elvind/sync-history-line.patch
