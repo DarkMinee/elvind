@@ -139,6 +139,9 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   shows only while the value is not the default one (`elvind-reset-button`).
   Its place is always kept. The defaults are read from the prefs. Theme, new
   tab page, switches and position of the tabs do not have it.
+- **Bookmarks bar**: "Show on mouse hover" is also in the menus of the bar and
+  of the window, with the order and the names of Settings. Ctrl+Shift+B pins a
+  bar that shows on hover; pressed again, the bar shows on hover as before.
 
 ## Consequences
 

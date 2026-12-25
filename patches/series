@@ -288,3 +288,4 @@ elvind/address-bar-text-centered.patch
 elvind/tab-icons-only-square.patch
 elvind/settings-reset-value-strings.patch
 elvind/settings-reset-value.patch
+elvind/bookmarks-bar-hover-menu.patch
