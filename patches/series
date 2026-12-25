@@ -284,7 +284,7 @@ elvind/sync-history-line.patch
 elvind/start-with-windows.patch
 elvind/graphite-precompile.patch
 # Containers: tabs with their own cookies and site data (ADR 16); code in
-# browser/containers. Off by default.
+# browser/containers.
 elvind/containers-storage.patch
 elvind/containers-tabs.patch
 elvind/containers-link-menu.patch

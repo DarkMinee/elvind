@@ -1,5 +1,5 @@
 Elvind (ADR 16): "Open link in container" in the menu of a link. Only with the
-feature ElvindContainers, off by default.
+feature ElvindContainers.
 
 diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/renderer_context_menu/BUILD.gn
 index fe5a6b1..5e3f5b1 100644

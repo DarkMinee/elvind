@@ -29,7 +29,8 @@ once. History, bookmarks, passwords and extensions stay shared.
 
 - The container of a saved tab is the extra data `elvind_container`, in the
   session and in the list of closed tabs.
-- Everything is behind the feature `ElvindContainers`, off by default. The
+- Everything is behind the feature `ElvindContainers`, on by default since David
+  tried the first version (2026-12-25). The
   folders are protected from the cleanup also while it is off.
 
 ## Phase 0
@@ -83,8 +84,7 @@ not show:
   and reloads its tabs. Deleting asks first and says how many tabs it closes;
   then it closes them, forgets the container and deletes its folder. If the
   browser stops halfway, the deletion is finished at the next start.
-- **Switch.** Off by default until David has tried it: the feature
-  `ElvindContainers` still decides whether any of this exists. With the feature
+- **Switch.** The feature `ElvindContainers` still decides whether any of this exists. With the feature
   on, the switch in Settings is on. Turning it off closes the tabs of the
   containers (after saying how many) and keeps the data. A saved tab whose
   container is off or gone is not opened again: opening it outside its

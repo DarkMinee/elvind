@@ -25,7 +25,7 @@
 
 namespace elvind::containers {
 
-BASE_FEATURE(kElvindContainers, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kElvindContainers, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
