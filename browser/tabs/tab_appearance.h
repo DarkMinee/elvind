@@ -30,6 +30,10 @@ inline constexpr char kCornerRadiusPref[] = "elvind.tabs.corner_radius";
 inline constexpr char kKeepWindowOpenPref[] = "elvind.tabs.keep_window_open";
 // How the vertical tabs column is wide: a VerticalMode.
 inline constexpr char kVerticalModePref[] = "elvind.tabs.vertical_mode";
+// The width the user dragged the edge of the fixed column to. It is kept apart
+// from the width of the column now, that other modes change.
+inline constexpr char kVerticalFixedWidthPref[] =
+    "elvind.tabs.vertical_fixed_width";
 // The side of the window the vertical tabs column is on: 0 left, 1 right.
 inline constexpr char kVerticalSidePref[] = "elvind.tabs.vertical_side";
 // How far from the strip, or from the column, a dragged tab has to be to leave
@@ -140,6 +144,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kVerticalModePref,
                                 static_cast<int>(VerticalMode::kIcons));
   registry->RegisterIntegerPref(kVerticalSidePref, 0);
+  registry->RegisterIntegerPref(kVerticalFixedWidthPref, 240);
   registry->RegisterIntegerPref(kDetachDistancePref, 0);
   registry->RegisterDictionaryPref(kGroupIconsPref);
 }

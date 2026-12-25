@@ -277,3 +277,4 @@ elvind/vertical-group-ring-layout.patch
 elvind/vertical-group-closed-edge.patch
 elvind/vertical-drag-past-list.patch
 elvind/vertical-group-drag-close.patch
+elvind/vertical-column-width.patch

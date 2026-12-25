@@ -1,0 +1,612 @@
+Elvind: the two open kinds of the column of vertical tabs keep a width of their
+own (elvind::tabs::kVerticalModePref).
+
+Fitting the titles: measures what the tabs really show, group names included,
+leaving out pinned tabs and closed groups; counts the room around a title as it
+is laid out; waits for the title of a page that loads, for a tab being dragged
+and, to get narrower, for the pointer to leave; moves with an animation when the
+mode is chosen.
+
+Fixed: its width has its own pref, so that the other modes do not change it. The
+edge is easier to hit, follows the pointer everywhere between the two limits (it
+stuck around the default width), never closes the column, where it stayed stuck,
+and a double click puts back the default width.
+
+diff --git a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
+--- a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
++++ b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
+@@ -302,7 +302,10 @@ void VerticalTabStripStateControllerImpl::OnElvindVerticalModeChanged() {
+     is_expand_on_hover_enabled_ = opens_on_hover;
+     NotifyExpandOnHoverEnabledChanged(is_expand_on_hover_enabled_);
+   }
+-  if (IsCollapsed() == icons_only) {
++  // While it closes the column is still open: a mode chosen then has to turn it
++  // back, or it would stay closed.
++  if ((GetCollapseState() != VerticalTabStripCollapseState::kExpanded) ==
++      icons_only) {
+     return;
+   }
+   if (delegate_ && is_vertical_tabs_enabled_) {
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -86,12 +86,21 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/web_contents.h"
+ #include "components/prefs/pref_change_registrar.h"
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/group_icons.h"
+ #include "elvind/tabs/tab_appearance.h"
++#include "base/timer/timer.h"
++#include "chrome/browser/ui/tab_ui_helper.h"
++#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
++#include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
++#include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
++#include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/gfx/animation/animation_delegate.h"
+ #include "ui/gfx/animation/slide_animation.h"
+@@ -100,10 +109,10 @@
+ #include "ui/views/style/typography_provider.h"
+ 
+ namespace {
+-constexpr int kResizeAreaWidth = 5;
+-constexpr int kCollapsedResizeAreaWidth = 2;
++// Elvind: 5 and 2 were too few to hit. The tabs begin 12 px from the edge.
++constexpr int kResizeAreaWidth = 8;
++constexpr int kCollapsedResizeAreaWidth = 6;
+ constexpr int kKeyboardResizeWidth = 50;
+-constexpr int kSnapDistance = 15;
+ 
+ // Shadow is used in expand-on-hover mode. Shadow radius and opacity are dynamic
+ // and set by the layout.
+@@ -136,46 +145,151 @@ constexpr base::TimeDelta kVerticalTabsExpandOnHoverVelocityHeuristicEdgeDelay =
+ DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(VerticalTabStripRegionView,
+                                        kAnimationCompletedEvent);
+ 
+-// Elvind: measures the titles and moves the width of the open column to the
+-// longest one, little by little.
++// Elvind: the width of the open column. In the mode that fits the titles it
++// measures them and moves to the longest one; in the fixed mode it is the width
++// the user dragged the edge to.
+ class VerticalTabStripRegionView::ElvindFit : public TabStripModelObserver,
+                                               public gfx::AnimationDelegate {
+  public:
+   ElvindFit(VerticalTabStripRegionView* view,
+             TabStripModel* model,
+-            PrefService* prefs)
+-      : view_(view), model_(model), prefs_(prefs) {
++            Profile* profile)
++      : view_(view), model_(model), prefs_(profile->GetPrefs()) {
+     animation_.SetSlideDuration(elvind::motion::kMedium);
+     animation_.SetTweenType(elvind::motion::kSoftTween);
+     model_->AddObserver(this);
+     registrar_.Init(prefs_);
+     registrar_.Add(elvind::tabs::kVerticalModePref,
+-                   base::BindRepeating(&ElvindFit::Update,
+-                                       base::Unretained(this), false));
++                   base::BindRepeating(&ElvindFit::OnModeChanged,
++                                       base::Unretained(this)));
++    icons_ = elvind::tabs::GroupIconStore::From(profile);
++    icons_subscription_ = icons_->RegisterOnChanged(
++        base::BindRepeating(&ElvindFit::Changed, base::Unretained(this)));
++    if (fixed() &&
++        prefs_->FindPreference(elvind::tabs::kVerticalFixedWidthPref)
++            ->IsDefaultValue()) {
++      // A width dragged before the pref was there.
++      SaveFixedWidth(view_->uncollapsed_width());
++    }
++    if (fits()) {
++      MoveTo(Measure(), false);
++    } else if (fixed()) {
++      MoveTo(FixedWidth(), false);
++    }
+   }
+   ElvindFit(const ElvindFit&) = delete;
+   ElvindFit& operator=(const ElvindFit&) = delete;
+   ~ElvindFit() override = default;
+ 
+-  bool active() const {
+-    return elvind::tabs::GetVerticalMode(prefs_) !=
++  bool fits() const {
++    return elvind::tabs::GetVerticalMode(prefs_) ==
++           elvind::tabs::VerticalMode::kFit;
++  }
++  bool fixed() const {
++    return elvind::tabs::GetVerticalMode(prefs_) ==
+            elvind::tabs::VerticalMode::kFixed;
+   }
+ 
+-  void Update(bool animate) {
+-    if (!active()) {
++  // The edge is being dragged: it alone decides the width.
++  void Stop() { animation_.Stop(); }
++
++  void SaveFixedWidth(int width) {
++    prefs_->SetInteger(elvind::tabs::kVerticalFixedWidthPref, width);
++  }
++
++  void ResetFixedWidth() {
++    prefs_->ClearPref(elvind::tabs::kVerticalFixedWidthPref);
++    // Not the default value: that stands for "never dragged".
++    SaveFixedWidth(tabs::kVerticalTabStripDefaultUncollapsedWidth);
++    MoveTo(FixedWidth(), true);
++  }
++
++  // The pointer left the column.
++  void PointerLeft() {
++    if (waits_for_pointer_) {
++      Changed();
++    }
++  }
++
++ private:
++  // A column gets wider soon after a change, and narrower only once nothing has
++  // changed for a while: a page that loads shows several titles in a row.
++  static constexpr base::TimeDelta kGrowDelay = base::Milliseconds(120);
++  static constexpr base::TimeDelta kShrinkDelay = base::Milliseconds(420);
++
++  int FixedWidth() const {
++    return std::clamp(
++        prefs_->GetInteger(elvind::tabs::kVerticalFixedWidthPref),
++        tabs::kVerticalTabStripUncollapsedMinWidth,
++        tabs::kVerticalTabStripUncollapsedMaxWidth);
++  }
++
++  void OnModeChanged() {
++    timer_.Stop();
++    waits_for_pointer_ = false;
++    if (fits()) {
++      MoveTo(Measure(), true);
++    } else if (fixed()) {
++      MoveTo(FixedWidth(), true);
++    } else {
++      // The column closes from the width it has.
++      animation_.Stop();
++    }
++  }
++
++  void Changed() {
++    if (fits()) {
++      timer_.Start(FROM_HERE, kGrowDelay,
++                   base::BindOnce(&ElvindFit::Update, base::Unretained(this),
++                                  /*may_shrink=*/false));
++    }
++  }
++
++  void Update(bool may_shrink) {
++    if (!fits()) {
+       return;
+     }
+-    const int target = Measure();
+-    if (target == to_) {
++    waits_for_pointer_ = false;
++    if (view_->ElvindIsDragging()) {
++      timer_.Start(FROM_HERE, kShrinkDelay,
++                   base::BindOnce(&ElvindFit::Update, base::Unretained(this),
++                                  /*may_shrink=*/false));
+       return;
+     }
+-    from_ = current_ ? current_ : target;
+-    to_ = target;
+-    if (!animate || !current_ || !elvind::motion::ShouldAnimate() ||
+-        !view_->GetWidget() || !view_->GetWidget()->IsVisible()) {
+-      animation_.Reset(1);
+-      current_ = to_;
++    bool loading = false;
++    const int target = Measure(&loading);
++    if (target < to_) {
++      if (loading) {
++        // Changed() runs again with the title or when the load ends.
++        return;
++      }
++      if (!may_shrink) {
++        timer_.Start(FROM_HERE, kShrinkDelay,
++                     base::BindOnce(&ElvindFit::Update, base::Unretained(this),
++                                    /*may_shrink=*/true));
++        return;
++      }
++      // The X of the next tab stays under the pointer.
++      if (view_->IsMouseHovered()) {
++        waits_for_pointer_ = true;
++        return;
++      }
++    }
++    MoveTo(target, true);
++  }
++
++  void MoveTo(int width, bool animate) {
++    const int now = view_->uncollapsed_width();
++    if (width == to_ && (animation_.is_animating() || now == width)) {
++      return;
++    }
++    animation_.Stop();
++    from_ = now;
++    to_ = width;
++    if (!animate || now == width || !elvind::motion::ShouldAnimate() ||
++        view_->target_collapse_state_.collapsed || view_->IsAnimatingSize() ||
++        view_->state_controller_->IsCollapsed() || !view_->GetWidget() ||
++        !view_->GetWidget()->IsVisible()) {
+       view_->ElvindSetFitWidth(to_, true);
+       return;
+     }
+@@ -183,22 +297,70 @@ class VerticalTabStripRegionView::ElvindFit : public TabStripModelObserver,
+     animation_.Show();
+   }
+ 
+- private:
+-  int Measure() const {
++  // `loading` is set if a tab has no title of its own yet: until it has, it shows
++  // its address, or that it is loading, and the column does not follow those.
++  int Measure(bool* loading = nullptr) const {
+     const gfx::FontList& font = views::TypographyProvider::Get().GetFont(
+         views::style::CONTEXT_LABEL, views::style::STYLE_PRIMARY);
++    // As the tabs are laid out (tab_view_vertical_layout.cc): the margins, the
++    // icon with its gap, then the title, and the X with its own.
++    constexpr int kIcon = 16;
++    constexpr int kInset = 8;
++    constexpr int kGap = 4;
++    constexpr int kAroundTitle =
++        kInset + kIcon + kInset + kGap + kIcon + kGap + kInset;
++    const int margins =
++        2 * GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
++
+     int widest = 0;
+     for (int i = 0; i < model_->count(); ++i) {
+-      content::WebContents* const contents = model_->GetWebContentsAt(i);
+-      if (contents) {
+-        widest = std::max(widest,
+-                          gfx::GetStringWidth(contents->GetTitle(), font));
++      tabs::TabInterface* const tab = model_->GetTabAtIndex(i);
++      // Pinned tabs, and those of a closed group, show no title.
++      if (tab->IsPinned()) {
++        continue;
++      }
++      if (const auto group = tab->GetGroup();
++          group && model_->IsGroupCollapsed(*group)) {
++        continue;
+       }
++      TabUIHelper* const helper = TabUIHelper::From(tab);
++      if (!helper) {
++        continue;
++      }
++      content::WebContents* const contents = tab->GetContents();
++      content::NavigationEntry* const entry =
++          contents->GetController().GetVisibleEntry();
++      if (loading && contents->IsLoading() &&
++          (!entry || entry->GetTitle().empty())) {
++        *loading = true;
++        continue;
++      }
++      const std::u16string title =
++          helper->ShouldRenderLoadingTitle()
++              ? l10n_util::GetStringUTF16(IDS_TAB_LOADING_TITLE)
++              : WindowMetadataController::FormatTitleForDisplay(
++                    helper->GetTitle());
++      int width = gfx::GetStringWidth(title, font) + kAroundTitle;
++      tabs::TabAlertController* const alerts =
++          tabs::TabAlertController::From(tab);
++      if (alerts && alerts->GetAlertToShow()) {
++        width += kIcon + kGap;
++      }
++      if (tab->IsSplit()) {
++        width = 2 * width + SplitTabView::kSplitViewGap;
++      }
++      widest = std::max(widest, width + margins);
+     }
+-    // Icon, close button and the margins of tab and column.
+-    constexpr int kAround = 104;
+-    return std::clamp(widest + kAround,
+-                      tabs::kVerticalTabStripUncollapsedMinWidth,
++    if (const TabGroupModel* const groups = model_->group_model()) {
++      for (const tab_groups::TabGroupId& id : groups->ListTabGroups()) {
++        const TabGroup* const group = groups->GetTabGroup(id);
++        widest = std::max(
++            widest,
++            TabGroupHeaderView::ElvindColumnWidthFor(
++                *group->visual_data(), icons_->Get(id), group->tab_count()));
++      }
++    }
++    return std::clamp(widest, tabs::kVerticalTabStripUncollapsedMinWidth,
+                       elvind::tabs::kVerticalFitMaxWidth);
+   }
+ 
+@@ -207,7 +369,9 @@ class VerticalTabStripRegionView::ElvindFit : public TabStripModelObserver,
+       TabStripModel* tab_strip_model,
+       const TabStripModelChange& change,
+       const TabStripSelectionChange& selection) override {
+-    Update(true);
++    if (change.type() != TabStripModelChange::kSelectionOnly) {
++      Changed();
++    }
+     // The first tab gains or loses its X with the second one.
+     if (model_->count() == 1 || model_->count() == 2) {
+       if (views::View* const tab = view_->GetTabAnchorView(
+@@ -218,31 +382,88 @@ class VerticalTabStripRegionView::ElvindFit : public TabStripModelObserver,
+   }
+   void OnTabChangedAt(tabs::TabInterface* tab,
+                       TabChangeType change_type) override {
+-    if (change_type == TabChangeType::kAll) {
+-      Update(true);
++    if (change_type == TabChangeType::kAll ||
++        change_type == TabChangeType::kLoadingOnly) {
++      Changed();
+     }
+   }
++  void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override {
++    Changed();
++  }
++  void OnTabGroupChanged(const TabGroupChange& change) override { Changed(); }
++  void OnSplitTabChanged(const SplitTabChange& change) override { Changed(); }
+ 
+   // gfx::AnimationDelegate:
+   void AnimationProgressed(const gfx::Animation*) override {
+-    current_ = animation_.CurrentValueBetween(from_, to_);
+-    view_->ElvindSetFitWidth(current_, false);
++    view_->ElvindSetFitWidth(animation_.CurrentValueBetween(from_, to_), false);
+   }
+   void AnimationEnded(const gfx::Animation*) override {
+-    current_ = to_;
+-    view_->ElvindSetFitWidth(current_, true);
++    view_->ElvindSetFitWidth(to_, true);
+   }
+ 
+   const raw_ptr<VerticalTabStripRegionView> view_;
+   const raw_ptr<TabStripModel> model_;
+   const raw_ptr<PrefService> prefs_;
+   PrefChangeRegistrar registrar_;
++  raw_ptr<elvind::tabs::GroupIconStore> icons_;
++  base::CallbackListSubscription icons_subscription_;
++  base::OneShotTimer timer_;
++  bool waits_for_pointer_ = false;
+   gfx::SlideAnimation animation_{this};
+   int from_ = 0;
+   int to_ = 0;
+-  int current_ = 0;
+ };
+ 
++// Elvind: the edge of the column. A double click puts back the default width,
++// and a drag that is cut short leaves the column where it got to.
++class VerticalTabStripRegionView::ElvindEdge : public views::ResizeArea {
++  METADATA_HEADER(ElvindEdge, views::ResizeArea)
++
++ public:
++  explicit ElvindEdge(VerticalTabStripRegionView* view)
++      : views::ResizeArea(view), view_(view) {}
++
++  // views::ResizeArea:
++  bool OnMousePressed(const ui::MouseEvent& event) override {
++    reset_ = event.IsOnlyLeftMouseButton() &&
++             (event.flags() & ui::EF_IS_DOUBLE_CLICK) &&
++             view_->elvind_fit_->fixed() &&
++             !view_->state_controller_->IsCollapsed();
++    if (reset_) {
++      view_->elvind_fit_->ResetFixedWidth();
++      return true;
++    }
++    return ResizeArea::OnMousePressed(event);
++  }
++  bool OnMouseDragged(const ui::MouseEvent& event) override {
++    if (reset_) {
++      return true;
++    }
++    last_in_screen_ = event.location();
++    ConvertPointToScreen(this, &last_in_screen_);
++    return ResizeArea::OnMouseDragged(event);
++  }
++  void OnMouseCaptureLost() override {
++    if (!is_resizing()) {
++      return;
++    }
++    gfx::Point point = last_in_screen_;
++    ConvertPointFromScreen(this, &point);
++    OnMouseReleased(ui::MouseEvent(ui::EventType::kMouseReleased, point, point,
++                                   base::TimeTicks::Now(),
++                                   ui::EF_LEFT_MOUSE_BUTTON,
++                                   ui::EF_LEFT_MOUSE_BUTTON));
++  }
++
++ private:
++  const raw_ptr<VerticalTabStripRegionView> view_;
++  bool reset_ = false;
++  gfx::Point last_in_screen_;
++};
++
++BEGIN_METADATA(VerticalTabStripRegionView, ElvindEdge)
++END_METADATA
++
+ void VerticalTabStripRegionView::ElvindSetFitWidth(int width, bool done) {
+   target_collapse_state_.uncollapsed_width = width;
+   if (done) {
+@@ -252,6 +473,13 @@ void VerticalTabStripRegionView::ElvindSetFitWidth(int width, bool done) {
+   InvalidateLayout();
+ }
+ 
++// Only the fixed column has an edge to drag.
++void VerticalTabStripRegionView::ElvindUpdateEdge() {
++  resize_area_->SetVisible(resize_area_->is_resizing() ||
++                           (organizer_panel_show_percent_ == 0.0 &&
++                            elvind_fit_ && elvind_fit_->fixed()));
++}
++
+ VerticalTabStripRegionView::VerticalTabStripRegionView(
+     tabs::VerticalTabStripStateController* state_controller,
+     actions::ActionItem* root_action_item,
+@@ -327,7 +555,7 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+   // Views that go into the content area above
+   // --------------
+ 
+-  resize_area_ = AddChildView(std::make_unique<views::ResizeArea>(this));
++  resize_area_ = AddChildView(std::make_unique<ElvindEdge>(this));
+   resize_area_->SetProperty(views::kViewIgnoredByLayoutKey, true);
+   resize_area_->SetFocusBehavior(views::View::FocusBehavior::ACCESSIBLE_ONLY);
+   views::FocusRing::Install(resize_area_);
+@@ -365,8 +593,7 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+ 
+   elvind_fit_ = std::make_unique<ElvindFit>(
+       this, browser_view->browser()->GetTabStripModel(),
+-      browser_view->browser()->GetProfile()->GetPrefs());
+-  elvind_fit_->Update(false);
++      browser_view->browser()->GetProfile());
+ 
+   elvind_prefs_ = browser_view->browser()->GetProfile()->GetPrefs();
+   elvind_side_registrar_.Init(elvind_prefs_);
+@@ -697,11 +924,7 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+   resize_area_->SetBoundsRect(
+       gfx::Rect(ElvindOnRight() ? 0 : width() - resize_area_width_, 0,
+                 resize_area_width_, bounds().height()));
+-  // Elvind: a column that fits its titles has no edge to drag.
+-  resize_area_->SetVisible(organizer_panel_show_percent_ == 0.0 &&
+-                           !(elvind_fit_ && elvind_fit_->active() &&
+-                             (!state_controller_->IsCollapsed() ||
+-                              !state_controller_->IsExpandOnHoverEnabled())));
++  ElvindUpdateEdge();
+   shadow_frame_->SetBoundsRect(GetLocalBounds());
+ 
+   // Ensure that we update the drop arrow position so that it does not render in
+@@ -838,6 +1061,9 @@ void VerticalTabStripRegionView::HandleMouseExited() {
+     return;
+   }
+ #endif
++  if (elvind_fit_) {
++    elvind_fit_->PointerLeft();
++  }
+   UpdateExpandOnHoverState(false);
+ }
+ 
+@@ -935,6 +1161,7 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+                                           bool done_resizing) {
+   CHECK(tab_strip_view());
+   tab_strip_view()->SetIsAnimatingSize(!done_resizing);
++  elvind_fit_->Stop();
+   if (!starting_width_on_resize_.has_value()) {
+     starting_width_on_resize_ = width();
+     state_controller_->SetIsResizing(true);
+@@ -950,19 +1177,16 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+   }
+ 
+   tabs::VerticalTabStripState new_state;
++  // Elvind: the edge opens a closed column but never closes an open one: the
++  // column of icons is another mode, and this one would have been stuck in it.
+   new_state.collapsed =
++      previously_collapsed &&
+       proposed_width <= tabs::kVerticalTabStripCollapseSnapWidth;
+   new_state.uncollapsed_width = target_collapse_state_.uncollapsed_width;
+   if (!new_state.collapsed) {
+     new_state.uncollapsed_width =
+         std::clamp(proposed_width, tabs::kVerticalTabStripUncollapsedMinWidth,
+                    tabs::kVerticalTabStripUncollapsedMaxWidth);
+-    if (std::abs(new_state.uncollapsed_width -
+-                 tabs::kVerticalTabStripDefaultUncollapsedWidth) <
+-        kSnapDistance) {
+-      new_state.uncollapsed_width =
+-          tabs::kVerticalTabStripDefaultUncollapsedWidth;
+-    }
+     if (done_resizing) {
+       // We only want to save the uncollapsed width to the state controller if
+       // the user has lifted their mouse, otherwise dragging the resize area to
+@@ -970,6 +1194,7 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+       // to the minimum expanded width, and not to the starting width of the
+       // drag-to-collapse operation.
+       state_controller_->SetUncollapsedWidth(new_state.uncollapsed_width);
++      elvind_fit_->SaveFixedWidth(new_state.uncollapsed_width);
+     }
+   } else if (done_resizing) {
+     // If we are done resizing while in collapsed state, update the target state
+@@ -978,8 +1203,7 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+   }
+ 
+   if (done_resizing) {
+-    resize_area_->SetVisible(!state_controller_->IsCollapsed() ||
+-                             !state_controller_->IsExpandOnHoverEnabled());
++    ElvindUpdateEdge();
+     base::RecordAction(base::UserMetricsAction(
+         new_state.collapsed ? "VerticalTabs_TabStrip_ResizeToCollapsed"
+                             : "VerticalTabs_TabStrip_ResizeToUncollapsed"));
+@@ -1121,9 +1345,7 @@ void VerticalTabStripRegionView::OnCollapseStateChanged(
+   // the collapsing state.
+   bool collapsed = state != tabs::VerticalTabStripCollapseState::kExpanded;
+ 
+-  resize_area_->SetVisible(!collapsed ||
+-                           !state_controller_->IsExpandOnHoverEnabled() ||
+-                           resize_area_->is_resizing());
++  ElvindUpdateEdge();
+ 
+   resize_area_width_ = collapsed ? kCollapsedResizeAreaWidth : kResizeAreaWidth;
+ 
+@@ -1189,8 +1411,7 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+ }
+ 
+ void VerticalTabStripRegionView::OnExpandOnHoverEnabledChanged(bool enabled) {
+-  resize_area_->SetVisible(!state_controller_->IsCollapsed() || !enabled ||
+-                           resize_area_->is_resizing());
++  ElvindUpdateEdge();
+   UpdateExpandOnHoverState();
+ }
+ 
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+@@ -156,9 +156,12 @@ class VerticalTabStripRegionView final
+   }
+ 
+  private:
+-  // Elvind: with "fitting" and "icons only" (elvind::tabs::kVerticalModePref)
+-  // the open column is as wide as the longest title, and follows it.
++  // Elvind: with "fitting" (elvind::tabs::kVerticalModePref) the column is as
++  // wide as the longest title, and follows it; with "fixed" it has the width its
++  // edge was dragged to.
+   class ElvindFit;
++  class ElvindEdge;
++  void ElvindUpdateEdge();
+   void ElvindSetFitWidth(int width, bool done);
+   std::unique_ptr<ElvindFit> elvind_fit_;
+   // Elvind: the column may be on the right (elvind::tabs::kVerticalSidePref):
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+@@ -607,6 +607,24 @@ void TabGroupHeaderView::ElvindSetColumn(double open,
+   }
+ }
+ 
++// static
++int TabGroupHeaderView::ElvindColumnWidthFor(
++    const tab_groups::TabGroupVisualData& data,
++    const elvind::tabs::GroupIcon* icon,
++    int tabs) {
++  using elvind::tabs::GroupChip;
++  // A chip with all the room it wants says how wide it is.
++  auto chip = std::make_unique<GroupChip>();
++  chip->SetLook({.name = data.title(),
++                 .icon = icon ? &*icon->icon : nullptr,
++                 .tabs = tabs});
++  chip->SetClosed(data.is_collapsed(), /*animate=*/false);
++  chip->SetOpen(1, 10000, 0);
++  return GroupChip::kX + chip->OpenWidth() + kElvindEditorButtonGap +
++         kElvindEditorButtonSize +
++         GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
++}
++
+ void TabGroupHeaderView::ElvindSetIcon(const elvind::tabs::GroupIcon* icon) {
+   if (icon != elvind_icon_) {
+     elvind_icon_ = icon;
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.h b/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
+@@ -133,6 +133,10 @@ class TabGroupHeaderView : public views::FlexLayoutView,
+   void ElvindUseChip();
+   void ElvindSetColumn(double open, int column_width, int open_width);
+   // Null for the first letter of the name.
++  // How wide an open column has to be for the whole name of a group.
++  static int ElvindColumnWidthFor(const tab_groups::TabGroupVisualData& data,
++                                  const elvind::tabs::GroupIcon* icon,
++                                  int tabs);
+   void ElvindSetIcon(const elvind::tabs::GroupIcon* icon);
+   elvind::tabs::GroupChip* elvind_chip() { return elvind_chip_; }
+   void Layout(PassKey) override;

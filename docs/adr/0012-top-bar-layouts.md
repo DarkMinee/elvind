@@ -25,8 +25,13 @@ tabs on one row (`single-row-top-bar.patch`).
 - **Posizione schede**: horizontal (default) or vertical. Vertical uses
   Chromium's vertical tab strip, with a column of four kinds
   (`elvind.tabs.vertical_mode`, previews "Schede in verticale"):
-  - as wide as the titles;
-  - fixed width, set by dragging its edge;
+  - as wide as the longest title or group name on show, from 126 to 310 px.
+    It widens at once and narrows only when nothing has changed for half a
+    second and the pointer is not on the column; it waits while a tab is
+    dragged. Its edge cannot be dragged;
+  - fixed width, set by dragging its edge, from 126 to 400 px. The edge never
+    closes the column, and a double click puts back 240 px. The width is kept
+    in `elvind.tabs.vertical_fixed_width`, apart from that of the other modes;
   - icons only, opening over the page on hover (default);
   - icons only, always (`3`, David, 2026-12-24): nothing opens it, neither
     the mouse, nor the keyboard, nor a drag, and the button and the menu
