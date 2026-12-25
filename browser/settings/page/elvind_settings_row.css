@@ -29,6 +29,10 @@ cr-button {
 #fold {
   display: grid;
   grid-template-rows: 1fr;
+}
+
+/* Not while the page is being filled the first time. */
+:host-context([settled]) #fold {
   transition: grid-template-rows 300ms var(--elvind-ease), opacity 300ms;
 }
 
@@ -413,6 +417,12 @@ output {
   background: var(--elvind-seta-night) center / cover;
 }
 
+@media (min-width: 561px) {
+  :host([beside-first]) #body {
+    box-shadow: none;
+  }
+}
+
 @media (max-width: 560px) {
   .row:has(.segments, .slider) {
     flex-wrap: wrap;
@@ -424,7 +434,7 @@ output {
   }
 
   .row:has(.segments, .slider) .control {
-    flex: 1 1 100%;
+    flex: 1 1 calc(100% - 60px);
   }
 
   .segments {
@@ -443,7 +453,7 @@ output {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #fold,
+  :host-context([settled]) #fold,
   .segments::before {
     transition: none;
   }
@@ -455,6 +465,16 @@ output {
 }
 
 @media (forced-colors: active) {
+  :host {
+    --elvind-accent: Highlight;
+    --elvind-control: ButtonText;
+  }
+
+  .pictures i,
+  .slider cr-slider {
+    forced-color-adjust: none;
+  }
+
   .segments,
   .chips button,
   .pictures i {

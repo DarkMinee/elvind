@@ -940,7 +940,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +      first run
 +    </message>
 +    <message name="IDS_ELVIND_SET_WORDS_CONTAINERS" desc="Settings of Elvind: Words Containers" meaning="Elvind settings: Words Containers">
-+      separate accounts container
++      separate accounts container sites websites
 +    </message>
 +    <message name="IDS_ELVIND_SET_WORDS_ABOUT" desc="Settings of Elvind: Words About" meaning="Elvind settings: Words About">
 +      version update help

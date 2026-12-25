@@ -72,6 +72,7 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
 
   static override get properties() {
     return {
+      settled: {type: Boolean, reflect: true},
       ready_: {type: Boolean},
       section_: {type: Object},
       query_: {type: String},
@@ -83,6 +84,8 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
     };
   }
 
+  /** The first values are in: from here on, what changes may move. */
+  accessor settled: boolean = false;
   protected accessor ready_: boolean = false;
   protected accessor section_: Section = getSections()[0];
   protected accessor query_: string = '';
@@ -118,6 +121,7 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
     await this.store_.start();
     loadFacts(this.store_);
     this.ready_ = true;
+    setTimeout(() => this.settled = true, 500);
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -268,6 +272,12 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
   protected isFirst_(rows: Row[], row: Row): boolean {
     return row ===
         rows.find(r => this.store_.exists(r) && this.store_.applies(r));
+  }
+
+  /** The row beside the first, where a wide window has two columns. */
+  protected isBesideFirst_(group: Group, row: Row): boolean {
+    const rows = this.getRows_(group.rows);
+    return !!group.twoColumns && !row.wide && !rows[0]?.wide && row === rows[1];
   }
 
   protected isWide_(group: Group, row: Row): boolean {

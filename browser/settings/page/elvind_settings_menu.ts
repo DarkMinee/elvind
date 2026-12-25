@@ -11,6 +11,7 @@ import '//resources/cr_elements/cr_icon/cr_icon.js';
 import './elvind_settings_icons.html.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {pageVisibility} from '../page_visibility.js';
 import {routes} from '../route.js';
@@ -49,13 +50,17 @@ export class ElvindSettingsMenuElement extends ElvindSettingsMenuElementBase {
   protected accessor sections_: Section[] = getSections();
   protected accessor current_: string = '';
 
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    // The menu on top of a narrow window shows only a part of itself.
+    if (this.narrow) {
+      this.shadowRoot.querySelector('[aria-current=page]')
+          ?.scrollIntoView({block: 'nearest', inline: 'center'});
+    }
+  }
+
   override currentRouteChanged(route: Route) {
     this.current_ = this.sectionOf_(route);
-    if (this.narrow) {
-      this.updateComplete.then(
-          () => this.shadowRoot.querySelector('[aria-current=page]')
-                    ?.scrollIntoView({block: 'nearest', inline: 'center'}));
-    }
   }
 
   focusFirstItem() {

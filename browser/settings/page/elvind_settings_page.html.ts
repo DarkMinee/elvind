@@ -25,6 +25,7 @@ ${this.ready_ && this.query_ === '' ? html`
                 .handler="${this.getHandler_(row)}"
                 ?wide="${this.isWide_(group, row)}"
                 ?first="${this.isFirst_(group.rows, row)}"
+                ?beside-first="${this.isBesideFirst_(group, row)}"
                 @elvind-restart="${this.onElvindRestart_}">
             </elvind-settings-row>
           `)}

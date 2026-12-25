@@ -13,7 +13,7 @@ A text that Chromium already has, word for word in every language, is reused.
 The others have a meaning of their own, because the same English word can need
 different translations ("Blocked": Bloccato, Bloccati).
 
-Usage: make-settings-strings.py <chromium/src>
+Usage: make-settings-strings.py <chromium/src> [another copy of the text files]
 """
 import difflib
 import html
@@ -69,12 +69,16 @@ def constant(name):
 
 def main():
     src = sys.argv[1]
+    # Where the texts are read, if not there: another copy of the same files.
+    texts = sys.argv[2] if len(sys.argv) > 2 else src
     sys.dont_write_bytecode = True
     sys.path.insert(0, os.path.join(src, 'tools', 'grit'))
     from grit.extern import tclib
 
-    grdp = read(os.path.join(src, GRDP))
-    xtb = {l: read(os.path.join(src, XTB % l)) for l in LANGUAGES}
+    grdp = read(os.path.join(texts, GRDP))
+    assert 'IDS_ELVIND_' in grdp and 'IDS_ELVIND_SET_' not in grdp, (
+        'the texts need all the patches before these, and not these')
+    xtb = {l: read(os.path.join(texts, XTB % l)) for l in LANGUAGES}
     existing = {l: dict(re.findall(
         r'<translation id="(\d+)">(.*?)</translation>', xtb[l], re.S))
         for l in LANGUAGES}

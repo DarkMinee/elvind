@@ -10,6 +10,8 @@
  * pictures are lines computed once from the drawing of the new tab page. */
 :host {
   --cr-card-background-color: var(--elvind-card);
+  --cr-card-border-radius: 10px;
+  --cr-card-shadow: none;
   --cr-primary-text-color: light-dark(#1b1826, #f0edf7);
   --cr-secondary-text-color: light-dark(#5b5569, #aaa3ba);
   --elvind-accent: light-dark(#6d3df0, #b49bff);

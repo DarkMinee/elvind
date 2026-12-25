@@ -334,5 +334,5 @@ WordsNetwork|network connection|rete connessione|red conexión|réseau connexion
 WordsContrast|contrast|contrasto|contraste|contraste|kontrast|contraste
 WordsTouchpad|touchpad gesture swipe|touchpad gesto swipe|panel táctil gesto|pavé tactile geste|touchpad geste|touchpad gesto
 WordsWelcome|first run|primo avvio|primer inicio|premier lancement|erster start|primeira execução
-WordsContainers|separate accounts container|account separati container|cuentas separadas container|comptes séparés container|getrennte konten container|contas separadas container
+WordsContainers|separate accounts container sites websites|account separati container siti web|cuentas separadas container sitios web|comptes séparés container sites web|getrennte konten container websites seiten|contas separadas container sites web
 WordsAbout|version update help|versione informazioni aggiornamenti aiuto problema|versión actualización ayuda problema|version mise à jour aide problème|version update hilfe problem|versão atualização ajuda problema
