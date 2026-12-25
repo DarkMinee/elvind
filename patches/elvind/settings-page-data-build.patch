@@ -1,0 +1,17 @@
+Elvind (ADR 17): texts and initial values of the new pages.
+
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -164,6 +164,11 @@
+     # Elvind: sync with a 24-word code (ADR 7).
+     "//elvind/sync/elvind_sync_handler.cc",
+     "//elvind/sync/elvind_sync_handler.h",
++
++    # Elvind: the settings, arranged again (ADR 17).
++    "//elvind/settings/settings_page_data.cc",
++    "//elvind/settings/settings_page_data.h",
++    "//elvind/settings/settings_page_strings.inc",
+     "metrics_reporting_handler.cc",
+     "omnibox_everywhere_settings_handler.cc",
+     "on_startup_handler.cc",

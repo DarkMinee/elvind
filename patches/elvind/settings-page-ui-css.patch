@@ -1,0 +1,50 @@
+Elvind (ADR 17): the colours, for every page of the settings, and the
+layout of a narrow window.
+
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -8,8 +8,9 @@
+  * #import=chrome://resources/cr_elements/cr_scrollable_lit.css.js
+  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+  * #import=../settings_shared_lit.css.js
++ * #import=../elvind_page/elvind_settings_colors.css.js
+  * #import=../settings_vars.css.js
+- * #include=cr-page-host-style-lit cr-scrollable-lit settings-shared-lit
++ * #include=cr-page-host-style-lit cr-scrollable-lit settings-shared-lit elvind-settings-colors
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+@@ -66,6 +67,7 @@
+ }
+ 
+ #container {
++  background: var(--elvind-ground);
+   display: flex;
+   flex: 1;
+   overflow: auto;
+@@ -111,3 +113,24 @@
+     padding: 0 3px;
+   }
+ }
++
++/* Elvind: its ground, and the menu on top in a narrow window. */
++#left elvind-settings-menu {
++  max-height: 100%;
++  overflow: auto;
++}
++
++#container[narrow] {
++  flex-direction: column;
++}
++
++#container[narrow] > #left {
++  flex: none;
++  height: auto;
++  position: static;
++}
++
++#container[narrow] > #main {
++  flex: none;
++  padding: 0 16px;
++}

@@ -1,0 +1,64 @@
+Elvind (ADR 17): the new menu, which in a narrow window is a strip on
+top and not a drawer.
+
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -15,9 +15,9 @@
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
++import '../elvind_page/elvind_settings_menu.js';
+ import '../icons.html.js';
+ import '../settings_main/settings_main.js';
+-import '../settings_menu/settings_menu.js';
+ 
+ import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+ import type {CrDrawerElement} from 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
+@@ -30,6 +30,7 @@
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import {ActiveTimer} from '../active_timer.js';
++import type {ElvindSettingsMenuElement} from '../elvind_page/elvind_settings_menu.js';
+ import {resetGlobalScrollTargetForTesting, setGlobalScrollTarget} from '../global_scroll_target_mixin.js';
+ import {loadTimeData} from '../i18n_setup.js';
+ import {routes} from '../route.js';
+@@ -37,7 +38,6 @@
+ import {RouteObserverMixinLit, Router} from '../router.js';
+ import {SearchMetricsRecorder} from '../search_metrics_recorder.js';
+ import type {SearchFinishedDetail, SettingsMainElement} from '../settings_main/settings_main.js';
+-import type {SettingsMenuElement} from '../settings_menu/settings_menu.js';
+ 
+ import {getCss} from './settings_ui.css.js';
+ import {getHtml} from './settings_ui.html.js';
+@@ -46,9 +46,9 @@
+   $: {
+     container: HTMLElement,
+     drawer: CrDrawerElement,
+-    drawerMenu: CrLazyRenderLitElement<SettingsMenuElement>,
++    drawerMenu: CrLazyRenderLitElement<ElvindSettingsMenuElement>,
+     left: HTMLElement,
+-    leftMenu: SettingsMenuElement,
++    leftMenu: ElvindSettingsMenuElement,
+     main: SettingsMainElement,
+     scrollableShadow: HTMLElement,
+     toolbar: CrToolbarElement,
+@@ -292,7 +292,8 @@
+   }
+ 
+   protected getLeftMenuHidden_(): boolean {
+-    return this.narrow_ && !this.isSettingsRefresh2026_;
++    // Elvind: a narrow window has the menu on top, not in a drawer.
++    return false;
+   }
+ 
+   protected getLeftMenuCollapsed_(): boolean {
+@@ -311,7 +312,7 @@
+     // In SettingsRefresh2026, the left menu collapses instead of hiding and
+     // the drawer menu is not used, so focus does not need to move to the
+     // toolbar drawer button.
+-    if (this.isSettingsRefresh2026_) {
++    if (!this.getLeftMenuHidden_()) {
+       return;
+     }
+ 

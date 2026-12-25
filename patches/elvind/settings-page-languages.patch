@@ -1,0 +1,14 @@
+Elvind (ADR 17): Chromium's page of the languages at its new
+address.
+
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+@@ -68,6 +68,7 @@
+     queueMicrotask(() => {
+       switch (newRoute) {
+         case routes.LANGUAGES:
++        case routes.ELVIND_LANGUAGES:
+           this.showDefaultViews_();
+           break;
+         // <if expr="not is_macosx">

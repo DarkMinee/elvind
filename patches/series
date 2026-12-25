@@ -283,3 +283,23 @@ elvind/sync-history-line-strings.patch
 elvind/sync-history-line.patch
 elvind/start-with-windows.patch
 elvind/graphite-precompile.patch
+# The settings, arranged again (ADR 17): last, over all the pages before.
+elvind/settings-page-build.patch
+elvind/settings-page-router.patch
+elvind/settings-page-route.patch
+elvind/settings-page-main.patch
+elvind/settings-page-main-html.patch
+elvind/settings-page-ui.patch
+elvind/settings-page-ui-html.patch
+elvind/settings-page-ui-css.patch
+elvind/settings-page-languages.patch
+elvind/settings-page-permissions.patch
+elvind/settings-page-data-build.patch
+elvind/settings-page-data-prefs.patch
+elvind/settings-page-data.patch
+elvind/settings-page-strings.patch
+elvind/settings-page-strings-it.patch
+elvind/settings-page-strings-es.patch
+elvind/settings-page-strings-fr.patch
+elvind/settings-page-strings-de.patch
+elvind/settings-page-strings-pt-BR.patch
