@@ -1,0 +1,144 @@
+Elvind (ADR 16): "Open link in container" in the menu of a link, to try the
+containers. Only with the feature ElvindContainers, off by default; the texts
+are not translated yet.
+
+diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/renderer_context_menu/BUILD.gn
+index fe5a6b1..7b1854c 100644
+--- a/chrome/browser/renderer_context_menu/BUILD.gn
++++ b/chrome/browser/renderer_context_menu/BUILD.gn
+@@ -113,6 +113,7 @@ source_set("impl") {
+     ]
+ 
+     deps += [
++      "//elvind/containers",
+       "//chrome/app:command_ids",
+       "//chrome/app:generated_resources",
+       "//chrome/browser:browser_features",
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index 6e73ccc..77d9e7f 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -254,6 +254,7 @@
+ #include "content/public/common/referrer.h"
+ #include "content/public/common/url_constants.h"
+ #include "content/public/common/url_utils.h"
++#include "elvind/containers/containers.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "media/base/media_switches.h"
+ #include "mojo/public/cpp/bindings/associated_remote.h"
+@@ -512,6 +513,16 @@ enum class UmaEnumIdLookupType {
+ 
+ // Returns the UMA enum value for `key` in the map for `type`, or -1 if not
+ // found.
++// Elvind: "Open link in container", its submenu and the entries in it (ADR 16).
++// In a gap of chrome_command_ids.h, below the last value Windows accepts.
++constexpr int kElvindContainerMenu = 57250;
++constexpr int kElvindContainerFirst = 57251;
++constexpr int kElvindContainerLast = 57270;
++
++bool IsElvindContainerCommand(int id) {
++  return id >= kElvindContainerFirst && id <= kElvindContainerLast;
++}
++
+ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
+   // These maps are from IDC_* -> UMA value. Never alter UMA ids. You may remove
+   // items, but add a line to keep the old value from being reused.
+@@ -782,8 +793,10 @@ int CollapseCommandsForUMA(int id) {
+     return IDC_SPELLCHECK_SUGGESTION_0;
+   }
+ 
+-  if (id >= IDC_OPEN_LINK_IN_PROFILE_FIRST &&
+-      id <= IDC_OPEN_LINK_IN_PROFILE_LAST) {
++  // Elvind: counted as the entries for the profiles; the numbers are not sent.
++  if ((id >= IDC_OPEN_LINK_IN_PROFILE_FIRST &&
++       id <= IDC_OPEN_LINK_IN_PROFILE_LAST) ||
++      id == kElvindContainerMenu || IsElvindContainerCommand(id)) {
+     return IDC_OPEN_LINK_IN_PROFILE_FIRST;
+   }
+ 
+@@ -1130,6 +1143,7 @@ RenderViewContextMenu::RenderViewContextMenu(
+       current_url_(render_frame_host.GetLastCommittedURL()),
+       main_frame_url_(render_frame_host.GetMainFrame()->GetLastCommittedURL()),
+       profile_link_submenu_model_(this),
++      container_link_submenu_model_(this),
+       multiple_profiles_open_(false),
+       protocol_handler_submenu_model_(this),
+       protocol_handler_registry_(
+@@ -2028,6 +2042,21 @@ void RenderViewContextMenu::AppendLinkItems() {
+                  : IDS_CONTENT_CONTEXT_OPENLINKNEWTAB);
+     }
+ 
++    // Elvind: open the link in a container (ADR 16).
++    if (show_open_in_new_tab && IsNormalBrowser() &&
++        !GetProfile()->IsOffTheRecord() &&
++        params_.link_url.SchemeIsHTTPOrHTTPS() &&
++        base::FeatureList::IsEnabled(elvind::containers::kElvindContainers)) {
++      int command = kElvindContainerFirst;
++      for (const auto& container : elvind::containers::GetContainers()) {
++        CHECK_LE(command, kElvindContainerLast);
++        container_link_submenu_model_.AddItem(command++,
++                                              std::u16string(container.name));
++      }
++      menu_model_.AddSubMenu(kElvindContainerMenu, u"Apri link nel contenitore",
++                             &container_link_submenu_model_);
++    }
++
+     if (show_open_in_new_window) {
+       AddItemWithOptionalIcon(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW,
+                               IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW,
+@@ -3564,6 +3593,10 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+     return params_.link_url.is_valid();
+   }
+ 
++  if (id == kElvindContainerMenu || IsElvindContainerCommand(id)) {
++    return params_.link_url.is_valid();
++  }
++
+   // On ChromeOS a dedicated OTR profile is used for captive portal signin to
+   // protect user privacy. Since some policies prevent Incognito browsing,
+   // disable options that trigger navigation in the context menu.
+@@ -3944,6 +3977,31 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+     return;
+   }
+ 
++  // Elvind: in the tab strip first, so that the helpers of the tab see the
++  // page load. No referrer: the other container must not know where the link
++  // was (ADR 16).
++  if (IsElvindContainerCommand(id)) {
++    BrowserWindowInterface* const browser = GetBrowser();
++    if (!browser) {
++      return;
++    }
++    std::unique_ptr<content::WebContents> contents =
++        content::WebContents::Create(content::WebContents::CreateParams(
++            GetProfile(),
++            elvind::containers::CreateSiteInstance(
++                GetProfile(),
++                elvind::containers::GetContainers()[static_cast<size_t>(
++                    id - kElvindContainerFirst)].id,
++                params_.link_url)));
++    content::WebContents* const tab = contents.get();
++    browser->GetTabStripModel()->AddWebContents(
++        std::move(contents), /*index=*/-1, ui::PAGE_TRANSITION_LINK,
++        AddTabTypes::ADD_NONE);
++    tab->GetController().LoadURL(params_.link_url, content::Referrer(),
++                                 ui::PAGE_TRANSITION_LINK, std::string());
++    return;
++  }
++
+   switch (id) {
+     case IDC_CONTENT_CONTEXT_OPENLINKNEWTAB: {
+       WindowOpenDisposition new_tab_disposition =
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.h b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+index 545bcad..00e7501 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+@@ -559,6 +559,8 @@ class RenderViewContextMenu
+ 
+   ui::SimpleMenuModel profile_link_submenu_model_;
+   std::vector<base::FilePath> profile_link_paths_;
++  // Elvind: "Open link in container" (ADR 16).
++  ui::SimpleMenuModel container_link_submenu_model_;
+   bool multiple_profiles_open_;
+ 
+   // Protocol handling:

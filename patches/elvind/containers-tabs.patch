@@ -1,0 +1,249 @@
+Elvind (ADR 16): a tab keeps its container (//elvind/containers) when a link
+opens in a new tab or window, after a restart, when a closed tab is opened
+again and when it wakes up. The cleanup of unused partitions leaves the data of
+the containers alone.
+
+diff --git a/chrome/browser/resource_coordinator/BUILD.gn b/chrome/browser/resource_coordinator/BUILD.gn
+index 0132a2f..3b9f989 100644
+--- a/chrome/browser/resource_coordinator/BUILD.gn
++++ b/chrome/browser/resource_coordinator/BUILD.gn
+@@ -135,6 +135,7 @@ source_set("impl") {
+       "//components/device_event_log",
+       "//components/discardable_memory/service",
+       "//components/ukm/content",
++      "//elvind/containers",
+       "//ui/message_center",
+     ]
+   }
+diff --git a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
+index 6f872ee..82ec93b 100644
+--- a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
++++ b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
+@@ -43,6 +43,7 @@
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/content_features.h"
++#include "elvind/containers/containers.h"
+ #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+ #include "url/gurl.h"
+ 
+@@ -272,6 +273,11 @@ void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
+     uint64_t tab_memory_footprint_estimate) {
+   content::WebContents* const old_contents = web_contents();
+   content::WebContents::CreateParams create_params(tab_strip_model_->profile());
++  // Elvind: the tab wakes up in its container (ADR 16).
++  create_params.site_instance = elvind::containers::CreateSiteInstance(
++      tab_strip_model_->profile(),
++      elvind::containers::GetContainerId(old_contents),
++      old_contents->GetLastCommittedURL());
+   // TODO(fdoray): Consider setting |initially_hidden| to true when the tab is
+   // OCCLUDED. Will require checking that the tab reload correctly when it
+   // becomes VISIBLE.
+diff --git a/chrome/browser/sessions/BUILD.gn b/chrome/browser/sessions/BUILD.gn
+index f69c5d5..b17a057 100644
+--- a/chrome/browser/sessions/BUILD.gn
++++ b/chrome/browser/sessions/BUILD.gn
+@@ -171,6 +171,7 @@ source_set("impl") {
+       "//components/media_device_salt",
+       "//components/pref_registry",
+       "//components/tab_groups",
++      "//elvind/containers",
+     ]
+ 
+     if (is_mac) {
+diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
+index 8abe2da..d201a3a 100644
+--- a/chrome/browser/sessions/session_service_base.cc
++++ b/chrome/browser/sessions/session_service_base.cc
+@@ -59,6 +59,7 @@
+ #include "content/public/browser/navigation_details.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/session_storage_namespace_handle.h"
++#include "elvind/containers/containers.h"
+ #include "ui/base/mojom/window_show_state.mojom.h"
+ 
+ #if BUILDFLAG(IS_MAC)
+@@ -287,6 +288,15 @@ void SessionServiceBase::TabInserted(WebContents* contents) {
+                          session_tab_helper->session_id(), app_id);
+   }
+ 
++  // Elvind: the container of the tab (ADR 16).
++  if (const std::string container =
++          elvind::containers::GetContainerId(contents);
++      !container.empty()) {
++    ScheduleCommand(sessions::CreateAddTabExtraDataCommand(
++        session_tab_helper->session_id(), elvind::containers::kTabExtraDataKey,
++        container));
++  }
++
+   // Record the association between the SessionStorageNamespaceHandle and the
+   // tab.
+   //
+@@ -644,6 +654,14 @@ void SessionServiceBase::BuildCommandsForTab(
+         sessions::CreateSetTabExtensionAppIDCommand(session_id, app_id));
+   }
+ 
++  // Elvind: the container of the tab (ADR 16).
++  if (const std::string container = elvind::containers::GetContainerId(tab);
++      !container.empty()) {
++    command_storage_manager()->AppendRebuildCommand(
++        sessions::CreateAddTabExtraDataCommand(
++            session_id, elvind::containers::kTabExtraDataKey, container));
++  }
++
+   for (int i = min_index; i < max_index; ++i) {
+     NavigationEntry* entry = (i == pending_index)
+                                  ? tab->GetController().GetPendingEntry()
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index dde06fc..c2da2e0 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -522,6 +522,7 @@ if (!is_android) {
+       "//components/tab_groups",
+       "//components/tabs:public",
+       "//content/public/browser",
++      "//elvind/containers",
+       "//third_party/blink/public/common:headers",
+       "//ui/gfx/geometry",
+       "//ui/gfx/range",
+@@ -588,6 +589,7 @@ if (!is_android) {
+       "//components/tab_groups",
+       "//components/tabs:public",
+       "//content/public/browser",
++      "//elvind/containers",
+       "//ui/base",
+       "//ui/base/mojom:ui_base_types",
+     ]
+diff --git a/chrome/browser/ui/browser_live_tab_context.cc b/chrome/browser/ui/browser_live_tab_context.cc
+index cc8786f..49c19f6 100644
+--- a/chrome/browser/ui/browser_live_tab_context.cc
++++ b/chrome/browser/ui/browser_live_tab_context.cc
+@@ -61,6 +61,7 @@
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/session_storage_namespace_handle.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/containers/containers.h"
+ #include "ui/base/mojom/window_show_state.mojom.h"
+ #include "ui/base/window_open_disposition.h"
+ 
+@@ -202,6 +203,12 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
+   tabs::TabInterface* const tab = tab_strip_model_->GetTabAtIndex(index);
+ 
+   glic::PopulateGlicExtraData(tab, &extra_data);
++  // Elvind: the container of the tab (ADR 16).
++  if (std::string container =
++          elvind::containers::GetContainerId(tab->GetContents());
++      !container.empty()) {
++    extra_data[elvind::containers::kTabExtraDataKey] = std::move(container);
++  }
+   if (auto* contextual_tasks_controller =
+           contextual_tasks::ContextualTasksPanelController::From(
+               &browser_.get())) {
+diff --git a/chrome/browser/ui/browser_tabrestore.cc b/chrome/browser/ui/browser_tabrestore.cc
+index f2a9542..6ce49e7 100644
+--- a/chrome/browser/ui/browser_tabrestore.cc
++++ b/chrome/browser/ui/browser_tabrestore.cc
+@@ -37,6 +37,7 @@
+ #include "content/public/browser/restore_type.h"
+ #include "content/public/browser/session_storage_namespace_handle.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/containers/containers.h"
+ #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/range/range.h"
+@@ -72,6 +73,11 @@ std::unique_ptr<WebContents> CreateRestoredTab(
+       content::CreateMapWithDefaultSessionStorageNamespace(
+           browser->GetProfile(), session_storage_namespace);
+   WebContents::CreateParams create_params(browser->GetProfile());
++  // Elvind: back in its container (ADR 16).
++  create_params.site_instance =
++      elvind::containers::CreateSiteInstanceForRestore(
++          browser->GetProfile(), extra_data,
++          navigations[selected_navigation].virtual_url());
+   create_params.initially_hidden = initially_hidden;
+   create_params.desired_renderer_state =
+       WebContents::CreateParams::kNoRendererProcess;
+diff --git a/chrome/browser/ui/navigator/BUILD.gn b/chrome/browser/ui/navigator/BUILD.gn
+index 335b892..5ac25d9 100644
+--- a/chrome/browser/ui/navigator/BUILD.gn
++++ b/chrome/browser/ui/navigator/BUILD.gn
+@@ -101,6 +101,7 @@ source_set("impl") {
+       "//chrome/browser/ui/web_applications",
+       "//chrome/browser/ui/web_applications:launch_utils",
+       "//chrome/browser/ui/window_feature_controller",
++      "//elvind/containers",
+     ]
+   }
+ }
+diff --git a/chrome/browser/ui/navigator/browser_navigator.cc b/chrome/browser/ui/navigator/browser_navigator.cc
+index d5d5691..f68c09e 100644
+--- a/chrome/browser/ui/navigator/browser_navigator.cc
++++ b/chrome/browser/ui/navigator/browser_navigator.cc
+@@ -76,6 +76,7 @@
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/site_isolation_policy.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/containers/containers.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "third_party/blink/public/common/features_generated.h"
+ #include "third_party/blink/public/common/permissions/permission_utils.h"
+@@ -575,10 +576,21 @@ std::unique_ptr<content::WebContents> CreateTargetContents(
+   // subsequent navigation is cross-process (i.e. cross-SiteInstance), then it
+   // will stay in the same BrowsingInstance (creating frame proxies as needed)
+   // preserving the requested opener relationship along the way.
+-  scoped_refptr<content::SiteInstance> initial_site_instance_for_new_contents =
+-      params.opener ? params.opener->GetSiteInstance()
+-                    : tab_util::GetSiteInstanceForNewTab(
+-                          params.browser->GetProfile(), url);
++  scoped_refptr<content::SiteInstance> initial_site_instance_for_new_contents;
++  if (params.opener) {
++    initial_site_instance_for_new_contents = params.opener->GetSiteInstance();
++  } else if (params.initiator_origin &&
++             ui::PageTransitionCoreTypeIs(params.transition,
++                                          ui::PAGE_TRANSITION_LINK)) {
++    // Elvind: a link opens in the container of its page (ADR 16).
++    initial_site_instance_for_new_contents =
++        elvind::containers::CreateSiteInstanceLike(
++            params.source_contents, params.browser->GetProfile(), url);
++  }
++  if (!initial_site_instance_for_new_contents) {
++    initial_site_instance_for_new_contents = tab_util::GetSiteInstanceForNewTab(
++        params.browser->GetProfile(), url);
++  }
+ 
+   WebContents::CreateParams create_params(
+       params.browser->GetProfile(), initial_site_instance_for_new_contents);
+diff --git a/chrome/browser/web_applications/BUILD.gn b/chrome/browser/web_applications/BUILD.gn
+index 7799e77..b40b167 100644
+--- a/chrome/browser/web_applications/BUILD.gn
++++ b/chrome/browser/web_applications/BUILD.gn
+@@ -538,6 +538,7 @@ source_set("web_applications") {
+ 
+   deps = [
+     ":features",
++    "//elvind/containers",
+     "//base",
+     "//base:i18n",
+     "//build:branding_buildflags",
+diff --git a/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc b/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
+index d44d018..bdcf4b4 100644
+--- a/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
++++ b/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
+@@ -21,6 +21,7 @@
+ #include "chrome/browser/web_applications/web_app_registrar.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
++#include "elvind/containers/containers.h"
+ 
+ namespace web_app {
+ 
+@@ -74,6 +75,9 @@ void GarbageCollectStoragePartitionsCommand::DoGarbageCollection() {
+   // Get all paths from Web App system.
+   allowlist.merge(lock_->isolation_delegate().GetIsolatedStoragePaths());
+ 
++  // Elvind: the data of the containers (ADR 16).
++  allowlist.merge(elvind::containers::GetStoragePaths(profile_->GetPath()));
++
+   base::ListValue* debug_paths =
+       GetMutableDebugValue().EnsureList("allow_list_paths");
+   for (const auto& path : allowlist) {
