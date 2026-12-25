@@ -1,0 +1,110 @@
+Elvind (sync, ADR 7): strings of the Sync panel (English).
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -4728,4 +4728,104 @@
+   <message name="IDS_SETTINGS_DICTATION_SHORTCUT_CLEAR_LABEL" translateable="false" desc="Accessibility label for the clear keyboard shortcut button icon.">
+     Clear keyboard shortcut
+   </message>
++  <!-- Elvind: sync with a 24-word code (ADR 7). -->
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TITLE" desc="Elvind sync settings: elvindSyncTitle.">
++    Sync
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_DESCRIPTION" desc="Elvind sync settings: elvindSyncDescription.">
++    Keep bookmarks, passwords and settings the same on all your devices. Your data is encrypted on this device with a 24-word code: nobody else can read it, not even us. The server only sees the name and version of each device.
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_CREATE" desc="Elvind sync settings: elvindSyncCreate.">
++    Start a new sync group
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_JOIN" desc="Elvind sync settings: elvindSyncJoin.">
++    Connect this device
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_JOIN_HINT" desc="Elvind sync settings: elvindSyncJoinHint.">
++    The 24 words shown on your other device
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_JOIN_INVALID" desc="Elvind sync settings: elvindSyncJoinInvalid.">
++    These words are not a valid code. Check them and try again.
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_CODE_TITLE" desc="Elvind sync settings: elvindSyncCodeTitle.">
++    Your sync code
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_CODE_WARNING" desc="Elvind sync settings: elvindSyncCodeWarning.">
++    Keep these words in a safe place. They are the only way to add a device and to read your synced data: if you lose them and all your devices, the data cannot be recovered.
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_CODE_SCAN" desc="Elvind sync settings: elvindSyncCodeScan.">
++    Or scan this code with the other device
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_START" desc="Elvind sync settings: elvindSyncStart.">
++    I saved the words, start syncing
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_SHOW_CODE" desc="Elvind sync settings: elvindSyncShowCode.">
++    Show the code
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_HIDE_CODE" desc="Elvind sync settings: elvindSyncHideCode.">
++    Hide the code
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_DEVICES" desc="Elvind sync settings: elvindSyncDevices.">
++    Devices in this group
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_THIS_DEVICE" desc="Elvind sync settings: elvindSyncThisDevice.">
++    This device
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_WHAT" desc="Elvind sync settings: elvindSyncWhat.">
++    What to sync
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_COMING_SOON" desc="Elvind sync settings: elvindSyncComingSoon.">
++    Coming soon
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_STATE_ACTIVE" desc="Elvind sync settings: elvindSyncStateActive.">
++    Sync is on
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_STATE_STARTING" desc="Elvind sync settings: elvindSyncStateStarting.">
++    Connecting to the sync server…
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_STATE_PAUSED" desc="Elvind sync settings: elvindSyncStatePaused.">
++    Sync is paused
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_STATE_OFF" desc="Elvind sync settings: elvindSyncStateOff.">
++    Sync is waiting for the server. Elvind will try again later.
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_LEAVE" desc="Elvind sync settings: elvindSyncLeave.">
++    Leave the group on this device
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_LEAVE_CONFIRM" desc="Elvind sync settings: elvindSyncLeaveConfirm.">
++    This device stops syncing. Your data stays on this device and on your other devices.
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_BOOKMARKS" desc="Elvind sync settings: elvindSyncTypeBookmarks.">
++    Bookmarks
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_PASSWORDS" desc="Elvind sync settings: elvindSyncTypePasswords.">
++    Passwords and passkeys
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_PREFERENCES" desc="Elvind sync settings: elvindSyncTypePreferences.">
++    Settings
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_EXTENSIONS" desc="Elvind sync settings: elvindSyncTypeExtensions.">
++    Extensions
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_THEMES" desc="Elvind sync settings: elvindSyncTypeThemes.">
++    Theme
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_READING_LIST" desc="Elvind sync settings: elvindSyncTypeReadingList.">
++    Reading list
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_TABS" desc="Elvind sync settings: elvindSyncTypeTabs.">
++    Open tabs
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_TAB_GROUPS" desc="Elvind sync settings: elvindSyncTypeTabGroups.">
++    Tab groups
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_AUTOFILL" desc="Elvind sync settings: elvindSyncTypeAutofill.">
++    Addresses and more
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_TYPE_HISTORY" desc="Elvind sync settings: elvindSyncTypeHistory.">
++    History
++  </message>
++  <message name="IDS_SETTINGS_ELVIND_SYNC_SERVER_BUSY" desc="Elvind sync settings: elvindSyncServerBusy. Discreet notice shown when the sync servers are close to their daily limit.">
++    The Elvind sync servers are very busy right now and may not work properly.
++  </message>
+ </grit-part>

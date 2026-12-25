@@ -227,3 +227,26 @@ elvind/ntp-strings-es.patch
 elvind/ntp-strings-fr.patch
 elvind/ntp-strings-de.patch
 elvind/ntp-strings-pt-BR.patch
+# Sync between devices with a 24-word code and Elvind's server (ADR 7);
+# code in browser/sync.
+elvind/sync-service-gn.patch
+elvind/sync-auth-manager-h.patch
+elvind/sync-auth-manager.patch
+elvind/sync-service-impl-h.patch
+elvind/sync-service-impl.patch
+elvind/sync-prefs.patch
+elvind/sync-server-url.patch
+# Elvind sync, settings page (ADR 7)
+elvind/sync-settings-handler-gn.patch
+elvind/sync-settings-ui.patch
+elvind/sync-settings-panel.patch
+elvind/sync-settings-panel-html.patch
+elvind/sync-settings-panel-css.patch
+elvind/sync-settings-gn.patch
+elvind/sync-settings-people-page.patch
+elvind/sync-settings-people-page-html.patch
+elvind/sync-strings-provider.patch
+elvind/sync-strings.patch
+elvind/sync-strings-it.patch
+elvind/sync-history-promos-tabs.patch
+elvind/sync-history-promos-app.patch
