@@ -1,0 +1,14 @@
+Elvind (ADR 17): the menu of the secure DNS fits a narrow window.
+
+diff --git a/chrome/browser/resources/settings/privacy_page/security/secure_dns.css b/chrome/browser/resources/settings/privacy_page/security/secure_dns.css
+--- a/chrome/browser/resources/settings/privacy_page/security/secure_dns.css
++++ b/chrome/browser/resources/settings/privacy_page/security/secure_dns.css
+@@ -44,3 +44,8 @@
+ #secureDnsInputContainer {
+   margin-top: calc(var(--cr-section-padding) / 2);
+ }
++
++/* Elvind: a long name does not push the menu out of a narrow window. */
++:host-context(elvind-settings-row) #resolverSelect {
++  max-width: 55%;
++}

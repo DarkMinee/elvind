@@ -314,6 +314,7 @@ elvind/settings-page-main-html.patch
 elvind/settings-page-ui.patch
 elvind/settings-page-ui-html.patch
 elvind/settings-page-ui-css.patch
+elvind/settings-page-dns.patch
 elvind/settings-page-slider.patch
 elvind/settings-page-menus.patch
 elvind/settings-page-languages.patch
