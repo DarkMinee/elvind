@@ -1,0 +1,144 @@
+Elvind (ADR 10): no stops at the first start. The shaders of the gradients of
+the new tab page and of the first window are compiled off the main thread of
+the GPU process as soon as it starts, with Chromium's own precompilation of
+Graphite pipelines. --disable-features=ElvindPrecompile turns it off.
+
+diff --git a/gpu/command_buffer/service/graphite_precompile.cc b/gpu/command_buffer/service/graphite_precompile.cc
+index 18c5408f28..14b7172fc2 100644
+--- a/gpu/command_buffer/service/graphite_precompile.cc
++++ b/gpu/command_buffer/service/graphite_precompile.cc
+@@ -257,6 +257,21 @@ PaintOptions image_hw_only_srgb_srcover() {
+   return paintOptions;
+ }
+ 
++// Elvind: what the first start of Elvind paints and Chromium's list above does
++// not have (ADR 10, ADR 14): the gradients of the new tab page and of the
++// first run, and what the top bar and the page need with them. Taken from the
++// "createGraphicsPipeline" events of a trace of a new profile. In the order of
++// first use: each one takes 100-250 ms to compile, in parallel.
++PaintOptions elvind_gradient(sk_sp<::skgpu::graphite::PrecompileShader> gradient,
++                             bool opaque) {
++  PaintOptions paintOptions;
++  paintOptions.setShaders({std::move(gradient)});
++  paintOptions.setBlendModes({SkBlendMode::kSrcOver});
++  paintOptions.setDither(true);
++  paintOptions.setPaintColorIsOpaque(opaque);
++  return paintOptions;
++}
++
+ }  // anonymous namespace
+ 
+ void GraphitePerformPrecompilation(
+@@ -382,4 +397,55 @@ void GraphitePerformPrecompilation(
+   }
+ }
+ 
++void ElvindPrecompile(
++    std::unique_ptr<skgpu::graphite::PrecompileContext> context) {
++  namespace shaders = ::skgpu::graphite::PrecompileShaders;
++  const RenderPassProperties kPlain{DepthStencilFlags::kDepth,
++                                    kBGRA_8888_SkColorType, nullptr, false};
++  const RenderPassProperties kMsaa{DepthStencilFlags::kDepthStencil,
++                                   kBGRA_8888_SkColorType, nullptr, true};
++  constexpr DrawTypeFlags kRects = static_cast<DrawTypeFlags>(
++      DrawTypeFlags::kAnalyticRRect | DrawTypeFlags::kNonAAFillRect);
++  constexpr DrawTypeFlags kClippedRRect = static_cast<DrawTypeFlags>(
++      DrawTypeFlags::kAnalyticRRect | DrawTypeFlags::kAnalyticClip);
++
++  const struct {
++    PaintOptions paint;
++    DrawTypeFlags draws;
++    RenderPassProperties pass;
++  } kCases[] = {
++      // The curtains of Aurora.
++      {elvind_gradient(shaders::LinearGradient(GradientShaderFlags::kMedium),
++                       false),
++       DrawTypeFlags::kAnalyticRRect, kPlain},
++      {elvind_gradient(shaders::LinearGradient(GradientShaderFlags::kMedium),
++                       true),
++       DrawTypeFlags::kNonAAFillRect, kPlain},
++      // The grain, the mask of the curtains, buttons and lines.
++      {elvind_gradient(shaders::RadialGradient(GradientShaderFlags::kSmall),
++                       true),
++       DrawTypeFlags::kNonAAFillRect, kPlain},
++      {elvind_gradient(shaders::LinearGradient(GradientShaderFlags::kSmall),
++                       true),
++       kRects, kPlain},
++      // The top bar and the page: plain shapes, text and pictures.
++      {solid_srcover(), DrawTypeFlags::kAnalyticRRect, kMsaa},
++      {solid_srcover(), DrawTypeFlags::kNonSimpleShape, kMsaa},
++      {solid_srcover(), DrawTypeFlags::kBitmapText_Mask, kMsaa},
++      {solid_srcover(), DrawTypeFlags::kAnalyticRRect, kPlain},
++      {solid_srcover(), DrawTypeFlags::kBitmapText_Mask, kPlain},
++      {solid_srcover(), kClippedRRect, kPlain},
++      {image_premul_hw_only_srcover(), DrawTypeFlags::kAnalyticRRect, kPlain},
++      {xparent_paint_image_premul_hw_only_srcover(),
++       DrawTypeFlags::kNonAAFillRect, kPlain},
++      // The outline icons of the first run, drawn with a gradient.
++      {elvind_gradient(shaders::LinearGradient(GradientShaderFlags::kSmall),
++                       true),
++       DrawTypeFlags::kNonSimpleShape, kMsaa},
++  };
++  for (const auto& c : kCases) {
++    Precompile(context.get(), c.paint, c.draws, {&c.pass, 1});
++  }
++}
++
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/graphite_precompile.h b/gpu/command_buffer/service/graphite_precompile.h
+index 1cd4dd5383..e59bf4dcd0 100644
+--- a/gpu/command_buffer/service/graphite_precompile.h
++++ b/gpu/command_buffer/service/graphite_precompile.h
+@@ -19,6 +19,11 @@ GPU_GLES2_EXPORT
+ void GraphitePerformPrecompilation(
+     std::unique_ptr<skgpu::graphite::PrecompileContext> precompileContext);
+ 
++// Elvind: the pipelines of its first window and new tab page.
++GPU_GLES2_EXPORT
++void ElvindPrecompile(
++    std::unique_ptr<skgpu::graphite::PrecompileContext> context);
++
+ }  // namespace gpu
+ 
+ #endif  // GPU_COMMAND_BUFFER_SERVICE_GRAPHITE_PRECOMPILE_H_
+diff --git a/gpu/command_buffer/service/shared_context_state.cc b/gpu/command_buffer/service/shared_context_state.cc
+index 7e30fb51c5..4339ce844f 100644
+--- a/gpu/command_buffer/service/shared_context_state.cc
++++ b/gpu/command_buffer/service/shared_context_state.cc
+@@ -5,6 +5,7 @@
+ #include "gpu/command_buffer/service/shared_context_state.h"
+ 
+ #include "base/atomic_sequence_num.h"
++#include "base/feature_list.h"
+ #include "base/compiler_specific.h"
+ #include "base/debug/dump_without_crashing.h"
+ #include "base/immediate_crash.h"
+@@ -120,6 +121,11 @@ void ReportPrecompilationStats(
+       skgpu::graphite::PrecompileContext::StatOptions::kPrecompile);
+ }
+ 
++// Elvind (ADR 10): the shaders of the first window are compiled as soon as the
++// GPU process starts, all together and off its main thread, instead of one
++// after the other when something is first painted with them.
++BASE_FEATURE(kElvindPrecompile, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ void InitiatePrecompilation(gpu::GraphiteSharedContext* context) {
+   constexpr base::TaskTraits precompile_traits = {
+       base::TaskPriority::BEST_EFFORT,
+@@ -651,6 +657,16 @@ bool SharedContextState::InitializeGraphite(
+     return false;
+   }
+ 
++  if (gr_context_type_ == GrContextType::kGraphiteDawn &&
++      base::FeatureList::IsEnabled(kElvindPrecompile)) {
++    base::ThreadPool::PostTask(
++        FROM_HERE,
++        {base::TaskPriority::USER_BLOCKING,
++         base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++        base::BindOnce(&ElvindPrecompile,
++                       graphite_shared_context->makePrecompileContext()));
++  }
++
+   if (gpu_preferences.perform_graphite_precompilation) {
+     InitiatePrecompilation(graphite_shared_context);
+ 
