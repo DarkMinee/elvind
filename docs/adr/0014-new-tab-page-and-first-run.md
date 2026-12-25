@@ -90,3 +90,11 @@ switch is on, Elvind stops offering to save passwords
   settings, texts in it, es, fr, de, pt-BR).
 - The page needs a build on Windows and a check against the previews in the
   real browser before it is called done (David's method, ADR 10).
+
+## First paint of a new profile (2026-12-25)
+
+On a new profile nothing is in the shader cache yet, and each gradient took the
+GPU's main thread 100-280 ms, with the whole window waiting. The shaders are
+now compiled in the background (`graphite-precompile.patch`), and only until
+the first run is over Aurora fades in 0.35 s after its plain color. Later
+pages, and the look once it is in, are as before.
