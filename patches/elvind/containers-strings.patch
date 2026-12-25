@@ -4,7 +4,7 @@ diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources
 index 9a7570c..5d4c427 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -13174,6 +13174,106 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
+@@ -13174,6 +13174,109 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
        <message name="IDS_ELVIND_GROUP_ICON_NATURE" desc="Name of an icon a tab group can have: a leaf." meaning="Elvind group icon">
          Nature
        </message>
@@ -63,6 +63,9 @@ index 9a7570c..5d4c427 100644
 +      <message name="IDS_ELVIND_CONTAINER_SETTINGS_USE" desc="Switch that turns the containers on and off." meaning="Elvind container">
 +        Use containers
 +      </message>
++      <message name="IDS_ELVIND_CONTAINER_WELCOME_SUB" desc="First run, last step: under the switch &quot;Use containers&quot;." meaning="Elvind container">
++        Several accounts of the same site in one window
++      </message>
 +      <message name="IDS_ELVIND_CONTAINER_SETTINGS_CLEAR" desc="Switch: the &quot;Delete browsing data&quot; dialog deletes the data of the containers too." meaning="Elvind container">
 +        Include containers in "Delete browsing data"
 +      </message>
@@ -115,7 +118,7 @@ diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resour
 index 77b2a37..93811d5 100644
 --- a/chrome/app/resources/generated_resources_de.xtb
 +++ b/chrome/app/resources/generated_resources_de.xtb
-@@ -10971,4 +10971,37 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+@@ -10971,4 +10971,38 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
  <translation id="2858562955787589629">Synchronisierungseinstellungen öffnen</translation>
  <translation id="4241850912806450542">Elvind mit Windows starten</translation>
  <translation id="4617317687062437655">Das Fenster öffnet sich schneller, aber Elvind bleibt auch nach dem Schließen im Arbeitsspeicher. Um es ganz zu beenden, wähle im Menü „Beenden“.</translation>
@@ -137,6 +140,7 @@ index 77b2a37..93811d5 100644
 +<translation id="1101831224399812329">Container</translation>
 +<translation id="8647602413098084778">Jeder Container hält Anmeldungen und Websitedaten von den anderen getrennt. Verlauf, Lesezeichen, Passwörter, Erweiterungen und Websiteberechtigungen bleiben gemeinsam. Er trennt deine Konten, er verbirgt nicht, wer du bist.</translation>
 +<translation id="6224052118739445505">Container verwenden</translation>
++<translation id="6592756798502965409">Mehrere Konten derselben Website in einem Fenster</translation>
 +<translation id="965208221192447145">Container bei "Browserdaten löschen" einbeziehen</translation>
 +<translation id="8944580719695361435">Name</translation>
 +<translation id="9152719544241594882">Farbe</translation>
@@ -158,7 +162,7 @@ diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resour
 index f1eee69..acc4db2 100644
 --- a/chrome/app/resources/generated_resources_es.xtb
 +++ b/chrome/app/resources/generated_resources_es.xtb
-@@ -10976,4 +10976,37 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+@@ -10976,4 +10976,38 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
  <translation id="2858562955787589629">Abrir los ajustes de sincronización</translation>
  <translation id="4241850912806450542">Iniciar Elvind con Windows</translation>
  <translation id="4617317687062437655">La ventana se abre antes, pero Elvind permanece en memoria incluso después de cerrarlo. Para cerrarlo por completo, elige “Salir” en el menú.</translation>
@@ -180,6 +184,7 @@ index f1eee69..acc4db2 100644
 +<translation id="1101831224399812329">Contenedores</translation>
 +<translation id="8647602413098084778">Cada contenedor mantiene los inicios de sesión y los datos de los sitios separados de los demás. El historial, los marcadores, las contraseñas, las extensiones y los permisos de los sitios siguen siendo comunes. Separa tus cuentas, no oculta quién eres.</translation>
 +<translation id="6224052118739445505">Usar contenedores</translation>
++<translation id="6592756798502965409">Varias cuentas del mismo sitio en una sola ventana</translation>
 +<translation id="965208221192447145">Incluir los contenedores en "Borrar datos de navegación"</translation>
 +<translation id="8944580719695361435">Nombre</translation>
 +<translation id="9152719544241594882">Color</translation>
@@ -201,7 +206,7 @@ diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resour
 index 5e605e1..c6bac66 100644
 --- a/chrome/app/resources/generated_resources_fr.xtb
 +++ b/chrome/app/resources/generated_resources_fr.xtb
-@@ -10977,4 +10977,37 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+@@ -10977,4 +10977,38 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
  <translation id="2858562955787589629">Ouvrir les paramètres de synchronisation</translation>
  <translation id="4241850912806450542">Démarrer Elvind avec Windows</translation>
  <translation id="4617317687062437655">La fenêtre s'ouvre plus vite, mais Elvind reste en mémoire même après sa fermeture. Pour le quitter complètement, choisissez « Quitter » dans le menu.</translation>
@@ -223,6 +228,7 @@ index 5e605e1..c6bac66 100644
 +<translation id="1101831224399812329">Conteneurs</translation>
 +<translation id="8647602413098084778">Chaque conteneur garde les connexions et les données des sites à part des autres. L'historique, les favoris, les mots de passe, les extensions et les autorisations des sites restent communs. Il sépare vos comptes, il ne cache pas qui vous êtes.</translation>
 +<translation id="6224052118739445505">Utiliser les conteneurs</translation>
++<translation id="6592756798502965409">Plusieurs comptes d'un même site dans une seule fenêtre</translation>
 +<translation id="965208221192447145">Inclure les conteneurs dans "Supprimer les données de navigation"</translation>
 +<translation id="8944580719695361435">Nom</translation>
 +<translation id="9152719544241594882">Couleur</translation>
@@ -244,7 +250,7 @@ diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resour
 index 554b22e..3d0828e 100644
 --- a/chrome/app/resources/generated_resources_it.xtb
 +++ b/chrome/app/resources/generated_resources_it.xtb
-@@ -11081,4 +11081,37 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+@@ -11081,4 +11081,38 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
  <translation id="2858562955787589629">Apri le impostazioni di sincronizzazione</translation>
  <translation id="4241850912806450542">Avvia Elvind con Windows</translation>
  <translation id="4617317687062437655">La finestra si apre prima, ma Elvind resta in memoria anche dopo che lo chiudi. Per chiuderlo del tutto, scegli “Esci” dal menu.</translation>
@@ -266,6 +272,7 @@ index 554b22e..3d0828e 100644
 +<translation id="1101831224399812329">Contenitori</translation>
 +<translation id="8647602413098084778">Ogni contenitore tiene accessi e dati dei siti separati dagli altri. Cronologia, preferiti, password, estensioni e permessi dei siti restano in comune. Separa gli account, non nasconde chi sei.</translation>
 +<translation id="6224052118739445505">Usa i contenitori</translation>
++<translation id="6592756798502965409">Più account dello stesso sito nella stessa finestra</translation>
 +<translation id="965208221192447145">Comprendi i contenitori in "Elimina dati navigazione"</translation>
 +<translation id="8944580719695361435">Nome</translation>
 +<translation id="9152719544241594882">Colore</translation>
@@ -287,7 +294,7 @@ diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/res
 index 4b31fb0..a1b99f8 100644
 --- a/chrome/app/resources/generated_resources_pt-BR.xtb
 +++ b/chrome/app/resources/generated_resources_pt-BR.xtb
-@@ -10994,4 +10994,37 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+@@ -10994,4 +10994,38 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
  <translation id="2858562955787589629">Abrir as configurações de sincronização</translation>
  <translation id="4241850912806450542">Iniciar o Elvind com o Windows</translation>
  <translation id="4617317687062437655">A janela abre mais rápido, mas o Elvind continua na memória mesmo depois de fechado. Para encerrar completamente, escolha “Sair” no menu.</translation>
@@ -309,6 +316,7 @@ index 4b31fb0..a1b99f8 100644
 +<translation id="1101831224399812329">Contêineres</translation>
 +<translation id="8647602413098084778">Cada contêiner mantém os logins e os dados dos sites separados dos outros. Histórico, favoritos, senhas, extensões e permissões dos sites continuam em comum. Ele separa suas contas, não esconde quem você é.</translation>
 +<translation id="6224052118739445505">Usar contêineres</translation>
++<translation id="6592756798502965409">Várias contas do mesmo site em uma só janela</translation>
 +<translation id="965208221192447145">Incluir os contêineres em "Excluir dados de navegação"</translation>
 +<translation id="8944580719695361435">Nome</translation>
 +<translation id="9152719544241594882">Cor</translation>

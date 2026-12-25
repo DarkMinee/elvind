@@ -62,7 +62,7 @@ class RemovalObserver : public content::BrowsingDataRemover::Observer {
 }  // namespace
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-  registry->RegisterBooleanPref(kEnabledPref, true);
+  registry->RegisterBooleanPref(kEnabledPref, false);
   registry->RegisterListPref(kListPref);
   registry->RegisterListPref(kDeletedPref);
   registry->RegisterBooleanPref(kClearWithBrowsingDataPref, true);

@@ -65,7 +65,8 @@ class ContainerStore : public base::SupportsUserData::Data {
   // Null in incognito and with the feature off.
   static ContainerStore* From(content::BrowserContext* browser_context);
 
-  // The switch in Settings.
+  // The switch in Settings: off until the user turns it on, there or in the
+  // first run.
   bool enabled() const;
   void SetEnabled(bool enabled);
 
