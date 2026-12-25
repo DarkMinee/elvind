@@ -66,20 +66,18 @@ diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui
 diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
 --- a/chrome/browser/ui/views/toolbar/BUILD.gn
 +++ b/chrome/browser/ui/views/toolbar/BUILD.gn
-@@ -400,6 +400,16 @@
+@@ -400,6 +400,14 @@
      deps += [ "//chrome/browser/ui/ai_overlay_dialog" ]
    }
    deps += [ "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop" ]
 +
 +  # Elvind: the ad blocker shield (ADR 9).
++  deps += [ "//elvind/motion:cpu_paint" ]
 +  sources += [
 +    "//elvind/adblock/ui/shield_button.cc",
 +    "//elvind/adblock/ui/shield_button.h",
 +  ]
-+  deps += [
-+    "//elvind/adblock:engine",
-+    "//elvind/motion:cpu_paint",
-+  ]
++  deps += [ "//elvind/adblock:engine" ]
  }
  
  if (!is_android) {
