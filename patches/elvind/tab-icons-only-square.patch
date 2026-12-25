@@ -1,0 +1,145 @@
+Elvind: with "icons only" the visible part of a tab is a square, pinned tabs
+included, and what it holds (site icon, close button in its place, sound icon)
+is exactly at its centre. The other widths do not change.
+
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -545,6 +545,13 @@ void Tab::Layout(PassKey) {
+     }
+   }
+ 
++  // Elvind: with icons only everything is at the centre of the square.
++  const bool elvind_icons_only =
++      GetElvindTabAppearance(controller_).width_mode ==
++      elvind::tabs::WidthMode::kIconsOnly;
++  const gfx::Point elvind_center =
++      elvind_icons_only ? ElvindIconsOnlyCenter() : gfx::Point();
++
+   const int start = contents_rect.x();
+ 
+   // Position the underline under the tab contents.
+@@ -562,7 +569,8 @@ void Tab::Layout(PassKey) {
+   // The bounds for the favicon will include extra width for the attention
+   // indicator, but visually it will be smaller at kFaviconSize wide.
+   gfx::Rect favicon_bounds(start, contents_rect.y(), 0, 0);
+-  if (showing_icon_) {
++  // Elvind: with icons only it stays there while it fades out under the X.
++  if (showing_icon_ || elvind_icons_only) {
+     if (center_icon_) {
+       // When centering the favicon, the favicon is allowed to escape the normal
+       // contents rect.
+@@ -573,6 +581,12 @@ void Tab::Layout(PassKey) {
+     icon_->ResizeDiscardIndicatorRadiusForWidth(
+         width() - 2 * tab_style()->GetBottomExtensionWidth());
+ 
++    if (elvind_icons_only) {
++      favicon_bounds.set_origin(
++          elvind_center -
++          gfx::Vector2d(gfx::kFaviconSize / 2, gfx::kFaviconSize / 2));
++    }
++
+     // Add space for insets outside the favicon bounds.
+     favicon_bounds.Inset(-icon_->GetInsets());
+     favicon_bounds.set_size(icon_->GetPreferredSize());
+@@ -615,6 +629,12 @@ void Tab::Layout(PassKey) {
+         {gfx::Point(visible_left - non_visible_left_padding, top),
+          close_button_actual_size});
+     close_x = visible_left - after_title_padding;
++    if (elvind_icons_only) {
++      close_button_->SetPosition(
++          elvind_center -
++          gfx::Vector2d(close_button_actual_size.width() / 2,
++                        close_button_actual_size.height() / 2));
++    }
+   }
+   ElvindShow(close_button_, elvind_close_shown_, showing_close_button_);
+ 
+@@ -640,6 +660,10 @@ void Tab::Layout(PassKey) {
+     } else {
+       MaybeAdjustLeftForPinnedTab(&bounds, bounds.width());
+     }
++    if (elvind_icons_only) {
++      bounds.set_origin(elvind_center - gfx::Vector2d(bounds.width() / 2,
++                                                      bounds.height() / 2));
++    }
+     alert_indicator_button_->SetBoundsRect(bounds);
+   }
+   alert_indicator_button_->UpdateAlertIndicatorAnimation();
+@@ -1065,7 +1089,16 @@ TabSizeInfo Tab::GetTabSizeInfo() const {
+     case elvind::tabs::WidthMode::kDefault:
+       return size_info;
+     case elvind::tabs::WidthMode::kIconsOnly:
+-      width = size_info.pinned_tab_width;
++      // A square, as wide as the shape is high (HorizontalTabStyleViews::
++      // GetPath). The two halves of a split tab touch each other, so each has
++      // only one margin.
++      width = GetLayoutConstant(LayoutConstant::kLocationBarHeight) +
++              2 * tab_style()->GetBottomExtensionWidth();
++      if (split().has_value()) {
++        width -= (tab_style()->GetSeparatorSize().width() +
++                  tab_style()->GetSeparatorMargins().width()) / 2;
++      }
++      size_info.pinned_tab_width = width;
+       break;
+     case elvind::tabs::WidthMode::kCustom:
+       width = appearance.custom_width;
+@@ -1139,6 +1172,28 @@ void Tab::OnAXNameChanged(ax::mojom::StringAttribute attribute,
+   }
+ }
+ 
++gfx::Point Tab::ElvindIconsOnlyCenter() const {
++  // As HorizontalTabStyleViews::GetPath draws the shape: the halves of a split
++  // tab reach the line between them.
++  const int extension = tab_style()->GetBottomExtensionWidth();
++  const int reach = (tab_style()->GetSeparatorSize().width() +
++                     tab_style()->GetSeparatorMargins().width()) / 2;
++  int left = extension;
++  int right = width() - extension;
++  if (split().has_value()) {
++    const auto tabs_in_split = controller_->GetTabsInSplit(this);
++    if (!tabs_in_split.empty() && tabs_in_split.front() == this) {
++      right += reach;
++    } else {
++      left -= reach;
++    }
++  }
++  const int side =
++      std::min(height(), GetLayoutConstant(LayoutConstant::kLocationBarHeight));
++  const int top = base::ClampRound((height() - side) / 2.0f);
++  return gfx::Point((left + right) / 2, top + side / 2);
++}
++
+ void Tab::ElvindDressForDust(bool was_active) {
+   elvind_dust_ = true;
+   elvind_dust_active_ = was_active;
+@@ -1574,6 +1629,17 @@ void Tab::UpdateIconVisibility() {
+       (!elvind_appearance.close_on_hover() || mouse_hovered() || HasFocus() ||
+        (close_button_ && close_button_->HasFocus()));
+ 
++  // Elvind: with icons only there is room for one of them: the X under the
++  // mouse in the active tab, or else the sound, or else the site's icon.
++  if (elvind_appearance.width_mode == elvind::tabs::WidthMode::kIconsOnly) {
++    showing_close_button_ = elvind_show_close_button && IsActive();
++    showing_alert_indicator_ = has_alert_icon && !showing_close_button_;
++    showing_icon_ =
++        has_favicon && !showing_close_button_ && !showing_alert_indicator_;
++    center_icon_ = true;
++    return;
++  }
++
+   if (IsActive()) {
+     const bool active_tab_declutter_eligible =
+         declutter_eligible &&
+diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -350,6 +350,8 @@ class Tab : public gfx::AnimationDelegate,
+   // detect when it changes and layout appropriately.
+   bool showing_close_button_ = false;
+ 
++  // The middle of the visible shape of the tab, for the width with icons only.
++  gfx::Point ElvindIconsOnlyCenter() const;
+   // Elvind: the X, and the icon it takes the place of in a narrow tab, fade
+   // in and out.
+   void ElvindShow(views::View* view, bool& shown, bool show);

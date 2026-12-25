@@ -148,8 +148,10 @@ void GroupChip::SetClosed(bool closed, bool animate) {
   if (!closed) {
     StopCounting();
   }
+  // One that has no place yet is new (the column has just been made): it is
+  // closed already.
   if (!animate || !GetWidget() || !GetWidget()->IsVisible() ||
-      !elvind::motion::ShouldAnimate()) {
+      size().IsEmpty() || !elvind::motion::ShouldAnimate()) {
     StopCounting();
     if (!closed_.is_animating() || closed != closed_.IsShowing()) {
       closed_.Reset(closed ? 1 : 0);

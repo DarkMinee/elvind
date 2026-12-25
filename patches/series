@@ -298,6 +298,13 @@ elvind/containers-settings.patch
 elvind/containers-clear-data.patch
 elvind/containers-saved-groups.patch
 elvind/containers-welcome.patch
+# The looks and the switches of Settings > Appearance.
+elvind/address-bar-text-centered.patch
+elvind/tab-icons-only-square.patch
+elvind/settings-reset-value-strings.patch
+elvind/settings-reset-value.patch
+elvind/bookmarks-bar-hover-menu.patch
+elvind/tab-layout-switch.patch
 # The settings, arranged again (ADR 17): last, over all the pages before.
 elvind/settings-page-build.patch
 elvind/settings-page-router.patch
