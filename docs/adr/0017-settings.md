@@ -33,8 +33,12 @@ that now holds them. The list of where each row went is in
 
 ## Consequences
 
-- Fewer patches to Chromium's pages: the Appearance and Privacy page patches
-  give way to files of our own.
+- The code is in `browser/settings/page`; `scripts/apply-patches.ps1` copies it
+  to `chrome/browser/resources/settings/elvind_page`. The texts are in
+  `browser/settings/strings.txt`, turned into patches by
+  `scripts/make-settings-strings.py`.
+- The older patches to the Appearance and Privacy pages stay for now: the
+  detail pages still use files that they change. They can go in a cleanup.
 - One combination is gone: tabs of the usual width with the icon only
   (accepted by David). "Icona" is always narrow. A profile that has it moves
   to "Icona".

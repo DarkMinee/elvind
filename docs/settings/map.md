@@ -49,6 +49,7 @@ page of Chromium, unchanged.
 | All'avvio: what opens, list of pages, foreground launch (if) | Generale > Avvio |
 | Sistema: start with Windows | Generale > Avvio |
 | Contenitori: the whole page | Contenitori |
+| Contenitori: sites that always open in one container (being added there) | Contenitori |
 | Lingue: language of Elvind (and restart), preferred languages, spell check, dictionaries → | Generale > Lingua |
 | Download: folder, ask where, show when done, types opened by themselves (if) | Generale > Download |
 | Accessibilità: captions →, page colours, focus highlight, caret browsing | Sistema > Accessibilità |
@@ -58,6 +59,21 @@ page of Chromium, unchanged.
 | Reimposta: reset settings (dialog) | Sistema > Ricomincia |
 | Estensioni | Menu |
 | Informazioni: version, updates, automatic updates, help, managed browser (if) | Info su Elvind |
+
+Rows that this map did not have at first, found while writing the pages:
+
+| Row | Place |
+|---|---|
+| Live Caption (if) | Sistema > Accessibilità |
+| Autofill settings, one card of Chromium | Dati e dispositivi > Dati salvati |
+| Page of the home button: new tab or an address | Schede e barre > Preferiti e pulsanti, two rows |
+| Recent permissions →, unused permissions | Privacy > Permessi dei siti > Tutti gli altri permessi |
+| Automatic full screen, insecure content | Same place, only as links: Chromium has no choice for all sites |
+| Loopback network, hand tracking (if), Bluetooth scanning (if) | Same place |
+| Data on the device: third choice, until Elvind closes | Same place |
+| JavaScript optimizer: third choice, little known sites | Privacy > Sicurezza > Altre opzioni |
+
+Documents, travel and shopping are three rows, as in Chromium, not one.
 
 Kept hidden, as today: everything `settings-no-google-leftovers.patch` hides.
 Only on macOS or ChromeOS, not in these pages yet: warn before quitting, Tab
