@@ -1,0 +1,110 @@
+Elvind (sync, ADR 7): the Sync panel in Settings (style). New file.
+
+diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.css b/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.css
+@@ -0,0 +1,103 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #import=../settings_shared_lit.css.js
++ * #include=settings-shared-lit
++ * #css_wrapper_metadata_end */
++
++:host {
++  display: block;
++}
++
++.buttons {
++  gap: 8px;
++}
++
++.column {
++  align-items: stretch;
++  flex-direction: column;
++}
++
++.column cr-textarea {
++  --cr-textarea-footer-display: flex;
++  width: 100%;
++}
++
++.subtitle {
++  font-weight: 500;
++  margin-top: 8px;
++}
++
++.code-box {
++  align-items: flex-start;
++  display: flex;
++  gap: 24px;
++  padding: 8px var(--cr-section-padding, 20px);
++}
++
++/* 24 words in 3 columns of 8, numbered down each column. The numbers are
++ * drawn inside each cell so they never run into the previous column. */
++.words {
++  column-gap: 32px;
++  counter-reset: word;
++  display: grid;
++  font-family: monospace;
++  font-size: 14px;
++  grid-auto-flow: column;
++  grid-template-rows: repeat(8, auto);
++  line-height: 1.8;
++  list-style: none;
++  margin: 0;
++  padding: 0;
++}
++
++.words li {
++  counter-increment: word;
++  white-space: nowrap;
++}
++
++.words li::before {
++  color: var(--cr-secondary-text-color);
++  content: counter(word) '.';
++  display: inline-block;
++  margin-inline-end: 6px;
++  min-width: 2.2em;
++  text-align: end;
++}
++
++.qr {
++  text-align: center;
++}
++
++.qr img {
++  border-radius: 8px;
++  height: 160px;
++  image-rendering: pixelated;
++  width: 160px;
++}
++
++.warning {
++  color: var(--cr-secondary-text-color);
++}
++
++.coming-soon {
++  background: var(--cr-hover-background-color);
++  border-radius: 10px;
++  color: var(--cr-secondary-text-color);
++  font-size: 11px;
++  margin-inline-start: 8px;
++  padding: 2px 8px;
++}
++
++/* Discreet: secondary text with a thin accent line, no banner. */
++.busy-notice {
++  border-inline-start: 2px solid var(--cr-secondary-text-color);
++  color: var(--cr-secondary-text-color);
++  font-size: 0.9em;
++  min-height: auto;
++  padding-block: 4px;
++  padding-inline-start: 10px;
++}

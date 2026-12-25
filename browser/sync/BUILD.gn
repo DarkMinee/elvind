@@ -1,0 +1,18 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# The 24-word sync code, the keys it gives and the access tokens (ADR 7).
+# Used by //components/sync/service (see the elvind/sync-* patches).
+source_set("sync_code") {
+  sources = [
+    "bip39_wordlist.h",
+    "sync_code.cc",
+    "sync_code.h",
+  ]
+  deps = [
+    "//base",
+    "//crypto",
+    "//third_party/boringssl",
+  ]
+}
