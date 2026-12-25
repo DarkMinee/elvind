@@ -1,0 +1,335 @@
+Elvind: vertical tabs with icons only that never open
+(elvind::tabs::VerticalMode::kIconsFixed). The button and the menu items that
+open the column go away.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -260,6 +260,7 @@ export class SettingsAppearancePageElement extends
+     {value: 0, name: loadTimeData.getString('elvindVerticalFit')},
+     {value: 1, name: loadTimeData.getString('elvindVerticalFixed')},
+     {value: 2, name: loadTimeData.getString('elvindVerticalIcons')},
++    {value: 3, name: loadTimeData.getString('elvindTabWidthIcons')},
+   ];
+   protected accessor elvindVerticalSideOptions_: DropdownMenuOptionList = [
+     {value: 0, name: loadTimeData.getString('elvindAlignLeft')},
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -171,6 +171,7 @@
+ #include "components/omnibox/browser/omnibox_prefs.h"
+ #include "components/policy/core/common/policy_pref_names.h"
+ #include "components/prefs/pref_service.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "components/reading_list/core/reading_list_entry.h"
+ #include "components/reading_list/core/reading_list_model.h"
+ #include "components/reading_list/core/reading_list_pref_names.h"
+@@ -2631,6 +2632,11 @@ void ToggleCollapseVerticalTabs(BrowserWindowInterface* browser) {
+   if (!controller) {
+     return;
+   }
++  // Elvind: "icons only" never opens, not from the keyboard either.
++  if (elvind::tabs::GetVerticalMode(browser->GetProfile()->GetPrefs()) ==
++      elvind::tabs::VerticalMode::kIconsFixed) {
++    return;
++  }
+   bool collapse = controller->GetCollapseState() ==
+                   tabs::VerticalTabStripCollapseState::kExpanded;
+   controller->RequestCollapse(collapse);
+diff --git a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
+--- a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
++++ b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc
+@@ -66,7 +66,7 @@ VerticalTabStripStateControllerImpl::VerticalTabStripStateControllerImpl(
+       base::BindRepeating(&VerticalTabStripStateControllerImpl::OnModeChanged,
+                           base::Unretained(this)));
+ 
+-  is_expand_on_hover_enabled_ = ElvindIconsOnly();
++  is_expand_on_hover_enabled_ = ElvindOpensOnHover();
+   pref_change_registrar_.Add(
+       elvind::tabs::kVerticalModePref,
+       base::BindRepeating(
+@@ -287,14 +287,19 @@ void VerticalTabStripStateControllerImpl::OnModeChanged() {
+ }
+ 
+ bool VerticalTabStripStateControllerImpl::ElvindIconsOnly() const {
++  return elvind::tabs::IsVerticalIconsOnly(pref_service_);
++}
++
++bool VerticalTabStripStateControllerImpl::ElvindOpensOnHover() const {
+   return elvind::tabs::GetVerticalMode(pref_service_) ==
+          elvind::tabs::VerticalMode::kIcons;
+ }
+ 
+ void VerticalTabStripStateControllerImpl::OnElvindVerticalModeChanged() {
+   const bool icons_only = ElvindIconsOnly();
+-  if (is_expand_on_hover_enabled_ != icons_only) {
+-    is_expand_on_hover_enabled_ = icons_only;
++  const bool opens_on_hover = ElvindOpensOnHover();
++  if (is_expand_on_hover_enabled_ != opens_on_hover) {
++    is_expand_on_hover_enabled_ = opens_on_hover;
+     NotifyExpandOnHoverEnabledChanged(is_expand_on_hover_enabled_);
+   }
+   if (IsCollapsed() == icons_only) {
+@@ -308,8 +313,9 @@ void VerticalTabStripStateControllerImpl::OnElvindVerticalModeChanged() {
+ }
+ 
+ void VerticalTabStripStateControllerImpl::OnExpandOnHoverEnabledChanged() {
+-  // Elvind: on with "icons only" (elvind::tabs::kVerticalModePref).
+-  is_expand_on_hover_enabled_ = ElvindIconsOnly();
++  // Elvind: on with "icons only, opens on hover"
++  // (elvind::tabs::kVerticalModePref).
++  is_expand_on_hover_enabled_ = ElvindOpensOnHover();
+   if (is_expand_on_hover_enabled_) {
+     base::RecordAction(
+         base::UserMetricsAction("VerticalTabs_ExpandOnHover_Enabled"));
+diff --git a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h
+--- a/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h
++++ b/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h
+@@ -80,6 +80,8 @@ class VerticalTabStripStateControllerImpl
+   // only" it is collapsed and opens under the mouse, otherwise it is open.
+   void OnElvindVerticalModeChanged();
+   bool ElvindIconsOnly() const;
++  // Whether it opens under the mouse.
++  bool ElvindOpensOnHover() const;
+ 
+   // Directly sets the collapse state.
+   void SetCollapsed(bool collapsed);
+diff --git a/chrome/browser/ui/views/frame/system_menu_model_builder.cc b/chrome/browser/ui/views/frame/system_menu_model_builder.cc
+--- a/chrome/browser/ui/views/frame/system_menu_model_builder.cc
++++ b/chrome/browser/ui/views/frame/system_menu_model_builder.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/common/chrome_switches.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/strings/grit/components_strings.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "components/user_education/common/new_badge/new_badge_controller.h"
+ #include "components/vector_icons/vector_icons.h"
+ #include "ui/base/accelerators/accelerator.h"
+@@ -229,7 +230,11 @@ void SystemMenuModelBuilder::BuildSystemMenuForBrowserWindow(
+     if (display_vertical_tabs) {
+       model->AddItemWithStringId(IDC_TOGGLE_VERTICAL_TABS,
+                                  switch_to_horizontal_id);
+-
++    }
++    // Elvind: a column with "icons only" never opens.
++    if (display_vertical_tabs &&
++        elvind::tabs::GetVerticalMode(browser()->GetProfile()->GetPrefs()) !=
++            elvind::tabs::VerticalMode::kIconsFixed) {
+       model->AddItemWithStringId(IDC_TOGGLE_VERTICAL_TABS_COLLAPSE,
+                                  controller->IsCollapsed()
+                                      ? IDS_EXPAND_VERTICAL_TABS
+@@ -247,7 +252,7 @@ void SystemMenuModelBuilder::BuildSystemMenuForBrowserWindow(
+           model->GetIndexOfCommandId(IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER)
+               .value(),
+           kToggleVerticalTabsExpandOnHoverElementId);
+-    } else {
++    } else if (!display_vertical_tabs) {
+       model->AddItemWithStringId(IDC_TOGGLE_VERTICAL_TABS,
+                                  switch_to_vertical_id);
+       const user_education::DisplayNewBadge show_badge =
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -692,7 +692,8 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+   // Elvind: a column that fits its titles has no edge to drag.
+   resize_area_->SetVisible(organizer_panel_show_percent_ == 0.0 &&
+                            !(elvind_fit_ && elvind_fit_->active() &&
+-                             !state_controller_->IsCollapsed()));
++                             (!state_controller_->IsCollapsed() ||
++                              !state_controller_->IsExpandOnHoverEnabled())));
+   shadow_frame_->SetBoundsRect(GetLocalBounds());
+ 
+   // Ensure that we update the drop arrow position so that it does not render in
+@@ -1202,7 +1203,9 @@ void VerticalTabStripRegionView::UpdateExpandOnHoverState(
+   }
+ 
+   // If the keep expanded lock is held, expand the tab strip.
+-  if (keep_expanded_lock_count_ > 0) {
++  // Elvind: a column that never opens stays as it is.
++  if (keep_expanded_lock_count_ > 0 &&
++      state_controller_->IsExpandOnHoverEnabled()) {
+     if (!is_expanded_on_hover_) {
+       AnimateExpandOnHover(/*expand=*/true);
+     }
+diff --git a/chrome/browser/ui/views/tabs/vertical/BUILD.gn b/chrome/browser/ui/views/tabs/vertical/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/vertical/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/vertical/BUILD.gn
+@@ -47,6 +47,8 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    "//elvind/motion",
++    "//elvind/motion:flight",
+     "//chrome/browser:primitives",
+     "//chrome/browser/glic",
+     "//chrome/browser/glic/browser_ui:glow",
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h"
+ 
++#include "base/numerics/safe_conversions.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+ #include "chrome/browser/ui/browser_commands.h"
+@@ -24,6 +25,10 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "components/feature_engagement/public/feature_constants.h"
+ #include "components/prefs/pref_service.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
++#include "elvind/motion/per_frame.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/compositor/layer.h"
+@@ -65,6 +70,18 @@ VerticalTabStripTopContainer::VerticalTabStripTopContainer(
+                                       ? views::LayoutOrientation::kVertical
+                                       : views::LayoutOrientation::kHorizontal);
+ 
++  elvind_collapse_button_shown_.SetSlideDuration(elvind::motion::kMedium);
++  elvind_collapse_button_shown_.SetTweenType(elvind::motion::kSoftTween);
++  UpdateElvindCollapseButton(/*animate=*/false);
++  if (browser_ && browser_->GetProfile()) {
++    pref_registrar_.Init(browser_->GetProfile()->GetPrefs());
++    pref_registrar_.Add(
++        elvind::tabs::kVerticalModePref,
++        base::BindRepeating(
++            &VerticalTabStripTopContainer::UpdateElvindCollapseButton,
++            base::Unretained(this), /*animate=*/true));
++  }
++
+   if (organizer_panel::IsOrganizerPanelFeatureEnabled()) {
+     if (organizer_panel::IsOrganizerPanelSegmentationControlEnabled()) {
+       segmented_control_ = AddChildView(
+@@ -77,7 +94,6 @@ VerticalTabStripTopContainer::VerticalTabStripTopContainer(
+         /*avoid_propagate_during_layout=*/false);
+ 
+     if (browser_ && browser_->GetProfile()) {
+-      pref_registrar_.Init(browser_->GetProfile()->GetPrefs());
+       pref_registrar_.Add(prefs::kTabSearchPinnedToTabstrip, invalidate_layout);
+     }
+ 
+@@ -94,6 +110,45 @@ VerticalTabStripTopContainer::VerticalTabStripTopContainer(
+ 
+ VerticalTabStripTopContainer::~VerticalTabStripTopContainer() = default;
+ 
++void VerticalTabStripTopContainer::UpdateElvindCollapseButton(bool animate) {
++  const bool shown =
++      !browser_ || !browser_->GetProfile() ||
++      elvind::tabs::GetVerticalMode(browser_->GetProfile()->GetPrefs()) !=
++          elvind::tabs::VerticalMode::kIconsFixed;
++  if (!animate || !GetWidget() || !IsDrawn() ||
++      !elvind::motion::ShouldAnimate()) {
++    elvind_collapse_button_shown_.Reset(shown ? 1 : 0);
++    collapse_button_->layer()->SetOpacity(1.0f);
++    InvalidateLayout();
++    return;
++  }
++  if (shown == elvind_collapse_button_shown_.IsShowing()) {
++    return;
++  }
++  elvind::motion::StepPerFrame(elvind_collapse_button_shown_, GetWidget());
++  if (shown) {
++    elvind_collapse_button_shown_.Show();
++  } else {
++    elvind_collapse_button_shown_.Hide();
++  }
++  AnimationProgressed(&elvind_collapse_button_shown_);
++}
++
++void VerticalTabStripTopContainer::AnimationProgressed(
++    const gfx::Animation* animation) {
++  // The button has a layer of its own.
++  const double value = animation->GetCurrentValue();
++  collapse_button_->layer()->SetOpacity(
++      static_cast<float>(value < 0.3 ? 0 : (value - 0.3) / 0.7));
++  InvalidateLayout();
++}
++
++void VerticalTabStripTopContainer::AnimationEnded(
++    const gfx::Animation* animation) {
++  collapse_button_->layer()->SetOpacity(1.0f);
++  InvalidateLayout();
++}
++
+ void VerticalTabStripTopContainer::Layout(PassKey) {
+   LayoutSuperclass<views::View>(this);
+   combo_button_->SetOrientation(combo_button_orientation_);
+@@ -118,6 +173,8 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+ 
+   const bool is_collapsed =
+       state_controller_ && state_controller_->IsCollapsed();
++  const double elvind_button_part =
++      elvind_collapse_button_shown_.GetCurrentValue();
+   const bool is_collapsing =
+       state_controller_ && state_controller_->GetCollapseState() ==
+                                tabs::VerticalTabStripCollapseState::kCollapsing;
+@@ -165,10 +222,16 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+                   : std::max(0, (host_size.width() - pref_size.width()) / 2);
+       gfx::Rect bounds(x, current_y, pref_size.width(), pref_size.height());
+       layout.child_layouts.emplace_back(collapse_button_.get(),
+-                                        /*visible=*/true, bounds);
++                                        /*visible=*/elvind_button_part > 0,
++                                        bounds);
+       host_size.SetToMax(gfx::Size(bounds.right(), 0));
+ 
+-      current_y += pref_size.height();
++      // Elvind: what is under the button takes its place, padding included.
++      const int padding = GetLayoutConstant(
++          LayoutConstant::kVerticalTabStripCollapsedVerticalPadding);
++      current_y += base::ClampRound((pref_size.height() + padding) *
++                                    elvind_button_part) -
++                   padding;
+     }
+ 
+     if (combo_button_) {
+@@ -266,7 +329,8 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+                        std::max(0, y_baseline - pref_size.height() / 2),
+                        pref_size.width(), pref_size.height());
+       layout.child_layouts.emplace_back(collapse_button_.get(),
+-                                        /*visible=*/true, bounds);
++                                        /*visible=*/elvind_button_part > 0,
++                                        bounds);
+       current_y =
+           bounds.bottom() +
+           GetLayoutConstant(
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
+@@ -7,6 +7,8 @@
+ 
+ #include "base/callback_list.h"
+ #include "components/prefs/pref_change_registrar.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/slide_animation.h"
+ #include "ui/menus/simple_menu_model.h"
+ #include "ui/views/context_menu_controller.h"
+ #include "ui/views/layout/delegating_layout_manager.h"
+@@ -38,7 +40,8 @@ class MenuRunner;
+ class VerticalTabStripTopContainer : public views::View,
+                                      public views::LayoutDelegate,
+                                      public views::ContextMenuController,
+-                                     public ui::SimpleMenuModel::Delegate {
++                                     public ui::SimpleMenuModel::Delegate,
++                                     public gfx::AnimationDelegate {
+   METADATA_HEADER(VerticalTabStripTopContainer, views::View)
+ 
+  public:
+@@ -88,6 +91,14 @@ class VerticalTabStripTopContainer : public views::View,
+   bool WillWrapDueToOverflow(int available_width) const;
+ 
+  private:
++  // Elvind: with "icons only" (VerticalMode::kIconsFixed) the column never
++  // opens, so the button that opens it goes away.
++  void UpdateElvindCollapseButton(bool animate);
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override;
++  void AnimationEnded(const gfx::Animation* animation) override;
++  gfx::SlideAnimation elvind_collapse_button_shown_{this};
++
+   void OnCollapseButtonContextMenuClosed();
+ 
+   // Returns whether `segmented_control_` should be shown instead of

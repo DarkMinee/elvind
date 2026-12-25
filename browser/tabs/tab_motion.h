@@ -15,11 +15,24 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/rect_f.h"
 
+namespace gfx {
+class Transform;
+}  // namespace gfx
+
+namespace ui {
+class PaintContext;
+}  // namespace ui
+
 namespace views {
 class View;
 }  // namespace views
 
 namespace elvind::tabs {
+
+// Where the tab is. In a column (ADR 12) the same effects turn their axis: what
+// goes along the strip goes down the column, what leaves the strip goes over
+// the page. The column would cut them, so they are drawn on top of the window.
+enum class Place { kStrip, kColumnOnLeft, kColumnOnRight };
 
 // The tab `view` comes into focus: blur 10 px to 0, scale 0.94 to 1, opacity
 // 0 to 1, in 360 ms after 40 ms (and after `delay`). Nothing with reduced
@@ -38,14 +51,21 @@ Duplicated TakeDuplicating();
 // `color` gives the colour of the active tab. `swollen` runs once the piece
 // has swollen out (170 ms): the slot opens and the copy comes into focus then.
 // It does not run if either tab goes away first. Returns false, without
-// keeping `swollen`, if there is nothing to animate.
+// keeping `swollen`, if there is nothing to animate. With `down` the copy is
+// below its source and the piece comes off its bottom.
 bool SplitOff(views::View* source,
               views::View* copy,
               const gfx::RectF& body,
               float radius,
               Duplicated what,
               base::RepeatingCallback<SkColor()> color,
-              base::OnceClosure swollen);
+              base::OnceClosure swollen,
+              bool down = false);
+
+// The X of a tab, and the icon it takes the place of in a narrow tab, fade in
+// and out, in the horizontal strip and in the column.
+inline constexpr base::TimeDelta kPartFadeIn = base::Milliseconds(180);
+inline constexpr base::TimeDelta kPartFadeOut = base::Milliseconds(130);
 
 // Whether `view` was opened (FocusIn) in the last second: its page then
 // grows as a circle from under it ("A fuoco").
@@ -54,12 +74,38 @@ bool WasJustOpened(const views::View* view);
 // `view` (a closed tab, a deleted bookmark) turns to dust: wiped from left to
 // right while its slot closes, each grain with the colour of the pixel it
 // comes from, blown to the right. `view` may go away at once. Nothing with
-// reduced motion.
-void Dissolve(views::View* view);
+// reduced motion. Beside a column the wind blows over the page.
+void Dissolve(views::View* view, Place place = Place::kStrip);
+
+// Adds to a picture of `view` its icon and its other children that have a layer
+// because they fade in (in a column the icon crosses with the X). An X
+// that fades out no longer takes clicks, and is left out.
+void PaintFadingChildren(views::View* view, const ui::PaintContext& context);
+
+// `view` is about to go away and is no longer drawn; its slot closes.
+void Vanish(views::View* view);
+
+// A tab that changes container (pinned, or no longer pinned) flies there: call
+// PickUp() while `view` is still where it was, then the callback, that can be
+// null, with the view it has in its new place.
+base::OnceCallback<void(views::View*)> PickUp(views::View* view);
+
+// Whether an effect is using the layer of `view`: its opacity and its
+// transform are not to be touched. With `leave` the effect also removes the
+// layer at its end, whoever made it.
+bool OwnsLayer(views::View* view, bool leave = false);
 
 // "Trascina" (ADR 10): a dragged tab lifts 4 px (3% larger) over a shadow
 // (`lifted`), and settles back when it is dropped. No tilt, no bounce.
 void Lift(views::View* view, bool lifted);
+
+// The same in a column, where a transform already carries the dragged view to
+// the pointer: MoveCarried() sets it, with the lift added. `body` is the
+// visible shape in the view, that the shadow has.
+void LiftCarried(views::View* view, bool lifted);
+void MoveCarried(views::View* view,
+                 const gfx::Transform& where,
+                 const gfx::RectF& body);
 
 // A lifted tab and its shadow are not drawn while something else is drawn in
 // their place (tab_hang.h).

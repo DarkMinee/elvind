@@ -23,6 +23,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "base/win/registry.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/installer/util/install_util.h"
@@ -102,6 +103,19 @@ InstallKind GetInstallKind() {
   }
   if (is_under(base::DIR_PROGRAM_FILES)) {
     return InstallKind::kAllUsers;
+  }
+  // Installed for this user in a folder of their choice.
+  std::wstring location;
+  base::win::RegKey key;
+  if (key.Open(HKEY_CURRENT_USER,
+               install_static::GetUninstallRegistryPath().c_str(),
+               KEY_QUERY_VALUE | KEY_WOW64_32KEY) == ERROR_SUCCESS &&
+      key.ReadValue(L"InstallLocation", &location) == ERROR_SUCCESS &&
+      !location.empty() &&
+      base::FilePath::CompareEqualIgnoreCase(
+          exe_dir.value(),
+          base::FilePath(location).StripTrailingSeparators().value())) {
+    return InstallKind::kUser;
   }
   return InstallKind::kNone;
 }

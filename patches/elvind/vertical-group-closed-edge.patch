@@ -1,0 +1,31 @@
+Elvind: the tabs of a closed group wait just below what the group shows. They
+began a few pixels above that edge, so the top of the active one could be seen
+under the chip while the group was dragged.
+
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+@@ -208,7 +208,12 @@ views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
+                 kHeaderHeight));
+ 
+   const int tabs_top = kTop + GroupChip::kSize + kGapToTabs;
+-  int y = tabs_top;
++  // A closed group is a little taller than its chip: the tabs wait below that,
++  // or the top of the active one would show while the group is dragged.
++  const int closed_height = kTop + kHeaderHeight + kTabVerticalPadding;
++  int y = TabGroupView().IsCollapsed() && !TabGroupView().elvind_open_tabs_
++              ? std::max(tabs_top, closed_height)
++              : tabs_top;
+   // Where the open part of the group ends, while its tabs fold one at a time:
+   // the others stay where they are, and the group cuts them.
+   int end = tabs_top;
+@@ -244,8 +249,6 @@ views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
+ 
+   layouts.host_size = gfx::Size(
+       width,
+-      TabGroupView().IsCollapsed() && end == tabs_top
+-          ? kTop + kHeaderHeight + kTabVerticalPadding
+-          : end);
++      TabGroupView().IsCollapsed() && end == tabs_top ? closed_height : end);
+   return layouts;
+ }

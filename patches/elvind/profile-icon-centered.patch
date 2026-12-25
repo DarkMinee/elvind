@@ -1,0 +1,33 @@
+Elvind: the same room on both sides of the profile icon, between the two
+separators, in whole pixels at 125% and 150% too.
+
+diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -143,7 +143,9 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kToolbarDividerHeight:
+       return touch_ui ? 20 : 16;
+     case LayoutConstant::kToolbarDividerSpacing:
+-      return 9;
++      // Elvind: 8, not 9, is a whole number of pixels at 125% and 150% too, so
++      // the two sides of what stands between separators stay equal.
++      return 8;
+     case LayoutConstant::kToolbarDividerWidth:
+       return 2;
+     case LayoutConstant::kToolbarElementPadding:
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1903,7 +1903,11 @@ void ToolbarView::InitLayout() {
+         views::FlexSpecification(
+             pinned_toolbar_actions_container_->GetAnimatingLayoutManager()
+                 ->GetDefaultFlexRule())
+-            .WithOrder(kToolbarActionsFlexOrder));
++            .WithOrder(kToolbarActionsFlexOrder)
++            // Elvind: with a weight, FlexLayout keeps the room of its margins
++            // also when it is empty, and what comes before it (the profile)
++            // ends up closer to the separator on its left than to the other.
++            .WithWeight(0));
+   }
+ 
+   if (toolbar_divider_) {

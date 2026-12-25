@@ -1,0 +1,22 @@
+// Lucide 0.460.0, icons/graduation-cap.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 21.42f, 10.922f,
+ARC_TO, 1, 1, 0, 0, 0, 21.401f, 9.084f,
+LINE_TO, 12.83f, 5.18f,
+ARC_TO, 2, 2, 0, 0, 0, 11.17f, 5.18f,
+LINE_TO, 2.6f, 9.08f,
+ARC_TO, 1, 1, 0, 0, 0, 2.6f, 10.912f,
+LINE_TO, 11.17f, 14.82f,
+ARC_TO, 2, 2, 0, 0, 0, 12.83f, 14.82f,
+LINE_TO, 21.42f, 10.922f,
+CLOSE,
+MOVE_TO, 22, 10,
+LINE_TO, 22, 16,
+MOVE_TO, 6, 12.5f,
+LINE_TO, 6, 16,
+ARC_TO, 6, 3, 0, 0, 0, 18, 16,
+LINE_TO, 18, 12.5f,

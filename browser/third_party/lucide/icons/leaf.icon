@@ -1,0 +1,15 @@
+// Lucide 0.460.0, icons/leaf.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 11, 20,
+ARC_TO, 7, 7, 0, 0, 1, 9.8f, 6.1f,
+CUBIC_TO, 15.5f, 5, 17, 4.48f, 19, 2,
+MOVE_TO, 19, 2,
+CUBIC_TO, 20, 4, 21, 6.18f, 21, 10,
+CUBIC_TO, 21, 15.5f, 16.22f, 20, 11, 20,
+MOVE_TO, 2, 21,
+CUBIC_TO, 2, 18, 3.85f, 15.64f, 7.08f, 15,
+CUBIC_TO, 9.5f, 14.52f, 12, 13, 13, 12,

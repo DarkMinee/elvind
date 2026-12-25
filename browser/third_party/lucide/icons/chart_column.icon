@@ -1,0 +1,16 @@
+// Lucide 0.460.0, icons/chart-column.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 3, 3,
+LINE_TO, 3, 19,
+ARC_TO, 2, 2, 0, 0, 0, 5, 21,
+LINE_TO, 21, 21,
+MOVE_TO, 18, 17,
+LINE_TO, 18, 9,
+MOVE_TO, 13, 17,
+LINE_TO, 13, 5,
+MOVE_TO, 8, 17,
+LINE_TO, 8, 14,

@@ -109,3 +109,6 @@ Chromium and the third-party code it includes keep their own licenses.
 The patches in `patches/ungoogled-chromium/` come from
 [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
 and keep its BSD 3-Clause license (`patches/ungoogled-chromium/LICENSE`).
+The icons of the tab groups in `browser/third_party/lucide/` come from
+[Lucide](https://lucide.dev) and keep its ISC license
+(`browser/third_party/lucide/LICENSE`).

@@ -1,0 +1,242 @@
+Elvind: how far a tab is dragged before it becomes a window is a setting
+(Settings > Appearance): 40 px (default), 60 or 100 from the edge of the strip,
+or of the column of vertical tabs (ADR 10, "Goccia"). It was 15 px, too near to
+see the drop that hangs from the strip. Another window still takes a tab from
+15 px.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -322,6 +322,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[elvind::tabs::kVerticalModePref] =
+       settings_api::PrefType::kNumber;
++  (*s_allowlist)[elvind::tabs::kDetachDistancePref] =
++      settings_api::PrefType::kNumber;
+   (*s_allowlist)[elvind::tabs::kVerticalSidePref] =
+       settings_api::PrefType::kNumber;
+   (*s_allowlist)[elvind::tabs::kCornerRadiusPref] =
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -284,6 +284,18 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     `}
+ 
+ 
++    <!-- Elvind: how far a tab is dragged before it becomes a window. -->
++    <div class="cr-row hr">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{elvindDetachDistance}
++      </div>
++      <settings-dropdown-menu id="elvindDetachDistance"
++          label="$i18n{elvindDetachDistance}"
++          pref-key="elvind.tabs.detach_distance"
++          .menuOptions="${this.elvindDetachOptions_}">
++      </settings-dropdown-menu>
++    </div>
++
+     <!-- Elvind: how tabs look. -->
+     <div class="cr-row hr" ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
+       <div class="flex cr-padded-text" aria-hidden="true">
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -160,6 +160,7 @@ export class SettingsAppearancePageElement extends
+       elvindTopBarOptions_: {type: Array},
+       elvindVerticalModeOptions_: {type: Array},
+       elvindVerticalSideOptions_: {type: Array},
++      elvindDetachOptions_: {type: Array},
+       elvindAlignmentOptions_: {type: Array},
+       elvindTabShowIconPref_: {type: Object},
+       elvindTabShowTitlePref_: {type: Object},
+@@ -266,6 +267,11 @@ export class SettingsAppearancePageElement extends
+     {value: 0, name: loadTimeData.getString('elvindAlignLeft')},
+     {value: 1, name: loadTimeData.getString('elvindAlignRight')},
+   ];
++  protected accessor elvindDetachOptions_: DropdownMenuOptionList = [
++    {value: 0, name: loadTimeData.getString('elvindDetachShort')},
++    {value: 1, name: loadTimeData.getString('elvindDetachMedium')},
++    {value: 2, name: loadTimeData.getString('elvindDetachLong')},
++  ];
+   protected accessor elvindAlignmentOptions_: DropdownMenuOptionList = [
+     {value: 0, name: loadTimeData.getString('elvindAlignLeft')},
+     {value: 1, name: loadTimeData.getString('elvindAlignCenter')},
+@@ -671,7 +677,7 @@ export class SettingsAppearancePageElement extends
+         this.themeSublabel_ = info.name;
+       });
+ 
+-      this.themeUrl_ = 'https://chrome.google.com/webstore/detail/' + themeId;
++      this.themeUrl_ = 'https://chrome.9oo91e.qjz9zk/webstore/detail/' + themeId;
+       return;
+     }
+ 
+diff --git a/chrome/browser/ui/views/frame/base_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/base_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/base_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/base_tab_strip_region_view.cc
+@@ -403,6 +403,10 @@ gfx::Rect BaseTabStripRegionView::GetLinkDropBoundsForTesting(
+   return GetLinkDropBounds(drop_index, direction);  // IN-TEST
+ }
+ 
++bool BaseTabStripRegionView::ElvindIsDragging() const {
++  return drag_handler_ && drag_handler_->IsDragging();
++}
++
+ TabDragTarget* BaseTabStripRegionView::GetTabDragTarget(
+     const gfx::Point& point_in_screen) {
+   if (!drag_handler_) {
+diff --git a/chrome/browser/ui/views/frame/base_tab_strip_region_view.h b/chrome/browser/ui/views/frame/base_tab_strip_region_view.h
+--- a/chrome/browser/ui/views/frame/base_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/base_tab_strip_region_view.h
+@@ -150,6 +150,9 @@ class BaseTabStripRegionView : public TabStripRegionView,
+     return hover_card_controller_.get();
+   }
+ 
++  // Elvind: whether a tab of this strip is being dragged along it.
++  bool ElvindIsDragging() const;
++
+  private:
+   views::View* SetTabStripView(std::unique_ptr<views::View> view);
+   void ClearTabStripView(views::View* view);
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -1173,9 +1173,11 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+           LayoutConstant::kVerticalTabStripUncollapsedVerticalPadding) -
+       tab_strip_draggable_bounds.y());
+   // Elvind (ADR 10, "Goccia"): a tab leaves the column as far from it as it
+-  // leaves the horizontal strip.
+-  tab_strip_draggable_bounds.Outset(
+-      gfx::Outsets::VH(0, TabDragController::kVerticalDetachMagnetism));
++  // leaves the horizontal strip. One of another window comes in when nearer.
++  tab_strip_draggable_bounds.Outset(gfx::Outsets::VH(
++      0, ElvindIsDragging()
++             ? elvind::tabs::GetDetachDistance(elvind_prefs_)
++             : TabDragController::kVerticalDetachMagnetism));
+   return tab_strip_draggable_bounds;
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
+--- a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
++++ b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
+@@ -548,7 +548,7 @@ void DraggedTabsContainer::ElvindHang() {
+   const float pull = last_drag_point_in_screen_.x() - grab_x;
+   const float reach =
+       (on_right ? grab_x - column.x() : column.right() - grab_x) +
+-      TabDragController::kVerticalDetachMagnetism;
++      TabDragController::ElvindDetachDistance(controller->attached_context());
+   // In an open column the pointer wanders more while it moves a tab.
+   constexpr int kNarrow = 100;
+   elvind::tabs::Hang(
+diff --git a/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc b/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
+--- a/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
++++ b/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
+@@ -191,7 +191,9 @@ void DraggingTabsSession::MoveAttachedImpl(gfx::Point point_in_screen,
+         drag_data_.mouse_offset_to_size_ratios.x(),
+         point_in_screen.y() - grab_y,
+         attached_context_->GetBoundsInScreen().bottom() +
+-            TabDragController::kVerticalDetachMagnetism - grab_y);
++            TabDragController::ElvindDetachDistance(
++                base::to_address(attached_context_)) -
++            grab_y);
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
+@@ -63,6 +63,7 @@
+ #include "components/viz/common/frame_sinks/copy_output_result.h"
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "elvind/tabs/tab_hang.h"
+ #include "content/public/common/content_features.h"
+ #include "ui/base/base_window.h"
+@@ -405,6 +406,15 @@ const int TabDragController::kTouchVerticalDetachMagnetism = 50;
+ // static
+ const int TabDragController::kVerticalDetachMagnetism = 15;
+ 
++// static
++int TabDragController::ElvindDetachDistance(const TabDragContext* context) {
++  const TabStripModel* const model =
++      context ? const_cast<TabDragContext*>(context)->GetTabStripModel()
++              : nullptr;
++  return elvind::tabs::GetDetachDistance(
++      model && model->profile() ? model->profile()->GetPrefs() : nullptr);
++}
++
+ TabDragController::TabDragController()
+     : source_context_(nullptr),
+       attached_context_(nullptr),
+@@ -1479,7 +1489,12 @@ bool TabDragController::DoesTabStripContain(
+   return (x_in_strip >= positioning_delegate->TabDragAreaBeginX()) &&
+          (x_in_strip < positioning_delegate->TabDragAreaEndX()) &&
+          DoesRectContainVerticalPointExpanded(
+-             tabstrip_bounds, kVerticalDetachMagnetism, point_in_screen.y());
++             tabstrip_bounds,
++             context == attached_context_ &&
++                     current_state_ == DragState::kDraggingTabs
++                 ? ElvindDetachDistance(context)
++                 : kVerticalDetachMagnetism,
++             point_in_screen.y());
+ }
+ 
+ void TabDragController::StartDrag() {
+@@ -3205,8 +3220,8 @@ bool TabDragController::CanAttachTo(gfx::NativeWindow window) {
+ 
+ int TabDragController::GetOutOfBoundsYCoordinate() const {
+   CHECK(attached_context_, base::NotFatalUntil::M162);
+-  return attached_context_->GetBoundsInScreen().y() - kVerticalDetachMagnetism -
+-         1;
++  return attached_context_->GetBoundsInScreen().y() -
++         ElvindDetachDistance(attached_context_) - 1;
+ }
+ 
+ void TabDragController::NotifyEventIfTabAddedToGroup() {
+diff --git a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
+@@ -98,6 +98,11 @@ class TabDragController : public views::WidgetObserver,
+   static const int kTouchVerticalDetachMagnetism;
+   static const int kVerticalDetachMagnetism;
+ 
++  // Elvind: how far from the strip a tab dragged in `context` leaves it, chosen
++  // in Settings > Appearance. The distance above is still the one from which
++  // another window takes it.
++  static int ElvindDetachDistance(const TabDragContext* context);
++
+   TabDragController();
+   TabDragController(const TabDragController&) = delete;
+   TabDragController& operator=(const TabDragController&) = delete;
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -598,7 +598,7 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
+           l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB)));
+ #endif
+   html_source->AddString("googleSearchAiModeRestrictedUrl",
+-                         "https://myactivity.google.com/myactivity");
++                         "https://myactivity.9oo91e.qjz9zk/myactivity");
+ }
+ 
+ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+@@ -656,6 +656,10 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+       {"elvindKeepWindowOpen", IDS_SETTINGS_ELVIND_KEEP_WINDOW_OPEN},
+       {"elvindVerticalMode", IDS_SETTINGS_ELVIND_VERTICAL_MODE},
+       {"elvindVerticalSide", IDS_SETTINGS_ELVIND_VERTICAL_SIDE},
++      {"elvindDetachDistance", IDS_SETTINGS_ELVIND_DETACH_DISTANCE},
++      {"elvindDetachShort", IDS_SETTINGS_ELVIND_DETACH_SHORT},
++      {"elvindDetachMedium", IDS_SETTINGS_ELVIND_DETACH_MEDIUM},
++      {"elvindDetachLong", IDS_SETTINGS_ELVIND_DETACH_LONG},
+       {"elvindVerticalFit", IDS_SETTINGS_ELVIND_VERTICAL_FIT},
+       {"elvindVerticalFixed", IDS_SETTINGS_ELVIND_VERTICAL_FIXED},
+       {"elvindVerticalIcons", IDS_SETTINGS_ELVIND_VERTICAL_ICONS},
+@@ -2990,7 +2994,7 @@ void AddPrivacyStrings(content::WebUIDataSource* html_source,
+   // The link to the Advanced Protection Program landing page, with a referrer
+   // from Chrome settings.
+   GURL advanced_protection_url(
+-      "https://landing.google.com/advancedprotection/");
++      "https://landing.9oo91e.qjz9zk/advancedprotection/");
+   advanced_protection_url = net::AppendQueryParameter(advanced_protection_url,
+                                                       "utm_source", "Chrome");
+   advanced_protection_url = net::AppendQueryParameter(

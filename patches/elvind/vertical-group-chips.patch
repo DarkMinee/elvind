@@ -1,0 +1,794 @@
+Elvind: in the column of vertical tabs a group is a square chip with the first
+letter of its name or its icon (elvind/tabs/group_chip.h), and one line runs on
+the left of the chip and its tabs. Before, a column of icons had no room for any
+name, so the groups could not be told apart. The chip only widens while the
+column opens, and the layout is one at every width, so no tab moves up or down.
+From the square the menu of the group opens beside the column, and the card
+under the pointer is a small label with the name and the number of tabs.
+
+diff --git a/chrome/browser/ui/views/tabs/common/BUILD.gn b/chrome/browser/ui/views/tabs/common/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/common/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/common/BUILD.gn
+@@ -99,6 +99,8 @@ source_set("impl") {
+   deps = [
+     "//base:i18n",
+     "//elvind/motion",
++    "//elvind/tabs:group_chip",
++    "//elvind/tabs:group_icons",
+     "//elvind/tabs:tab_motion",
+     "//cc/paint",
+     "//chrome/app/theme:theme_resources",
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+@@ -11,6 +11,7 @@
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/tab_group_data.h"
+ #include "chrome/browser/ui/tabs/tab_group_theme.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
+@@ -29,6 +30,8 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "elvind/tabs/group_chip.h"
++#include "elvind/tabs/group_icons.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/image_model.h"
+@@ -36,6 +39,7 @@
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/color_utils.h"
++#include "ui/gfx/geometry/rrect_f.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/animation/ink_drop.h"
+ #include "ui/views/background.h"
+@@ -133,6 +137,27 @@ class TabGroupHeaderLabel : public views::Label {
+ 
+ BEGIN_METADATA(TabGroupHeaderLabel)
+ END_METADATA
++
++// Elvind: the focus ring goes around the chip, not around its whole row.
++class ElvindChipHighlight : public views::HighlightPathGenerator {
++ public:
++  explicit ElvindChipHighlight(const elvind::tabs::GroupChip* chip)
++      : chip_(chip) {}
++
++  using views::HighlightPathGenerator::GetRoundRect;
++  std::optional<gfx::RRectF> GetRoundRect(const gfx::RectF& rect) override {
++    using elvind::tabs::GroupChip;
++    gfx::RectF bounds(0, 0, chip_->CurrentWidth(), GroupChip::kSize);
++    bounds.Inset(kFocusRingInset);
++    return gfx::RRectF(bounds, GroupChip::kCornerRadius - kFocusRingInset);
++  }
++
++ private:
++  const raw_ptr<const elvind::tabs::GroupChip> chip_;
++};
++
++constexpr int kElvindEditorButtonSize = 24;
++constexpr int kElvindEditorButtonGap = 2;
+ }  // namespace
+ 
+ TabGroupHeaderView::TabGroupHeaderView(
+@@ -551,6 +576,111 @@ tab_groups::TabGroupId TabGroupHeaderView::group() const {
+   return delegate_->GetTabGroup().id();
+ }
+ 
++void TabGroupHeaderView::ElvindUseChip() {
++  elvind_chip_ =
++      AddChildViewAt(std::make_unique<elvind::tabs::GroupChip>(), 0);
++  elvind_chip_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++}
++
++bool TabGroupHeaderView::ElvindShowsChip() const {
++  return elvind_chip_ && !delegate_->IsGroupFocused();
++}
++
++void TabGroupHeaderView::ElvindSetColumn(double open,
++                                         int column_width,
++                                         int open_width) {
++  if (!ElvindShowsChip()) {
++    return;
++  }
++  using elvind::tabs::GroupChip;
++  const bool label_changes = (open == 0) != (elvind_open_ == 0);
++  elvind_open_ = open;
++  const int padding =
++      GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
++  elvind_chip_->SetOpen(static_cast<float>(open),
++                        open_width - GroupChip::kX - padding -
++                            kElvindEditorButtonSize - kElvindEditorButtonGap,
++                        column_width);
++  ElvindPlaceEditorButton();
++  if (label_changes && delegate_->IsValid()) {
++    SetHoverCardDataFrom(delegate_->GetTabGroupData(), open == 0);
++  }
++}
++
++void TabGroupHeaderView::ElvindSetIcon(const elvind::tabs::GroupIcon* icon) {
++  if (icon != elvind_icon_) {
++    elvind_icon_ = icon;
++    UpdateColors();
++  }
++}
++
++void TabGroupHeaderView::ElvindUpdateChip() {
++  if (!elvind_chip_) {
++    return;
++  }
++  const bool shows = ElvindShowsChip();
++  elvind_chip_->SetVisible(shows);
++  group_header_label_->SetVisible(!shows);
++  editor_bubble_button_->SetProperty(views::kViewIgnoredByLayoutKey, shows);
++  if (!shows) {
++    views::HighlightPathGenerator::Install(
++        this, std::make_unique<views::RoundRectHighlightPathGenerator>(
++                  gfx::Insets(kFocusRingInset), GetCornerRadius()));
++    return;
++  }
++  views::HighlightPathGenerator::Install(
++      this, std::make_unique<ElvindChipHighlight>(elvind_chip_));
++  // What the chip shows itself.
++  SetBackground(nullptr);
++  sync_icon_->SetVisible(false);
++  attention_indicator_->SetVisible(false);
++  collapse_icon_->SetVisible(false);
++
++  elvind::tabs::GroupChip::Look look;
++  look.name = tab_group_visual_data_.title();
++  look.icon = elvind_icon_ ? &*elvind_icon_->icon : nullptr;
++  if (is_shared_) {
++    look.shared = features::IsRoundedIconsEnabled() ? &kGroupCustomIcon
++                                                    : &kPeopleGroupOldIcon;
++  }
++  look.dot = tab_group_visual_data_.is_collapsed() && needs_attention_;
++  look.tabs = delegate_->IsValid() ? delegate_->GetTabGroup().tab_count() : 0;
++  look.fill = GetBackgroundColor();
++  look.ink = GetForegroundColor();
++  if (const ui::ColorProvider* const colors = GetColorProvider()) {
++    look.count_fill = colors->GetColor(ui::kColorSysBase);
++    look.count_ink = colors->GetColor(ui::kColorSysOnSurface);
++    // Beside the chip, on the column.
++    UpdateEditorButtonColors(
++        editor_bubble_button_,
++        colors->GetColor(!GetWidget() || GetWidget()->ShouldPaintAsActive()
++                             ? kColorTabForegroundInactiveFrameActive
++                             : kColorTabForegroundInactiveFrameInactive));
++  }
++  elvind_chip_->SetLook(look);
++  elvind_chip_->SetClosed(tab_group_visual_data_.is_collapsed(),
++                          /*animate=*/true);
++  ElvindPlaceEditorButton();
++}
++
++void TabGroupHeaderView::ElvindPlaceEditorButton() {
++  editor_bubble_button_->SetBounds(
++      elvind_chip_->OpenWidth() + kElvindEditorButtonGap,
++      (elvind::tabs::GroupChip::kSize - kElvindEditorButtonSize) / 2,
++      kElvindEditorButtonSize, kElvindEditorButtonSize);
++  if (auto* const ring = views::FocusRing::Get(this)) {
++    ring->InvalidateLayout();
++  }
++}
++
++void TabGroupHeaderView::Layout(PassKey) {
++  LayoutSuperclass<views::FlexLayoutView>(this);
++  if (ElvindShowsChip()) {
++    elvind_chip_->SetBoundsRect(GetLocalBounds());
++    ElvindPlaceEditorButton();
++  }
++}
++
+ void TabGroupHeaderView::OnDataChanged(
+     const tabs::TabGroupData& tab_group_data) {
+   tab_group_visual_data_ = tab_group_data.visual_data;
+@@ -572,7 +702,7 @@ void TabGroupHeaderView::OnDataChanged(
+ 
+   UpdateIsCollapsed();
+   UpdateAccessibleName();
+-  SetHoverCardDataFrom(tab_group_data);
++  SetHoverCardDataFrom(tab_group_data, ElvindShowsChip() && elvind_open_ == 0);
+ }
+ 
+ void TabGroupHeaderView::OnTabCountChanged() {
+@@ -606,6 +736,7 @@ void TabGroupHeaderView::UpdateAttentionState(bool needs_attention) {
+   } else {
+     attention_indicator_->SetVisible(false);
+   }
++  ElvindUpdateChip();
+ 
+   UpdateAccessibleName();
+ }
+@@ -699,6 +830,8 @@ void TabGroupHeaderView::UpdateColors() {
+   // Update background.
+   SetBackground(
+       views::CreateRoundedRectBackground(background_color, GetCornerRadii()));
++
++  ElvindUpdateChip();
+ }
+ 
+ void TabGroupHeaderView::UpdateEditorBubbleButtonVisibility(
+@@ -712,8 +845,11 @@ void TabGroupHeaderView::UpdateEditorBubbleButtonVisibility(
+       hovered.value_or(IsMouseHovered()) ||
+       (GetFocusManager() && Contains(GetFocusManager()->GetFocusedView()));
+   const bool is_focused = delegate_->IsGroupFocused();
++  constexpr int kElvindInset = (kElvindEditorButtonSize - kIconSize) / 2;
+   editor_bubble_button_->SetBorder(
+-      is_focused ? views::CreateEmptyBorder(gfx::Insets())
++      ElvindShowsChip()
++          ? views::CreateEmptyBorder(gfx::Insets(kElvindInset))
++      : is_focused ? views::CreateEmptyBorder(gfx::Insets())
+                  : std::unique_ptr<views::Border>(
+                        editor_bubble_button_->CreateDefaultBorder()));
+   editor_bubble_button_->SetProperty(
+@@ -730,6 +866,7 @@ void TabGroupHeaderView::UpdateEditorBubbleButtonVisibility(
+   editor_bubble_button_->SetVisible(
+       is_focused ||
+       (delegate_->CanShowEditorBubbleButton() &&
++       (!ElvindShowsChip() || elvind_open_ == 1) &&
+        (editor_bubble_tracker_.is_open() || is_hovered_or_focused)));
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.h b/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.h
+@@ -27,6 +27,11 @@
+ class HorizontalTabClosingHelper;
+ class TabGroup;
+ 
++namespace elvind::tabs {
++class GroupChip;
++struct GroupIcon;
++}  // namespace elvind::tabs
++
+ namespace tabs {
+ struct TabGroupData;
+ class VerticalTabStripStateController;
+@@ -121,6 +126,17 @@ class TabGroupHeaderView : public views::FlexLayoutView,
+   views::BubbleAnchor GetAnchor() override;
+   views::BubbleBorder::Arrow GetAnchorPosition() const override;
+ 
++  // Elvind: with vertical tabs the header is a chip (elvind::tabs::GroupChip),
++  // and its own label and icons do not show. `open` goes from 0, a square in a
++  // column of icons, to 1. `column_width` is the width of the column now,
++  // `open_width` the width it has once open.
++  void ElvindUseChip();
++  void ElvindSetColumn(double open, int column_width, int open_width);
++  // Null for the first letter of the name.
++  void ElvindSetIcon(const elvind::tabs::GroupIcon* icon);
++  elvind::tabs::GroupChip* elvind_chip() { return elvind_chip_; }
++  void Layout(PassKey) override;
++
+   void OnDataChanged(const tabs::TabGroupData& tab_group_data);
+   void OnTabCountChanged();
+ 
+@@ -152,6 +168,15 @@ class TabGroupHeaderView : public views::FlexLayoutView,
+   SkColor GetForegroundColor() const;
+   void UpdateColors();
+ 
++  // Elvind: the chip shows, that is, the group is not the only one shown.
++  bool ElvindShowsChip() const;
++  void ElvindUpdateChip();
++  void ElvindPlaceEditorButton();
++
++  raw_ptr<elvind::tabs::GroupChip> elvind_chip_ = nullptr;
++  raw_ptr<const elvind::tabs::GroupIcon> elvind_icon_ = nullptr;
++  double elvind_open_ = 1;
++
+   const raw_ref<Delegate> delegate_;
+   const TabStripOrientation orientation_;
+   tab_groups::TabGroupVisualData tab_group_visual_data_;
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
+@@ -70,6 +70,12 @@ void TabGroupLineView::PaintVertical(gfx::Canvas* canvas, SkColor color) {
+   flags.setColor(color);
+   flags.setStyle(cc::PaintFlags::kFill_Style);
+ 
++  // Elvind: rounded at both ends, away from the edge of the column.
++  if (tab_group_view_->ElvindShowsChip()) {
++    canvas->DrawRoundRect(gfx::RectF(GetLocalBounds()), width() / 2.0f, flags);
++    return;
++  }
++
+   SkRRect rrect;
+   SkVector radii[4] = {
+       SkVector(0, 0), SkVector(kGroupLineCornerRadius, kGroupLineCornerRadius),
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+@@ -30,11 +30,14 @@
+ #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.h"
+ #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "components/tabs/public/tab_collection_storage.h"
+ #include "components/tabs/public/tab_collection_types.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/tabs/public/tab_group_tab_collection.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/tabs/group_chip.h"
++#include "elvind/tabs/group_icons.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/list_selection_model.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -124,6 +127,20 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
+             &TabGroupView::OnCollapseStateChanged, base::Unretained(this)));
+   }
+ 
++  if (orientation_ == TabStripOrientation::kVertical &&
++      base::FeatureList::IsEnabled(elvind::tabs::kElvindVerticalGroupChips)) {
++    elvind_chip_ = true;
++    group_header_->ElvindUseChip();
++    if (BrowserView* const browser_view =
++            collection_node_->GetController()->GetBrowserView()) {
++      elvind_icons_subscription_ =
++          elvind::tabs::GroupIconStore::From(
++              browser_view->browser()->GetProfile())
++              ->RegisterOnChanged(base::BindRepeating(
++                  &TabGroupView::ElvindUpdateIcon, base::Unretained(this)));
++    }
++  }
++
+   TabGroup* const tab_group =
+       const_cast<TabGroup*>(GetTabGroupFromNode(collection_node_));
+ 
+@@ -165,6 +182,62 @@ void TabGroupView::OnThemeChanged() {
+   OnDataChanged();
+ }
+ 
++bool TabGroupView::ElvindShowsChip() const {
++  return elvind_chip_ && !IsGroupFocused();
++}
++
++int TabGroupView::ElvindOpenWidth() const {
++  if (!collection_node_ || !collection_node_->GetController()) {
++    return width();
++  }
++  const tabs::VerticalTabStripStateController* const state =
++      collection_node_->GetController()->GetStateController();
++  // A column that opens under the pointer always opens to this width.
++  return state->IsCollapsed()
++             ? tabs::kVerticalTabStripDefaultUncollapsedWidth
++             : std::max(state->GetUncollapsedWidth(),
++                        tabs::kVerticalTabStripUncollapsedMinWidth);
++}
++
++double TabGroupView::ElvindOpenness(int width) const {
++  if (GetTabStripCollapseState() ==
++      tabs::VerticalTabStripCollapseState::kExpanded) {
++    return 1;
++  }
++  constexpr int kClosed = tabs::kVerticalTabStripCollapsedWidth;
++  return std::clamp(
++      static_cast<double>(width - kClosed) / (ElvindOpenWidth() - kClosed), 0.0,
++      1.0);
++}
++
++int TabGroupView::ElvindHeaderHeightForDrag() const {
++  return ElvindShowsChip() ? elvind::tabs::GroupChip::kSize
++                           : group_header_->height();
++}
++
++void TabGroupView::ElvindUpdateIcon() {
++  BrowserView* const browser_view =
++      elvind_chip_ && collection_node_ && collection_node_->GetController()
++          ? collection_node_->GetController()->GetBrowserView()
++          : nullptr;
++  if (browser_view) {
++    group_header_->ElvindSetIcon(
++        elvind::tabs::GroupIconStore::From(
++            browser_view->browser()->GetProfile())
++            ->Get(GetTabGroup().id()));
++  }
++}
++
++void TabGroupView::Layout(PassKey) {
++  if (ElvindShowsChip()) {
++    const bool expanded = GetTabStripCollapseState() ==
++                          tabs::VerticalTabStripCollapseState::kExpanded;
++    group_header_->ElvindSetColumn(ElvindOpenness(width()), width(),
++                                   expanded ? width() : ElvindOpenWidth());
++  }
++  LayoutSuperclass<TabCollectionZOrderManager>(this);
++}
++
+ void TabGroupView::OnGestureEvent(ui::GestureEvent* event) {
+   if (event->type() == ui::EventType::kGestureLongTap) {
+     ui::GestureEvent converted_event(*event, static_cast<views::View*>(this),
+@@ -234,6 +307,10 @@ std::unique_ptr<views::Widget> TabGroupView::ShowGroupEditorBubble(
+           ? views::AsViewClass<views::View>(group_header_)
+           : views::AsViewClass<views::View>(
+                 group_header_->editor_bubble_button());
++  // Elvind: from the square the bubble opens beside the column.
++  if (ElvindShowsChip() && ElvindOpenness(width()) == 0) {
++    anchor_view = group_header_->elvind_chip();
++  }
+   return collection_node_->GetController()->ShowGroupEditorBubble(
+       GetTabGroupFromNode(collection_node_)->id(), anchor_view,
+       stop_context_menu_propagation);
+@@ -324,6 +401,7 @@ void TabGroupView::ResetCollectionNode() {
+   node_destroyed_subscription_ = {};
+   collapsed_state_changed_subscription_ = {};
+   tab_group_data_changed_subscription_ = {};
++  elvind_icons_subscription_ = {};
+   tab_group_data_observer_.reset();
+   collection_node_ = nullptr;
+ }
+@@ -346,6 +424,7 @@ void TabGroupView::OnDataChanged() {
+     unfocus_header_->SetGroupColorData(tab_group_visual_data_.color(),
+                                        is_ephemeral_);
+   }
++  ElvindUpdateIcon();
+   group_header_->OnDataChanged(tab_group_data);
+ 
+   std::optional<base::AutoReset<bool>> allow_animation;
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.h b/chrome/browser/ui/views/tabs/common/tab_group_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.h
+@@ -62,6 +62,14 @@ class TabGroupView : public TabCollectionZOrderManager,
+   void RemovedFromWidget() override;
+   void OnThemeChanged() override;
+   void OnGestureEvent(ui::GestureEvent* event) override;
++  void Layout(PassKey) override;
++
++  // Elvind: whether the header is a chip (elvind::tabs::GroupChip), and how far
++  // a column `width` wide is open, from icons (0) to its full width (1).
++  bool ElvindShowsChip() const;
++  double ElvindOpenness(int width) const;
++  // Elvind: the header is as tall as the chip and the number on its corner.
++  int ElvindHeaderHeightForDrag() const;
+ 
+   // TabGroupHeaderView::Delegate:
+   void ToggleCollapsedState(ToggleTabGroupCollapsedStateOrigin origin) override;
+@@ -147,6 +155,8 @@ class TabGroupView : public TabCollectionZOrderManager,
+   void OnCollapseStateChanged(tabs::VerticalTabStripCollapseState state);
+   void UpdateChildVisibilityForCollapseState(bool collapsed);
+   void ExitFocusMode();
++  int ElvindOpenWidth() const;
++  void ElvindUpdateIcon();
+ 
+   const TabStripOrientation orientation_;
+   raw_ptr<TabCollectionNode> collection_node_ = nullptr;
+@@ -167,6 +177,8 @@ class TabGroupView : public TabCollectionZOrderManager,
+   base::CallbackListSubscription node_destroyed_subscription_;
+   base::CallbackListSubscription collapsed_state_changed_subscription_;
+   base::CallbackListSubscription paint_as_active_subscription_;
++  base::CallbackListSubscription elvind_icons_subscription_;
++  bool elvind_chip_ = false;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_GROUP_VIEW_H_
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
++#include "elvind/tabs/group_chip.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/views/layout/proposed_layout.h"
+@@ -36,6 +37,10 @@ gfx::Size TabGroupViewVerticalLayout::GetMinimumSize(
+ 
+ views::ProposedLayout TabGroupViewVerticalLayout::CalculateProposedLayout(
+     const views::SizeBounds& size_bounds) const {
++  if (TabGroupView().ElvindShowsChip()) {
++    return ElvindChipLayout(size_bounds);
++  }
++
+   views::ProposedLayout layouts;
+   int width = 0;
+   int height = kGroupHeaderVerticalMargin;
+@@ -172,3 +177,64 @@ views::ProposedLayout TabGroupViewVerticalLayout::CalculateProposedLayout(
+                  : std::max(height, dragged_view_bottom));
+   return layouts;
+ }
++
++views::ProposedLayout TabGroupViewVerticalLayout::ElvindChipLayout(
++    const views::SizeBounds& size_bounds) const {
++  using elvind::tabs::GroupChip;
++  constexpr int kTop = 4;
++  constexpr int kGapToTabs = 6;
++  constexpr int kLineX = 3;
++  // The number on the corner of the square goes this far beyond it.
++  constexpr int kHeaderHeight = GroupChip::kSize + GroupChip::kOverhang;
++  const int padding =
++      GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
++  const int width = size_bounds.width().value_or(
++      TabGroupView().width() > 0 ? TabGroupView().width()
++                                 : tabs::kVerticalTabStripCollapsedWidth);
++
++  views::ProposedLayout layouts;
++  if (TabGroupView().unfocus_header_) {
++    layouts.child_layouts.emplace_back(TabGroupView().unfocus_header_.get(),
++                                       false, gfx::Rect());
++  }
++  layouts.child_layouts.emplace_back(
++      TabGroupView().group_header_.get(),
++      TabGroupView().group_header_->GetVisible(),
++      gfx::Rect(GroupChip::kX, kTop,
++                std::max(0, width - GroupChip::kX - padding +
++                                GroupChip::kOverhang),
++                kHeaderHeight));
++
++  const int tabs_top = kTop + GroupChip::kSize + kGapToTabs;
++  int y = tabs_top;
++  const auto children =
++      TabGroupView().collection_node_
++          ? TabGroupView().collection_node_->GetDirectChildren()
++          : TabCollectionNode::ChildViews();
++  for (views::View* const child : children) {
++    const int height = child->GetPreferredSize(size_bounds).height();
++    const auto drag_data = TabGroupView().GetVisualDataForDraggedView(*child);
++    layouts.child_layouts.emplace_back(
++        child, child->GetVisible(),
++        gfx::Rect(padding, drag_data ? drag_data->offset.y() : y,
++                  std::max(0, width - 2 * padding), height));
++    y += height + kTabVerticalPadding;
++  }
++
++  if (TabGroupView().group_line_) {
++    // From the top of the chip to the end of the last tab. In a closed group it
++    // stays beside the chip, so that it shortens as the tabs go away.
++    const int line_bottom = TabGroupView().IsCollapsed() || y == tabs_top
++                                ? kTop + GroupChip::kSize
++                                : y - kTabVerticalPadding;
++    layouts.child_layouts.emplace_back(
++        TabGroupView().group_line_.get(), true,
++        gfx::Rect(kLineX, kTop, kGroupLineWidth, line_bottom - kTop));
++  }
++
++  layouts.host_size = gfx::Size(
++      width,
++      TabGroupView().IsCollapsed() ? kTop + kHeaderHeight + kTabVerticalPadding
++                                   : y);
++  return layouts;
++}
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.h b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.h
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.h
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view_vertical_layout.h
+@@ -27,6 +27,13 @@ class TabGroupViewVerticalLayout : public TabGroupView::LayoutManager {
+   // views::LayoutManagerBase:
+   views::ProposedLayout CalculateProposedLayout(
+       const views::SizeBounds& size_bounds) const override;
++
++ private:
++  // Elvind: with the chip (elvind::tabs::GroupChip) the group has the whole
++  // width of the column, and one layout at every width, so that nothing moves
++  // up or down while the column opens.
++  views::ProposedLayout ElvindChipLayout(
++      const views::SizeBounds& size_bounds) const;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_GROUP_VIEW_VERTICAL_LAYOUT_H_
+diff --git a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+--- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
++++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
+@@ -372,7 +372,7 @@ DraggedTabsContainer& UnpinnedTabContainerView::GetTabDragTarget(
+     if (dragging_view_bounds) {
+       const auto header_size = is_horizontal
+                                    ? group_view->group_header()->width()
+-                                   : group_view->group_header()->height();
++                                   : group_view->ElvindHeaderHeightForDrag();
+       const auto required_overlap_amount =
+           header_size * kMinHeaderHeightPctForGroupEntry;
+       if (HasMinimumOverlap(
+@@ -415,7 +415,7 @@ bool UnpinnedTabContainerView::ShouldDragRemainInGroup(
+ 
+   const bool is_horizontal = orientation_ == TabStripOrientation::kHorizontal;
+   const auto header_size = is_horizontal ? group_view.group_header()->width()
+-                                         : group_view.group_header()->height();
++                                         : group_view.ElvindHeaderHeightForDrag();
+   const auto dragging_size = is_horizontal
+                                  ? dragging_view_bounds_from_group.width()
+                                  : dragging_view_bounds_from_group.height();
+diff --git a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc
+--- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc
+@@ -83,9 +83,15 @@ UnpinnedTabContainerViewVerticalLayout::CalculateProposedLayout(
+       GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
+ 
+   for (auto* child : children) {
++    const TabGroupView* const group = views::AsViewClass<TabGroupView>(child);
++    // Elvind: a group with a chip (elvind::tabs::GroupChip) has the whole width
++    // of the column, and keeps the room at both sides itself.
++    const bool elvind_chip = group && group->ElvindShowsChip();
++    const int trailing_padding = elvind_chip ? 0 : horizontal_padding;
+     int x =
+-        views::AsViewClass<TabGroupView>(child) &&
+-                collapse_state != tabs::VerticalTabStripCollapseState::kExpanded
++        elvind_chip ||
++                (group && collapse_state !=
++                              tabs::VerticalTabStripCollapseState::kExpanded)
+             ? 0
+             : horizontal_padding;
+     views::SizeBound child_height_bound = size_bounds.height();
+@@ -100,7 +106,7 @@ UnpinnedTabContainerViewVerticalLayout::CalculateProposedLayout(
+     }
+     views::SizeBounds child_size_bounds =
+         views::SizeBounds(size_bounds.width().is_bounded()
+-                              ? (size_bounds.width() - (x + horizontal_padding))
++                              ? (size_bounds.width() - (x + trailing_padding))
+                               : size_bounds.width(),
+                           child_height_bound);
+     gfx::Rect bounds = gfx::Rect(child->GetPreferredSize(child_size_bounds));
+@@ -122,7 +128,7 @@ UnpinnedTabContainerViewVerticalLayout::CalculateProposedLayout(
+ 
+     if (size_bounds.width().is_bounded()) {
+       bounds.set_width(size_bounds.width().value() - bounds.x() -
+-                       horizontal_padding);
++                       trailing_padding);
+     }
+     layouts.child_layouts.emplace_back(child, true, bounds);
+     height += bounds.height() + kTabVerticalPadding;
+diff --git a/chrome/browser/ui/views/tabs/groups/BUILD.gn b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/groups/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+@@ -96,6 +96,7 @@ source_set("impl") {
+     "//components/strings",
+     "//components/tabs:public",
+     "//components/vector_icons",
++    "//elvind/tabs:group_chip",
+     "//elvind/tabs:group_icon_picker",
+     "//elvind/tabs:group_icons",
+     "//skia",
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+@@ -79,8 +79,10 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "elvind/tabs/group_chip.h"
+ #include "elvind/tabs/group_icon_picker.h"
+ #include "elvind/tabs/group_icons.h"
++#include "elvind/tabs/tab_appearance.h"
+ #include "tab_group_editor_bubble_view.h"
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/accelerators/accelerator.h"
+@@ -231,6 +233,14 @@ std::unique_ptr<views::Widget> TabGroupEditorBubbleView::Show(
+       new TabGroupEditorBubbleView(browser, group, anchor_view, anchor_rect,
+                                    stop_context_menu_propagation);
+ 
++  // Elvind: beside the column of icons, never over its tabs.
++  if (views::IsViewClass<elvind::tabs::GroupChip>(anchor_view)) {
++    tab_group_editor_bubble_view->SetArrow(
++        elvind::tabs::IsVerticalOnRight(browser->GetProfile()->GetPrefs())
++            ? views::BubbleBorder::Arrow::RIGHT_TOP
++            : views::BubbleBorder::Arrow::LEFT_TOP);
++  }
++
+   // In ozone/wayland platforms, BubbleDialogDelegateView ignores calls to
+   // `set_adjust_if_offscreen()`. Instead calculate if there is not enough room
+   // below or to the trailing side of the bubble and adjust the arrow position
+diff --git a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
+@@ -176,7 +176,8 @@ const views::View* HoverCardAnchorTarget::GetView() const {
+ }
+ 
+ void HoverCardAnchorTarget::SetHoverCardDataFrom(
+-    const tabs::TabGroupData& group_data) {
++    const tabs::TabGroupData& group_data,
++    bool elvind_label) {
+   hover_card_data_.emplace<GroupCardData>();
+   GroupCardData& card_data = std::get<GroupCardData>(hover_card_data_);
+ 
+@@ -186,6 +187,21 @@ void HoverCardAnchorTarget::SetHoverCardDataFrom(
+ 
+   card_data.tab_title_data.clear();
+ 
++  if (elvind_label) {
++    card_data.elvind_label = true;
++    const std::u16string count = l10n_util::GetPluralStringFUTF16(
++        IDS_TAB_GROUPS_UNNAMED_GROUP_HOVER_CARD_HEADER,
++        group_data.num_tabs_in_group);
++    if (group_data.visual_data.title().empty()) {
++      card_data.group_title_data = {count, false};
++    } else {
++      card_data.group_title_data = {group_data.visual_data.title(), false};
++      card_data.tab_title_data.push_back({count, false});
++    }
++    card_data.excess_tab_data = {u""};
++    return;
++  }
++
+   for (tabs::TabGroupTabData tab_data : group_data.tab_data) {
+     FadeLabelViewData tab_title_label = GetTabTitleLabel(tab_data);
+     tab_title_label.text =
+diff --git a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h
+--- a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h
++++ b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h
+@@ -48,6 +48,8 @@ struct GroupCardData {
+   FadeLabelViewData group_title_data;
+   std::vector<FadeLabelViewData> tab_title_data;
+   FadeLabelViewData excess_tab_data;
++  // Elvind: only the name and the number of tabs, no wider than they are.
++  bool elvind_label = false;
+ };
+ 
+ namespace views {
+@@ -82,7 +84,10 @@ class HoverCardAnchorTarget {
+ 
+  protected:
+   void SetHoverCardDataFrom(const tabs::TabData& data);
+-  void SetHoverCardDataFrom(const tabs::TabGroupData& group_data);
++  // Elvind: `elvind_label`, a small label with the name and the number of tabs
++  // instead of the list of the tabs.
++  void SetHoverCardDataFrom(const tabs::TabGroupData& group_data,
++                            bool elvind_label = false);
+ 
+  private:
+   raw_ptr<views::View> view_ = nullptr;
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+@@ -42,6 +42,7 @@
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/image/image_skia.h"
+ #include "ui/gfx/paint_vector_icon.h"
++#include "ui/gfx/text_utils.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -51,6 +52,7 @@
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/style/typography.h"
++#include "ui/views/style/typography_provider.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
+ 
+@@ -721,10 +723,22 @@ void TabHoverCardBubbleView::UpdateCardContent(
+   group_card_view_->SetVisible(
+       std::holds_alternative<GroupCardData>(anchor_target->data()));
+ 
++  elvind_label_width_ = 0;
+   if (std::holds_alternative<TabCardData>(anchor_target->data())) {
+     tab_card_view_->UpdateContent(anchor_target);
+   } else {
+     CHECK(std::holds_alternative<GroupCardData>(anchor_target->data()));
++    const GroupCardData& group = std::get<GroupCardData>(anchor_target->data());
++    if (group.elvind_label) {
++      const gfx::FontList& font = views::TypographyProvider::Get().GetFont(
++          views::style::CONTEXT_DIALOG_BODY_TEXT,
++          views::style::STYLE_BODY_3_EMPHASIS);
++      int text = gfx::GetStringWidth(group.group_title_data.text, font);
++      for (const FadeLabelViewData& line : group.tab_title_data) {
++        text = std::max(text, gfx::GetStringWidth(line.text, font));
++      }
++      elvind_label_width_ = text + kGroupHovercardBorderMargins.width() + 4;
++    }
+     group_card_view_->UpdateContent(anchor_target);
+   }
+ }
+@@ -817,7 +831,10 @@ void TabHoverCardBubbleView::AddedToWidget() {
+ 
+ gfx::Size TabHoverCardBubbleView::CalculatePreferredSize(
+     const views::SizeBounds& available_size) const {
+-  const int width = tab_style_->GetPreviewImageSize().width();
++  int width = tab_style_->GetPreviewImageSize().width();
++  if (elvind_label_width_ > 0) {
++    width = std::min(width, elvind_label_width_);
++  }
+   const int height =
+       GetLayoutManager()->GetPreferredHeightForWidth(this, width);
+   const gfx::Size preferred_size(width, height);
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+@@ -142,6 +142,8 @@ class TabHoverCardBubbleView : public views::BubbleDialogDelegateView {
+ 
+   std::optional<float> elvind_center_;
+   views::ViewTracker elvind_column_;
++  // The width of the label of a group, 0 for the other cards.
++  int elvind_label_width_ = 0;
+   bool sliding_ = false;
+   raw_ptr<TabCardView> tab_card_view_ = nullptr;
+   raw_ptr<GroupCardView> group_card_view_ = nullptr;

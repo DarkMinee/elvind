@@ -30,13 +30,22 @@ is not available to Chromium builds.
 **Installer**: Chromium's `mini_installer.exe` with Elvind's identity
 (ADR 8, `install-modes-own-identity.patch`), with shortcuts and an entry in
 Windows' installed apps. Opened with a double click it asks (in Italian or
-English, after Windows' language) "Solo per me" or "Per tutti gli utenti di
-questo PC" (`installer-scope-choice.patch`):
+English, after Windows' language) where to install it
+(`installer-scope-choice.patch`):
 
 - just for me: `%LOCALAPPDATA%\Elvind\Application`, no administrator rights;
 - for everyone: it runs itself again as administrator with
   `--system-level` (`%ProgramFiles%\Elvind\Application`), then starts
-  Elvind as the user, not as administrator.
+  Elvind as the user, not as administrator;
+- just for me, in a folder of my choice (David, 2026-12-19; from .10702):
+  `<folder>\Elvind\Application`, on a local NTFS disk where the user can
+  write. The profile stays in `%LOCALAPPDATA%\Elvind\User Data`, updates stay
+  in the chosen folder, and an Elvind already installed is not moved (the
+  choice is not offered). Not offered for everyone either: Windows services
+  that run as SYSTEM start from there, so it has to be a folder only
+  administrators can change; and Chromium recognizes an installation for
+  everyone by its being in Program Files.
+
 `scripts/package-beta.ps1` names it `Elvind_<version>_installer.exe` and
 writes its SHA-256 next to it, the two files of a release.
 

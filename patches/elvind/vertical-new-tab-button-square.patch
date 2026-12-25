@@ -1,0 +1,124 @@
+Elvind (ADR 12): in a column of icons the new tab button looks like a square
+of 28 px, as big as the tabs and the groups; it is still clicked in all of its
+32 px. Its shape grows to them while the column opens.
+
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
+@@ -4,6 +4,11 @@
+ 
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
+ 
++#include <algorithm>
++
++#include "base/numerics/safe_conversions.h"
++#include "ui/gfx/geometry/rect_f.h"
++#include "ui/gfx/geometry/skia_conversions.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
+@@ -206,7 +211,8 @@ void TabStripFlatEdgeButton::OnThemeChanged() {
+ }
+ 
+ bool TabStripFlatEdgeButton::GetHitTestMask(SkPath* mask) const {
+-  *mask = SkPath::RRect(GetButtonShape());
++  *mask = SkPath::RRect(
++      gfx::RoundedRectToSkRRect(GetLocalBounds(), GetButtonCornerRadii()));
+   return true;
+ }
+ 
+@@ -231,7 +237,8 @@ void TabStripFlatEdgeButton::SetCornerRadius(float corner_radius) {
+ void TabStripFlatEdgeButton::UpdateHighlightPathAndInkDrop() {
+   SetProperty(views::kHighlightPathGeneratorKey,
+               std::make_unique<views::RoundRectHighlightPathGenerator>(
+-                  gfx::Insets(), GetButtonCornerRadii()));
++                  gfx::Insets(base::ClampRound(ElvindShapeInset())),
++                  GetButtonCornerRadii()));
+   // The ink drop doesn't automatically pick up on rounded corner changes, so
+   // we need to manually notify it here.
+   if (GetWidget() && views::InkDrop::Get(this)->HasInkDrop()) {
+@@ -271,6 +278,9 @@ void TabStripFlatEdgeButton::SetLabelText(const std::u16string& text) {
+ }
+ 
+ void TabStripFlatEdgeButton::OnBoundsChanged(const gfx::Rect& previous_bounds) {
++  if (elvind_small_square_ && size() != previous_bounds.size()) {
++    UpdateHighlightPathAndInkDrop();
++  }
+   UpdateLabel(width() > CalculatePreferredSize({}).width());
+ }
+ 
+@@ -322,7 +332,32 @@ gfx::RoundedCornersF TabStripFlatEdgeButton::GetButtonCornerRadii() const {
+ }
+ 
+ SkRRect TabStripFlatEdgeButton::GetButtonShape() const {
+-  return gfx::RoundedRectToSkRRect(GetLocalBounds(), GetButtonCornerRadii());
++  gfx::RectF bounds(GetLocalBounds());
++  bounds.Inset(ElvindShapeInset());
++  const gfx::RoundedCornersF radii = GetButtonCornerRadii();
++  const SkVector corners[] = {{radii.upper_left(), radii.upper_left()},
++                              {radii.upper_right(), radii.upper_right()},
++                              {radii.lower_right(), radii.lower_right()},
++                              {radii.lower_left(), radii.lower_left()}};
++  SkRRect shape;
++  shape.setRectRadii(gfx::RectFToSkRect(bounds), corners);
++  return shape;
++}
++
++void TabStripFlatEdgeButton::ElvindSetSmallSquare() {
++  elvind_small_square_ = true;
++  UpdateHighlightPathAndInkDrop();
++}
++
++float TabStripFlatEdgeButton::ElvindShapeInset() const {
++  constexpr float kSquare = 28;
++  // As TabView::ElvindFill().
++  constexpr float kGrows = 48;
++  if (!elvind_small_square_ || height() <= kSquare) {
++    return 0;
++  }
++  return (height() - kSquare) / 2 *
++         std::clamp(1 - (width() - height()) / kGrows, 0.0f, 1.0f);
+ }
+ 
+ void TabStripFlatEdgeButton::UpdateLabel(bool should_show) {
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
+@@ -50,6 +50,10 @@ class TabStripFlatEdgeButton : public views::LabelButton,
+   void SetExpansionOrientation(views::LayoutOrientation orientation);
+ 
+   void SetFlatEdgeFactor(float factor);
++  // Elvind: in a column of icons the button looks like a square of 28 px, as
++  // big as the tabs and the groups; it can be clicked in all of its bounds.
++  // The shape grows to all of them while the column opens.
++  void ElvindSetSmallSquare();
+   float GetFlatEdgeFactor() const { return flat_edge_factor_; }
+ 
+   void SetShouldShowLabel(bool show_label);
+@@ -76,6 +80,7 @@ class TabStripFlatEdgeButton : public views::LabelButton,
+   ui::ColorId GetForegroundColor() const;
+   ui::ColorId GetBackgroundColor() const;
+   SkRRect GetButtonShape() const;
++  float ElvindShapeInset() const;
+   gfx::RoundedCornersF GetButtonCornerRadii() const;
+ 
+   // Updates the label visibility and padding based on whether it should be
+@@ -91,6 +96,7 @@ class TabStripFlatEdgeButton : public views::LabelButton,
+   float expansion_factor_ = 1.0f;
+   views::LayoutOrientation expansion_orientation_ =
+       views::LayoutOrientation::kHorizontal;
++  bool elvind_small_square_ = false;
+   float flat_edge_factor_ = 1.0f;
+   FlatEdge flat_edge_ = FlatEdge::kNone;
+   std::optional<float> corner_radius_;
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc
+@@ -28,6 +28,7 @@ VerticalTabStripBottomContainer::VerticalTabStripBottomContainer(
+       browser_,
+       GetLayoutConstant(LayoutConstant::kVerticalTabStripNewTabButtonSize),
+       GetLayoutConstant(LayoutConstant::kVerticalTabStripButtonIconSize));
++  new_tab_button->ElvindSetSmallSquare();
+   new_tab_button->SetOnContextMenuWillShowCallback(base::BindRepeating(
+       &VerticalTabStripBottomContainer::OnNewTabButtonContextMenuWillShow,
+       base::Unretained(this)));

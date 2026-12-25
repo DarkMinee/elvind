@@ -6,9 +6,8 @@ from 2026-12-12 to 2026-12-16.
 
 Built: the tokens and everything in sections 3 and 4, with the changes
 David asked for after trying them in the browser (marked *after testing*).
-Not yet: the active tab's "Liquido"; in find in page, the spring and the
-result a third down the page (for now Blink's smooth scroll, which centres
-it). David will try the elastic end of scrolling on a laptop touchpad once
+Not yet: in find in page, the spring and the result a third down the page
+(for now Blink's smooth scroll, which centres it). David will try the elastic end of scrolling on a laptop touchpad once
 there is a release to download.
 
 ## Context
@@ -125,7 +124,18 @@ as in the logo and the shield.
   from which the copy comes into focus. The copy uses the same code as
   "Open a tab", not a copy of it.
 - **Active tab** ("Liquido", first previews): the active tab's background
-  is a drop that stretches toward the new tab and settles there.
+  is a drop that stretches toward the new tab and settles there. *Built*
+  (2026-12-24, `browser/tabs/liquid.h`), in the strip and in the column. Two
+  shapes: the one that leads covers both tabs at 45% of its way and arrives in
+  520 ms, `cubic-bezier(.5, 0, .1, 1)`; the one that follows waits 30% of the
+  time and arrives in 760 ms with the soft curve, without overshoot. The thread
+  between them thins and breaks when they are 26 px apart. The outline of the
+  two is one path, computed, not a blur and a threshold as in the preview: no
+  filter to run and, at the end, exactly the fill of the tab. Another change
+  goes on from the shape the drop has. Page, titles and icons change at once.
+  The plain change stays when a tab is out of sight, for split tabs, with an
+  image as theme, and when tabs open, close or are dragged. Switch:
+  `ElvindLiquidTab`.
 - **Move a tab: "Trascina"** (`trascina`). The tab lifts with a shadow and
   follows the pointer; the others make room. No tilt, no bounce. David may
   revisit it once it runs in the browser.
@@ -136,7 +146,10 @@ as in the logo and the shield.
   the neck snaps, the rest is drawn back, and the drop opens into the new
   window, which follows the pointer. Released before the snap, the drop
   goes back smoothly. The threshold is a setting: Short 40 px (default),
-  Medium 60, Long 100; it is Chromium's tab-drag detach threshold. The drop
+  Medium 60, Long 100, from the edge of the strip or of the column
+  (*built* 2026-12-24: Settings > Appearance, `elvind.tabs.detach_distance`);
+  it is Chromium's tab-drag detach threshold. Another window still takes a tab
+  only from 15 px. The drop
   needs a blur + alpha-threshold pass in Skia (metaballs).
 - **Tab preview on hover: "Goccia che segue il mouse"** (`pv-goccia2`). A
   drop falls from the tab and widens into the preview card; the neck
@@ -158,6 +171,27 @@ as in the logo and the shield.
   into a ring (300 ms), the ring widens ×1.6 and fades (380 ms) while the
   site icon comes into focus in the middle (blur 4 px → 0, scale 0.7 → 1,
   360 ms).
+
+**Vertical tabs** (David, 2026-12-24): the same choreographies, code and
+timings, with the axis turned.
+
+- Open, and the slots that open, close and move: as above (260 ms, soft
+  curve). A tab opened in the background comes into focus too.
+- Close: the dust is blown towards the page and passes over it; from a
+  column on the right it is eroded from right to left. The tab is gone in
+  250 ms instead of 450: the one below comes up under all of it at once.
+- Duplicate: the piece comes off the bottom of the tab.
+- Move: lift and shadow for tabs, groups, split and pinned tabs.
+- Tear: the drop is pulled towards the page, right or left. The threshold is
+  counted from the edge of the column. In a wide column the first 20 px
+  sideways do nothing, since the pointer wanders while it moves a tab.
+- Groups: the tabs fold one by one from the last, and the chip grows 3.5%
+  for each; it is square in a column of icons, so it grows on every side.
+- Pin and unpin: the tab flies between the two areas, as in the strip.
+- Active tab: the drop runs down the column behind icons, chips and group lines.
+- In a column of icons what moves is the square of 28 px, not all the row.
+  It keeps its icon while it is dragged, and can be dragged from the X too,
+  that under the pointer takes most of it.
 
 #### Address bar and navigation
 

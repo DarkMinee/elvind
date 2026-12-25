@@ -1,0 +1,159 @@
+Elvind: with vertical tabs the address bar on top has its standard width, as
+when the tabs are below: on the left, at the centre of the window or on the
+right (elvind.toolbar.address_bar_alignment), and it moves there smoothly. It
+took the whole row. The rest of the row drags the window. The setting shows with
+vertical tabs too. The centre now also counts the space between the buttons.
+
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -216,7 +216,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       </settings-dropdown-menu>
+     </div>
+     <div class="cr-row continuation" ?hidden="${
+-        !!this.verticalTabsEnabledPref_?.value ||
++        !this.verticalTabsEnabledPref_?.value &&
+         this.elvindTopBarLayoutPref_?.value !== 1}">
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarAlignment}
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1790,11 +1790,19 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+   layout_data_ = std::make_unique<TransientLayoutData>(params);
+   layout_data_->window_state = delegate().GetBrowserWindowState();
+   layout_data_->tab_strip_type = delegate().GetTabStripType();
+-  // Elvind: with tabs on their own row or column the toolbar keeps no room for
+-  // them, also right after a change of layout.
++  // Elvind: without tabs the toolbar keeps no room for them, also right after a
++  // change of layout. With vertical tabs the same rooms are the empty parts at
++  // the sides of the address bar, which has the width chosen in Settings.
+   if (layout_data_->tab_strip_type != TabStripType::kHorizontal &&
+       views().toolbar) {
+-    SetElvindTabsGapVisible(views().toolbar, false);
++    SetElvindTabsGapVisible(
++        views().toolbar,
++        layout_data_->tab_strip_type == TabStripType::kVertical);
++  }
++  if (auto* const toolbar_view =
++          views::AsViewClass<ToolbarView>(views().toolbar.get())) {
++    toolbar_view->SetElvindVerticalTabs(layout_data_->tab_strip_type ==
++                                        TabStripType::kVertical);
+   }
+   layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
+   layout_data_->horizontal_layout =
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1244,7 +1244,8 @@ void ToolbarView::SetLockedExpansionMode(ExpansionMode mode,
+ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
+   if (animation == &elvind_address_bar_animation_ ||
+       animation == &elvind_tabs_below_animation_ ||
+-      animation == &elvind_alignment_animation_) {
++      animation == &elvind_alignment_animation_ ||
++      animation == &elvind_vertical_tabs_animation_) {
+     InvalidateLayout();
+     return;
+   }
+@@ -1258,7 +1259,8 @@ void ToolbarView::AnimationEnded(const gfx::Animation* animation) {
+ void ToolbarView::AnimationProgressed(const gfx::Animation* animation) {
+   if (animation == &elvind_address_bar_animation_ ||
+       animation == &elvind_tabs_below_animation_ ||
+-      animation == &elvind_alignment_animation_) {
++      animation == &elvind_alignment_animation_ ||
++      animation == &elvind_vertical_tabs_animation_) {
+     // Elvind: the address bar widens, narrows or moves; the tabs follow.
+     InvalidateLayout();
+     return;
+@@ -1672,6 +1674,20 @@ void ToolbarView::SetElvindOnFrame(bool on_frame) {
+   }
+ }
+ 
++void ToolbarView::SetElvindVerticalTabs(bool vertical) {
++  if (elvind_vertical_tabs_animation_.IsShowing() == vertical) {
++    return;
++  }
++  if (!GetWidget() || !GetWidget()->IsVisible() ||
++      !elvind::motion::ShouldAnimate()) {
++    elvind_vertical_tabs_animation_.Reset(vertical ? 1 : 0);
++  } else if (vertical) {
++    elvind_vertical_tabs_animation_.Show();
++  } else {
++    elvind_vertical_tabs_animation_.Hide();
++  }
++}
++
+ ////////////////////////////////////////////////////////////////////////////////
+ // ToolbarView, private:
+ 
+@@ -1707,13 +1723,23 @@ gfx::Size ToolbarView::GetElvindLeadGapSize(
+   const int room = std::max(0, bounds.width().value() - 1);
+   // The bar goes at the centre of the window: the buttons before it take some
+   // of the room on its left.
+-  int before = location_bar_view_->GetProperty(views::kMarginsKey)->left();
++  // A column of tabs on the left takes some more.
++  int before = layout_manager_->interior_margin().left() +
++               location_bar_view_->GetProperty(views::kMarginsKey)->left();
++  for (const views::View* parent = this; parent && parent != browser_view_;
++       parent = parent->parent()) {
++    before += parent->x();
++  }
+   for (const views::View* child : children()) {
+     if (child == view) {
+       break;
+     }
+     if (child->GetVisible()) {
+-      before += child->GetPreferredSize().width();
++      const gfx::Insets* const margins = child->GetProperty(views::kMarginsKey);
++      before += child->GetPreferredSize().width() +
++                (margins ? margins->right()
++                         : GetLayoutConstant(
++                               LayoutConstant::kToolbarIconDefaultMargin));
+     }
+   }
+   const int center = std::clamp(
+@@ -1725,9 +1751,11 @@ gfx::Size ToolbarView::GetElvindLeadGapSize(
+                : gfx::Tween::DoubleValueBetween(alignment - 1, center, room);
+   };
+   // It moves after the tabs have gone down, and comes back before they go up.
+-  const double along = gfx::Tween::CalculateValue(
+-      gfx::Tween::FAST_OUT_SLOW_IN,
+-      std::clamp((elvind_tabs_below() - 0.44) / 0.56, 0.0, 1.0));
++  const double along = std::max(
++      gfx::Tween::CalculateValue(
++          gfx::Tween::FAST_OUT_SLOW_IN,
++          std::clamp((elvind_tabs_below() - 0.44) / 0.56, 0.0, 1.0)),
++      elvind_vertical_tabs_animation_.GetCurrentValue());
+   return gfx::Size(
+       base::ClampRound(along *
+                        gfx::Tween::DoubleValueBetween(
+@@ -1857,6 +1885,8 @@ void ToolbarView::InitLayout() {
+     elvind_tabs_below_animation_.SetTweenType(gfx::Tween::LINEAR);
+     elvind_alignment_animation_.SetSlideDuration(elvind::motion::kLong);
+     elvind_alignment_animation_.SetTweenType(elvind::motion::kSoftTween);
++    elvind_vertical_tabs_animation_.SetSlideDuration(elvind::motion::kLong);
++    elvind_vertical_tabs_animation_.SetTweenType(elvind::motion::kSoftTween);
+     for (const char* pref : {elvind::toolbar::kTopBarLayoutPref,
+                              elvind::toolbar::kAddressBarAlignmentPref}) {
+       elvind_address_bar_prefs_.Add(
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -189,6 +189,9 @@ class ToolbarView : public views::AccessiblePaneView,
+   // Set by the layout of the window.
+   void SetElvindOnFrame(bool on_frame);
+   bool elvind_on_frame() const { return elvind_on_frame_; }
++  // Elvind: with vertical tabs nothing shares the row of the address bar: it
++  // goes where the alignment chosen in Settings says.
++  void SetElvindVerticalTabs(bool vertical);
+   bool IsPositionInWindowCaption(const gfx::Point& test_point) const;
+ 
+   // Records user metrics based on hit test results within the toolbar view.
+@@ -438,6 +441,7 @@ class ToolbarView : public views::AccessiblePaneView,
+   void OnElvindTopBarLayoutChanged();
+   gfx::SlideAnimation elvind_tabs_below_animation_{this};
+   gfx::SlideAnimation elvind_alignment_animation_{this};
++  gfx::SlideAnimation elvind_vertical_tabs_animation_{this};
+   bool elvind_on_frame_ = false;
+   double elvind_alignment_from_ = 0;
+   double elvind_alignment_to_ = 0;

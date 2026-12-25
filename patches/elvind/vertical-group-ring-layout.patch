@@ -1,0 +1,16 @@
+Elvind: the header of a group asked for a new layout while it was being laid
+out, so the column was laid out about 40 times at every animated frame.
+
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+@@ -669,7 +669,8 @@ void TabGroupHeaderView::ElvindPlaceEditorButton() {
+       (elvind::tabs::GroupChip::kSize - kElvindEditorButtonSize) / 2,
+       kElvindEditorButtonSize, kElvindEditorButtonSize);
+   if (auto* const ring = views::FocusRing::Get(this)) {
+-    ring->InvalidateLayout();
++    // Not invalidated: the column would lay itself out again at every frame.
++    ring->DeprecatedLayoutImmediately();
+   }
+ }
+ 

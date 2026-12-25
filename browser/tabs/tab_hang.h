@@ -9,6 +9,7 @@
 #ifndef ELVIND_TABS_TAB_HANG_H_
 #define ELVIND_TABS_TAB_HANG_H_
 
+#include "elvind/tabs/tab_motion.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -23,13 +24,17 @@ namespace elvind::tabs {
 // The dragged `tab`, whose visible shape is `body` (in the view), was grabbed
 // at `grab` (a share of its width) and is pulled `pull` DIP down; the neck
 // snaps at `reach`. Call at every move; it goes back when `pull` is small.
+// In a column the pull is towards the page. `slack` is how much of it is still
+// a move along the strip.
 void Hang(views::View* tab,
           const gfx::RectF& body,
           float radius,
           SkColor color,
           float grab,
           float pull,
-          float reach);
+          float reach,
+          Place place = Place::kStrip,
+          float slack = 6);
 
 // The drag ended before the neck snapped: the drop goes back, smoothly.
 void HangRelease();

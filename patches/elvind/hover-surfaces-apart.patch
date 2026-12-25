@@ -1,0 +1,144 @@
+Elvind: the bookmarks bar shown on hover ends where the column of vertical
+tabs begins, and a column open on hover is in front of it (ADR 12).
+
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -1193,7 +1193,7 @@ bool BookmarkBarView::ElvindHoverEnabled() {
+                  bookmarks::BookmarkBarVisibilityState::kShowOnHover);
+ }
+ 
+-gfx::Rect BookmarkBarView::ElvindHoverArea() {
++bool BookmarkBarView::ElvindHoverContains(const gfx::Point& point) {
+   // The rows of the address bar and of the tabs, up to the top of the window,
+   // and this bar.
+   const gfx::Rect window = browser_view_->GetBoundsInScreen();
+@@ -1206,8 +1206,17 @@ gfx::Rect BookmarkBarView::ElvindHoverArea() {
+     bottom = std::max(bottom, GetBoundsInScreen().bottom() + 6);
+   }
+   return gfx::Rect(window.x(), window.y(), window.width(),
+-                   std::max(0, bottom - window.y()));
+-}
++                   std::max(0, bottom - window.y()))
++      .Contains(point);
++}
++  // Not over the column of vertical tabs, that may have opened over them: the
++  // pointer opens one or the other.
++  const views::View* const column =
++      browser_view_->elvind_vertical_tab_strip();
++  if (column && column->IsDrawn() &&
++      column->GetBoundsInScreen().Contains(point)) {
++    return false;
++  }
+ 
+ bool BookmarkBarView::ElvindHoverBusy() {
+   return GetMenu() || GetContextMenu() || GetDropMenu() || drop_info_ ||
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -406,7 +406,7 @@ class BookmarkBarView : public views::AccessiblePaneView,
+ 
+   // elvind::toolbar::BookmarkBarHover::Delegate:
+   bool ElvindHoverEnabled() override;
+-  gfx::Rect ElvindHoverArea() override;
++  bool ElvindHoverContains(const gfx::Point& point) override;
+   bool ElvindHoverBusy() override;
+   void ElvindSetHoverShown(bool shown) override;
+   std::unique_ptr<elvind::toolbar::BookmarkBarHover> elvind_hover_;
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -3060,6 +3060,10 @@ void BrowserView::MaybeShowReadingListInSidePanelIPH() {
+   }
+ }
+ 
++views::View* BrowserView::elvind_vertical_tab_strip() const {
++  return vertical_tab_strip_region_view_;
++}
++
+ bool BrowserView::ElvindIsBookmarkBarOverlay() const {
+   return BookmarkBarController::From(browser_.get())->elvind_overlay();
+ }
+@@ -3073,8 +3077,20 @@ void BrowserView::ElvindUpdateBookmarkBarOverlay() {
+   if (covers != !!bookmark_bar_view_->layer()) {
+     if (covers) {
+       // Above the page, with the tabs still above the row they sit on.
+-      ReorderChildView(top_container_, children().size());
+-      if (horizontal_tab_strip_region_view_->parent() == this) {
++      // Vertical tabs stay in front too: a column that opens on hover covers
++      // the bar as it covers the page.
++      const std::optional<size_t> column =
++          vertical_tab_strip_region_view_ &&
++                  vertical_tab_strip_region_view_->GetVisible()
++              ? GetIndexOf(vertical_tab_strip_region_view_)
++              : std::nullopt;
++      if (column) {
++        const bool before = GetIndexOf(top_container_).value() < *column;
++        ReorderChildView(top_container_, before ? *column - 1 : *column);
++      } else {
++        ReorderChildView(top_container_, children().size());
++      }
++      if (!column && horizontal_tab_strip_region_view_->parent() == this) {
+         ReorderChildView(horizontal_tab_strip_region_view_, children().size());
+       }
+       bookmark_bar_view_->SetPaintToLayer();
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -278,6 +278,8 @@ class BrowserView : public BrowserWindow,
+   // browsers even if it is not the active TabStrip. Prefer to use
+   // VerticalTabsBrowserTestMixin or VerticalTabsInteractiveTestMixin to be
+   // automatically placed into VerticalTabs mode.
++  // Elvind: the column of vertical tabs, null if there is none.
++  views::View* elvind_vertical_tab_strip() const;
+   VerticalTabStripRegionView* vertical_tab_strip_region_view_for_testing()
+       const {
+     return vertical_tab_strip_region_view_.get();
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1691,9 +1691,17 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+       IsParentedTo(views().bookmark_bar, views().top_container)) {
+     layout_data_->elvind_overlay_height =
+         views().bookmark_bar->GetPreferredSize().height();
+-    const gfx::Rect bookmarks_bounds(
++    gfx::Rect bookmarks_bounds(
+         params.visual_client_area.x(), params.visual_client_area.y(),
+         params.visual_client_area.width(), layout_data_->elvind_overlay_height);
++    // A column of tabs on the right begins under the top row: the bar ends
++    // where the column begins. (On the left the top row does, and the bar with
++    // it.) A column that opens on hover opens in front of the bar.
++    if (layout_data_->tab_strip_type == TabStripType::kVertical &&
++        delegate().ElvindVerticalTabsOnRight()) {
++      bookmarks_bounds.Inset(gfx::Insets::TLBR(
++          0, 0, 0, layout_data_->horizontal_layout.vertical_tab_strip_width));
++    }
+     layout.AddChild(views().bookmark_bar, bookmarks_bounds,
+                     /*visible=*/true);
+     params.SetTop(bookmarks_bounds.bottom());
+@@ -1782,6 +1790,12 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+   layout_data_ = std::make_unique<TransientLayoutData>(params);
+   layout_data_->window_state = delegate().GetBrowserWindowState();
+   layout_data_->tab_strip_type = delegate().GetTabStripType();
++  // Elvind: with tabs on their own row or column the toolbar keeps no room for
++  // them, also right after a change of layout.
++  if (layout_data_->tab_strip_type != TabStripType::kHorizontal &&
++      views().toolbar) {
++    SetElvindTabsGapVisible(views().toolbar, false);
++  }
+   layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
+   layout_data_->horizontal_layout =
+       CalculateHorizontalLayout(layout_data_->revised_params);
+@@ -1790,12 +1804,6 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+   layout_data_->separator_info = CalculateSeparatorInfo();
+   layout_data_->side_panel_content_animation =
+       CalculateSidePanelContentAnimation();
+-  // Elvind: with tabs on their own row or column the toolbar keeps no room for
+-  // them, also right after a change of layout.
+-  if (layout_data_->tab_strip_type != TabStripType::kHorizontal &&
+-      views().toolbar) {
+-    SetElvindTabsGapVisible(views().toolbar, false);
+-  }
+ }
+ 
+ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(

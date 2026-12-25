@@ -6,6 +6,8 @@
 # and needs no target.
 source_set("tab_motion") {
   sources = [
+    "liquid.cc",
+    "liquid.h",
     "tab_hang.cc",
     "tab_hang.h",
     "tab_motion.cc",
@@ -18,6 +20,7 @@ source_set("tab_motion") {
     "//components/viz/common",
     "//elvind/motion",
     "//elvind/motion:flight",
+    "//ui/base",
     "//ui/compositor",
     "//ui/gfx",
     "//ui/gfx/animation",
@@ -42,5 +45,87 @@ source_set("throbber") {
     "//ui/gfx/animation",
     "//ui/gfx/geometry",
     "//ui/gfx/geometry:geometry_skia",
+  ]
+}
+
+# The icons of the tab groups and where they are kept (ADR 12).
+source_set("group_icons") {
+  sources = [
+    "group_icons.cc",
+    "group_icons.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/saved_tab_groups/public",
+    "//components/tab_groups",
+  ]
+  deps = [
+    "//base:i18n",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//elvind/third_party/lucide",
+    "//ui/gfx",
+  ]
+}
+
+# The choice of the icon in the editor of a group.
+source_set("group_icon_picker") {
+  sources = [
+    "group_icon_picker.cc",
+    "group_icon_picker.h",
+  ]
+  deps = [
+    ":group_icons",
+    "//base",
+    "//base:i18n",
+    "//cc/paint",
+    "//chrome/app:generated_resources",
+    "//skia",
+    "//ui/accessibility:ax_enums_mojo",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# A tab group in the column of vertical tabs (ADR 12).
+source_set("group_chip") {
+  sources = [
+    "group_chip.cc",
+    "group_chip.h",
+  ]
+  deps = [
+    ":group_icons",
+    ":tab_motion",
+    "//base",
+    "//base:i18n",
+    "//cc/paint",
+    "//elvind/motion",
+    "//skia",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# Where the bubbles beside the column of vertical tabs go (ADR 12).
+source_set("beside_column") {
+  sources = [
+    "beside_column.cc",
+    "beside_column.h",
+  ]
+  public_deps = [ "//ui/gfx/geometry" ]
+  deps = [
+    "//ui/display",
+    "//ui/views",
   ]
 }

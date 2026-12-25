@@ -41,7 +41,7 @@ void BookmarkBarHover::OnEvent(const ui::Event& event) {
   const gfx::Point point =
       gfx::ToFlooredPoint(event.AsLocatedEvent()->root_location_f());
   // Leaving the page for the row above is not leaving the window.
-  SetInside(delegate_->ElvindHoverArea().Contains(point));
+  SetInside(delegate_->ElvindHoverContains(point));
 }
 
 void BookmarkBarHover::SetInside(bool inside) {
