@@ -53,6 +53,11 @@ void BackgroundStart::Start() {
   OnPrefChanged();
 }
 
+void BackgroundStart::Suspend() {
+  profile_keep_alive_.reset();
+  keep_alive_.reset();
+}
+
 void BackgroundStart::OnBrowserCreated(BrowserWindowInterface* browser) {
   may_stay_alive_ = true;
   UpdateKeepAlive();
@@ -84,8 +89,7 @@ void BackgroundStart::OnPrefChanged() {
 
 void BackgroundStart::UpdateKeepAlive() {
   if (!enabled_.GetValue()) {
-    profile_keep_alive_.reset();
-    keep_alive_.reset();
+    Suspend();
     return;
   }
   if (!may_stay_alive_ || keep_alive_ ||
@@ -116,8 +120,7 @@ void BackgroundStart::OnAppTerminating() {
   enabled_.Destroy();
   browsers_.Reset();
   profiles_.Reset();
-  profile_keep_alive_.reset();
-  keep_alive_.reset();
+  Suspend();
 }
 
 }  // namespace elvind::startup

@@ -42,6 +42,11 @@ class BackgroundStart : public BrowserCollectionObserver,
   // StartupLaunchManager writes to the registry.
   void Start();
 
+  // Called by Exit in the menu, before it closes the windows: lets the process
+  // end with the last of them. Should a page keep its window open, Elvind
+  // stays in memory again from the next window on.
+  void Suspend();
+
   // BrowserCollectionObserver:
   void OnBrowserCreated(BrowserWindowInterface* browser) override;
 

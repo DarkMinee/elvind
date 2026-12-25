@@ -235,3 +235,28 @@ index 5ecadc8d..871a6a47 100644
 -            L"GoogleChromeAutoLaunch_77A34B8C72FB474DE57439E114D86EE5");
 +            L"ElvindAutoLaunch_77A34B8C72FB474DE57439E114D86EE5");
  }
+diff --git a/chrome/browser/lifetime/browser_close_manager.cc b/chrome/browser/lifetime/browser_close_manager.cc
+index cfe9980736..e643f141c0 100644
+--- a/chrome/browser/lifetime/browser_close_manager.cc
++++ b/chrome/browser/lifetime/browser_close_manager.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/lifetime/browser_close_manager.h"
+ 
++#include "elvind/startup/background_start.h"  // nogncheck
++
+ #include <algorithm>
+ #include <iterator>
+ #include <ranges>
+@@ -204,6 +206,11 @@ void BrowserCloseManager::CloseBrowsers() {
+   }
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++  // Elvind: Exit quits also when Elvind starts with Windows (ADR 15).
++  elvind::startup::BackgroundStart::Get()->Suspend();
++#endif
++
+   auto* glic_background_mode_manager =
+       glic::GlicBackgroundModeManager::GetInstance();
+   if (glic_background_mode_manager) {
