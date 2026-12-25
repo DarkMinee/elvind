@@ -125,6 +125,21 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   the tabs and the groups. It is still clicked in all of its 32 px, and its
   shape grows to them while the column opens.
 
+### Centred, square, and back to the default (2026-12-25)
+
+- **Text of the address bar**: in a bar of 28 px its box was 18 px high, less
+  than the height of the font (19), and the text stood 1 px below the centre.
+  The box is now as high as the font needs. Capital letters are centred in the
+  bar, as in Brave and Helium.
+- **Icons only, in the row**: the visible part of a tab is a square of 28 px,
+  pinned tabs included; the site icon, the X that takes its place and the
+  sound icon are at its centre. The gaps between tabs do not change.
+- **Back to the default**: a small arrow before each slider and menu of
+  *Settings > Appearance* that Elvind adds, and before font size and page zoom,
+  shows only while the value is not the default one (`elvind-reset-button`).
+  Its place is always kept. The defaults are read from the prefs. Theme, new
+  tab page, switches and position of the tabs do not have it.
+
 ## Consequences
 
 - The tab strip and the toolbar are laid out by Elvind code in several
