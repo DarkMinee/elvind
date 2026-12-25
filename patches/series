@@ -275,3 +275,4 @@ elvind/liquid-active-tab.patch
 elvind/vertical-split-square.patch
 elvind/vertical-group-ring-layout.patch
 elvind/vertical-group-closed-edge.patch
+elvind/vertical-drag-past-list.patch

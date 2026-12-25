@@ -1,0 +1,21 @@
+Elvind: a tab dragged past the end of the column's list keeps scrolling it. The
+area that held the drag ended with the tabs, so over the new tab button, or over
+the buttons above, the tab left the window instead.
+
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -1178,6 +1178,13 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+       0, ElvindIsDragging()
+              ? elvind::tabs::GetDetachDistance(elvind_prefs_)
+              : TabDragController::kVerticalDetachMagnetism));
++  // Elvind: a dragged tab stays in the column over what is above and below the
++  // tabs too, so that the list keeps scrolling when the pointer goes past them.
++  if (ElvindIsDragging()) {
++    const gfx::Rect column = GetBoundsInScreen();
++    const int top = std::min(tab_strip_draggable_bounds.y(), column.y());
++    tab_strip_draggable_bounds.SetVerticalBounds(top, column.bottom());
++  }
+   return tab_strip_draggable_bounds;
+ }
+ 
