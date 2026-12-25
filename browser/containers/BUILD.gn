@@ -104,3 +104,75 @@ source_set("container_line") {
     "//ui/views",
   ]
 }
+
+# What the menus and Settings do with the tabs.
+source_set("container_actions") {
+  sources = [
+    "container_actions.cc",
+    "container_actions.h",
+  ]
+  deps = [
+    ":container_menu_model",
+    ":containers",
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_tabstrip",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//content/public/common",
+    "//ui/base",
+    "//ui/menus",
+    "//url",
+  ]
+}
+
+# The container of the new tabs of a group.
+source_set("group_containers") {
+  sources = [
+    "group_containers.cc",
+    "group_containers.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/saved_tab_groups/public",
+    "//components/tab_groups",
+  ]
+  deps = [
+    ":containers",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
+    "//components/prefs",
+    "//content/public/browser",
+  ]
+}
+
+# The mark in the address bar.
+source_set("container_chip") {
+  sources = [
+    "container_chip.cc",
+    "container_chip.h",
+  ]
+  public_deps = [
+    "//base",
+    "//ui/base",
+    "//ui/menus",
+    "//ui/views",
+  ]
+  deps = [
+    ":container_actions",
+    ":container_menu_model",
+    ":containers",
+    "//chrome/app:generated_resources_grit",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//skia",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+  ]
+}

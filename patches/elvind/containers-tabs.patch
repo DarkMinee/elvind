@@ -51,6 +51,52 @@ index f69c5d5..b17a057 100644
      ]
  
      if (is_mac) {
+diff --git a/chrome/browser/sessions/session_restore.cc b/chrome/browser/sessions/session_restore.cc
+index ea1990e..633f2bb 100644
+--- a/chrome/browser/sessions/session_restore.cc
++++ b/chrome/browser/sessions/session_restore.cc
+@@ -92,6 +92,7 @@
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/url_constants.h"
+ #include "components/keep_alive_registry/keep_alive_types.h"
++#include "elvind/containers/containers.h"
+ #include "components/keep_alive_registry/scoped_keep_alive.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/saved_tab_groups/public/features.h"
+@@ -788,6 +789,33 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
+         });
+     windows->erase(to_remove.begin(), to_remove.end());
+ #endif  // BUIDLFLAG(IS_CHROMEOS)
++
++    // Elvind: a tab does not open outside its container, if that is off or
++    // gone (ADR 16).
++    std::erase_if(
++        *windows, [this](const std::unique_ptr<sessions::SessionWindow>& window) {
++          const auto cannot_restore = [this](const auto& tab) {
++            return !elvind::containers::CanRestore(profile_, tab->extra_data);
++          };
++          if (std::ranges::none_of(window->tabs, cannot_restore)) {
++            return false;
++          }
++          int selected = window->selected_tab_index;
++          for (int i = 0; i < window->selected_tab_index &&
++                          i < static_cast<int>(window->tabs.size());
++               ++i) {
++            selected -= cannot_restore(window->tabs[i]);
++          }
++          std::erase_if(window->tabs, cannot_restore);
++          window->selected_tab_index =
++              std::min(selected, static_cast<int>(window->tabs.size()) - 1);
++          std::erase_if(window->tab_groups, [&](const auto& group) {
++            return std::ranges::none_of(window->tabs, [&](const auto& tab) {
++              return tab->group == group->id;
++            });
++          });
++          return window->tabs.empty();
++        });
+   }
+ 
+   // Creates browsers for `windows` and returns the last tabbed browser or the
 diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
 index ee887ad..c546b04 100644
 --- a/chrome/browser/sessions/session_service_base.cc
@@ -95,7 +141,7 @@ index ee887ad..c546b04 100644
      NavigationEntry* entry = (i == pending_index)
                                   ? tab->GetController().GetPendingEntry()
 diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
-index dde06fc..c2da2e0 100644
+index dde06fc..6a1b350 100644
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
 @@ -522,6 +522,7 @@ if (!is_android) {
@@ -106,7 +152,15 @@ index dde06fc..c2da2e0 100644
        "//third_party/blink/public/common:headers",
        "//ui/gfx/geometry",
        "//ui/gfx/range",
-@@ -588,6 +589,7 @@ if (!is_android) {
+@@ -566,6 +567,7 @@ if (!is_android) {
+       ":browser_init_state",
+       ":browser_tab_strip",
+       ":browser_tabrestore",
++      ":browser_tabstrip",
+       ":browser_window_header",
+       ":ui_features",
+       "//base",
+@@ -588,6 +590,7 @@ if (!is_android) {
        "//components/tab_groups",
        "//components/tabs:public",
        "//content/public/browser",
@@ -114,19 +168,41 @@ index dde06fc..c2da2e0 100644
        "//ui/base",
        "//ui/base/mojom:ui_base_types",
      ]
+@@ -1634,6 +1637,8 @@ if (!is_android) {
+     sources = [ "browser_tab_strip_model_delegate.cc" ]
+     public_deps = [ ":browser_tab_strip" ]
+     deps = [
++      "//elvind/containers",
++      "//elvind/containers:group_containers",
+       ":browser_commands",
+       ":browser_init_state",
+       ":browser_live_tab_context",
 diff --git a/chrome/browser/ui/browser_live_tab_context.cc b/chrome/browser/ui/browser_live_tab_context.cc
-index cc8786f..49c19f6 100644
+index cc8786f..a1eb524 100644
 --- a/chrome/browser/ui/browser_live_tab_context.cc
 +++ b/chrome/browser/ui/browser_live_tab_context.cc
-@@ -61,6 +61,7 @@
+@@ -61,6 +61,9 @@
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/session_storage_namespace_handle.h"
  #include "content/public/browser/web_contents.h"
++#include "chrome/browser/ui/browser_tabstrip.h"
 +#include "elvind/containers/containers.h"
++#include "url/gurl.h"
  #include "ui/base/mojom/window_show_state.mojom.h"
  #include "ui/base/window_open_disposition.h"
  
-@@ -202,6 +203,12 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
+@@ -158,6 +161,10 @@ BrowserLiveTabContext::~BrowserLiveTabContext() {
+ }
+ 
+ void BrowserLiveTabContext::ShowBrowserWindow() {
++  // Elvind: none of its tabs could open again (see AddRestoredTab()).
++  if (tab_strip_model_->empty()) {
++    chrome::AddTabAt(&*browser_, GURL(), -1, /*foreground=*/true);
++  }
+   base_window_->Show();
+ }
+ 
+@@ -202,6 +209,12 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
    tabs::TabInterface* const tab = tab_strip_model_->GetTabAtIndex(index);
  
    glic::PopulateGlicExtraData(tab, &extra_data);
@@ -139,6 +215,29 @@ index cc8786f..49c19f6 100644
    if (auto* contextual_tasks_controller =
            contextual_tasks::ContextualTasksPanelController::From(
                &browser_.get())) {
+@@ -361,6 +374,11 @@ sessions::LiveTab* BrowserLiveTabContext::AddRestoredTab(
+     bool select,
+     bool is_restoring_group_or_window,
+     sessions::tab_restore::Type original_session_type) {
++  // Elvind: not outside its container, if that is off or gone (ADR 16).
++  if (!elvind::containers::CanRestore(&profile_.get(), tab.extra_data)) {
++    return nullptr;
++  }
++
+   tab_groups::TabGroupSyncService* tab_group_service =
+       tab_groups::TabGroupSyncServiceFactory::GetForProfile(&profile_.get());
+   CHECK(tab_group_service);
+@@ -473,6 +491,10 @@ sessions::LiveTab* BrowserLiveTabContext::AddRestoredTab(
+ 
+ sessions::LiveTab* BrowserLiveTabContext::ReplaceRestoredTab(
+     const sessions::tab_restore::Tab& tab) {
++  if (!elvind::containers::CanRestore(&profile_.get(), tab.extra_data)) {
++    return nullptr;
++  }
++
+   const sessions::tab_restore::PlatformSpecificTabData* tab_platform_data =
+       tab.platform_data.get();
+   SessionStorageNamespaceHandle* storage_namespace =
 diff --git a/chrome/browser/ui/browser_tabrestore.cc b/chrome/browser/ui/browser_tabrestore.cc
 index f2a9542..6ce49e7 100644
 --- a/chrome/browser/ui/browser_tabrestore.cc
@@ -164,30 +263,59 @@ index f2a9542..6ce49e7 100644
    create_params.desired_renderer_state =
        WebContents::CreateParams::kNoRendererProcess;
 diff --git a/chrome/browser/ui/navigator/BUILD.gn b/chrome/browser/ui/navigator/BUILD.gn
-index 335b892..5ac25d9 100644
+index 335b892..b544388 100644
 --- a/chrome/browser/ui/navigator/BUILD.gn
 +++ b/chrome/browser/ui/navigator/BUILD.gn
-@@ -101,6 +101,7 @@ source_set("impl") {
+@@ -101,6 +101,8 @@ source_set("impl") {
        "//chrome/browser/ui/web_applications",
        "//chrome/browser/ui/web_applications:launch_utils",
        "//chrome/browser/ui/window_feature_controller",
 +      "//elvind/containers",
++      "//elvind/containers:group_containers",
      ]
    }
  }
 diff --git a/chrome/browser/ui/navigator/browser_navigator.cc b/chrome/browser/ui/navigator/browser_navigator.cc
-index d5d5691..f68c09e 100644
+index d5d5691..670796f 100644
 --- a/chrome/browser/ui/navigator/browser_navigator.cc
 +++ b/chrome/browser/ui/navigator/browser_navigator.cc
-@@ -76,6 +76,7 @@
+@@ -76,6 +76,8 @@
  #include "content/public/browser/render_view_host.h"
  #include "content/public/browser/site_isolation_policy.h"
  #include "content/public/browser/web_contents.h"
 +#include "elvind/containers/containers.h"
++#include "elvind/containers/group_containers.h"
  #include "extensions/buildflags/buildflags.h"
  #include "third_party/blink/public/common/features_generated.h"
  #include "third_party/blink/public/common/permissions/permission_utils.h"
-@@ -575,10 +576,21 @@ std::unique_ptr<content::WebContents> CreateTargetContents(
+@@ -562,6 +564,26 @@ Profile* GetSourceProfile(NavigateParams* params) {
+   return params->initiating_profile;
+ }
+ 
++// Elvind: the container chosen in a menu or, for a new empty tab, the one of
++// its group (ADR 16).
++std::optional<std::string> ElvindChosenContainer(const NavigateParams& params,
++                                                 const GURL& url) {
++  if (params.elvind_container) {
++    return params.elvind_container;
++  }
++  std::optional<tab_groups::TabGroupId> group = params.group;
++  if (!group && !(params.tabstrip_add_types & AddTabTypes::ADD_PINNED)) {
++    group = params.browser->GetTabStripModel()->GetFocusedGroup();
++  }
++  if (!group || url != GURL(chrome::kChromeUINewTabURL)) {
++    return std::nullopt;
++  }
++  const auto* const containers = elvind::containers::GroupContainers::From(
++      params.browser->GetProfile());
++  const std::string id = containers ? containers->Get(*group) : std::string();
++  return id.empty() ? std::nullopt : std::make_optional(id);
++}
++
+ std::unique_ptr<content::WebContents> CreateTargetContents(
+     const NavigateParams& params,
+     const GURL& url) {
+@@ -575,10 +597,26 @@ std::unique_ptr<content::WebContents> CreateTargetContents(
    // subsequent navigation is cross-process (i.e. cross-SiteInstance), then it
    // will stay in the same BrowsingInstance (creating frame proxies as needed)
    // preserving the requested opener relationship along the way.
@@ -198,6 +326,11 @@ index d5d5691..f68c09e 100644
 +  scoped_refptr<content::SiteInstance> initial_site_instance_for_new_contents;
 +  if (params.opener) {
 +    initial_site_instance_for_new_contents = params.opener->GetSiteInstance();
++  } else if (const std::optional<std::string> container =
++                 ElvindChosenContainer(params, url)) {
++    initial_site_instance_for_new_contents =
++        elvind::containers::CreateSiteInstance(params.browser->GetProfile(),
++                                               *container, url);
 +  } else if (params.initiator_origin &&
 +             ui::PageTransitionCoreTypeIs(params.transition,
 +                                          ui::PAGE_TRANSITION_LINK)) {
@@ -213,6 +346,21 @@ index d5d5691..f68c09e 100644
  
    WebContents::CreateParams create_params(
        params.browser->GetProfile(), initial_site_instance_for_new_contents);
+diff --git a/chrome/browser/ui/navigator/browser_navigator_params.h b/chrome/browser/ui/navigator/browser_navigator_params.h
+index 5fdb969..7ab6af7 100644
+--- a/chrome/browser/ui/navigator/browser_navigator_params.h
++++ b/chrome/browser/ui/navigator/browser_navigator_params.h
+@@ -296,6 +296,10 @@ struct NavigateParams {
+   raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> browser;
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++  // Elvind: the container of the new tab, empty for none (ADR 16). Without a
++  // value it is the one of the page the link is in, or of the group.
++  std::optional<std::string> elvind_container;
++
+   // The group the caller would like the tab to be added to.
+   std::optional<tab_groups::TabGroupId> group;
+ 
 diff --git a/chrome/browser/web_applications/BUILD.gn b/chrome/browser/web_applications/BUILD.gn
 index 7799e77..b40b167 100644
 --- a/chrome/browser/web_applications/BUILD.gn

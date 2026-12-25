@@ -291,3 +291,6 @@ elvind/containers-link-menu.patch
 elvind/containers-strings.patch
 elvind/containers-prefs.patch
 elvind/containers-line.patch
+elvind/containers-menus.patch
+elvind/containers-address-bar.patch
+elvind/containers-groups.patch

@@ -31,6 +31,9 @@ static_assert(kLastCommandId < 57307);
 }  // namespace
 
 const gfx::VectorIcon& GetContainerIcon(std::string_view icon) {
+  if (icon.empty()) {
+    return kContainerNoneIcon;
+  }
   if (icon == "work") {
     return lucide::kBriefcaseIcon;
   }

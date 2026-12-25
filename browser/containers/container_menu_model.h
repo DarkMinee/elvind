@@ -34,6 +34,7 @@ class ContainerStore;
 // the last value Windows accepts; the items follow it.
 inline constexpr int kContainerMenuCommandId = 57250;
 
+// Empty for no container.
 const gfx::VectorIcon& GetContainerIcon(std::string_view icon);
 
 class ContainerMenuModel : public ui::SimpleMenuModel,
