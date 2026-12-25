@@ -281,3 +281,4 @@ elvind/vertical-column-width.patch
 elvind/tab-group-icon-sync.patch
 elvind/sync-history-line-strings.patch
 elvind/sync-history-line.patch
+elvind/start-with-windows.patch

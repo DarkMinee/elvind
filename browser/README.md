@@ -19,6 +19,7 @@ overwritten at every run.
   the small objects that fly over the window (download comet, bookmark
   star); `widget_motion.h`: small windows that unroll (permission box) or
 fall as a drop (tab preview), and the incognito mist.
+- `startup/`: "Start Elvind with Windows" (ADR 15).
 - `tabs/`: tab appearance settings (width, close button, icon, title,
   corner radius); how a tab arrives and leaves (ADR 10).
 - `toolbar/`: address bar width (normal and while in use) and corner radius;
