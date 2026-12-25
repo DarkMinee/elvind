@@ -44,6 +44,11 @@ class DownloadRing : public gfx::AnimationDelegate {
              SkColor track) const;
 
  private:
+  void PaintRing(gfx::Canvas* canvas,
+                 const gfx::RectF& bounds,
+                 float stroke,
+                 SkColor track) const;
+
   // gfx::AnimationDelegate:
   void AnimationProgressed(const gfx::Animation* animation) override;
   void AnimationEnded(const gfx::Animation* animation) override;

@@ -19,6 +19,21 @@ component("motion") {
   ]
 }
 
+# Gradients and blurs of the top bar, painted without the GPU (ADR 10).
+source_set("cpu_paint") {
+  sources = [
+    "cpu_paint.cc",
+    "cpu_paint.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    "//cc/paint",
+    "//skia",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+  ]
+}
+
 # The download comet and the bookmark star, and small windows that unroll
 # (ADR 10). Above //ui/views, so not part of the component.
 source_set("flight") {

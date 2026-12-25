@@ -11,6 +11,7 @@
 #include "cc/paint/paint_filter.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
+#include "elvind/motion/cpu_paint.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -19,10 +20,10 @@
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia.h"
-#include "ui/gfx/scoped_canvas.h"
 
 namespace elvind::tabs {
 
@@ -63,13 +64,18 @@ void Arc(gfx::Canvas* canvas,
     flags.setColor(SkColorSetA(motion::kElioViolet,
                                static_cast<U8CPU>(255 * alpha)));
   }
-  if (sweep >= 359.9f) {
-    canvas->sk_canvas()->drawOval(oval, flags);
-    return;
-  }
-  const SkPath path =
-      SkPathBuilder().arcTo(oval, start, sweep, true).detach();
-  canvas->DrawPath(path, flags);
+  // On the CPU: the icon is small, and it turns while the first page loads.
+  gfx::RectF area = gfx::SkRectToRectF(oval);
+  area.Outset(stroke / 2 + 1);
+  motion::PaintOnCpu(
+      canvas, gfx::ToEnclosingRect(area), [&](gfx::Canvas* memory) {
+        if (sweep >= 359.9f) {
+          memory->sk_canvas()->drawOval(oval, flags);
+          return;
+        }
+        memory->DrawPath(SkPathBuilder().arcTo(oval, start, sweep, true).detach(),
+                         flags);
+      });
 }
 
 }  // namespace
@@ -137,22 +143,26 @@ bool PaintFaviconDone(gfx::Canvas* canvas,
   const double e = gfx::Tween::CalculateValue(motion::kSoftTween, t);
   const float scale = static_cast<float>(0.7 + 0.3 * e);
   const float blur = static_cast<float>(4 * (1 - e));
-  gfx::ScopedCanvas scoped(canvas);
-  const gfx::PointF c = gfx::RectF(bounds).CenterPoint();
-  canvas->Translate(gfx::Vector2d(static_cast<int>(c.x()),
-                                  static_cast<int>(c.y())));
-  canvas->sk_canvas()->scale(scale, scale);
-  canvas->Translate(gfx::Vector2d(-static_cast<int>(c.x()),
-                                  -static_cast<int>(c.y())));
-  cc::PaintFlags flags;
-  flags.setAlphaf(static_cast<float>(std::min(1.0, 0.3 + e)));
-  if (blur > 0.05f) {
-    flags.setImageFilter(sk_make_sp<cc::BlurPaintFilter>(
-        blur / 2, blur / 2, SkTileMode::kDecal, nullptr));
-  }
-  canvas->DrawImageInt(icon, 0, 0, icon.width(), icon.height(), bounds.x(),
-                       bounds.y(), bounds.width(), bounds.height(),
-                       /*filter=*/true, flags);
+  // On the CPU, like the ring, for the blur. It spreads outside the icon.
+  gfx::Rect area = bounds;
+  area.Outset(8);
+  motion::PaintOnCpu(canvas, area, [&](gfx::Canvas* memory) {
+    const gfx::PointF c = gfx::RectF(bounds).CenterPoint();
+    memory->Translate(gfx::Vector2d(static_cast<int>(c.x()),
+                                    static_cast<int>(c.y())));
+    memory->sk_canvas()->scale(scale, scale);
+    memory->Translate(gfx::Vector2d(-static_cast<int>(c.x()),
+                                    -static_cast<int>(c.y())));
+    cc::PaintFlags flags;
+    flags.setAlphaf(static_cast<float>(std::min(1.0, 0.3 + e)));
+    if (blur > 0.05f) {
+      flags.setImageFilter(sk_make_sp<cc::BlurPaintFilter>(
+          blur / 2, blur / 2, SkTileMode::kDecal, nullptr));
+    }
+    memory->DrawImageInt(icon, 0, 0, icon.width(), icon.height(), bounds.x(),
+                         bounds.y(), bounds.width(), bounds.height(),
+                         /*filter=*/true, flags);
+  });
   return true;
 }
 

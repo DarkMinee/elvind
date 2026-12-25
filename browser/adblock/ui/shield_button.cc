@@ -53,6 +53,7 @@
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"
+#include "elvind/motion/cpu_paint.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "elvind/motion/widget_motion.h"
@@ -67,6 +68,7 @@
 #include "ui/compositor/paint_recorder.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/image/canvas_image_source.h"
@@ -132,8 +134,14 @@ class ShieldImageSource : public gfx::CanvasImageSource {
     } else {
       flags.setColor(off_color_);
     }
-    canvas->DrawPath(ShieldPath(scale), flags);
-    if (!on_) {
+    if (on_) {
+      // On the CPU, for the gradient: the shield is there from the first frame.
+      elvind::motion::PaintOnCpu(
+          canvas, gfx::Rect(size_, size_), [&](gfx::Canvas* memory) {
+            memory->DrawPath(ShieldPath(scale), flags);
+          });
+    } else {
+      canvas->DrawPath(ShieldPath(scale), flags);
       canvas->DrawLine(gfx::PointF(4.5f * scale, 3.5f * scale),
                        gfx::PointF(19.5f * scale, 20.5f * scale), flags);
     }
@@ -869,7 +877,11 @@ void ShieldButton::PaintChildren(const views::PaintInfo& paint_info) {
     ring.setShader(cc::PaintShader::MakeLinearGradient(
         points, colors, nullptr, 2, SkTileMode::kClamp));
     ring.setAlphaf(static_cast<float>(1 - t));
-    canvas->DrawCircle(c, r, ring);
+    gfx::RectF area(c.x() - r, c.y() - r, 2 * r, 2 * r);
+    area.Outset(2);
+    elvind::motion::PaintOnCpu(
+        canvas, gfx::ToEnclosingRect(area),
+        [&](gfx::Canvas* memory) { memory->DrawCircle(c, r, ring); });
   }
   if (count_ <= 0) {
     return;
