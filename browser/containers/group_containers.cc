@@ -7,6 +7,8 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
@@ -14,9 +16,12 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
+#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "elvind/containers/container_store.h"
 #include "elvind/containers/containers.h"
+#include "elvind/containers/saved_tab_containers.h"
 
 namespace elvind::containers {
 
@@ -31,6 +36,11 @@ GroupContainers::GroupContainers(Profile* profile,
     : profile_(profile), service_(service) {
   if (service_) {
     service_->AddObserver(this);
+    // Also a tab that opens again in another container.
+    tabs_subscription_ = ContainerStore::From(profile)->RegisterOnTabsChanged(
+        base::BindRepeating(&GroupContainers::RecordAllTabsLater,
+                            base::Unretained(this)));
+    RecordAllTabsLater();
   }
 }
 
@@ -107,6 +117,10 @@ void GroupContainers::OnGroupCreated(
   }
 }
 
+bool GroupContainers::IsSaved(const tab_groups::TabGroupId& group) const {
+  return service_ && service_->GetGroup(group);
+}
+
 void GroupContainers::OnWillBeDestroyed() {
   service_->RemoveObserver(this);
   service_ = nullptr;
@@ -117,12 +131,29 @@ void GroupContainers::OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
   if (group.local_group_id()) {
     SaveUnsaved(*group.local_group_id(), group.saved_guid());
   }
+  RecordTabs(group);
+}
+
+void GroupContainers::OnTabGroupUpdated(const tab_groups::SavedTabGroup& group,
+                                        tab_groups::TriggerSource source) {
+  RecordTabs(group);
+  // A tab that another device removed may come back from there.
+  if (source == tab_groups::TriggerSource::LOCAL) {
+    std::set<base::Uuid> saved_tabs;
+    for (const tab_groups::SavedTabGroupTab& tab : group.saved_tabs()) {
+      saved_tabs.insert(tab.saved_tab_guid());
+    }
+    ForgetTabs(group.saved_guid(), saved_tabs);
+  }
 }
 
 void GroupContainers::OnTabGroupRemoved(const base::Uuid& sync_id,
                                         tab_groups::TriggerSource source) {
   ScopedDictPrefUpdate update(profile_->GetPrefs(), kGroupsPref);
   update->Remove(sync_id.AsLowercaseString());
+  if (source == tab_groups::TriggerSource::LOCAL) {
+    ForgetTabs(sync_id, {});
+  }
 }
 
 void GroupContainers::OnTabGroupLocalIdChanged(
@@ -130,6 +161,58 @@ void GroupContainers::OnTabGroupLocalIdChanged(
     const std::optional<tab_groups::LocalTabGroupID>& local_id) {
   if (local_id) {
     SaveUnsaved(*local_id, sync_id);
+    RecordAllTabsLater();
+  }
+}
+
+void GroupContainers::RecordTabs(const tab_groups::SavedTabGroup& group) {
+  std::set<base::Uuid>& known = known_tabs_[group.saved_guid()];
+  for (const tab_groups::SavedTabGroupTab& saved_tab : group.saved_tabs()) {
+    known.insert(saved_tab.saved_tab_guid());
+    tabs::TabInterface* const tab =
+        saved_tab.local_tab_id()
+            ? tabs::TabHandle(*saved_tab.local_tab_id()).Get()
+            : nullptr;
+    // A closed tab keeps the container it had.
+    if (tab && tab->GetContents()) {
+      SetSavedTabContainer(profile_, saved_tab.saved_tab_guid(),
+                           GetContainerId(tab->GetContents()));
+    }
+  }
+}
+
+void GroupContainers::RecordAllTabs() {
+  record_pending_ = false;
+  if (service_) {
+    for (const tab_groups::SavedTabGroup& group : service_->GetAllGroups()) {
+      RecordTabs(group);
+    }
+  }
+}
+
+void GroupContainers::RecordAllTabsLater() {
+  if (!std::exchange(record_pending_, true)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&GroupContainers::RecordAllTabs,
+                                  weak_factory_.GetWeakPtr()));
+  }
+}
+
+void GroupContainers::ForgetTabs(const base::Uuid& group,
+                                 const std::set<base::Uuid>& saved_tabs) {
+  const auto it = known_tabs_.find(group);
+  if (it == known_tabs_.end()) {
+    return;
+  }
+  for (const base::Uuid& tab : it->second) {
+    if (!saved_tabs.contains(tab)) {
+      SetSavedTabContainer(profile_, tab, std::string());
+    }
+  }
+  if (saved_tabs.empty()) {
+    known_tabs_.erase(it);
+  } else {
+    it->second = saved_tabs;
   }
 }
 

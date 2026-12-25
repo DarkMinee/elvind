@@ -114,14 +114,18 @@ source_set("container_actions") {
   deps = [
     ":container_menu_model",
     ":containers",
+    ":group_containers",
     "//base",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/tabs:tab_enums",
     "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs/saved_tab_groups",
     "//chrome/common",
+    "//components/saved_tab_groups/public",
     "//components/tabs:public",
     "//content/public/browser",
     "//content/public/common",
@@ -136,6 +140,8 @@ source_set("group_containers") {
   sources = [
     "group_containers.cc",
     "group_containers.h",
+    "saved_tab_containers.cc",
+    "saved_tab_containers.h",
   ]
   public_deps = [
     "//base",
@@ -147,7 +153,9 @@ source_set("group_containers") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/tab_group_sync:factories",
     "//components/prefs",
+    "//components/tabs:public",
     "//content/public/browser",
+    "//url",
   ]
 }
 

@@ -67,6 +67,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterListPref(kDeletedPref);
   registry->RegisterBooleanPref(kClearWithBrowsingDataPref, true);
   registry->RegisterDictionaryPref(kGroupsPref);
+  registry->RegisterDictionaryPref(kSavedTabsPref);
 }
 
 std::vector<Container> ReadContainers(const PrefService* prefs) {
@@ -136,7 +137,8 @@ ContainerStore* ContainerStore::From(content::BrowserContext* browser_context) {
       return nullptr;
     }
     browser_context->SetUserData(
-        &kUserDataKey, std::make_unique<ContainerStore>(browser_context, prefs));
+        &kUserDataKey,
+        std::make_unique<ContainerStore>(browser_context, prefs));
   }
   return static_cast<ContainerStore*>(
       browser_context->GetUserData(&kUserDataKey));
@@ -193,7 +195,8 @@ std::string ContainerStore::Add() {
     return std::string(base::span(ids)[containers_.size() % ids.size()]);
   };
   std::string id = base::Uuid::GenerateRandomV4().AsLowercaseString();
-  containers_.push_back({id, l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_NEW),
+  containers_.push_back({id,
+                         l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_NEW),
                          pick(GetColorIds(), &Container::color),
                          pick(GetIconIds(), &Container::icon)});
   Save();
@@ -370,8 +373,7 @@ void ContainerStore::DeleteFolder(const std::string& id) {
           [](base::WeakPtr<ContainerStore> store, const std::string& id,
              const base::FilePath& folder) {
             base::ThreadPool::PostTaskAndReplyWithResult(
-                FROM_HERE,
-                {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+                FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
                 base::BindOnce(
                     [](const base::FilePath& folder) {
                       return !base::PathExists(folder);

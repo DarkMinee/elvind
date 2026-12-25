@@ -46,6 +46,8 @@ inline constexpr char kClearWithBrowsingDataPref[] =
     "elvind.containers.clear_with_browsing_data";
 // Container of the new tabs of a saved group, by the sync id of the group.
 inline constexpr char kGroupsPref[] = "elvind.containers.groups";
+// Container of each tab of the saved groups, by the sync id of the tab.
+inline constexpr char kSavedTabsPref[] = "elvind.containers.saved_tabs";
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 

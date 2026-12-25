@@ -101,10 +101,10 @@ not show:
 Built and tried on Windows on 2026-12-25 (Official build, still behind the
 feature). The rules above were tried with the real browser on a hidden Windows
 desktop, tabs on top, in the column and icons only, light and dark; the trials
-of phase 0 were repeated and pass. Not tried: the container in the hover
-card of a tab, the line with reduced motion, the option of a group after a
-restart. With the feature off no menu, page or folder
-of the containers appears. The code is in `browser/containers`, the patches are
+of phase 0 were repeated and pass. Tried too: the container in the hover card of
+a tab, the line with reduced motion (it is whole at once), the option of a group
+after a restart. With the feature off no menu, page or folder of the containers
+appears. The code is in `browser/containers`, the patches are
 `patches/elvind/containers-*.patch`.
 
 Choices made while building, where the preview or the rules left room:
@@ -125,6 +125,23 @@ Choices made while building, where the preview or the rules left room:
 - A temporary container has no shader cache on the disk
   (`containers-storage.patch`): Chromium writes one even for a partition in
   memory.
+- **Saved groups.** The container of each tab of a saved group is kept in the
+  profile (`elvind.containers.saved_tabs`, by the sync id of the tab), and the
+  group opens again with every tab in its own. Only on this device: not synced,
+  so on another one those tabs would open without a container. It follows the
+  tabs that are added, moved, navigated or reopened in another container.
+  - A tab whose container is off or gone does not open, also from the menu of
+    the saved group, and stays in the saved group; the others open. If none can
+    open, nothing opens. This holds with the feature off too.
+  - Turning the switch off closes those tabs but keeps them in the saved group.
+    Turning it on again opens them in their place if the group is open,
+    otherwise they open with the group. Deleting a container closes its open
+    tabs as the user would, so an open group loses them.
+  - The tab of a temporary container is never opened again from a saved group.
+  - A closed window that had only such tabs opens again with a new tab.
+  - After a restart the open tabs are paired with the saved ones by container
+    and address, not by place: by place, a missing tab would give its page to
+    the next one.
 - The Italian text names the dialog as Elvind does, "Elimina dati navigazione".
 
 ## Not done yet
@@ -133,7 +150,6 @@ Choices made while building, where the preview or the rules left room:
 - `<link rel="prerender">` still goes through Chromium's NoStatePrefetch, in
   the default partition.
 - `sessionStorage` does not come back after a restart in a container.
-- A saved group opened again after it was closed may open its tabs without
-  their container: saved groups do not know the containers.
 - An entry of the closed tabs whose container is gone does nothing.
-- Sync of the list (last phase of the plan).
+- Sync of the list and of the containers of the saved groups (last phase of the
+  plan).

@@ -296,3 +296,4 @@ elvind/containers-address-bar.patch
 elvind/containers-groups.patch
 elvind/containers-settings.patch
 elvind/containers-clear-data.patch
+elvind/containers-saved-groups.patch
