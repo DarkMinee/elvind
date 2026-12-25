@@ -1,0 +1,152 @@
+Elvind (ADR 14): the new tab page knows its look before the first frame,
+names the default search engine in its search box, may use its own font, and
+gets the texts of the first run and whether to show it.
+
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+index 31569ec..538dba6 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -10,6 +10,8 @@
++#include "base/strings/strcat.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/browser_features.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -29,9 +30,13 @@
+ #include "components/favicon_base/favicon_url_parser.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/search/ntp_features.h"
++#include "components/search_engines/template_url.h"
++#include "components/search_engines/template_url_service.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_ui_data_source.h"
++#include "services/network/public/mojom/content_security_policy.mojom.h"
++#include "elvind/ntp/ntp_prefs.h"  // nogncheck
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/color/color_provider.h"
+@@ -90,6 +95,105 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+ 
+   source->AddLocalizedStrings(kStrings);
+ 
++  // Elvind (ADR 14): the search box names the default search engine, as the
++  // address bar does.
++  const TemplateURLService* template_urls =
++      TemplateURLServiceFactory::GetForProfile(profile);
++  const TemplateURL* engine =
++      template_urls ? template_urls->GetDefaultSearchProvider() : nullptr;
++  source->AddString(
++      "elvindSearchHint",
++      engine ? l10n_util::GetStringFUTF16(IDS_OMNIBOX_PLACEHOLDER_TEXT,
++                                          engine->short_name())
++             : std::u16string());
++  {
++    const PrefService* prefs = profile->GetPrefs();
++    const bool theme_dark = !color_utils::IsDark(
++        web_contents->GetColorProvider().GetColor(kColorNewTabPageText));
++    // Attributes of <html>, so that the first frame already has the right
++    // background; the page then follows the prefs through SetTheme().
++    source->AddString("elvindSeta", elvind::ntp::GetBackground(prefs) ==
++                                            elvind::ntp::Background::kSeta
++                                        ? "seta"
++                                        : "");
++    source->AddString("elvindDay",
++                      elvind::ntp::IsNight(prefs, theme_dark) ? "" : "day");
++    source->AddString("elvindNoShortcuts",
++                      elvind::ntp::ShowShortcuts(prefs) ? "" : "no-shortcuts");
++  }
++
++  // Elvind: the first run, until it is over (elvind/welcome).
++  source->AddBoolean(
++      "elvindWelcome",
++      !profile->GetPrefs()->GetBoolean(elvind::ntp::kWelcomeDonePref));
++  static constexpr webui::LocalizedString kElvindWelcomeStrings[] = {
++      {"elvindWelcomeStory", IDS_ELVIND_WELCOME_STORY},
++      {"elvindWelcomeTime", IDS_ELVIND_WELCOME_TIME},
++      {"elvindWelcomeSkip", IDS_ELVIND_WELCOME_SKIP},
++      {"elvindWelcomeStart", IDS_ELVIND_WELCOME_START},
++      {"elvindWelcomeStep", IDS_ELVIND_WELCOME_STEP},
++      {"elvindWelcomeBack", IDS_ELVIND_WELCOME_BACK},
++      {"elvindWelcomeContinue", IDS_ELVIND_WELCOME_CONTINUE},
++      {"elvindWelcomeNotNow", IDS_ELVIND_WELCOME_NOT_NOW},
++      {"elvindWelcomeImportTitle", IDS_ELVIND_WELCOME_IMPORT_TITLE},
++      {"elvindWelcomeImportText", IDS_ELVIND_WELCOME_IMPORT_TEXT},
++      {"elvindWelcomeImportNone", IDS_ELVIND_WELCOME_IMPORT_NONE},
++      {"elvindWelcomeFavorites", IDS_ELVIND_WELCOME_FAVORITES},
++      {"elvindWelcomePasswords", IDS_ELVIND_WELCOME_PASSWORDS},
++      {"elvindWelcomeHistory", IDS_ELVIND_WELCOME_HISTORY},
++      {"elvindWelcomeAutofill", IDS_ELVIND_WELCOME_AUTOFILL},
++      {"elvindWelcomeImport", IDS_ELVIND_WELCOME_IMPORT},
++      {"elvindWelcomeImporting", IDS_ELVIND_WELCOME_IMPORTING},
++      {"elvindWelcomeImported", IDS_ELVIND_WELCOME_IMPORTED},
++      {"elvindWelcomeImportedText", IDS_ELVIND_WELCOME_IMPORTED_TEXT},
++      {"elvindWelcomeImportFailed", IDS_ELVIND_WELCOME_IMPORT_FAILED},
++      {"elvindWelcomeLookTitle", IDS_ELVIND_WELCOME_LOOK_TITLE},
++      {"elvindWelcomeLookText", IDS_ELVIND_WELCOME_LOOK_TEXT},
++      {"elvindWelcomeAuto", IDS_ELVIND_WELCOME_AUTO},
++      {"elvindWelcomeLight", IDS_ELVIND_WELCOME_LIGHT},
++      {"elvindWelcomeDark", IDS_ELVIND_WELCOME_DARK},
++      {"elvindWelcomeCustom", IDS_ELVIND_WELCOME_CUSTOM},
++      {"elvindWelcomePick", IDS_ELVIND_WELCOME_PICK},
++      {"elvindWelcomeNightOf", IDS_ELVIND_WELCOME_NIGHT_OF},
++      {"elvindWelcomeDayOf", IDS_ELVIND_WELCOME_DAY_OF},
++      {"elvindWelcomeNoteCustom", IDS_ELVIND_WELCOME_NOTE_CUSTOM},
++      {"elvindWelcomeNoteAuto", IDS_ELVIND_WELCOME_NOTE_AUTO},
++      {"elvindWelcomeNoteLight", IDS_ELVIND_WELCOME_NOTE_LIGHT},
++      {"elvindWelcomeNoteDark", IDS_ELVIND_WELCOME_NOTE_DARK},
++      {"elvindWelcomeSearchTitle", IDS_ELVIND_WELCOME_SEARCH_TITLE},
++      {"elvindWelcomeSearchText", IDS_ELVIND_WELCOME_SEARCH_TEXT},
++      {"elvindWelcomeRecommended", IDS_ELVIND_WELCOME_RECOMMENDED},
++      {"elvindWelcomeShield", IDS_ELVIND_WELCOME_SHIELD},
++      {"elvindWelcomeStandard", IDS_ELVIND_WELCOME_STANDARD},
++      {"elvindWelcomeStandardSub", IDS_ELVIND_WELCOME_STANDARD_SUB},
++      {"elvindWelcomeAggressive", IDS_ELVIND_WELCOME_AGGRESSIVE},
++      {"elvindWelcomeAggressiveSub", IDS_ELVIND_WELCOME_AGGRESSIVE_SUB},
++      {"elvindWelcomeCookies", IDS_ELVIND_WELCOME_COOKIES},
++      {"elvindWelcomeDoneStep", IDS_ELVIND_WELCOME_DONE_STEP},
++      {"elvindWelcomeDoneTitle", IDS_ELVIND_WELCOME_DONE_TITLE},
++      {"elvindWelcomeDoneText", IDS_ELVIND_WELCOME_DONE_TEXT},
++      {"elvindWelcomeSumNothing", IDS_ELVIND_WELCOME_SUM_NOTHING},
++      {"elvindWelcomeSumTheme", IDS_ELVIND_WELCOME_SUM_THEME},
++      {"elvindWelcomeSumSearch", IDS_ELVIND_WELCOME_SUM_SEARCH},
++      {"elvindWelcomeDefault", IDS_ELVIND_WELCOME_DEFAULT},
++      {"elvindWelcomeDefaultSub", IDS_ELVIND_WELCOME_DEFAULT_SUB},
++      {"elvindWelcomePasswordManagers", IDS_ELVIND_WELCOME_PASSWORD_MANAGERS},
++      {"elvindWelcomePasswordManagersNone",
++       IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_NONE},
++      {"elvindWelcomePasswordManagersSome",
++       IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_SOME},
++      {"elvindWelcomePasswordManagersOff",
++       IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_OFF},
++      {"elvindWelcomePasswordManagersOffSub",
++       IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_OFF_SUB},
++      {"elvindWelcomeGo", IDS_ELVIND_WELCOME_GO},
++      {"elvindSearchHintTemplate", IDS_OMNIBOX_PLACEHOLDER_TEXT},
++      {"elvindNtpAurora", IDS_SETTINGS_ELVIND_NTP_AURORA},
++      {"elvindNtpSeta", IDS_SETTINGS_ELVIND_NTP_SETA},
++      {"elvindNtpBackground", IDS_SETTINGS_ELVIND_NTP_BACKGROUND},
++  };
++  source->AddLocalizedStrings(kElvindWelcomeStrings);
++
+ #if BUILDFLAG(IS_ANDROID)
+   // TODO(crbug.com/572046023): Add support for custom background images.
+   // The ThemeProvider lookup methods are not available for Android, as they
+@@ -181,6 +290,14 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+   webui::SetupWebUIDataSource(
+       source, kNewTabPageThirdPartyResources,
+       IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML);
++  // Elvind: the font of the name is inside the page.
++  source->OverrideContentSecurityPolicy(
++      network::mojom::CSPDirectiveName::FontSrc, "font-src 'self' data:;");
++  // Elvind: the first run builds its steps from its own escaped templates,
++  // through its own Trusted Types policy.
++  source->OverrideContentSecurityPolicy(
++      network::mojom::CSPDirectiveName::TrustedTypes,
++      base::StrCat({webui::kDefaultTrustedTypesPolicies, " elvind-welcome;"}));
+ }
+ }  // namespace
+ 

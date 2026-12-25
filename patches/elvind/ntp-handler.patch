@@ -1,0 +1,176 @@
+Elvind (ADR 14): the handler of the new tab page sends the background (Aurora
+or Seta), night or day and the shortcuts with the theme, again whenever the
+prefs change; opens what was typed in the search box as the address bar would
+(a web address, or a search with the default search engine); and passes the
+first run choices to elvind::welcome::WelcomeSteps.
+
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index c33be69..d945384 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -5,6 +5,10 @@
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
+ #include "base/feature_list.h"
++#include "base/functional/bind.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
+@@ -13,9 +17,17 @@
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/grit/theme_resources.h"
++#include "components/omnibox/browser/autocomplete_classifier.h"
++#include "components/omnibox/browser/autocomplete_match.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/search/ntp_features.h"
++#include "content/public/browser/page_navigator.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/ntp/ntp_prefs.h"  // nogncheck
++#include "elvind/welcome/welcome_steps.h"  // nogncheck
++#include "third_party/metrics_proto/omnibox_event.pb.h"
++#include "ui/base/page_transition_types.h"
++#include "ui/base/window_open_disposition.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/native_theme/native_theme.h"
+@@ -37,6 +49,16 @@ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+       receiver_{this, std::move(pending_page_handler)} {
+   // Listen for theme installation.
+   ThemeServiceFactory::GetForProfile(profile_)->AddObserver(this);
++  // Elvind: the page follows Settings > Appearance while it is open.
++  elvind_prefs_.Init(profile_->GetPrefs());
++  for (const char* pref :
++       {elvind::ntp::kBackgroundPref, elvind::ntp::kVariantPref,
++        elvind::ntp::kShowShortcutsPref}) {
++    elvind_prefs_.Add(
++        pref,
++        base::BindRepeating(&NewTabPageThirdPartyHandler::NotifyAboutTheme,
++                            base::Unretained(this)));
++  }
+ #if BUILDFLAG(IS_ANDROID)
+   native_theme_observation_.Observe(ui::NativeTheme::GetInstanceForNativeUi());
+   Observe(web_contents);
+@@ -51,6 +73,106 @@ void NewTabPageThirdPartyHandler::UpdateTheme() {
+   NotifyAboutTheme();
+ }
+ 
++void NewTabPageThirdPartyHandler::Navigate(const std::string& text) {
++  const std::u16string input = base::CollapseWhitespace(
++      base::UTF8ToUTF16(text), /*trim_sequences_with_line_breaks=*/true);
++  if (input.empty()) {
++    return;
++  }
++  AutocompleteMatch match;
++  AutocompleteClassifierFactory::GetForProfile(profile_)->Classify(
++      input, /*in_keyword_mode=*/false, /*allow_exact_keyword_match=*/false,
++      metrics::OmniboxEventProto::NTP_REALBOX, &match,
++      /*alternate_nav_url=*/nullptr);
++  if (!match.destination_url.is_valid()) {
++    return;
++  }
++  web_contents_->OpenURL(
++      content::OpenURLParams(
++          match.destination_url, content::Referrer(),
++          WindowOpenDisposition::kCurrentTab,
++          ui::PageTransitionFromInt(match.transition |
++                                    ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
++          /*is_renderer_initiated=*/false),
++      /*navigation_handle_callback=*/{});
++}
++
++elvind::welcome::WelcomeSteps& NewTabPageThirdPartyHandler::welcome() {
++  if (!welcome_) {
++    welcome_ = std::make_unique<elvind::welcome::WelcomeSteps>(profile_);
++  }
++  return *welcome_;
++}
++
++void NewTabPageThirdPartyHandler::GetWelcomeState(
++    GetWelcomeStateCallback callback) {
++  auto state = new_tab_page_third_party::mojom::WelcomeState::New();
++  for (const elvind::welcome::Engine& engine : welcome().GetEngines()) {
++    state->engines.push_back(new_tab_page_third_party::mojom::WelcomeEngine::New(
++        engine.id, engine.name, engine.is_default));
++  }
++  state->color_scheme = welcome().GetColorScheme();
++  state->aggressive_blocking = welcome().IsAggressiveBlocking();
++  std::move(callback).Run(std::move(state));
++}
++
++void NewTabPageThirdPartyHandler::GetImportSources(
++    GetImportSourcesCallback callback) {
++  welcome().GetBrowsers(base::BindOnce(
++      [](GetImportSourcesCallback callback,
++         std::vector<elvind::welcome::Browser> browsers) {
++        std::vector<new_tab_page_third_party::mojom::WelcomeBrowserPtr> list;
++        for (const elvind::welcome::Browser& b : browsers) {
++          list.push_back(new_tab_page_third_party::mojom::WelcomeBrowser::New(
++              b.index, b.name, b.profile, b.favorites, b.passwords, b.history,
++              b.autofill));
++        }
++        std::move(callback).Run(std::move(list));
++      },
++      std::move(callback)));
++}
++
++void NewTabPageThirdPartyHandler::Import(int32_t index,
++                                         bool favorites,
++                                         bool passwords,
++                                         bool history,
++                                         bool autofill,
++                                         ImportCallback callback) {
++  welcome().Import(index, favorites, passwords, history, autofill,
++                   std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::SetColorScheme(int32_t scheme) {
++  welcome().SetColorScheme(scheme);
++}
++
++void NewTabPageThirdPartyHandler::SetNewTabLook(int32_t background,
++                                                int32_t variant) {
++  welcome().SetNewTabLook(background, variant);
++}
++
++void NewTabPageThirdPartyHandler::SetSearchEngine(int64_t id) {
++  welcome().SetSearchEngine(id);
++}
++
++void NewTabPageThirdPartyHandler::SetAggressiveBlocking(bool aggressive) {
++  welcome().SetAggressiveBlocking(aggressive);
++}
++
++void NewTabPageThirdPartyHandler::SetAsDefaultBrowser() {
++  welcome().SetAsDefaultBrowser();
++}
++
++void NewTabPageThirdPartyHandler::InstallPasswordManagers(
++    const std::vector<std::string>& ids,
++    bool stop_saving) {
++  welcome().InstallPasswordManagers(web_contents_, ids, stop_saving);
++}
++
++void NewTabPageThirdPartyHandler::FinishWelcome() {
++  welcome().Finish();
++}
++
+ void NewTabPageThirdPartyHandler::OnThemeChanged() {
+   NotifyAboutTheme();
+ }
+@@ -96,5 +218,12 @@ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
+   }
+ #endif  // BUILDFLAG(IS_ANDROID)
+   theme->most_visited = std::move(most_visited);
++  // Elvind (ADR 14).
++  const PrefService* prefs = profile_->GetPrefs();
++  theme->elvind_background =
++      static_cast<int32_t>(elvind::ntp::GetBackground(prefs));
++  theme->elvind_night =
++      elvind::ntp::IsNight(prefs, !color_utils::IsDark(theme->text_color));
++  theme->elvind_shortcuts = elvind::ntp::ShowShortcuts(prefs);
+   page_->SetTheme(std::move(theme));
+ }

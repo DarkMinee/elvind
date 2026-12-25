@@ -44,6 +44,7 @@ constexpr KnownBrowser kKnownBrowsers[] = {
     {u"Opera", base::DIR_ROAMING_APP_DATA, L"Opera Software\\Opera Stable"},
     {u"Opera GX", base::DIR_ROAMING_APP_DATA,
      L"Opera Software\\Opera GX Stable"},
+    {u"Helium", base::DIR_LOCAL_APP_DATA, L"imput\\Helium\\User Data"},
     {u"Chromium", base::DIR_LOCAL_APP_DATA, L"Chromium\\User Data"},
 };
 

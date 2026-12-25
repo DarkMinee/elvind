@@ -1,0 +1,21 @@
+Elvind (ADR 14): the scripts of the new tab page: Seta and the first run.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+index 04c9b82..9558d27 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -10,7 +10,13 @@ assert(enable_webui_ntp)
+ build_webui("build") {
+   grd_prefix = "new_tab_page_third_party"
+   static_files = [ "new_tab_page_third_party.html" ]
+-  ts_files = [ "new_tab_page_third_party.ts" ]
++  ts_files = [
++    "new_tab_page_third_party.ts",
++
++    # Elvind (ADR 14): Seta and the first run.
++    "seta.ts",
++    "welcome.ts",
++  ]
+ 
+   mojo_files_deps = [ "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings_ts__generator" ]
+   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom-webui.ts" ]
