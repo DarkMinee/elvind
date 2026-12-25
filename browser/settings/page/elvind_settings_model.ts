@@ -787,8 +787,10 @@ function privacy(): Group[] {
         {exists: flag('enableCapturedSurfaceControl')}),
     permission(p.STORAGE_ACCESS, 'PermStorage',
                () => routes.SITE_SETTINGS_STORAGE_ACCESS, ASK),
-    permission(p.ANTI_ABUSE, 'PermVerify',
-               () => routes.SITE_SETTINGS_AUTO_VERIFY, ALLOW),
+    permission(
+        p.ANTI_ABUSE, 'PermVerify', () => routes.SITE_SETTINGS_AUTO_VERIFY,
+        [{value: true, text: 'Allowed'}, {value: false, text: 'Blocked'}],
+        {pref: 'synthetic.settings.site_settings.anti_abuse'}),
     permission(
         p.ADS, 'PermAds', () => routes.SITE_SETTINGS_ADS, ALLOW,
         {exists: flag('enableSafeBrowsingSubresourceFilter')}),

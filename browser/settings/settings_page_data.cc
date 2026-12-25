@@ -138,6 +138,7 @@ base::DictValue AddPageDefaults(Profile* profile, base::DictValue defaults) {
                GetDefaultInt(profile, "profile.cookie_controls_mode") == 1 ? 0
                                                                            : 1);
   defaults.Set("generated.cookie_default_content_setting", "allow");
+  defaults.Set("synthetic.settings.site_settings.anti_abuse", true);
   defaults.Set("generated.javascript_optimizer", 1);
   return defaults;
 }

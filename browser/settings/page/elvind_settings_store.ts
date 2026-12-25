@@ -13,7 +13,8 @@ import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {addWebUiListener} from 'chrome://resources/js/cr.js';
 
 import {loadTimeData} from '../i18n_setup.js';
-import type {ContentSetting, ContentSettingsTypes} from '../site_settings/constants.js';
+import type {ContentSettingsTypes} from '../site_settings/constants.js';
+import {ContentSetting} from '../site_settings/constants.js';
 import {DefaultSettingSource, SiteSettingsBrowserProxyImpl} from '../site_settings/site_settings_browser_proxy.js';
 
 import type {Row, SettingsState, Value} from './elvind_settings_model.js';
@@ -21,7 +22,14 @@ import {getSections, WidthMode} from './elvind_settings_model.js';
 
 type PrefObject = chrome.settingsPrivate.PrefObject;
 
-const PERMISSION = 'synthetic.settings.category_default.';
+const SYNTHETIC = 'synthetic.settings.';
+
+/** The answer to a permission, from a menu or from a switch. */
+function toSetting(value: unknown): ContentSetting {
+  return typeof value !== 'boolean' ? value as ContentSetting :
+      value                         ? ContentSetting.ALLOW :
+                                      ContentSetting.BLOCK;
+}
 
 /** Fires 'change' after anything it knows has changed. */
 export class ElvindSettingsStore extends EventTarget implements SettingsState {
@@ -29,6 +37,8 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
   private facts_: Map<string, unknown> = new Map();
   /** The answers the browser has, by permission. */
   private saved_: Map<string, ContentSetting> = new Map();
+  /** The rows of the permissions, by pref. */
+  private permissions_: Map<string, Row> = new Map();
   private dark_: MediaQueryList = matchMedia('(prefers-color-scheme: dark)');
   private scheduled_: boolean = false;
   private started_: boolean = false;
@@ -46,8 +56,9 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
           this.watch_(key);
         }
       }
-      if (row.category && row.pref?.startsWith(PERMISSION)) {
-        this.readPermission_(row.category);
+      if (row.category && row.pref?.startsWith(SYNTHETIC)) {
+        this.permissions_.set(row.pref, row);
+        this.readPermission_(row);
       }
     }
     this.dark_.addEventListener('change', () => this.changed_());
@@ -55,8 +66,10 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
     this.changed_();
     addWebUiListener(
         'contentSettingCategoryChanged', (category: ContentSettingsTypes) => {
-          if (this.saved_.has(category)) {
-            this.readPermission_(category);
+          for (const row of this.permissions_.values()) {
+            if (row.category === category) {
+              this.readPermission_(row);
+            }
           }
         });
   }
@@ -155,25 +168,31 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
     this.prefs_.set(key, pref);
     service.addObserver<Value>(key, changed => {
       this.prefs_.set(key, changed);
-      if (key.startsWith(PERMISSION)) {
-        this.savePermission_(
-            key.slice(PERMISSION.length) as ContentSettingsTypes,
-            changed.value as ContentSetting);
+      const permission = this.permissions_.get(key);
+      if (permission) {
+        this.savePermission_(permission.category!, toSetting(changed.value));
       }
       this.changed_();
     });
   }
 
   /** The browser's answer to a permission, put in its synthetic pref. */
-  private async readPermission_(category: ContentSettingsTypes) {
+  private async readPermission_(row: Row) {
+    const category = row.category!;
     const answer = await SiteSettingsBrowserProxyImpl.getInstance()
                        .getDefaultValueForContentType(category);
-    this.saved_.set(category, answer.setting);
     const pref: PrefObject = {
-      key: PERMISSION + category,
+      key: row.pref!,
       type: chrome.settingsPrivate.PrefType.STRING,
       value: answer.setting,
     };
+    if (row.options!.every(option => typeof option.value === 'boolean')) {
+      // Chromium keeps this one as a switch.
+      pref.type = chrome.settingsPrivate.PrefType.BOOLEAN;
+      pref.value = answer.setting !== ContentSetting.BLOCK;
+    }
+    // Before the pref: what comes from the browser is not sent back to it.
+    this.saved_.set(category, toSetting(pref.value));
     const by = controlledBy(answer.source);
     if (by) {
       pref.enforcement = chrome.settingsPrivate.Enforcement.ENFORCED;
@@ -222,6 +241,7 @@ function controlledBy(source?: DefaultSettingSource):
   switch (source) {
     case undefined:
     case DefaultSettingSource.PREFERENCE:
+    case DefaultSettingSource.DEFAULT:
       return null;
     case DefaultSettingSource.POLICY:
       return chrome.settingsPrivate.ControlledBy.DEVICE_POLICY;

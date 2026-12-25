@@ -155,7 +155,7 @@ ${this.hasFrame_() ? html`
               @click="${this.onChoiceClick_}">
             <i class="${this.getId_()}-${i} ${this.getLight_()}"
                 aria-hidden="true">
-              <b></b><b></b><b></b><b></b>
+              <b></b><b></b><b></b><b></b><b></b>
             </i>
             ${this.getOptionLabel_(option)}
           </button>

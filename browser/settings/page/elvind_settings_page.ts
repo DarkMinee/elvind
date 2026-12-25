@@ -94,6 +94,8 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
   protected accessor drawn_: Set<string> = new Set();
   protected accessor toastText_: string = '';
 
+  /** The row to go to once its section is shown. */
+  private target_: string|null = null;
   private store_: ElvindSettingsStore = ElvindSettingsStore.getInstance();
   private handlers_: Record<string, Handler> = createHandlers(this.store_, {
     confirmBlockSiteData: () => this.dialog_ = 'site-data',
@@ -145,6 +147,12 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
       this.goTo('adblock-lists');
       return;
     }
+    if (this.target_) {
+      const target = this.target_;
+      this.target_ = null;
+      this.goTo(target);
+      return;
+    }
     // Back from a detail page: to the row that opened it.
     const from = oldRoute && oldRoute !== route && !isMainRoute(oldRoute) ?
         this.rowOf_(oldRoute) :
@@ -190,7 +198,11 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
     const holder =
         getSections().find(s => s.groups.some(g => holds(g, id) || g.id === id));
     assert(holder, id);
-    this.section_ = holder;
+    if (this.section_ !== holder) {
+      this.target_ = id;
+      Router.getInstance().navigateTo(holder.route()!);
+      return;
+    }
     await this.whenReady_();
 
     const hidden = holder.groups.find(g => g.more?.some(r => r.id === id));
