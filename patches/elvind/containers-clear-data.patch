@@ -1,0 +1,59 @@
+Elvind (ADR 16): "Delete browsing data" covers the containers too.
+
+diff --git a/chrome/browser/browsing_data/BUILD.gn b/chrome/browser/browsing_data/BUILD.gn
+index bde16a0..aa4c405 100644
+--- a/chrome/browser/browsing_data/BUILD.gn
++++ b/chrome/browser/browsing_data/BUILD.gn
+@@ -99,6 +99,7 @@ source_set("impl") {
+   deps = [
+     ":browsing_data",
+     ":constants",
++    "//elvind/containers",
+     "//chrome/browser:browser_process",
+     "//chrome/browser:browser_process_platform_part",
+     "//chrome/browser/autocomplete",
+diff --git a/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc b/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc
+index a1ed9c9..7397efd 100644
+--- a/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc
++++ b/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc
+@@ -162,6 +162,8 @@
+ #include "content/public/browser/ssl_host_state_delegate.h"
+ #include "content/public/browser/storage_partition.h"
+ #include "device/fido/platform_credential_store.h"
++#include "elvind/containers/container_store.h"
++#include "elvind/containers/containers.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "google_apis/gaia/gaia_urls.h"
+ #include "media/base/media_switches.h"
+@@ -1517,6 +1519,31 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
+       }
+     }
+   }
++
++  //////////////////////////////////////////////////////////////////////////////
++  // Elvind: the containers (ADR 16), also while they are off: their data is
++  // still there. Not when only some sites are cleared.
++  if (!filter_builder->GetStoragePartitionConfig().has_value() &&
++      filter_builder->MatchesMostOriginsAndDomains()) {
++    const auto* const containers =
++        elvind::containers::ContainerStore::From(profile_);
++    const uint64_t container_mask =
++        content::BrowsingDataRemover::DATA_TYPE_ON_STORAGE_PARTITION &
++        remove_mask;
++    if (containers && containers->clear_with_browsing_data() &&
++        container_mask) {
++      for (const elvind::containers::Container& container :
++           containers->containers()) {
++        // As above: the nested call runs after this one.
++        auto container_filter = filter_builder->Copy();
++        container_filter->SetStoragePartitionConfig(
++            elvind::containers::GetPartitionConfig(profile_, container.id));
++        profile_->GetBrowsingDataRemover()->RemoveWithFilter(
++            delete_begin, delete_end, container_mask, origin_type_mask,
++            std::move(container_filter));
++      }
++    }
++  }
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+   //////////////////////////////////////////////////////////////////////////////
