@@ -1,7 +1,7 @@
 # 16. Containers
 
 Date: 2026-12-25. Status: plan accepted (David, 2026-12-25); phase 0, the
-technical proof, is written and still to be built and tried on Windows.
+technical proof, built and tried on Windows the same day.
 
 ## Context
 
@@ -40,6 +40,10 @@ Italian only. Start with `--enable-features=ElvindContainers` and a separate
 To check: separate cookies; the links of the page; `elvind://` pages and
 extension pages in a tab of a container; restart; closed tab; the folders after
 an extension is removed.
+
+Result (Official build, 2026-12-25): all of these passed, and so did a tab put
+to sleep and woken up. Tried on a hidden Windows desktop, so nobody has looked
+at the menu on a screen yet.
 
 ## Not done yet
 
