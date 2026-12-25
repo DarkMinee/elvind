@@ -1,0 +1,548 @@
+Elvind (ADR 10, "Tabs move to the side"): when the tabs go from the row to the
+column or back, one folds and the other unrolls (elvind/tabs/layout_switch.h).
+A closed group of a strip just made does not count its tabs again.
+The window opens or closes the column a bit at a time and the page is laid out
+once.
+
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -351,6 +351,7 @@
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/gfx/scrollbar_size.h"
+ #include "elvind/motion/widget_motion.h"
++#include "elvind/tabs/layout_switch.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/accessibility/view_accessibility_utils.h"
+ #include "ui/views/animation/compositor_animation_runner.h"
+@@ -1617,6 +1618,24 @@ void BrowserView::OnVerticalTabStripModeChanged(
+         std::move(selection_state));
+   }
+ 
++  // Elvind (ADR 10, "Tabs move to the side"): pictures of the tabs, taken
++  // before one strip goes and after the other comes, move between the two.
++  const bool elvind_vertical = controller->ShouldDisplayVerticalTabs();
++  if (!elvind_layout_switch()) {
++    views::View* const from =
++        elvind_vertical
++            ? static_cast<views::View*>(horizontal_tab_strip_region_view_)
++            : static_cast<views::View*>(vertical_tab_strip_region_view_);
++    elvind_layout_switch_ = elvind::tabs::LayoutSwitch::Start(
++        from, elvind_vertical,
++        {.relayout = base::BindRepeating(
++             &BrowserView::ElvindOnLayoutSwitchMoved, base::Unretained(this)),
++         .hide_strips = base::BindRepeating(&BrowserView::ElvindHideTabStrips,
++                                            base::Unretained(this)),
++         .tabs_state = base::BindRepeating(&BrowserView::ElvindTabsState,
++                                           base::Unretained(this))});
++  }
++
+   if (controller->ShouldDisplayVerticalTabs()) {
+     horizontal_tab_strip_region_view_->ResetTabStrip();
+     vertical_tab_strip_region_view_->InitializeTabStrip();
+@@ -1629,6 +1648,44 @@ void BrowserView::OnVerticalTabStripModeChanged(
+ 
+   UpdateTabSearchBubbleHost();
+   InvalidateLayout();
++  if (elvind_layout_switch()) {
++    elvind_layout_switch_->Arrive(
++        elvind_vertical
++            ? static_cast<views::View*>(vertical_tab_strip_region_view_)
++            : static_cast<views::View*>(horizontal_tab_strip_region_view_),
++        elvind_vertical);
++  }
++}
++
++const elvind::tabs::LayoutSwitch* BrowserView::elvind_layout_switch() const {
++  return elvind_layout_switch_ && elvind_layout_switch_->active()
++             ? elvind_layout_switch_.get()
++             : nullptr;
++}
++
++void BrowserView::ElvindOnLayoutSwitchMoved() {
++  if (toolbar_ && elvind_layout_switch_) {
++    toolbar_->SetElvindVerticalTabsAmount(elvind_layout_switch_->open());
++  }
++  InvalidateLayout();
++}
++
++void BrowserView::ElvindHideTabStrips(bool hide) {
++  vertical_tab_strip_region_view_->ElvindHideContent(hide);
++  // The row has a layer only while it is hidden.
++  views::View* const row = horizontal_tab_strip_region_view_;
++  if (hide && !row->layer()) {
++    row->SetPaintToLayer();
++    row->layer()->SetFillsBoundsOpaquely(false);
++    row->layer()->SetOpacity(0.0f);
++  } else if (!hide && row->layer()) {
++    row->DestroyLayer();
++  }
++}
++
++int BrowserView::ElvindTabsState() const {
++  const TabStripModel* const model = browser_->GetTabStripModel();
++  return model->count() * 100000 + model->active_index();
+ }
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -108,6 +108,10 @@ namespace gfx {
+ class AnimationRunner;
+ }  // namespace gfx
+ 
++namespace elvind::tabs {
++class LayoutSwitch;
++}  // namespace elvind::tabs
++
+ namespace tabs {
+ class VerticalTabStripStateController;
+ }  // namespace tabs
+@@ -280,6 +284,9 @@ class BrowserView : public BrowserWindow,
+   // automatically placed into VerticalTabs mode.
+   // Elvind: the column of vertical tabs, null if there is none.
+   views::View* elvind_vertical_tab_strip() const;
++  // Elvind: the tabs on their way from the row to the column or back; null if
++  // they are not.
++  const elvind::tabs::LayoutSwitch* elvind_layout_switch() const;
+   VerticalTabStripRegionView* vertical_tab_strip_region_view_for_testing()
+       const {
+     return vertical_tab_strip_region_view_.get();
+@@ -1232,6 +1239,11 @@ class BrowserView : public BrowserWindow,
+ 
+   // The view responsible for housing the contents of the vertical tab strip.
+   raw_ptr<VerticalTabStripRegionView> vertical_tab_strip_region_view_ = nullptr;
++  // Elvind: see elvind_layout_switch().
++  void ElvindOnLayoutSwitchMoved();
++  void ElvindHideTabStrips(bool hide);
++  int ElvindTabsState() const;
++  std::unique_ptr<elvind::tabs::LayoutSwitch> elvind_layout_switch_;
+   raw_ptr<VerticalTabStripBackgroundBlurBackdrop>
+       vertical_tab_strip_background_blur_backdrop_ = nullptr;
+ 
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+@@ -16,6 +16,10 @@ class ExclusiveAccessBubbleViews;
+ class ImmersiveModeController;
+ enum class OrganizerPanelLocation;
+ 
++namespace elvind::tabs {
++class LayoutSwitch;
++}
++
+ namespace gfx {
+ class Rect;
+ }
+@@ -55,6 +59,8 @@ class BrowserViewLayoutDelegate {
+   virtual double ElvindTabsBelow() const = 0;
+   // Elvind: whether the vertical tabs column is on the right.
+   virtual bool ElvindVerticalTabsOnRight() const = 0;
++  // Elvind: BrowserView::elvind_layout_switch().
++  virtual const elvind::tabs::LayoutSwitch* ElvindLayoutSwitch() const = 0;
+   virtual bool IsInfobarVisible() const = 0;
+   virtual bool IsContentsSeparatorEnabled() const = 0;
+   virtual bool IsActiveTabSplit() const = 0;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -168,6 +168,11 @@ bool BrowserViewLayoutDelegateImpl::ElvindVerticalTabsOnRight() const {
+       browser_view_->browser()->GetProfile()->GetPrefs());
+ }
+ 
++const elvind::tabs::LayoutSwitch*
++BrowserViewLayoutDelegateImpl::ElvindLayoutSwitch() const {
++  return browser_view_->elvind_layout_switch();
++}
++
+ bool BrowserViewLayoutDelegateImpl::IsInfobarVisible() const {
+   auto* const container = browser_view_->infobar_container();
+   if (!container || container->IsEmpty()) {
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+@@ -35,6 +35,7 @@ class BrowserViewLayoutDelegateImpl : public BrowserViewLayoutDelegate {
+   bool ElvindIsBookmarkBarOverlay() const override;
+   double ElvindTabsBelow() const override;
+   bool ElvindVerticalTabsOnRight() const override;
++  const elvind::tabs::LayoutSwitch* ElvindLayoutSwitch() const override;
+   bool IsInfobarVisible() const override;
+   bool IsContentsSeparatorEnabled() const override;
+   bool IsActiveTabSplit() const override;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -65,6 +65,7 @@
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
++#include "elvind/tabs/layout_switch.h"
+ 
+ #if BUILDFLAG(IS_MAC)
+ #include "chrome/browser/ui/fullscreen_util_mac.h"
+@@ -111,11 +112,13 @@ bool IsElvindOnFrame(const views::View* toolbar) {
+ // row (buttons and address bar at the start, extensions, profile and menu at
+ // the end) and the tabs go in the gap it leaves in between. Returns that gap
+ // in toolbar coordinates for a toolbar of `size`, or an empty rect to keep
+-// the usual two rows (feature off, no toolbar, window too narrow).
++// the usual two rows (feature off, no toolbar, window too narrow). `column`
++// is the part of the row that a closing column of tabs is about to give back.
+ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+                            bool toolbar_visible,
+                            bool tabs_below,
+-                           const gfx::Size& size) {
++                           const gfx::Size& size,
++                           int column) {
+   constexpr int kMinTabsWidth = 240;
+   constexpr int kMinAddressBarRoom = 160;
+   views::View* const gap = toolbar->GetViewByID(kElvindTabsGapViewId);
+@@ -130,7 +133,7 @@ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+       toolbar_visible &&
+       base::FeatureList::IsEnabled(kElvindSingleRowTopBar) &&
+       (tabs_below ||
+-       size.width() >= std::max(720, toolbar->GetMinimumSize().width() +
++       size.width() + column >= std::max(720, toolbar->GetMinimumSize().width() +
+                                          kMinTabsWidth + kMinAddressBarRoom));
+   SetElvindTabsGapVisible(toolbar, single_row);
+   if (!single_row) {
+@@ -325,6 +328,12 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
+   int elvind_overlay_height = 0;
+   // Elvind: the height of the row of the tabs under the toolbar.
+   int elvind_tabs_row_height = 0;
++  // Elvind: while the tabs move from the row to the column or back, how much
++  // of the column is out of the edge of the window and how much is seen. All
++  // of it is seen otherwise.
++  bool elvind_switching = false;
++  int elvind_column_width = 0;
++  int elvind_column_shown = 0;
+ 
+   double vertical_tabs_top_corner() const {
+     double top_corner = vertical_tab_strip_animation.top_corner;
+@@ -536,7 +545,9 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
+   HorizontalLayout layout;
+   // Start with some preliminary values.
+   layout.force_top_container_to_top =
+-      layout_data_->tab_strip_type != TabStripType::kHorizontal;
++      layout_data_->tab_strip_type != TabStripType::kHorizontal ||
++      // Elvind: the top bar stays where it is while the column closes.
++      layout_data_->elvind_switching;
+ 
+   layout.is_split_view = delegate().IsActiveTabSplit();
+ 
+@@ -799,6 +810,11 @@ BrowserViewTabbedLayoutImpl::CalculateVerticalTabStripAnimation() {
+   return animation;
+ }
+ 
++double BrowserViewTabbedLayoutImpl::ElvindRowShown() const {
++  const auto* const layout_switch = delegate().ElvindLayoutSwitch();
++  return layout_switch ? 1 - layout_switch->open() : 1;
++}
++
+ int BrowserViewTabbedLayoutImpl::GetMinimumGrabHandlePadding() const {
+   return kVerticalTabsGrabHandleSize -
+          GetLayoutInsets(LayoutInset::TOOLBAR_INTERIOR_MARGIN).right();
+@@ -968,6 +984,16 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                     show_organizer_tray);
+   }
+ 
++  // Elvind: the column closes while the tabs are in the row already. On the
++  // left it is beside the top bar, on the right under it.
++  const bool elvind_closing =
++      layout_data_->elvind_switching &&
++      layout_data_->tab_strip_type == TabStripType::kHorizontal;
++  const gfx::Rect elvind_client_area = params.visual_client_area;
++  if (elvind_closing && !delegate().ElvindVerticalTabsOnRight()) {
++    params.InsetHorizontal(layout_data_->elvind_column_shown, /*leading=*/true);
++  }
++
+   // Lay out horizontal tab strip region if present.
+   if (IsParentedTo(views().horizontal_tab_strip_region_view,
+                    views().browser_view)) {
+@@ -988,7 +1014,10 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                    views().toolbar->GetPreferredSize().height()));
+       const gfx::Rect tabs_gap = GetElvindTabsGap(
+           views().toolbar, delegate().IsToolbarVisible(),
+-          delegate().ElvindTabsBelow() > 0, single_row_size);
++          delegate().ElvindTabsBelow() > 0, single_row_size,
++          elvind_closing && !delegate().ElvindVerticalTabsOnRight()
++              ? layout_data_->elvind_column_shown
++              : 0);
+       if (!tabs_gap.IsEmpty()) {
+         layout_data_->single_row_toolbar_width = single_row_size.width();
+         layout_data_->single_row_height = single_row_size.height();
+@@ -1020,7 +1049,8 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                             GetLayoutConstant(
+                                 LayoutConstant::kLocationBarMargin);
+           layout_data_->elvind_tabs_row_height =
+-              base::ClampRound(down * tabstrip_bounds.height());
++              base::ClampRound(down * ElvindRowShown() *
++                               tabstrip_bounds.height());
+           tabstrip_bounds.SetHorizontalBounds(
+               gfx::Tween::IntValueBetween(wide, tabstrip_bounds.x(), row_x),
+               gfx::Tween::IntValueBetween(
+@@ -1053,7 +1083,8 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+   const VerticalTabStripAnimation& vertical_tab_strip_animation =
+       layout_data_->vertical_tab_strip_animation;
+   const bool elvind_right =
+-      layout_data_->tab_strip_type == TabStripType::kVertical &&
++      (layout_data_->tab_strip_type == TabStripType::kVertical ||
++       elvind_closing) &&
+       delegate().ElvindVerticalTabsOnRight();
+   gfx::Rect vertical_tab_strip_bounds;
+   auto elvind_lay_out_vertical_tab_strip = [&]() {
+@@ -1130,8 +1161,17 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                          : gfx::Outsets::TLBR(0, 0, 0, extra_amount));
+       }
+ 
+-      const int inset_amount = horizontal_layout.vertical_tab_strip_width -
+-                               GetVerticalTabStripContentOverlap();
++      const int inset_amount =
++          std::max(0, (layout_data_->elvind_switching
++                           ? layout_data_->elvind_column_shown
++                           : horizontal_layout.vertical_tab_strip_width) -
++                          GetVerticalTabStripContentOverlap());
++      // Elvind: a column that opens comes in from the edge, laid out already.
++      if (layout_data_->elvind_switching) {
++        const int hidden = layout_data_->elvind_column_width -
++                           layout_data_->elvind_column_shown;
++        vertical_tab_strip_bounds.Offset(elvind_right ? hidden : -hidden, 0);
++      }
+       params.InsetHorizontal(inset_amount, /*leading=*/!elvind_right);
+ 
+       // Let the vertical tab strip animate out over the content.
+@@ -1146,9 +1186,26 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                         !elvind_right);
+       }
+     }
++    if (elvind_closing) {
++      const int shown = layout_data_->elvind_column_shown;
++      const int full = layout_data_->elvind_column_width;
++      vertical_tab_strip_bounds = gfx::Rect(
++          elvind_right ? elvind_client_area.right() - shown
++                       : elvind_client_area.x() + shown - full,
++          params.visual_client_area.y(), full,
++          params.visual_client_area.height());
++      if (elvind_right) {
++        params.InsetHorizontal(shown, /*leading=*/false);
++      } else {
++        vertical_tab_strip_bounds.set_y(elvind_client_area.y());
++        vertical_tab_strip_bounds.set_height(elvind_client_area.height());
++      }
++    }
+     layout.AddChild(views().vertical_tab_strip_region_view,
+                     vertical_tab_strip_bounds,
+-                    layout_data_->tab_strip_type == TabStripType::kVertical);
++                    layout_data_->tab_strip_type == TabStripType::kVertical ||
++                        (elvind_closing &&
++                         layout_data_->elvind_column_shown > 0));
+   }
+ 
+   if (IsParentedTo(views().vertical_tab_strip_background_blur_backdrop,
+@@ -1439,7 +1496,8 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+        !base::i18n::IsRTL());
+   views().multi_contents_view->SetIsAnimatingContent(
+       side_panel_is_animating ||
+-          vertical_tab_strip_animation.is_expanding_or_collapsing(),
++          vertical_tab_strip_animation.is_expanding_or_collapsing() ||
++          layout_data_->elvind_switching,
+       is_origin_changing);
+ 
+   // Lay out contents container. The contents container contains the multi-
+@@ -1469,6 +1527,22 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                                 content_right - content_left,
+                                 params.visual_client_area.height()));
+ 
++  // Elvind: while the tabs move from the row to the column or back the page
++  // has the size it has without the column, and what does not fit is cut: it
++  // is laid out once, not at every frame.
++  if (layout_data_->elvind_switching) {
++    const gfx::Insets cut = gfx::Insets::TLBR(
++        0, 0, layout_data_->elvind_tabs_row_height,
++        layout_data_->elvind_column_shown);
++    gfx::Size whole = contents_layout.bounds.size();
++    whole.Enlarge(cut.width(), cut.height());
++    views().multi_contents_view->SetTargetContentBounds(
++        MultiContentsView::TargetContentBounds(whole, cut));
++  } else if (browser_animations::GetPanelAnimationType() !=
++             browser_animations::PanelAnimationType::kClipAndSingleReflow) {
++    views().multi_contents_view->SetTargetContentBounds(std::nullopt);
++  }
++
+   // Maybe expand and clip the web contents to avoid issues during animation.
+   if (browser_animations::GetPanelAnimationType() ==
+       browser_animations::PanelAnimationType::kClipAndSingleReflow) {
+@@ -1535,6 +1609,10 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+       caption_button_width =
+           base::ClampCeil(browser_params.leading_exclusion.content.width()) -
+           tabstrip_bounds->x();
++      // Elvind: it is partly out of the window.
++      if (layout_data_->elvind_switching) {
++        caption_button_width = 0;
++      }
+     }
+ 
+     views().vertical_tab_strip_region_view->SetToolbarHeightForLayout(
+@@ -1651,7 +1729,17 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+                           params.visual_client_area.y(),
+                           params.visual_client_area.width(),
+                           views().toolbar->GetPreferredSize().height());
+-      params.SetTop(toolbar_bounds.bottom());
++      // Elvind: the row of the tabs under the toolbar closes with the column
++      // that opens.
++      if (layout_data_->elvind_switching && delegate().ElvindTabsBelow() > 0 &&
++          layout_data_->tab_strip_type == TabStripType::kVertical) {
++        layout_data_->elvind_tabs_row_height = base::ClampRound(
++            ElvindRowShown() *
++            views().horizontal_tab_strip_region_view->GetPreferredSize()
++                .height());
++      }
++      params.SetTop(toolbar_bounds.bottom() +
++                    layout_data_->elvind_tabs_row_height);
+       needs_exclusion = false;
+     }
+     layout.AddChild(views().toolbar, toolbar_bounds, toolbar_visible);
+@@ -1697,10 +1785,14 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+     // A column of tabs on the right begins under the top row: the bar ends
+     // where the column begins. (On the left the top row does, and the bar with
+     // it.) A column that opens on hover opens in front of the bar.
+-    if (layout_data_->tab_strip_type == TabStripType::kVertical &&
++    if ((layout_data_->tab_strip_type == TabStripType::kVertical ||
++         layout_data_->elvind_switching) &&
+         delegate().ElvindVerticalTabsOnRight()) {
+       bookmarks_bounds.Inset(gfx::Insets::TLBR(
+-          0, 0, 0, layout_data_->horizontal_layout.vertical_tab_strip_width));
++          0, 0, 0,
++          layout_data_->elvind_switching
++              ? layout_data_->elvind_column_shown
++              : layout_data_->horizontal_layout.vertical_tab_strip_width));
+     }
+     layout.AddChild(views().bookmark_bar, bookmarks_bounds,
+                     /*visible=*/true);
+@@ -1790,6 +1882,7 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+   layout_data_ = std::make_unique<TransientLayoutData>(params);
+   layout_data_->window_state = delegate().GetBrowserWindowState();
+   layout_data_->tab_strip_type = delegate().GetTabStripType();
++  layout_data_->elvind_switching = delegate().ElvindLayoutSwitch() != nullptr;
+   // Elvind: without tabs the toolbar keeps no room for them, also right after a
+   // change of layout. With vertical tabs the same rooms are the empty parts at
+   // the sides of the address bar, which has the width chosen in Settings.
+@@ -1800,13 +1893,22 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
+         layout_data_->tab_strip_type == TabStripType::kVertical);
+   }
+   if (auto* const toolbar_view =
+-          views::AsViewClass<ToolbarView>(views().toolbar.get())) {
++          views::AsViewClass<ToolbarView>(views().toolbar.get());
++      toolbar_view && !layout_data_->elvind_switching) {
+     toolbar_view->SetElvindVerticalTabs(layout_data_->tab_strip_type ==
+                                         TabStripType::kVertical);
+   }
+   layout_data_->organizer_panel_animation = CalculateOrganizerPanelAnimation();
+   layout_data_->horizontal_layout =
+       CalculateHorizontalLayout(layout_data_->revised_params);
++  if (const auto* const layout_switch = delegate().ElvindLayoutSwitch()) {
++    layout_data_->elvind_column_width =
++        layout_data_->tab_strip_type == TabStripType::kVertical
++            ? layout_data_->horizontal_layout.vertical_tab_strip_width
++            : layout_switch->column_width();
++    layout_data_->elvind_column_shown = base::ClampRound(
++        layout_switch->open() * layout_data_->elvind_column_width);
++  }
+   layout_data_->vertical_tab_strip_animation =
+       CalculateVerticalTabStripAnimation();
+   layout_data_->separator_info = CalculateSeparatorInfo();
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+@@ -65,6 +65,9 @@ class BrowserViewTabbedLayoutImpl : public BrowserViewLayoutImpl {
+ 
+   // Gets the amount of padding to place between
+   int GetMinimumGrabHandlePadding() const;
++  // Elvind: how much of the row of the tabs is there while they move from the
++  // row to the column or back, 1 if they do not.
++  double ElvindRowShown() const;
+ 
+   // Returns the minimum size of all toolbar-height content except the side
+   // panel.
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -1271,7 +1271,13 @@ void VerticalTabStripRegionView::UpdatePanelClipAndOpacity() {
+     bg->ClipViewToBackground(organizer_panel_view_);
+     organizer_panel_view_->layer()->SetOpacity(organizer_panel_show_percent_);
+   }
+-  content_area_view_->layer()->SetOpacity(1.0 - organizer_panel_show_percent_);
++  content_area_view_->layer()->SetOpacity(
++      elvind_content_hidden_ ? 0.0 : 1.0 - organizer_panel_show_percent_);
++}
++
++void VerticalTabStripRegionView::ElvindHideContent(bool hide) {
++  elvind_content_hidden_ = hide;
++  UpdatePanelClipAndOpacity();
+ }
+ 
+ VerticalTabStripRegionView::RegionViewFocusListener::RegionViewFocusListener(
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+@@ -135,6 +135,9 @@ class VerticalTabStripRegionView final
+ 
+   void SetOrganizerPanelShowPercent(double percent);
+   void UpdatePanelClipAndOpacity();
++  // Elvind: while the tabs move from the row to the column or back only the
++  // background of the column is drawn.
++  void ElvindHideContent(bool hide);
+ 
+   views::Separator* tabs_separator_for_testing() {
+     return tab_strip_view() ? tab_strip_view()->GetTabsSeparator() : nullptr;
+@@ -164,6 +167,7 @@ class VerticalTabStripRegionView final
+   void ElvindUpdateEdge();
+   void ElvindSetFitWidth(int width, bool done);
+   std::unique_ptr<ElvindFit> elvind_fit_;
++  bool elvind_content_hidden_ = false;
+   // Elvind: the column may be on the right (elvind::tabs::kVerticalSidePref):
+   // its edge to drag is then on its left.
+   bool ElvindOnRight() const;
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
+--- a/chrome/browser/ui/views/tabs/tab_group_header.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
+@@ -777,7 +777,10 @@ void TabGroupHeader::ElvindUpdateCount(const TabGroup* tab_group) {
+   if (count == elvind_count_) {
+     return;
+   }
+-  const bool count_up = elvind_count_ == 0 && elvind::motion::ShouldAnimate();
++  // A header without a place yet is new (the row has just been made): its group
++  // was closed already.
++  const bool count_up = elvind_count_ == 0 && !size().IsEmpty() &&
++                        elvind::motion::ShouldAnimate();
+   elvind_count_ = count;
+   if (!count_up) {
+     if (elvind_count_timer_.IsRunning()) {
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1688,6 +1688,11 @@ void ToolbarView::SetElvindVerticalTabs(bool vertical) {
+   }
+ }
+ 
++void ToolbarView::SetElvindVerticalTabsAmount(double amount) {
++  elvind_vertical_tabs_animation_.Reset(amount);
++  InvalidateLayout();
++}
++
+ ////////////////////////////////////////////////////////////////////////////////
+ // ToolbarView, private:
+ 
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -192,6 +192,9 @@ class ToolbarView : public views::AccessiblePaneView,
+   // Elvind: with vertical tabs nothing shares the row of the address bar: it
+   // goes where the alignment chosen in Settings says.
+   void SetElvindVerticalTabs(bool vertical);
++  // Elvind: the same while the tabs move from the row to the column (1) or
++  // back (0), at their pace.
++  void SetElvindVerticalTabsAmount(double amount);
+   bool IsPositionInWindowCaption(const gfx::Point& test_point) const;
+ 
+   // Records user metrics based on hit test results within the toolbar view.

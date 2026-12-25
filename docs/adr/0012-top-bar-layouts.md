@@ -142,6 +142,7 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
 - **Bookmarks bar**: "Show on mouse hover" is also in the menus of the bar and
   of the window, with the order and the names of Settings. Ctrl+Shift+B pins a
   bar that shows on hover; pressed again, the bar shows on hover as before.
+- **From the row to the column and back**: ADR 10, "Tabs move to the side".
 
 ## Consequences
 

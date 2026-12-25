@@ -6,6 +6,8 @@
 # and needs no target.
 source_set("tab_motion") {
   sources = [
+    "layout_switch.cc",
+    "layout_switch.h",
     "liquid.cc",
     "liquid.h",
     "tab_hang.cc",
