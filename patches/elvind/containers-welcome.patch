@@ -1,0 +1,157 @@
+Elvind (ADR 16): the last step of the first run has a switch that turns the
+containers on. Off unless the user chooses it; not there when they are already
+on.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+index 58219b0..5216f6c 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/welcome.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+@@ -26,6 +26,7 @@ interface Choices {
+   aggressive: boolean;
+   imported: string;
+   setDefault: boolean;
++  containers: boolean;
+   // The password manager extensions to install, by Chrome Web Store id.
+   passwordManagers: string[];
+   stopSaving: boolean;
+@@ -116,6 +117,9 @@ export class Welcome {
+   private choices_: Choices;
+   private engines_: WelcomeEngine[] = [];
+   private recommended_: bigint = 0n;
++  // Whether the last step has the switch of the containers: not when they are
++  // already on (Settings turns them off, and says which tabs it closes).
++  private offerContainers_ = false;
+   private browsers_: WelcomeBrowser[]|null = null;
+   private browser_ = 0;
+   private what_: What =
+@@ -143,6 +147,7 @@ export class Welcome {
+       aggressive: false,
+       imported: '',
+       setDefault: true,
++      containers: false,
+       passwordManagers: [],
+       stopSaving: true,
+     };
+@@ -167,6 +172,7 @@ export class Welcome {
+     this.choices_.engine =
+         state.engines.find(e => e.isDefault)?.id ?? this.recommended_;
+     this.choices_.aggressive = state.aggressiveBlocking;
++    this.offerContainers_ = state.offerContainers;
+     this.choices_.theme =
+         (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
+     this.show_(0, 0);
+@@ -544,6 +550,13 @@ export class Welcome {
+                    escape(text('elvindWelcomePasswordManagersOffSub'))}` +
+             `</small></span><input type="checkbox" data-what="stopSaving"${
+                    c.stopSaving ? ' checked' : ''}></label>` +
++            (this.offerContainers_ ?
++                 `<label class="switch"><span>${
++                     escape(text('elvindWelcomeContainers'))}<small>${
++                     escape(text('elvindWelcomeContainersSub'))}</small>` +
++                     `</span><input type="checkbox" data-what="containers"${
++                         c.containers ? ' checked' : ''}></label>` :
++                 '') +
+             `<label class="switch"><span>${
+                    escape(text('elvindWelcomeDefault'))}<small>${
+                    escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
+@@ -966,6 +979,9 @@ export class Welcome {
+           this.handler_.installPasswordManagers(c.passwordManagers,
+                                                 c.stopSaving);
+         }
++        if (c.containers) {
++          this.handler_.turnOnContainers();
++        }
+         if (c.setDefault) {
+           this.handler_.setAsDefaultBrowser();
+         }
+@@ -979,6 +995,8 @@ export class Welcome {
+     const what = input.dataset['what'];
+     if (what === 'default') {
+       this.choices_.setDefault = input.checked;
++    } else if (what === 'containers') {
++      this.choices_.containers = input.checked;
+     } else if (what === 'stopSaving') {
+       this.choices_.stopSaving = input.checked;
+     } else if (what && what in this.what_) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+index 9ee8e17..5e9e4fe 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -66,6 +66,7 @@ source_set("impl") {
+     "//components/search",
+     "//components/search_engines",
+     "//content/public/browser",
++    "//elvind/containers",
+     "//services/network/public/mojom",
+     "//third_party/metrics_proto",
+     "//ui/base",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index 57b503d..4e225b1 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -55,6 +55,8 @@ struct WelcomeState {
+   // 0 follows the system, 1 light, 2 dark.
+   int32 color_scheme;
+   bool aggressive_blocking;
++  // The containers (ADR 16) are there but off: the last step offers them.
++  bool offer_containers;
+ };
+ 
+ // Used by the WebUI page to bootstrap bidirectional communication.
+@@ -90,6 +92,8 @@ interface PageHandler {
+   SetSearchEngine(int64 id);
+   SetAggressiveBlocking(bool aggressive);
+   SetAsDefaultBrowser();
++  // Turns the containers on (ADR 16).
++  TurnOnContainers();
+   // Installs these password manager extensions (Chrome Web Store ids), each
+   // after the usual confirmation; with `stop_saving`, once one is installed,
+   // Elvind stops offering to save passwords.
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index 219ef3c..cdb2467 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -113,6 +113,7 @@ void NewTabPageThirdPartyHandler::GetWelcomeState(
+   }
+   state->color_scheme = welcome().GetColorScheme();
+   state->aggressive_blocking = welcome().IsAggressiveBlocking();
++  state->offer_containers = welcome().CanTurnOnContainers();
+   std::move(callback).Run(std::move(state));
+ }
+ 
+@@ -163,6 +164,10 @@ void NewTabPageThirdPartyHandler::SetAsDefaultBrowser() {
+   welcome().SetAsDefaultBrowser();
+ }
+ 
++void NewTabPageThirdPartyHandler::TurnOnContainers() {
++  welcome().TurnOnContainers();
++}
++
+ void NewTabPageThirdPartyHandler::InstallPasswordManagers(
+     const std::vector<std::string>& ids,
+     bool stop_saving) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+index 28b784c..ed4cd40 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -72,6 +72,7 @@ class NewTabPageThirdPartyHandler
+   void SetSearchEngine(int64_t id) override;
+   void SetAggressiveBlocking(bool aggressive) override;
+   void SetAsDefaultBrowser() override;
++  void TurnOnContainers() override;
+   void InstallPasswordManagers(const std::vector<std::string>& ids,
+                                bool stop_saving) override;
+   void FinishWelcome() override;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+index e8e5c33..eb399bb 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -182,6 +182,8 @@ void CreateAndAddNewTabPageThirdPartyUiHtmlSource(Profile* profile,
+       {"elvindWelcomeSumSearch", IDS_ELVIND_WELCOME_SUM_SEARCH},
+       {"elvindWelcomeDefault", IDS_ELVIND_WELCOME_DEFAULT},
+       {"elvindWelcomeDefaultSub", IDS_ELVIND_WELCOME_DEFAULT_SUB},
++      {"elvindWelcomeContainers", IDS_ELVIND_CONTAINER_SETTINGS_USE},
++      {"elvindWelcomeContainersSub", IDS_ELVIND_CONTAINER_WELCOME_SUB},
+       {"elvindWelcomePasswordManagers", IDS_ELVIND_WELCOME_PASSWORD_MANAGERS},
+       {"elvindWelcomePasswordManagersNone",
+        IDS_ELVIND_WELCOME_PASSWORD_MANAGERS_NONE},
