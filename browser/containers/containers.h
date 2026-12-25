@@ -7,21 +7,17 @@
 //
 // Each container is a StoragePartition domain of its own. A tab is in a
 // container because its SiteInstance has that partition, fixed: there is no
-// other record, so the tab and its data cannot disagree.
-//
-// This is the technical proof (phase 0): the feature is off by default and the
-// containers are the four built-in ones.
+// other record, so the tab and its data cannot disagree. The list of the
+// containers is in container_store.h.
 
 #ifndef ELVIND_CONTAINERS_CONTAINERS_H_
 #define ELVIND_CONTAINERS_CONTAINERS_H_
 
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
-#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
@@ -31,20 +27,15 @@ class GURL;
 namespace content {
 class BrowserContext;
 class SiteInstance;
+class StoragePartitionConfig;
 class WebContents;
 }  // namespace content
 
 namespace elvind::containers {
 
+struct Container;
+
 BASE_DECLARE_FEATURE(kElvindContainers);
-
-struct Container {
-  // Part of the folder name on disk and of the saved session: never change one.
-  std::string_view id;
-  std::u16string_view name;
-};
-
-base::span<const Container> GetContainers();
 
 // The key of the container's id in the extra data of a saved tab.
 inline constexpr char kTabExtraDataKey[] = "elvind_container";
@@ -52,8 +43,11 @@ inline constexpr char kTabExtraDataKey[] = "elvind_container";
 // The id of the container `contents` is in, empty if in none.
 std::string GetContainerId(content::WebContents* contents);
 
+// The container `contents` is in. Null if in none, or if it is being deleted.
+const Container* GetContainer(content::WebContents* contents);
+
 // A SiteInstance that puts a new tab for `url` in the container `id`. Null, for
-// no container, if the feature is off or there is no such container.
+// no container, if there is no such container or the containers are off.
 scoped_refptr<content::SiteInstance> CreateSiteInstance(
     content::BrowserContext* browser_context,
     std::string_view id,
@@ -73,11 +67,28 @@ scoped_refptr<content::SiteInstance> CreateSiteInstanceForRestore(
     const std::map<std::string, std::string>& extra_data,
     const GURL& url);
 
-// The folders of the containers in the profile at `profile_path`: Chromium's
-// cleanup of unused partitions must leave them alone, also with the feature
-// off.
+// Whether a tab saved with `extra_data` may open again. Not if its container is
+// off or gone: outside of it the site would see the wrong account.
+bool CanRestore(content::BrowserContext* browser_context,
+                const std::map<std::string, std::string>& extra_data);
+
+// Whether a new tab for `url` can be in a container: a web page or the new tab
+// page.
+bool IsContainerUrl(const GURL& url);
+
+// The partition of the container `id`, that must be valid.
+std::string GetPartitionDomain(std::string_view id);
+content::StoragePartitionConfig GetPartitionConfig(
+    content::BrowserContext* browser_context,
+    std::string_view id);
+// Its folder, as in content/browser/storage_partition_impl_map.cc.
+base::FilePath GetStoragePath(const base::FilePath& profile_path,
+                              std::string_view id);
+
+// The folders of the containers of the profile: Chromium's cleanup of unused
+// partitions must leave them alone, also with the feature off.
 std::unordered_set<base::FilePath> GetStoragePaths(
-    const base::FilePath& profile_path);
+    content::BrowserContext* browser_context);
 
 }  // namespace elvind::containers
 

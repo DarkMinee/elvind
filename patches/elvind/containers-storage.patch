@@ -3,7 +3,7 @@ two places: a window opened with noopener and a prerendered page. Both would
 load with the cookies outside the container.
 
 diff --git a/content/browser/preloading/prerender/prerender_host_registry.cc b/content/browser/preloading/prerender/prerender_host_registry.cc
-index 34dd2c7..54f1e84 100644
+index 59a8f66..ea04302 100644
 --- a/content/browser/preloading/prerender/prerender_host_registry.cc
 +++ b/content/browser/preloading/prerender/prerender_host_registry.cc
 @@ -599,6 +599,14 @@ PrerenderHostId PrerenderHostRegistry::CreateAndStartHost(
@@ -22,7 +22,7 @@ index 34dd2c7..54f1e84 100644
      // reason.
      switch (initiator_web_contents.GetDelegate()->IsPrerender2Supported(
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index 13f9459..485139d 100644
+index a2638c2..a2260e5 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
 @@ -5807,6 +5807,16 @@ FrameTree* WebContentsImpl::CreateNewWindow(

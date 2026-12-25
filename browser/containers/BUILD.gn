@@ -3,14 +3,84 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Containers: tabs that keep their own cookies and site data (ADR 16).
+
+import("//components/vector_icons/vector_icons.gni")
+import("//testing/test.gni")
+
+# The list as it is saved. Without browser code, for the tests.
+source_set("container_list") {
+  sources = [
+    "container_list.cc",
+    "container_list.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
 source_set("containers") {
   sources = [
+    "container_store.cc",
+    "container_store.h",
     "containers.cc",
     "containers.h",
   ]
   public_deps = [
+    ":container_list",
     "//base",
     "//content/public/browser",
     "//url",
+  ]
+  deps = [
+    "//chrome/app:generated_resources",
+    "//chrome/common:constants",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//content/public/common",
+    "//ui/base",
+  ]
+}
+
+aggregate_vector_icons("container_vector_icons") {
+  icon_directory = "icons"
+
+  sources = [
+    "container_bank.icon",
+    "container_check.icon",
+    "container_none.icon",
+    "container_person.icon",
+    "container_temporary.icon",
+  ]
+}
+
+# The list in the menus.
+source_set("container_menu_model") {
+  sources = [
+    "container_menu_model.cc",
+    "container_menu_model.h",
+  ]
+  sources += get_target_outputs(":container_vector_icons")
+  public_deps = [
+    "//base",
+    "//ui/menus",
+  ]
+  deps = [
+    ":container_vector_icons",
+    ":containers",
+    "//chrome/app:generated_resources",
+    "//elvind/third_party/lucide",
+    "//skia",
+    "//ui/base",
+    "//ui/color",
+    "//ui/gfx",
+  ]
+}
+
+# autoninja -C out/Official elvind_containers_unittests
+test("elvind_containers_unittests") {
+  sources = [ "container_list_unittest.cc" ]
+  deps = [
+    ":container_list",
+    "//base/test:run_all_unittests",
+    "//testing/gtest",
   ]
 }

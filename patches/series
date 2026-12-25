@@ -288,3 +288,5 @@ elvind/graphite-precompile.patch
 elvind/containers-storage.patch
 elvind/containers-tabs.patch
 elvind/containers-link-menu.patch
+elvind/containers-strings.patch
+elvind/containers-prefs.patch

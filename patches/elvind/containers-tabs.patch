@@ -52,7 +52,7 @@ index f69c5d5..b17a057 100644
  
      if (is_mac) {
 diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
-index 8abe2da..d201a3a 100644
+index ee887ad..c546b04 100644
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
 @@ -59,6 +59,7 @@
@@ -226,7 +226,7 @@ index 7799e77..b40b167 100644
      "//base:i18n",
      "//build:branding_buildflags",
 diff --git a/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc b/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
-index d44d018..bdcf4b4 100644
+index d44d018..1eabcba 100644
 --- a/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
 +++ b/chrome/browser/web_applications/commands/garbage_collect_storage_partitions_command.cc
 @@ -21,6 +21,7 @@
@@ -242,7 +242,7 @@ index d44d018..bdcf4b4 100644
    allowlist.merge(lock_->isolation_delegate().GetIsolatedStoragePaths());
  
 +  // Elvind: the data of the containers (ADR 16).
-+  allowlist.merge(elvind::containers::GetStoragePaths(profile_->GetPath()));
++  allowlist.merge(elvind::containers::GetStoragePaths(&*profile_));
 +
    base::ListValue* debug_paths =
        GetMutableDebugValue().EnsureList("allow_list_paths");

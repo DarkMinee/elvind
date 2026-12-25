@@ -1,0 +1,328 @@
+Elvind (ADR 16): the texts of the containers, in the languages of Elvind.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 9a7570c..5d4c427 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -13174,6 +13174,106 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
+       <message name="IDS_ELVIND_GROUP_ICON_NATURE" desc="Name of an icon a tab group can have: a leaf." meaning="Elvind group icon">
+         Nature
+       </message>
++      <!-- Elvind: the containers (ADR 16). -->
++      <message name="IDS_ELVIND_CONTAINER_PERSONAL" desc="Name of a container that is there at the first start: personal accounts." meaning="Elvind container">
++        Personal
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_WORK" desc="Name of a container that is there at the first start: work accounts." meaning="Elvind container">
++        Work
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_BANKING" desc="Name of a container that is there at the first start: bank accounts." meaning="Elvind container">
++        Banking
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SHOPPING" desc="Name of a container that is there at the first start: online shops." meaning="Elvind container">
++        Shopping
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_NEW" desc="Button that adds a container, and the name a new container has until the user changes it." meaning="Elvind container">
++        New container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_UNNAMED" desc="Name of a container whose name the user has left empty." meaning="Elvind container">
++        Untitled
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_TEMPORARY" desc="In the menus: a new container that is deleted when its last tab closes." meaning="Elvind container">
++        Temporary container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_NONE" desc="In the menus: outside of the containers." meaning="Elvind container">
++        No container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_REOPEN" desc="In the menu of a tab: submenu with the containers to open the same page in, instead of here." meaning="Elvind container">
++        Reopen in container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_OPEN_LINK" desc="In the menu of a link: submenu with the containers to open it in." meaning="Elvind container">
++        Open link in container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_NEW_TAB" desc="In the menu of the new tab button: submenu with the containers to open the tab in." meaning="Elvind container">
++        New tab in container
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_GROUP" desc="In the editor of a tab group: the choice of the container the new tabs of the group open in." meaning="Elvind container">
++        New tabs in this group
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_OPEN_IN" desc="A choice for the new tabs of a tab group: they open in this container." meaning="Elvind container">
++        Open in <ph name="NAME">$1<ex>Work</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_TAB_LABEL" desc="Accessible name of a tab that is in a container: the title of the page and the container." meaning="Elvind container">
++        <ph name="TITLE">$1<ex>Mail</ex></ph>, container <ph name="NAME">$2<ex>Work</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_CHIP" desc="Accessible name of the mark in the address bar that says which container the page is in." meaning="Elvind container">
++        Container: <ph name="NAME">$1<ex>Work</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_TITLE" desc="Title of the page of the containers in Settings." meaning="Elvind container">
++        Containers
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_INTRO" desc="What the containers are, at the top of their page in Settings." meaning="Elvind container">
++        Each container keeps site sign-ins and data separate from the others. History, bookmarks, passwords, extensions and site permissions stay shared. It separates your accounts, it does not hide who you are.
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_USE" desc="Switch that turns the containers on and off." meaning="Elvind container">
++        Use containers
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_CLEAR" desc="Switch: the &quot;Delete browsing data&quot; dialog deletes the data of the containers too." meaning="Elvind container">
++        Include containers in "Delete browsing data"
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_NAME" desc="Field with the name of a container." meaning="Elvind container">
++        Name
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_COLOR" desc="Choice of the color of a container." meaning="Elvind container">
++        Color
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_ICON" desc="Choice of the icon of a container." meaning="Elvind container">
++        Icon
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_COLOR_N" desc="Accessible name of one of the colors, by number." meaning="Elvind container">
++        Color <ph name="NUMBER">$1<ex>1</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_ICON_N" desc="Accessible name of one of the icons, by number." meaning="Elvind container">
++        Icon <ph name="NUMBER">$1<ex>1</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_EMPTY" desc="Button that deletes all the site data of a container." meaning="Elvind container">
++        Clear data
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_DELETE" desc="Button that deletes a container; asks first." meaning="Elvind container">
++        Delete
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_DELETE_CONFIRM" desc="Button that deletes a container for good, with its data and its open tabs." meaning="Elvind container">
++        {NUM_TABS, plural, =0 {Delete with its data} =1 {Delete and close 1 tab} other {Delete and close # tabs}}
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_OFF_CONFIRM" desc="Button that turns the containers off and closes their open tabs." meaning="Elvind container">
++        {NUM_TABS, plural, =1 {Turn off and close 1 tab} other {Turn off and close # tabs}}
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_CANCEL" desc="Button that leaves everything as it is." meaning="Elvind container">
++        Cancel
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_TABS" desc="How many open tabs are in a container." meaning="Elvind container">
++        {NUM_TABS, plural, =0 {no tabs} =1 {1 tab} other {# tabs}}
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_EMPTIED" desc="Shown when the data of a container has been deleted." meaning="Elvind container">
++        Data of <ph name="NAME">$1<ex>Work</ex></ph> cleared. On the open sites you will have to sign in again.
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_DELETED" desc="Shown when a container has been deleted." meaning="Elvind container">
++        <ph name="NAME">$1<ex>Work</ex></ph> deleted with its data.
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_TURNED_OFF" desc="Shown when the containers have been turned off." meaning="Elvind container">
++        Container tabs closed. The data stays: you will find it again when you turn the option back on.
++      </message>
+       <message name="IDS_TAB_GROUP_HEADER_CXMENU_NEW_TAB_IN_GROUP" desc="The label of the tab group header context menu item for adding a new tab into the current group.">
+         New tab in group
+       </message>
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index 77b2a37..93811d5 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10971,4 +10971,37 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="2858562955787589629">Synchronisierungseinstellungen öffnen</translation>
+ <translation id="4241850912806450542">Elvind mit Windows starten</translation>
+ <translation id="4617317687062437655">Das Fenster öffnet sich schneller, aber Elvind bleibt auch nach dem Schließen im Arbeitsspeicher. Um es ganz zu beenden, wähle im Menü „Beenden“.</translation>
++<translation id="1792581790246642797">Privat</translation>
++<translation id="534220120938145607">Arbeit</translation>
++<translation id="7449481317872523888">Bank</translation>
++<translation id="7345347939561091806">Einkaufen</translation>
++<translation id="2790923821190607703">Neuer Container</translation>
++<translation id="755222702928616572">Ohne Namen</translation>
++<translation id="8399867056782629460">Temporärer Container</translation>
++<translation id="8571032026409373443">Kein Container</translation>
++<translation id="7413276076827690075">In Container neu öffnen</translation>
++<translation id="7901865317940879846">Link in Container öffnen</translation>
++<translation id="5534764655538383257">Neuer Tab im Container</translation>
++<translation id="6461353193371356118">Neue Tabs der Gruppe</translation>
++<translation id="8777388593226137302">In <ph name="NAME"/> öffnen</translation>
++<translation id="5315391706852486745"><ph name="TITLE"/>, Container <ph name="NAME"/></translation>
++<translation id="8919747179274757078">Container: <ph name="NAME"/></translation>
++<translation id="1101831224399812329">Container</translation>
++<translation id="8647602413098084778">Jeder Container hält Anmeldungen und Websitedaten von den anderen getrennt. Verlauf, Lesezeichen, Passwörter, Erweiterungen und Websiteberechtigungen bleiben gemeinsam. Er trennt deine Konten, er verbirgt nicht, wer du bist.</translation>
++<translation id="6224052118739445505">Container verwenden</translation>
++<translation id="965208221192447145">Container bei "Browserdaten löschen" einbeziehen</translation>
++<translation id="8944580719695361435">Name</translation>
++<translation id="9152719544241594882">Farbe</translation>
++<translation id="7722987310680199406">Symbol</translation>
++<translation id="3328528966509946526">Farbe <ph name="NUMBER"/></translation>
++<translation id="1784283200149030893">Symbol <ph name="NUMBER"/></translation>
++<translation id="41753615222242757">Daten leeren</translation>
++<translation id="5589724605452695420">Löschen</translation>
++<translation id="7273058534193084768">{NUM_TABS, plural, =0 {Mit den Daten löschen} =1 {Löschen und 1 Tab schließen} other {Löschen und # Tabs schließen}}</translation>
++<translation id="5776610387192133081">{NUM_TABS, plural, =1 {Deaktivieren und 1 Tab schließen} other {Deaktivieren und # Tabs schließen}}</translation>
++<translation id="4383190565004755580">Abbrechen</translation>
++<translation id="856639439086380352">{NUM_TABS, plural, =0 {keine Tabs} =1 {1 Tab} other {# Tabs}}</translation>
++<translation id="6380377766894992215">Daten von <ph name="NAME"/> gelöscht. Auf den offenen Websites musst du dich neu anmelden.</translation>
++<translation id="5213597290037299536"><ph name="NAME"/> mit den Daten gelöscht.</translation>
++<translation id="159504534341433833">Container-Tabs geschlossen. Die Daten bleiben: Du findest sie wieder, wenn du die Option erneut aktivierst.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index f1eee69..acc4db2 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10976,4 +10976,37 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="2858562955787589629">Abrir los ajustes de sincronización</translation>
+ <translation id="4241850912806450542">Iniciar Elvind con Windows</translation>
+ <translation id="4617317687062437655">La ventana se abre antes, pero Elvind permanece en memoria incluso después de cerrarlo. Para cerrarlo por completo, elige “Salir” en el menú.</translation>
++<translation id="1792581790246642797">Personal</translation>
++<translation id="534220120938145607">Trabajo</translation>
++<translation id="7449481317872523888">Banca</translation>
++<translation id="7345347939561091806">Compras</translation>
++<translation id="2790923821190607703">Contenedor nuevo</translation>
++<translation id="755222702928616572">Sin nombre</translation>
++<translation id="8399867056782629460">Contenedor temporal</translation>
++<translation id="8571032026409373443">Sin contenedor</translation>
++<translation id="7413276076827690075">Reabrir en el contenedor</translation>
++<translation id="7901865317940879846">Abrir enlace en el contenedor</translation>
++<translation id="5534764655538383257">Nueva pestaña en el contenedor</translation>
++<translation id="6461353193371356118">Nuevas pestañas del grupo</translation>
++<translation id="8777388593226137302">Abrir en <ph name="NAME"/></translation>
++<translation id="5315391706852486745"><ph name="TITLE"/>, contenedor <ph name="NAME"/></translation>
++<translation id="8919747179274757078">Contenedor: <ph name="NAME"/></translation>
++<translation id="1101831224399812329">Contenedores</translation>
++<translation id="8647602413098084778">Cada contenedor mantiene los inicios de sesión y los datos de los sitios separados de los demás. El historial, los marcadores, las contraseñas, las extensiones y los permisos de los sitios siguen siendo comunes. Separa tus cuentas, no oculta quién eres.</translation>
++<translation id="6224052118739445505">Usar contenedores</translation>
++<translation id="965208221192447145">Incluir los contenedores en "Borrar datos de navegación"</translation>
++<translation id="8944580719695361435">Nombre</translation>
++<translation id="9152719544241594882">Color</translation>
++<translation id="7722987310680199406">Icono</translation>
++<translation id="3328528966509946526">Color <ph name="NUMBER"/></translation>
++<translation id="1784283200149030893">Icono <ph name="NUMBER"/></translation>
++<translation id="41753615222242757">Vaciar datos</translation>
++<translation id="5589724605452695420">Eliminar</translation>
++<translation id="7273058534193084768">{NUM_TABS, plural, =0 {Eliminar con sus datos} =1 {Eliminar y cerrar 1 pestaña} other {Eliminar y cerrar # pestañas}}</translation>
++<translation id="5776610387192133081">{NUM_TABS, plural, =1 {Desactivar y cerrar 1 pestaña} other {Desactivar y cerrar # pestañas}}</translation>
++<translation id="4383190565004755580">Cancelar</translation>
++<translation id="856639439086380352">{NUM_TABS, plural, =0 {ninguna pestaña} =1 {1 pestaña} other {# pestañas}}</translation>
++<translation id="6380377766894992215">Datos de <ph name="NAME"/> borrados. En los sitios abiertos tendrás que volver a iniciar sesión.</translation>
++<translation id="5213597290037299536"><ph name="NAME"/> eliminado con sus datos.</translation>
++<translation id="159504534341433833">Pestañas de los contenedores cerradas. Los datos se conservan: los encontrarás al volver a activar la opción.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index 5e605e1..c6bac66 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10977,4 +10977,37 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="2858562955787589629">Ouvrir les paramètres de synchronisation</translation>
+ <translation id="4241850912806450542">Démarrer Elvind avec Windows</translation>
+ <translation id="4617317687062437655">La fenêtre s'ouvre plus vite, mais Elvind reste en mémoire même après sa fermeture. Pour le quitter complètement, choisissez « Quitter » dans le menu.</translation>
++<translation id="1792581790246642797">Personnel</translation>
++<translation id="534220120938145607">Travail</translation>
++<translation id="7449481317872523888">Banque</translation>
++<translation id="7345347939561091806">Achats</translation>
++<translation id="2790923821190607703">Nouveau conteneur</translation>
++<translation id="755222702928616572">Sans nom</translation>
++<translation id="8399867056782629460">Conteneur temporaire</translation>
++<translation id="8571032026409373443">Aucun conteneur</translation>
++<translation id="7413276076827690075">Rouvrir dans le conteneur</translation>
++<translation id="7901865317940879846">Ouvrir le lien dans le conteneur</translation>
++<translation id="5534764655538383257">Nouvel onglet dans le conteneur</translation>
++<translation id="6461353193371356118">Nouveaux onglets du groupe</translation>
++<translation id="8777388593226137302">Ouvrir dans <ph name="NAME"/></translation>
++<translation id="5315391706852486745"><ph name="TITLE"/>, conteneur <ph name="NAME"/></translation>
++<translation id="8919747179274757078">Conteneur : <ph name="NAME"/></translation>
++<translation id="1101831224399812329">Conteneurs</translation>
++<translation id="8647602413098084778">Chaque conteneur garde les connexions et les données des sites à part des autres. L'historique, les favoris, les mots de passe, les extensions et les autorisations des sites restent communs. Il sépare vos comptes, il ne cache pas qui vous êtes.</translation>
++<translation id="6224052118739445505">Utiliser les conteneurs</translation>
++<translation id="965208221192447145">Inclure les conteneurs dans "Supprimer les données de navigation"</translation>
++<translation id="8944580719695361435">Nom</translation>
++<translation id="9152719544241594882">Couleur</translation>
++<translation id="7722987310680199406">Icône</translation>
++<translation id="3328528966509946526">Couleur <ph name="NUMBER"/></translation>
++<translation id="1784283200149030893">Icône <ph name="NUMBER"/></translation>
++<translation id="41753615222242757">Vider les données</translation>
++<translation id="5589724605452695420">Supprimer</translation>
++<translation id="7273058534193084768">{NUM_TABS, plural, =0 {Supprimer avec ses données} =1 {Supprimer et fermer 1 onglet} other {Supprimer et fermer # onglets}}</translation>
++<translation id="5776610387192133081">{NUM_TABS, plural, =1 {Désactiver et fermer 1 onglet} other {Désactiver et fermer # onglets}}</translation>
++<translation id="4383190565004755580">Annuler</translation>
++<translation id="856639439086380352">{NUM_TABS, plural, =0 {aucun onglet} =1 {1 onglet} other {# onglets}}</translation>
++<translation id="6380377766894992215">Données de <ph name="NAME"/> effacées. Sur les sites ouverts, vous devrez vous reconnecter.</translation>
++<translation id="5213597290037299536"><ph name="NAME"/> supprimé avec ses données.</translation>
++<translation id="159504534341433833">Onglets des conteneurs fermés. Les données restent : vous les retrouverez en réactivant l’option.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+index 554b22e..3d0828e 100644
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11081,4 +11081,37 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="2858562955787589629">Apri le impostazioni di sincronizzazione</translation>
+ <translation id="4241850912806450542">Avvia Elvind con Windows</translation>
+ <translation id="4617317687062437655">La finestra si apre prima, ma Elvind resta in memoria anche dopo che lo chiudi. Per chiuderlo del tutto, scegli “Esci” dal menu.</translation>
++<translation id="1792581790246642797">Personale</translation>
++<translation id="534220120938145607">Lavoro</translation>
++<translation id="7449481317872523888">Banca</translation>
++<translation id="7345347939561091806">Acquisti</translation>
++<translation id="2790923821190607703">Nuovo contenitore</translation>
++<translation id="755222702928616572">Senza nome</translation>
++<translation id="8399867056782629460">Contenitore temporaneo</translation>
++<translation id="8571032026409373443">Nessun contenitore</translation>
++<translation id="7413276076827690075">Riapri nel contenitore</translation>
++<translation id="7901865317940879846">Apri link nel contenitore</translation>
++<translation id="5534764655538383257">Nuova scheda nel contenitore</translation>
++<translation id="6461353193371356118">Nuove schede del gruppo</translation>
++<translation id="8777388593226137302">Apri in <ph name="NAME"/></translation>
++<translation id="5315391706852486745"><ph name="TITLE"/>, contenitore <ph name="NAME"/></translation>
++<translation id="8919747179274757078">Contenitore: <ph name="NAME"/></translation>
++<translation id="1101831224399812329">Contenitori</translation>
++<translation id="8647602413098084778">Ogni contenitore tiene accessi e dati dei siti separati dagli altri. Cronologia, preferiti, password, estensioni e permessi dei siti restano in comune. Separa gli account, non nasconde chi sei.</translation>
++<translation id="6224052118739445505">Usa i contenitori</translation>
++<translation id="965208221192447145">Comprendi i contenitori in "Elimina dati navigazione"</translation>
++<translation id="8944580719695361435">Nome</translation>
++<translation id="9152719544241594882">Colore</translation>
++<translation id="7722987310680199406">Icona</translation>
++<translation id="3328528966509946526">Colore <ph name="NUMBER"/></translation>
++<translation id="1784283200149030893">Icona <ph name="NUMBER"/></translation>
++<translation id="41753615222242757">Svuota dati</translation>
++<translation id="5589724605452695420">Elimina</translation>
++<translation id="7273058534193084768">{NUM_TABS, plural, =0 {Elimina con i suoi dati} =1 {Elimina e chiudi 1 scheda} other {Elimina e chiudi # schede}}</translation>
++<translation id="5776610387192133081">{NUM_TABS, plural, =1 {Spegni e chiudi 1 scheda} other {Spegni e chiudi # schede}}</translation>
++<translation id="4383190565004755580">Annulla</translation>
++<translation id="856639439086380352">{NUM_TABS, plural, =0 {nessuna scheda} =1 {1 scheda} other {# schede}}</translation>
++<translation id="6380377766894992215">Dati di <ph name="NAME"/> cancellati. Nei siti aperti dovrai accedere di nuovo.</translation>
++<translation id="5213597290037299536"><ph name="NAME"/> eliminato con i suoi dati.</translation>
++<translation id="159504534341433833">Schede dei contenitori chiuse. I dati restano: li ritrovi riaccendendo l’opzione.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index 4b31fb0..a1b99f8 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10994,4 +10994,37 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="2858562955787589629">Abrir as configurações de sincronização</translation>
+ <translation id="4241850912806450542">Iniciar o Elvind com o Windows</translation>
+ <translation id="4617317687062437655">A janela abre mais rápido, mas o Elvind continua na memória mesmo depois de fechado. Para encerrar completamente, escolha “Sair” no menu.</translation>
++<translation id="1792581790246642797">Pessoal</translation>
++<translation id="534220120938145607">Trabalho</translation>
++<translation id="7449481317872523888">Banco</translation>
++<translation id="7345347939561091806">Compras</translation>
++<translation id="2790923821190607703">Novo contêiner</translation>
++<translation id="755222702928616572">Sem nome</translation>
++<translation id="8399867056782629460">Contêiner temporário</translation>
++<translation id="8571032026409373443">Nenhum contêiner</translation>
++<translation id="7413276076827690075">Reabrir no contêiner</translation>
++<translation id="7901865317940879846">Abrir link no contêiner</translation>
++<translation id="5534764655538383257">Nova guia no contêiner</translation>
++<translation id="6461353193371356118">Novas guias do grupo</translation>
++<translation id="8777388593226137302">Abrir em <ph name="NAME"/></translation>
++<translation id="5315391706852486745"><ph name="TITLE"/>, contêiner <ph name="NAME"/></translation>
++<translation id="8919747179274757078">Contêiner: <ph name="NAME"/></translation>
++<translation id="1101831224399812329">Contêineres</translation>
++<translation id="8647602413098084778">Cada contêiner mantém os logins e os dados dos sites separados dos outros. Histórico, favoritos, senhas, extensões e permissões dos sites continuam em comum. Ele separa suas contas, não esconde quem você é.</translation>
++<translation id="6224052118739445505">Usar contêineres</translation>
++<translation id="965208221192447145">Incluir os contêineres em "Excluir dados de navegação"</translation>
++<translation id="8944580719695361435">Nome</translation>
++<translation id="9152719544241594882">Cor</translation>
++<translation id="7722987310680199406">Ícone</translation>
++<translation id="3328528966509946526">Cor <ph name="NUMBER"/></translation>
++<translation id="1784283200149030893">Ícone <ph name="NUMBER"/></translation>
++<translation id="41753615222242757">Limpar dados</translation>
++<translation id="5589724605452695420">Excluir</translation>
++<translation id="7273058534193084768">{NUM_TABS, plural, =0 {Excluir com os dados} =1 {Excluir e fechar 1 guia} other {Excluir e fechar # guias}}</translation>
++<translation id="5776610387192133081">{NUM_TABS, plural, =1 {Desativar e fechar 1 guia} other {Desativar e fechar # guias}}</translation>
++<translation id="4383190565004755580">Cancelar</translation>
++<translation id="856639439086380352">{NUM_TABS, plural, =0 {nenhuma guia} =1 {1 guia} other {# guias}}</translation>
++<translation id="6380377766894992215">Dados de <ph name="NAME"/> apagados. Nos sites abertos você vai precisar fazer login de novo.</translation>
++<translation id="5213597290037299536"><ph name="NAME"/> excluído com os dados.</translation>
++<translation id="159504534341433833">Guias dos contêineres fechadas. Os dados ficam: você os encontra ao reativar a opção.</translation>
+ </translationbundle>
+\ No newline at end of file
