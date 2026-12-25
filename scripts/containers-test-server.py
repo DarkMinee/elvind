@@ -19,9 +19,9 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>{jar}</title>
 <p><a href="/same">same tab</a>
 <p><a href="/blank" target="_blank">target=_blank (noopener)</a>
 <p><a href="/opener" target="_blank" rel="opener">target=_blank rel=opener</a>
-<p><button onclick="open('/window-open')">window.open</button>
-<p><button onclick="open('/window-noopener','','noopener')">window.open noopener</button>
-<p><button onclick="open('/popup','','width=400,height=400')">popup</button>
+<p><button onclick="window.open('/window-open')">window.open</button>
+<p><button onclick="window.open('/window-noopener','','noopener')">window.open noopener</button>
+<p><button onclick="window.open('/popup','','width=400,height=400')">popup</button>
 <p><a href="http://localhost:{port}/other-site">other site (localhost)</a>
 <script>
 localStorage.name ||= {jar!r};
