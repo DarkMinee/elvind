@@ -1,0 +1,153 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=//resources/cr_elements/cr_shared_style_lit.css.js
+ * #include=cr-shared-style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  --elvind-ease: cubic-bezier(.3, 0, .1, 1);
+  box-sizing: border-box;
+  color: var(--cr-primary-text-color);
+  display: block;
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 0 auto;
+  max-width: 740px;
+  padding: 20px 0 60px;
+}
+
+.title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+
+h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 22px 0 8px;
+}
+
+section {
+  scroll-margin-top: 12px;
+}
+
+elvind-settings-window ~ section {
+  scroll-margin-top: 220px;
+}
+
+.card {
+  background: var(--elvind-card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.columns [wide] {
+  grid-column: 1 / -1;
+}
+
+button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--elvind-accent);
+  outline-offset: -2px;
+}
+
+.found {
+  border-radius: 4px;
+  color: var(--cr-secondary-text-color);
+  padding: 0;
+}
+
+.found:hover {
+  color: var(--cr-primary-text-color);
+}
+
+.more {
+  align-items: center;
+  box-shadow: inset 0 1px var(--elvind-line);
+  color: var(--cr-secondary-text-color);
+  display: flex;
+  font-size: 14px;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  width: 100%;
+}
+
+.more:hover {
+  background: var(--elvind-rest);
+  color: var(--cr-primary-text-color);
+}
+
+.more cr-icon {
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
+  transition: transform 300ms var(--elvind-ease);
+}
+
+.more[aria-expanded=true] cr-icon {
+  transform: rotate(180deg);
+}
+
+.more em {
+  color: var(--elvind-accent);
+  font-style: normal;
+  margin-inline-start: auto;
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 300ms var(--elvind-ease), opacity 300ms;
+}
+
+.fold[open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fold:not([open]) > div {
+  visibility: hidden;
+}
+
+@media (max-width: 560px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .more cr-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid CanvasText;
+  }
+}

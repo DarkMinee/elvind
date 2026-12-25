@@ -17,7 +17,7 @@ import type {ContentSetting, ContentSettingsTypes} from '../site_settings/consta
 import {DefaultSettingSource, SiteSettingsBrowserProxyImpl} from '../site_settings/site_settings_browser_proxy.js';
 
 import type {Row, SettingsState, Value} from './elvind_settings_model.js';
-import {getSections} from './elvind_settings_model.js';
+import {getSections, WidthMode} from './elvind_settings_model.js';
 
 type PrefObject = chrome.settingsPrivate.PrefObject;
 
@@ -29,6 +29,7 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
   private facts_: Map<string, unknown> = new Map();
   /** The answers the browser has, by permission. */
   private saved_: Map<string, ContentSetting> = new Map();
+  private dark_: MediaQueryList = matchMedia('(prefers-color-scheme: dark)');
   private scheduled_: boolean = false;
   private started_: boolean = false;
 
@@ -49,6 +50,9 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
         this.readPermission_(row.category);
       }
     }
+    this.dark_.addEventListener('change', () => this.changed_());
+    this.moveIconsOnly_();
+    this.changed_();
     addWebUiListener(
         'contentSettingCategoryChanged', (category: ContentSettingsTypes) => {
           if (this.saved_.has(category)) {
@@ -87,6 +91,31 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
         'elvindPrefDefaults')[key];
   }
 
+  /**
+   * The value of the row is not the one it starts from. `value` is for the
+   * rows that are more than one pref: their default is under their id.
+   */
+  isChanged(row: Row, value?: Value): boolean {
+    if (row.personal || !this.exists(row) || !this.applies(row)) {
+      return false;
+    }
+    if (value === undefined && row.pref) {
+      const pref = this.pref(row.pref);
+      const initial = this.defaultOf(row.pref);
+      return !!pref && initial !== undefined && !pref.controlledBy &&
+          !pref.enforcement && pref.value !== initial;
+    }
+    const initial = this.defaultOf(row.id);
+    return value !== undefined && initial !== undefined &&
+        Math.abs(Number(value) - Number(initial)) > 0.001;
+  }
+
+  /** The new tab page is drawn as at night. */
+  isNight(): boolean {
+    const variant = this.get('elvind.ntp.variant');
+    return variant === 1 || (variant === 0 && this.dark_.matches);
+  }
+
   /** A row can show: its pref is in this browser and its conditions hold. */
   exists(row: Row): boolean {
     return (!row.pref || this.prefs_.has(row.pref)) &&
@@ -95,6 +124,19 @@ export class ElvindSettingsStore extends EventTarget implements SettingsState {
 
   applies(row: Row): boolean {
     return !row.applies || row.applies(this);
+  }
+
+  /**
+   * "Show the icon" without "show the title" is now the width "only icons":
+   * the same tabs, said with one choice.
+   */
+  private moveIconsOnly_() {
+    const shown = this.pref('elvind.tabs.show_title');
+    if (shown?.value === false && !shown.enforcement) {
+      this.set('elvind.tabs.width_mode', WidthMode.ICONS);
+      this.set('elvind.tabs.show_icon', true);
+      this.set('elvind.tabs.show_title', true);
+    }
   }
 
   private watch_(key: string) {

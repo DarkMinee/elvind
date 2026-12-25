@@ -106,6 +106,8 @@ export interface Section {
   icon: string;
   route: () => Route | undefined;
   groups: Group[];
+  /** A page of its own; here only the row that finds it in the search. */
+  elsewhere?: boolean;
 }
 
 /** An Elvind string of the settings. */
@@ -901,7 +903,7 @@ function privacy(): Group[] {
         link('pdf-documents', 'PdfDocuments',
              () => routes.SITE_SETTINGS_PDF_DOCUMENTS),
         link('recent-permissions', 'RecentPermissions',
-             () => routes.SITE_SETTINGS, {wide: true}),
+             () => routes.ELVIND_RECENT_PERMISSIONS, {wide: true}),
         toggle('unused-permissions', 'UnusedPermissions',
                'safety_hub.unused_site_permissions_revocation.enabled',
                {wide: true, old: ['safetyHub']}),
@@ -958,6 +960,8 @@ function privacy(): Group[] {
           detail: () => routes.SITE_SETTINGS_JAVASCRIPT_OPTIMIZER,
           old: ['securityPageTitle'],
         },
+        link('privacy-guide', 'PrivacyGuide', () => routes.PRIVACY_GUIDE,
+             {exists: flag('showPrivacyGuide')}),
         link('safety-check', 'SafetyCheck', () => routes.SAFETY_HUB,
              {old: ['safetyHub']}),
         link('security-keys', 'SecurityKeys', () => routes.SECURITY_KEYS,
@@ -1190,6 +1194,16 @@ function system(): Group[] {
   ];
 }
 
+const elsewhere =
+    (id: string, name: string, route: () => Route | undefined): Section => ({
+      id,
+      text: name,
+      icon: id,
+      route,
+      elsewhere: true,
+      groups: [{id, rows: [link(id, name, route, {words: `Words${name}`})]}],
+    });
+
 let sections: Section[]|null = null;
 
 /** Every section, in the order of the menu. */
@@ -1233,6 +1247,7 @@ export function getSections(): Section[] {
       route: () => routes.PEOPLE,
       groups: data(),
     },
+    elsewhere('containers', 'Containers', () => routes.ELVIND_CONTAINERS),
     {
       id: 'system',
       text: 'System',
@@ -1240,22 +1255,14 @@ export function getSections(): Section[] {
       route: () => routes.SYSTEM,
       groups: system(),
     },
+    elsewhere('about', 'About', () => routes.ABOUT),
   ].filter(section => !!section.route());
   return sections;
 }
 
-export interface Place {
-  section: Section;
-  /** A group or a row to show, when the address is about one. */
-  target?: string;
-}
-
-/**
- * Where an address of settings is now: its section and, for the old pages,
- * the group or row that took their place. Null for Containers and About.
- */
-export function placeFor(route: Route): Place|null {
-  const old: Array<[Route | undefined, string, string?]> = [
+/** The addresses that show a section, and what they are about in it. */
+function mainRoutes(): Array<[Route | undefined, string, string?]> {
+  return [
     [routes.BASIC, 'general'],
     [routes.ELVIND_GENERAL, 'general'],
     [routes.SEARCH, 'general', 'search'],
@@ -1275,8 +1282,27 @@ export function placeFor(route: Route): Place|null {
     [routes.RESET, 'system', 'restart'],
     [routes.SYSTEM, 'system'],
   ];
+}
+
+/** The address is drawn by Elvind's page, not by a detail page of Chromium. */
+export function isMainRoute(route: Route): boolean {
+  return mainRoutes().some(([known]) => known === route) ||
+      (route.isNavigableDialog && !!placeFor(route));
+}
+
+export interface Place {
+  section: Section;
+  /** A group or a row to show, when the address is about one. */
+  target?: string;
+}
+
+/**
+ * Where an address of settings is now: its section and, for the old pages,
+ * the group or row that took their place. Null for Containers and About.
+ */
+export function placeFor(route: Route): Place|null {
   for (let r: Route|null = route; r; r = r.parent) {
-    const found = old.find(([known]) => known === r);
+    const found = mainRoutes().find(([known]) => known === r);
     const section = found && getSections().find(s => s.id === found[1]);
     if (section) {
       return {section, target: found[2]};
