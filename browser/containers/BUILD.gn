@@ -84,3 +84,23 @@ test("elvind_containers_unittests") {
     "//testing/gtest",
   ]
 }
+
+# The line on the tabs.
+source_set("container_line") {
+  sources = [
+    "container_line.cc",
+    "container_line.h",
+  ]
+  public_deps = [
+    "//base",
+    "//skia",
+    "//ui/gfx/animation",
+  ]
+  deps = [
+    "//cc/paint",
+    "//elvind/motion",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
