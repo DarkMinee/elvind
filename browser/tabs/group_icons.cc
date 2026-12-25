@@ -9,11 +9,11 @@
 
 #include "base/i18n/break_iterator.h"
 #include "base/uuid.h"
+#include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
-#include "components/prefs/scoped_user_pref_update.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "elvind/tabs/tab_appearance.h"
 #include "elvind/third_party/lucide/vector_icons.h"
@@ -108,18 +108,18 @@ const GroupIcon* GroupIconStore::Get(
   if (const auto it = unsaved_.find(group); it != unsaved_.end()) {
     return FindIcon(it->second);
   }
-  if (!service_ || prefs_->GetDict(kGroupIconsPref).empty()) {
+  if (!service_) {
     return nullptr;
+  }
+  if (const auto it = found_.find(group); it != found_.end()) {
+    return it->second;
   }
   const std::optional<tab_groups::SavedTabGroup> saved =
       service_->GetGroup(group);
-  if (!saved) {
-    return nullptr;
-  }
-  const std::string* const id = prefs_->GetDict(kGroupIconsPref)
-                                    .FindString(
-                                        saved->saved_guid().AsLowercaseString());
-  return id ? FindIcon(*id) : nullptr;
+  const GroupIcon* const icon =
+      saved ? FindIcon(saved->elvind_icon().value_or(std::string())) : nullptr;
+  found_[group] = icon;
+  return icon;
 }
 
 void GroupIconStore::Set(const tab_groups::TabGroupId& group,
@@ -128,12 +128,13 @@ void GroupIconStore::Set(const tab_groups::TabGroupId& group,
       service_ ? service_->GetGroup(group) : std::nullopt;
   if (saved) {
     unsaved_.erase(group);
-    Save(saved->saved_guid().AsLowercaseString(), id);
+    service_->UpdateElvindIcon(saved->saved_guid(), std::string(id));
   } else if (id.empty()) {
     unsaved_.erase(group);
   } else {
     unsaved_[group] = std::string(id);
   }
+  found_.clear();
   changed_.Notify();
 }
 
@@ -143,6 +144,21 @@ base::CallbackListSubscription GroupIconStore::RegisterOnChanged(
 }
 
 void GroupIconStore::OnInitialized() {
+  // Icons chosen before they were kept in the group (158.0.8127.10702 and
+  // earlier) were in a pref, by the sync id of the group.
+  const base::DictValue icons = prefs_->GetDict(kGroupIconsPref).Clone();
+  if (!icons.empty()) {
+    for (const auto [key, icon] : icons) {
+      const base::Uuid sync_id = base::Uuid::ParseLowercase(key);
+      const std::optional<tab_groups::SavedTabGroup> saved =
+          sync_id.is_valid() ? service_->GetGroup(sync_id) : std::nullopt;
+      if (saved && !saved->elvind_icon() && icon.is_string()) {
+        service_->UpdateElvindIcon(sync_id, icon.GetString());
+      }
+    }
+    prefs_->ClearPref(kGroupIconsPref);
+  }
+  found_.clear();
   changed_.Notify();
 }
 
@@ -150,66 +166,50 @@ void GroupIconStore::OnWillBeDestroyed() {
   service_->RemoveObserver(this);
   service_ = nullptr;
   prefs_ = nullptr;
+  found_.clear();
 }
 
 void GroupIconStore::OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
                                      tab_groups::TriggerSource source) {
+  found_.clear();
   if (group.local_group_id()) {
     SaveUnsaved(*group.local_group_id(), group.saved_guid());
   }
 }
 
-void GroupIconStore::OnTabGroupRemoved(const base::Uuid& sync_id,
+void GroupIconStore::OnTabGroupUpdated(const tab_groups::SavedTabGroup& group,
                                        tab_groups::TriggerSource source) {
-  const std::string key = sync_id.AsLowercaseString();
-  if (const std::string* const id =
-          prefs_->GetDict(kGroupIconsPref).FindString(key)) {
-    removed_ = {key, *id};
-    Save(key, std::string_view());
+  // Runs at every change of a tab too: only a new icon is of interest.
+  if (!group.local_group_id()) {
+    return;
+  }
+  const auto it = found_.find(*group.local_group_id());
+  if (it != found_.end() &&
+      it->second != FindIcon(group.elvind_icon().value_or(std::string()))) {
+    found_.erase(it);
+    changed_.Notify();
   }
 }
 
-void GroupIconStore::OnTabGroupMigrated(
-    const tab_groups::SavedTabGroup& new_group,
-    const base::Uuid& old_sync_id,
-    tab_groups::TriggerSource source) {
-  const std::string old_key = old_sync_id.AsLowercaseString();
-  std::string id;
-  if (const std::string* const current =
-          prefs_->GetDict(kGroupIconsPref).FindString(old_key)) {
-    id = *current;
-  } else if (removed_.first == old_key) {
-    id = removed_.second;
-  }
-  if (!id.empty()) {
-    Save(new_group.saved_guid().AsLowercaseString(), id);
-    Save(old_key, std::string_view());
-    changed_.Notify();
-  }
+void GroupIconStore::OnTabGroupRemoved(const base::Uuid& sync_id,
+                                       tab_groups::TriggerSource source) {
+  found_.clear();
 }
 
 void GroupIconStore::OnTabGroupLocalIdChanged(
     const base::Uuid& sync_id,
     const std::optional<tab_groups::LocalTabGroupID>& local_id) {
+  found_.clear();
   if (local_id) {
     SaveUnsaved(*local_id, sync_id);
     changed_.Notify();
   }
 }
 
-void GroupIconStore::Save(const std::string& sync_id, std::string_view id) {
-  ScopedDictPrefUpdate icons(prefs_, kGroupIconsPref);
-  if (id.empty()) {
-    icons->Remove(sync_id);
-  } else {
-    icons->Set(sync_id, id);
-  }
-}
-
 void GroupIconStore::SaveUnsaved(const tab_groups::TabGroupId& group,
                                  const base::Uuid& sync_id) {
   if (const auto it = unsaved_.find(group); it != unsaved_.end()) {
-    Save(sync_id.AsLowercaseString(), it->second);
+    service_->UpdateElvindIcon(sync_id, it->second);
     unsaved_.erase(it);
   }
 }

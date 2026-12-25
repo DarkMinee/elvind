@@ -40,6 +40,7 @@ source_set("throbber") {
     "//base",
     "//cc/paint",
     "//elvind/motion",
+    "//elvind/motion:cpu_paint",
     "//skia",
     "//ui/gfx",
     "//ui/gfx/animation",

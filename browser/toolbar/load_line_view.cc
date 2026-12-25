@@ -9,6 +9,7 @@
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
 #include "content/public/browser/web_contents.h"
+#include "elvind/motion/cpu_paint.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -16,8 +17,9 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
-#include "ui/gfx/scoped_canvas.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
 
@@ -122,11 +124,15 @@ void LoadLineView::OnPaint(gfx::Canvas* canvas) {
   const float radius = std::min(static_cast<float>(corner_radius_), h / 2);
   const SkPath outer = SkPath::RRect(
       SkRRect::MakeRectXY(SkRect::MakeWH(w, h), radius, radius));
-  gfx::ScopedCanvas scoped(canvas);
-  canvas->ClipPath(outer, /*do_anti_alias=*/true);
-  canvas->DrawRect(gfx::RectF(0, h - kThickness,
-                              w * static_cast<float>(shown_), kThickness),
-                   flags);
+  const gfx::RectF line(0, h - kThickness, w * static_cast<float>(shown_),
+                        kThickness);
+  // On the CPU: it is a few pixels high, and it is there from the first page
+  // on.
+  motion::PaintOnCpu(canvas, gfx::ToEnclosingRect(line),
+                     [&](gfx::Canvas* memory) {
+                       memory->ClipPath(outer, /*do_anti_alias=*/true);
+                       memory->DrawRect(line, flags);
+                     });
 }
 
 void LoadLineView::GoTo(double target) {

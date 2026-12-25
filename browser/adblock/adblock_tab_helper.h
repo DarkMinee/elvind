@@ -25,6 +25,10 @@ class RenderFrameHost;
 
 namespace elvind::adblock {
 
+namespace ffi {
+struct CosmeticResources;
+}
+
 class AdblockTabHelper
     : public content::WebContentsObserver,
       public content::WebContentsUserData<AdblockTabHelper> {
@@ -70,7 +74,8 @@ class AdblockTabHelper
   explicit AdblockTabHelper(content::WebContents* web_contents);
 
   bool ShouldFilter(content::RenderFrameHost* frame) const;
-  void InjectHideSelectors(content::RenderFrameHost* frame);
+  void InjectHideSelectors(content::RenderFrameHost* frame,
+                           const ffi::CosmeticResources& resources);
   void CollectClassesAndIds(content::RenderFrameHost* frame);
   void OnClassesAndIds(content::GlobalRenderFrameHostId frame_id,
                        base::Value result);

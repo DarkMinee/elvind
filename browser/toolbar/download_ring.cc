@@ -9,12 +9,15 @@
 
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
+#include "elvind/motion/cpu_paint.h"
 #include "elvind/motion/motion.h"
 #include "elvind/motion/motion_tokens.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
@@ -107,6 +110,19 @@ void DownloadRing::Paint(gfx::Canvas* canvas,
                          const gfx::RectF& bounds,
                          float stroke,
                          SkColor track) const {
+  // On the CPU, for the gradient of so small a ring.
+  gfx::RectF area = bounds;
+  area.Outset(stroke / 2 + 1);
+  motion::PaintOnCpu(canvas, gfx::ToEnclosingRect(area),
+                     [&](gfx::Canvas* memory) {
+                       PaintRing(memory, bounds, stroke, track);
+                     });
+}
+
+void DownloadRing::PaintRing(gfx::Canvas* canvas,
+                             const gfx::RectF& bounds,
+                             float stroke,
+                             SkColor track) const {
   const SkRect oval = gfx::RectFToSkRect(bounds);
   cc::PaintFlags flags;
   flags.setAntiAlias(true);

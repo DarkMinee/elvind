@@ -3,17 +3,18 @@ and the search box, in their night or day version; the shortcuts underneath.
 The name uses Sora (SIL Open Font License 1.1), inside the page.
 
 diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-index 1044c32..8558323 100644
+index 1044c32c43..3bbef83742 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-@@ -1,26 +1,57 @@
+@@ -1,26 +1,58 @@
  <!doctype html>
 +<!-- Elvind (ADR 14): the new tab page. Aurora (default) or Seta behind the
 +     name and the search box, night or day; the shortcuts underneath. -->
  <html dir="$i18n{textdirection}" lang="$i18n{language}"
 -    $i18n{hascustombackground} $i18n{isdark} $i18n{webuiRoundedIconsAttribute}>
 +    $i18n{hascustombackground} $i18n{isdark} $i18n{webuiRoundedIconsAttribute}
-+    $i18n{elvindSeta} $i18n{elvindDay} $i18n{elvindNoShortcuts}>
++    $i18n{elvindSeta} $i18n{elvindDay} $i18n{elvindNoShortcuts}
++    $i18n{elvindArriving}>
    <head>
      <meta charset="utf-8">
      <title>$i18n{title}</title>
@@ -74,7 +75,7 @@ index 1044c32..8558323 100644
        }
  
        html[has-custom-background] {
-@@ -30,27 +61,1057 @@
+@@ -30,27 +62,1082 @@
        }
  
        body {
@@ -167,6 +168,31 @@ index 1044c32..8558323 100644
 +      html[day] #aurora .curtains i:nth-child(4),
 +      .aurora.mini.day .curtains i:nth-child(4) { --c: #2B8BDB; }
 +
++      /* The first page of a new profile: Aurora comes in over its plain color
++         when the GPU has its shaders, compiled in the background
++         (graphite_precompile.cc). While hidden it is not painted, so nothing
++         waits for them. */
++      html[arriving] #aurora > *,
++      html[arriving][day] #aurora::before {
++        animation: arrive 500ms 350ms ease-out backwards;
++      }
++
++      html[arriving][day] #aurora {
++        background: #E5CFDE;
++      }
++
++      html[arriving][day] #aurora::before {
++        background: linear-gradient(160deg, #D6CBF7, #F3D3C4);
++        content: '';
++        inset: 0;
++        position: absolute;
++      }
++
++      @keyframes arrive {
++        0% { opacity: 0; visibility: hidden; }
++        1% { opacity: 0; visibility: visible; }
++      }
++
 +      @keyframes sway {
 +        0% { transform: translateX(-8%) skewX(-12deg) scaleY(.9); }
 +        100% { transform: translateX(12%) skewX(10deg) scaleY(1.08); }
@@ -239,7 +265,7 @@ index 1044c32..8558323 100644
 +        display: flex;
 +        font: 700 clamp(44px, 7vw, 72px) / 1 'Elvind Sora', system-ui,
 +              sans-serif;
-         margin: 0;
++        margin: 0;
 +        text-shadow: var(--name-shadow);
 +        user-select: none;
 +      }
@@ -249,7 +275,7 @@ index 1044c32..8558323 100644
 +      }
 +
 +      form {
-+        margin: 0;
+         margin: 0;
 +        width: min(560px, 84vw);
 +      }
 +

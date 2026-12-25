@@ -1,0 +1,455 @@
+Elvind (ADR 10): no stops at the first start. The shaders the first window, the
+first run and the new tab page paint with are compiled off the main thread of
+the GPU process as soon as it starts, eight at a time and in the order they are
+needed. They are a recorded list of Graphite pipeline keys: when Skia changes,
+"Outdated pipeline key" in the log says that it has to be recorded again (the
+only effect is that those shaders are compiled when first painted).
+Creating the shader cache file of a new profile, up to 250 ms when the disk is
+busy, is no longer waited for.
+On a new profile the first page comes in 0.56 s instead of 1.56 s, and nothing
+stops for more than 40 ms once the window has something in it; later starts
+find the shaders on disk.
+--disable-features=ElvindPrecompile turns the compilation off.
+
+diff --git a/gpu/command_buffer/service/gpu_persistent_cache.cc b/gpu/command_buffer/service/gpu_persistent_cache.cc
+index 07e35cdf7a..e0cd4f07d6 100644
+--- a/gpu/command_buffer/service/gpu_persistent_cache.cc
++++ b/gpu/command_buffer/service/gpu_persistent_cache.cc
+@@ -443,7 +443,14 @@ void GpuPersistentCache::InitializeCache(
+     persistent_cache::PendingBackend pending_backend,
+     scoped_refptr<RefCountedGpuProcessShmCount> use_shader_cache_shm_count) {
+   CHECK(!init_started_.IsSet());
+-  init_started_.Set();
++  // Elvind (ADR 10): creating the file of a new profile waits for the disk, up
++  // to 250 ms, and there is nothing in it to wait for: whatever is stored in the
++  // meantime is in the memory cache, and is copied when the file is ready.
++  const bool is_new =
++      memory_cache_ && pending_backend.ComputeTotalFileSize().is_zero();
++  if (!is_new) {
++    init_started_.Set();
++  }
+   base::ScopedClosureRunner signal_init_complete(base::BindOnce(
+       [](scoped_refptr<GpuPersistentCache> self) {
+         self->init_complete_event_.Signal();
+@@ -451,8 +458,8 @@ void GpuPersistentCache::InitializeCache(
+       base::WrapRefCounted(this)));
+   if (async_write_options_.task_runner &&
+       !async_write_options_.task_runner->RunsTasksInCurrentSequence() &&
+-      base::FeatureList::IsEnabled(
+-          features::kGpuPersistentCacheAsyncInitialize)) {
++      (is_new || base::FeatureList::IsEnabled(
++                     features::kGpuPersistentCacheAsyncInitialize))) {
+     base::ThreadPool::PostTask(
+         FROM_HERE,
+         {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
+diff --git a/gpu/command_buffer/service/graphite_precompile.cc b/gpu/command_buffer/service/graphite_precompile.cc
+index 18c5408f28..d3f5c15627 100644
+--- a/gpu/command_buffer/service/graphite_precompile.cc
++++ b/gpu/command_buffer/service/graphite_precompile.cc
+@@ -11,6 +11,17 @@
+ 
+ #include "gpu/command_buffer/service/graphite_precompile.h"
+ 
++#include <atomic>
++#include <string>
++
++#include "base/containers/span.h"
++#include "base/functional/bind.h"
++#include "base/logging.h"
++#include "base/memory/ref_counted.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/task/thread_pool.h"
++#include "gpu/command_buffer/service/graphite_shared_context.h"
++#include "third_party/skia/include/core/SkData.h"
+ #include "third_party/skia/include/gpu/graphite/PrecompileContext.h"
+ #include "third_party/skia/include/gpu/graphite/precompile/PaintOptions.h"
+ #include "third_party/skia/include/gpu/graphite/precompile/Precompile.h"
+@@ -257,6 +268,283 @@ PaintOptions image_hw_only_srgb_srcover() {
+   return paintOptions;
+ }
+ 
++// Elvind (ADR 10): the pipelines a first start paints with, until the end of the
++// first run. `key` is what Skia gives to ContextOptions::fPipelineCachingCallback
++// next to `label`, in hexadecimal: recorded in light and dark, at 100%, 125% and
++// 150%. The numbers in it can change with Skia: `label` tells, and then all of
++// them have to be recorded again.
++// In the order they are needed, the slow ones (100-250 ms) a little earlier.
++struct ElvindPipeline {
++  const char* label;
++  const char* key;
++};
++constexpr ElvindPipeline kElvindPipelines[] = {
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + AnalyticRRectRenderStep + SolidColor Src"
++     "Over ",
++     "736B696170697065030000000200000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + TessellateStrokesRenderStep[Fill] + Soli"
++     "dColor Src ",
++     "736B696170697065030000001300000004000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + SolidColor "
++     "Src ",
++     "736B696170697065030000000600000004000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "0100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + LocalMatrix[CoordNor"
++     "malize[HardwareImage(0)]+PreAlpha] SrcOver ",
++     "736B696170697065030000000500000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3D0000000100001A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[CoordNormalize[HardwareImage(0)]+PreAlpha] SrcOver ",
++     "736B696170697065030000000600000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3D0000000100001A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[CoordNormalize[HardwareImage(0)]+PreAlpha] SrcOver ",
++     "736B696170697065030000000600000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + LocalMatrix[ImageSha"
++     "derClamp(0)+PreAlpha] SrcOver ",
++     "736B696170697065030000000500000008000000FFFFFFFF150000003600000018000000"
++     "FFFFFFFF29000000FEFFFFFF3D0000000100001A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[ImageShaderClamp(0)+PreAlpha] SrcOver ",
++     "736B696170697065030000000600000008000000FFFFFFFF150000003600000018000000"
++     "FFFFFFFF29000000FEFFFFFF3D0000000100001A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[CoordNormalize[HardwareImage(0)]+PreAlpha] Src ",
++     "736B696170697065030000000600000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3B0000000100021A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[NonAAFill] + Solid"
++     "Color Src AnalyticClip ",
++     "736B696170697065030000000600000006000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "FDFFFFFF340000000401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[NonAAFill] + Solid"
++     "Color Src ",
++     "736B696170697065030000000600000004000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + BitmapTextRenderStep[Mask] + SolidColor "
++     "SrcOver ",
++     "736B696170697065030000000A00000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + $1DBlur12[L"
++     "ocalMatrix[Image(0)+Passthrough]] Src ",
++     "736B696170697065030000000600000009000000FFFFFFFFF70100001500000036000000"
++     "17000000FFFFFFFF01000000FEFFFFFF3B0000000100021A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + $1DBlur16[L"
++     "ocalMatrix[Image(0)+Passthrough]] Src ",
++     "736B696170697065030000000600000009000000FFFFFFFFF80100001500000036000000"
++     "17000000FFFFFFFF01000000FEFFFFFF3B0000000100021A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + SolidColor SrcOver ",
++     "736B696170697065030000000200000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + LocalMatrix[CoordNor"
++     "malize[HardwareImage(0)]+PreAlpha] SrcOver ",
++     "736B696170697065030000000200000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[LinearGradient4+PreAlpha]+Dither Src ",
++     "736B696170697065030000000600000009000000FFFFFFFF360000001500000036000000"
++     "050000002900000022000000FEFFFFFF3B0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + TessellateWedgesRenderStep[EvenOdd] + (e"
++     "mpty)",
++     "736B6961706970650300000016000000000000000401011A0100021A0401013210320420"
++     "646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[RegularCover] + So"
++     "lidColor Src ",
++     "736B696170697065030000000700000004000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + TessellateWedgesRenderStep[Winding] + (e"
++     "mpty)",
++     "736B6961706970650300000017000000000000000401011A0100021A0401013210320420"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + BlendCompose[LocalMa"
++     "trix[LinearGradient8+PreAlpha], AlphaOnlyPaintColor, SrcIn]+Dither SrcOv"
++     "er ",
++     "736B69617069706503000000020000000C000000FFFFFFFF360000003700000015000000"
++     "360000000600000029000000040000003F00000022000000FEFFFFFF3D0000000100011A"
++     "010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + SolidColor "
++     "Src AnalyticClip ",
++     "736B696170697065030000000600000006000000FFFFFFFF02000000FEFFFFFF3B000000"
++     "FDFFFFFF340000000100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[ImageShaderClamp(0)+PreAlpha] Src ",
++     "736B696170697065030000000600000008000000FFFFFFFF150000003600000018000000"
++     "FFFFFFFF29000000FEFFFFFF3B0000000100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + So"
++     "lidColor SrcOver ",
++     "736B696170697065030000000800000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[NonAAFill] + Solid"
++     "Color SrcOver ",
++     "736B696170697065030000000600000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0401011A0100021A0401013210320420646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + LocalMatrix[LinearGr"
++     "adient8+PreAlpha]+Dither SrcOver ",
++     "736B696170697065030000000200000009000000FFFFFFFF360000001500000036000000"
++     "060000002900000022000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + BitmapTextRenderStep[Mask] + SolidColor SrcOve"
++     "r ",
++     "736B696170697065030000000A00000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[ImageShaderClamp(0)+PreAlpha]+MatrixColorFilter SrcOver ",
++     "736B69617069706503000000060000000A000000FFFFFFFF360000001500000036000000"
++     "18000000FFFFFFFF2900000024000000FEFFFFFF3D0000000100011A0100000001010130"
++     "10320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[CoordNormalize[HardwareImage(0)]+PreAlpha], AlphaOnlyPaint"
++     "Color, SrcIn] SrcOver ",
++     "736B69617069706503000000060000000C000000FFFFFFFF370000001500000036000000"
++     "200000001A000000FFFFFFFF29000000040000003F000000FEFFFFFF3D0000000100011A"
++     "010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[Image(0)+PreAlpha]+MatrixColorFilter SrcOver ",
++     "736B69617069706503000000060000000A000000FFFFFFFF360000001500000036000000"
++     "17000000FFFFFFFF2900000024000000FEFFFFFF3D0000000100011A0100000001010130"
++     "10320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[Image(0)+PreAlpha] Src ",
++     "736B696170697065030000000600000008000000FFFFFFFF150000003600000017000000"
++     "FFFFFFFF29000000FEFFFFFF3B0000000100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + $1DBlur16[L"
++     "ocalMatrix[CoordNormalize[HardwareImage(0)]+Passthrough]] Src ",
++     "736B69617069706503000000060000000A000000FFFFFFFFF80100001500000036000000"
++     "200000001A000000FFFFFFFF01000000FEFFFFFF3B0000000100021A0100000001010130"
++     "10320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + $1DBlur16[L"
++     "ocalMatrix[ImageShaderClamp(0)+Passthrough]] Src ",
++     "736B696170697065030000000600000009000000FFFFFFFFF80100001500000036000000"
++     "18000000FFFFFFFF01000000FEFFFFFF3B0000000100021A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[CoordNormalize[HardwareImage(0)]+PreAlpha]+MatrixColorFilter SrcOver ",
++     "736B69617069706503000000060000000B000000FFFFFFFF360000001500000036000000"
++     "200000001A000000FFFFFFFF2900000024000000FEFFFFFF3D0000000100001A01000000"
++     "0101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[CoordNormalize[HardwareImage(0)]+PreAlpha] DstIn ",
++     "736B696170697065030000000600000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF400000000100001A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[CoordNormalize[HardwareImage(0)]+PreAlpha], AlphaOnlyPaint"
++     "Color, SrcIn] Overlay ",
++     "736B69617069706503000000060000000C000000FFFFFFFF370000001500000036000000"
++     "200000001A000000FFFFFFFF29000000040000003F000000FEFFFFFF490000000100001A"
++     "010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn]"
++     " Multiply ",
++     "736B69617069706503000000060000000B000000FFFFFFFF370000001500000036000000"
++     "18000000FFFFFFFF29000000040000003F000000FEFFFFFF520000000100001A01000000"
++     "0101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMa"
++     "trix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ",
++     "736B69617069706503000000050000000B000000FFFFFFFF370000001500000036000000"
++     "18000000FFFFFFFF29000000040000003F000000FEFFFFFF3D0000000100001A01000000"
++     "0101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[CoordNormalize[HardwareImage(0)]+PreAlpha], AlphaOnlyPaint"
++     "Color, SrcIn] Multiply ",
++     "736B69617069706503000000060000000C000000FFFFFFFF370000001500000036000000"
++     "200000001A000000FFFFFFFF29000000040000003F000000FEFFFFFF520000000100001A"
++     "010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[LinearGradient8+PreAlpha]+Dither SrcOver ",
++     "736B696170697065030000000600000009000000FFFFFFFF360000001500000036000000"
++     "060000002900000022000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + LocalMatrix"
++     "[RadialGradient4+PreAlpha]+Dither SrcOver ",
++     "736B696170697065030000000600000009000000FFFFFFFF360000001500000036000000"
++     "090000002900000022000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + LocalMatrix[CoordNor"
++     "malize[HardwareImage(0)]+PreAlpha]+MatrixColorFilter SrcOver ",
++     "736B69617069706503000000050000000B000000FFFFFFFF360000001500000036000000"
++     "200000001A000000FFFFFFFF2900000024000000FEFFFFFF3D0000000100001A01000000"
++     "0101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn]"
++     " Overlay ",
++     "736B69617069706503000000060000000B000000FFFFFFFF370000001500000036000000"
++     "18000000FFFFFFFF29000000040000003F000000FEFFFFFF490000000100001A01000000"
++     "0101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + SolidColor SrcOver A"
++     "nalyticClip ",
++     "736B696170697065030000000200000006000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "FDFFFFFF340000000100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + AnalyticRRectRenderStep + LocalMatrix[LinearGr"
++     "adient4+PreAlpha]+Dither SrcOver ",
++     "736B696170697065030000000200000009000000FFFFFFFF360000001500000036000000"
++     "050000002900000022000000FEFFFFFF3D0000000100011A010000000101013010320120"
++     "646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[NonAAFill] + Local"
++     "Matrix[CoordNormalize[HardwareImage(0)]+PreAlpha] SrcOver ",
++     "736B696170697065030000000600000009000000FFFFFFFF150000003600000020000000"
++     "1A000000FFFFFFFF29000000FEFFFFFF3D0000000401011A0100021A0401013210320420"
++     "646E65"},
++    {"RP((BGRA8+D24_S8 x4->1).rgba) + TessellateStrokesRenderStep[Fill] + Loca"
++     "lMatrix[LinearGradient4+PreAlpha]+Dither Src ",
++     "736B696170697065030000001300000009000000FFFFFFFF360000001500000036000000"
++     "050000002900000022000000FEFFFFFF3B0000000401011A0100021A0401013210320420"
++     "646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMa"
++     "trix[CoordNormalize[HardwareImage(0)]+PreAlpha], AlphaOnlyPaintColor, Sr"
++     "cIn] SrcOver ",
++     "736B69617069706503000000050000000C000000FFFFFFFF370000001500000036000000"
++     "200000001A000000FFFFFFFF29000000040000003F000000FEFFFFFF3D0000000100001A"
++     "010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + SolidColor "
++     "SrcOver ",
++     "736B696170697065030000000600000004000000FFFFFFFF02000000FEFFFFFF3D000000"
++     "0100011A010000000101013010320120646E65"},
++    {"RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompos"
++     "e[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn]"
++     " SrcOver ",
++     "736B69617069706503000000060000000B000000FFFFFFFF370000001500000036000000"
++     "18000000FFFFFFFF29000000040000003F000000FEFFFFFF3D0000000100001A01000000"
++     "0101013010320120646E65"},
++};
++
++using ElvindNext = base::RefCountedData<std::atomic<size_t>>;
++
++// Compiles the next pipeline nobody has taken, then goes on with the others.
++void ElvindPrecompileNext(
++    std::unique_ptr<skgpu::graphite::PrecompileContext> context,
++    scoped_refptr<ElvindNext> next) {
++  const size_t index = next->data.fetch_add(1);
++  if (index >= std::size(kElvindPipelines)) {
++    return;
++  }
++  const ElvindPipeline& pipeline = base::span(kElvindPipelines)[index];
++  std::string key;
++  CHECK(base::HexStringToString(pipeline.key, &key));
++  sk_sp<SkData> data = SkData::MakeWithCopy(key.data(), key.size());
++  if (context->getPipelineLabel(data) == pipeline.label) {
++    context->precompile(std::move(data));
++  } else {
++    LOG(ERROR) << "Outdated pipeline key: " << pipeline.label;
++  }
++  base::ThreadPool::PostTask(
++      FROM_HERE,
++      {base::TaskPriority::USER_BLOCKING,
++       base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++      base::BindOnce(&ElvindPrecompileNext, std::move(context),
++                     std::move(next)));
++}
++
+ }  // anonymous namespace
+ 
+ void GraphitePerformPrecompilation(
+@@ -382,4 +670,16 @@ void GraphitePerformPrecompilation(
+   }
+ }
+ 
++void ElvindPrecompile(GraphiteSharedContext* context, int lanes) {
++  auto next = base::MakeRefCounted<ElvindNext>();
++  for (int i = 0; i < lanes; ++i) {
++    base::ThreadPool::PostTask(
++        FROM_HERE,
++        {base::TaskPriority::USER_BLOCKING,
++         base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++        base::BindOnce(&ElvindPrecompileNext, context->makePrecompileContext(),
++                       next));
++  }
++}
++
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/graphite_precompile.h b/gpu/command_buffer/service/graphite_precompile.h
+index 1cd4dd5383..a04302372b 100644
+--- a/gpu/command_buffer/service/graphite_precompile.h
++++ b/gpu/command_buffer/service/graphite_precompile.h
+@@ -15,10 +15,17 @@ class PrecompileContext;
+ 
+ namespace gpu {
+ 
++class GraphiteSharedContext;
++
+ GPU_GLES2_EXPORT
+ void GraphitePerformPrecompilation(
+     std::unique_ptr<skgpu::graphite::PrecompileContext> precompileContext);
+ 
++// Elvind: compiles the pipelines of its first window and new tab page off the
++// main thread, `lanes` at a time: too many at once slow down the first ones.
++GPU_GLES2_EXPORT
++void ElvindPrecompile(GraphiteSharedContext* context, int lanes);
++
+ }  // namespace gpu
+ 
+ #endif  // GPU_COMMAND_BUFFER_SERVICE_GRAPHITE_PRECOMPILE_H_
+diff --git a/gpu/command_buffer/service/shared_context_state.cc b/gpu/command_buffer/service/shared_context_state.cc
+index 7e30fb51c5..b8ac65659f 100644
+--- a/gpu/command_buffer/service/shared_context_state.cc
++++ b/gpu/command_buffer/service/shared_context_state.cc
+@@ -5,6 +5,7 @@
+ #include "gpu/command_buffer/service/shared_context_state.h"
+ 
+ #include "base/atomic_sequence_num.h"
++#include "base/feature_list.h"
+ #include "base/compiler_specific.h"
+ #include "base/debug/dump_without_crashing.h"
+ #include "base/immediate_crash.h"
+@@ -120,6 +121,11 @@ void ReportPrecompilationStats(
+       skgpu::graphite::PrecompileContext::StatOptions::kPrecompile);
+ }
+ 
++// Elvind (ADR 10): the shaders of the first window are compiled as soon as the
++// GPU process starts, off its main thread and before anything is painted
++// with them.
++BASE_FEATURE(kElvindPrecompile, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ void InitiatePrecompilation(gpu::GraphiteSharedContext* context) {
+   constexpr base::TaskTraits precompile_traits = {
+       base::TaskPriority::BEST_EFFORT,
+@@ -651,6 +657,11 @@ bool SharedContextState::InitializeGraphite(
+     return false;
+   }
+ 
++  if (gr_context_type_ == GrContextType::kGraphiteDawn &&
++      base::FeatureList::IsEnabled(kElvindPrecompile)) {
++    ElvindPrecompile(graphite_shared_context, /*lanes=*/8);
++  }
++
+   if (gpu_preferences.perform_graphite_precompilation) {
+     InitiatePrecompilation(graphite_shared_context);
+ 
+diff --git a/third_party/skia/src/gpu/graphite/PrecompileContext.cpp b/third_party/skia/src/gpu/graphite/PrecompileContext.cpp
+index 84ed99d..ec0dc37 100644
+--- a/third_party/skia/src/gpu/graphite/PrecompileContext.cpp
++++ b/third_party/skia/src/gpu/graphite/PrecompileContext.cpp
+@@ -6,6 +6,10 @@
+  */
+ #include "include/gpu/graphite/PrecompileContext.h"
+ 
++// Elvind (ADR 10): Chromium leaves out reading serialized Pipeline keys.
++#define SK_ENABLE_PRECOMPILE
++#include "src/core/SkKnownRuntimeEffects.h"
++
+ #include "include/core/SkTypes.h"
+ #include "src/gpu/GpuTypesPriv.h"
+ #include "src/gpu/graphite/GlobalCache.h"
+@@ -91,6 +95,14 @@ std::string PrecompileContext::getPipelineLabel(sk_sp<SkData> serializedPipeline
+                                                 uint32_t* uniqueHash) {
+     if (uniqueHash) { *uniqueHash = 0; }
+ #if defined(SK_ENABLE_PRECOMPILE)
++    // Elvind: a key can only name an effect that is already in the dictionary. These are the blurs
++    // of the new tab page and the first run, at 100% and at 150%.
++    using SkKnownRuntimeEffects::StableKey;
++    for (StableKey blur : {StableKey::k1DBlur12, StableKey::k1DBlur16}) {
++        fSharedContext->shaderCodeDictionary()->findOrCreateRuntimeEffectSnippet(
++                SkKnownRuntimeEffects::GetKnownRuntimeEffect(blur));
++    }
++
+     GraphicsPipelineDesc pipelineDesc;
+     RenderPassDesc renderPassDesc;
+ 

@@ -3,18 +3,18 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The icon a group of tabs can have instead of the first letter of its name
-// (ADR 12). Kept in a profile pref by the sync id of the saved group, so it
-// comes back with the group after a restart, when it is opened again and in
-// another window. It is not synced: the sync format has no room for it. A group
-// that is not saved (incognito) keeps its icon in memory only.
+// (ADR 12). Kept in the saved group (SavedTabGroup::elvind_icon()), so it comes
+// back with the group after a restart, when it is opened again, in another
+// window and, with sync, on the other devices. A group that is not saved
+// (incognito) keeps its icon in memory only.
 
 #ifndef ELVIND_TABS_GROUP_ICONS_H_
 #define ELVIND_TABS_GROUP_ICONS_H_
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "base/callback_list.h"
 #include "base/containers/span.h"
@@ -34,7 +34,7 @@ struct VectorIcon;
 namespace elvind::tabs {
 
 struct GroupIcon {
-  // Kept in the pref: never change one.
+  // Saved and synced with the group: never change one.
   std::string_view id;
   const raw_ref<const gfx::VectorIcon> icon;
   int name_message_id;
@@ -71,18 +71,16 @@ class GroupIconStore : public base::SupportsUserData::Data,
   void OnWillBeDestroyed() override;
   void OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
                        tab_groups::TriggerSource source) override;
+  void OnTabGroupUpdated(const tab_groups::SavedTabGroup& group,
+                         tab_groups::TriggerSource source) override;
   void OnTabGroupRemoved(const base::Uuid& sync_id,
                          tab_groups::TriggerSource source) override;
-  void OnTabGroupMigrated(const tab_groups::SavedTabGroup& new_group,
-                          const base::Uuid& old_sync_id,
-                          tab_groups::TriggerSource source) override;
   void OnTabGroupLocalIdChanged(
       const base::Uuid& sync_id,
       const std::optional<tab_groups::LocalTabGroupID>& local_id) override;
 
  private:
-  void Save(const std::string& sync_id, std::string_view id);
-  // The group is saved now: its icon goes from memory to the pref.
+  // The group is saved now: its icon goes from memory to the saved group.
   void SaveUnsaved(const tab_groups::TabGroupId& group,
                    const base::Uuid& sync_id);
 
@@ -90,9 +88,9 @@ class GroupIconStore : public base::SupportsUserData::Data,
   raw_ptr<PrefService> prefs_;
   raw_ptr<tab_groups::TabGroupSyncService> service_;
   std::map<tab_groups::TabGroupId, std::string> unsaved_;
-  // The last group removed and its icon, in case it was only turned into a
-  // shared one.
-  std::pair<std::string, std::string> removed_;
+  // What Get() found in the saved groups, asked at every paint: the service
+  // answers with a copy of the group and all its tabs.
+  mutable std::map<tab_groups::TabGroupId, raw_ptr<const GroupIcon>> found_;
   base::RepeatingClosureList changed_;
 };
 

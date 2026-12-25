@@ -108,11 +108,13 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
 - The icon is chosen in the menu of the group, under the colours: "Initial",
   the default, or one of 24 [Lucide](https://lucide.dev) icons (0.460.0, ISC,
   `browser/third_party/lucide`). With horizontal tabs it comes before the name.
-- The icon is kept in the profile, in `elvind.tabs.group_icons`, by the sync id
-  of the saved group, so it is still there after a restart, when a saved group
-  is opened again, and in another window. It is not synced: Chromium's format
-  for synced groups has no field for it. In incognito it lasts as long as the
-  group.
+- The icon is kept in the saved group, so it is still there after a restart,
+  when a saved group is opened again, and in another window. In incognito it
+  lasts as long as the group.
+- With sync it goes to the other devices with the name and the colour (David,
+  2026-12-25): a field of our own in Chromium's format for synced groups
+  (`elvind_icon`). The last change wins. The icons chosen before, kept in the
+  pref `elvind.tabs.group_icons`, move into their groups at the first start.
 - To compare: `--disable-features=ElvindVerticalGroupChips`.
 
 ### Motion and buttons in the column (2026-12-24)
