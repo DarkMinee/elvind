@@ -13,8 +13,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_handle_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"
@@ -76,6 +78,51 @@ std::vector<std::string> ToStrings(const base::Value* list) {
   }
   return out;
 }
+
+// The rules of a page are looked up once, before the commit. What is needed of
+// them later stays with the document: it goes away with it, and a reload looks
+// the rules up again.
+class NavigationRules
+    : public content::NavigationHandleUserData<NavigationRules> {
+ public:
+  ~NavigationRules() override = default;
+
+  const ffi::CosmeticResources resources;
+
+ private:
+  friend class content::NavigationHandleUserData<NavigationRules>;
+  NavigationRules(content::NavigationHandle& navigation_handle,
+                  ffi::CosmeticResources resources)
+      : resources(std::move(resources)) {}
+  NAVIGATION_HANDLE_USER_DATA_KEY_DECL();
+};
+NAVIGATION_HANDLE_USER_DATA_KEY_IMPL(NavigationRules);
+
+// For the generic rules, which need the classes and ids of the loaded page.
+class DocumentRules : public content::DocumentUserData<DocumentRules> {
+ public:
+  ~DocumentRules() override = default;
+
+  const bool generichide;
+  std::vector<std::string> exceptions;
+
+ private:
+  friend class content::DocumentUserData<DocumentRules>;
+  DocumentRules(content::RenderFrameHost* frame,
+                const ffi::CosmeticResources& resources)
+      : content::DocumentUserData<DocumentRules>(frame),
+        generichide(resources.generichide) {
+    if (generichide) {
+      return;
+    }
+    exceptions.reserve(resources.exceptions.size());
+    for (const rust::String& exception : resources.exceptions) {
+      exceptions.emplace_back(exception.data(), exception.size());
+    }
+  }
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+DOCUMENT_USER_DATA_KEY_IMPL(DocumentRules);
 
 }  // namespace
 
@@ -152,7 +199,15 @@ void AdblockTabHelper::ReadyToCommitNavigation(
   }
   std::optional<ffi::CosmeticResources> resources =
       AdblockService::Get()->GetCosmeticResources(url);
-  if (!resources || resources->injected_script.empty()) {
+  if (!resources) {
+    return;
+  }
+  NavigationRules::CreateForNavigationHandle(*navigation_handle,
+                                             *std::move(resources));
+  const rust::String& script =
+      NavigationRules::GetForNavigationHandle(*navigation_handle)
+          ->resources.injected_script;
+  if (script.empty()) {
     return;
   }
   // Sent on the frame's channel, ahead of the commit of the navigation.
@@ -160,8 +215,7 @@ void AdblockTabHelper::ReadyToCommitNavigation(
   navigation_handle->GetRenderFrameHost()
       ->GetRemoteAssociatedInterfaces()
       ->GetInterface(&agent);
-  agent->SetScriptlets(url, std::string(resources->injected_script.data(),
-                                        resources->injected_script.size()));
+  agent->SetScriptlets(url, std::string(script.data(), script.size()));
 }
 
 bool AdblockTabHelper::ShouldFilter(content::RenderFrameHost* frame) const {
@@ -185,7 +239,22 @@ void AdblockTabHelper::DidFinishNavigation(
   if (navigation_handle->IsInPrimaryMainFrame()) {
     NotifyObservers();
   }
-  InjectHideSelectors(navigation_handle->GetRenderFrameHost());
+  content::RenderFrameHost* const frame =
+      navigation_handle->GetRenderFrameHost();
+  if (!ShouldFilter(frame)) {
+    return;
+  }
+  if (const NavigationRules* const rules =
+          NavigationRules::GetForNavigationHandle(*navigation_handle)) {
+    InjectHideSelectors(frame, rules->resources);
+  } else if (!DocumentRules::GetForCurrentDocument(frame)) {
+    // The lists were still loading before the commit.
+    if (std::optional<ffi::CosmeticResources> resources =
+            AdblockService::Get()->GetCosmeticResources(
+                frame->GetLastCommittedURL())) {
+      InjectHideSelectors(frame, *resources);
+    }
+  }
 }
 
 void AdblockTabHelper::DOMContentLoaded(
@@ -198,18 +267,16 @@ void AdblockTabHelper::DidFinishLoad(content::RenderFrameHost* render_frame_host
   CollectClassesAndIds(render_frame_host);
 }
 
-void AdblockTabHelper::InjectHideSelectors(content::RenderFrameHost* frame) {
-  if (!ShouldFilter(frame)) {
-    return;
-  }
-  std::optional<ffi::CosmeticResources> resources =
-      AdblockService::Get()->GetCosmeticResources(frame->GetLastCommittedURL());
-  if (!resources || resources->hide_selectors.empty()) {
+void AdblockTabHelper::InjectHideSelectors(
+    content::RenderFrameHost* frame,
+    const ffi::CosmeticResources& resources) {
+  DocumentRules::CreateForCurrentDocument(frame, resources);
+  if (resources.hide_selectors.empty()) {
     return;
   }
   std::vector<std::string> selectors;
-  selectors.reserve(resources->hide_selectors.size());
-  for (const rust::String& selector : resources->hide_selectors) {
+  selectors.reserve(resources.hide_selectors.size());
+  for (const rust::String& selector : resources.hide_selectors) {
     selectors.emplace_back(selector.data(), selector.size());
   }
   InjectCss(frame, selectors);
@@ -234,19 +301,25 @@ void AdblockTabHelper::OnClassesAndIds(
       result.GetList().size() != 2) {
     return;
   }
-  std::optional<ffi::CosmeticResources> resources =
-      AdblockService::Get()->GetCosmeticResources(frame->GetLastCommittedURL());
-  if (!resources || resources->generichide) {
-    return;
+  const DocumentRules* rules = DocumentRules::GetForCurrentDocument(frame);
+  if (!rules) {
+    // The lists were still loading at the commit.
+    const std::optional<ffi::CosmeticResources> resources =
+        AdblockService::Get()->GetCosmeticResources(
+            frame->GetLastCommittedURL());
+    if (!resources) {
+      return;
+    }
+    DocumentRules::CreateForCurrentDocument(frame, *resources);
+    rules = DocumentRules::GetForCurrentDocument(frame);
   }
-  std::vector<std::string> exceptions;
-  for (const rust::String& exception : resources->exceptions) {
-    exceptions.emplace_back(exception.data(), exception.size());
+  if (rules->generichide) {
+    return;
   }
   std::vector<std::string> selectors =
       AdblockService::Get()->GetHiddenClassIdSelectors(
           ToStrings(&result.GetList()[0]), ToStrings(&result.GetList()[1]),
-          exceptions);
+          rules->exceptions);
   if (!selectors.empty()) {
     InjectCss(frame, selectors);
   }

@@ -98,3 +98,10 @@ GPU's main thread 100-280 ms, with the whole window waiting. The shaders are
 now compiled in the background (`graphite-precompile.patch`), and only until
 the first run is over Aurora fades in 0.35 s after its plain color. Later
 pages, and the look once it is in, are as before.
+
+The shaders are a recorded list of the 50 pipelines used in light and dark at
+100%, 125% and 150%, compiled in the order they are needed. When Skia changes
+the log says "Outdated pipeline key" and the list has to be recorded again.
+One wait of 70-85 ms is left, before the window shows its first image: two
+shaders of the toolbar take 100 ms to compile and are needed after 45. They
+cannot be shipped ready made, since the cache depends on the graphics card.
