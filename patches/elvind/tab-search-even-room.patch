@@ -2,10 +2,10 @@ The room of the tab search button at the end of the tab row grows and shrinks
 as one size: button and space around it were rounded apart, and the tabs moved
 by 2 px, then stood still, then 2 px again.
 
-diff --git a/a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 index 9096155..6ab10dd 100644
---- a/a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
-+++ b/b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 @@ -667,14 +667,12 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
      if (base::FeatureList::IsEnabled(kElvindTabSearchAtEnd)) {
        // The space around the button comes and goes with it, or the tabs

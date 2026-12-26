@@ -3,10 +3,10 @@ is also chosen (it stays so for when the tabs are horizontal again), the area
 that opens the bar went down to the end of the column, so the bar was open with
 the mouse on the page and closed with the mouse on the tabs.
 
-diff --git a/a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 index d264175..d4df704 100644
---- a/a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
-+++ b/b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 @@ -1201,17 +1201,18 @@ bool BookmarkBarView::ElvindHoverContains(const gfx::Point& point) {
    // and this bar.
    const gfx::Rect window = browser_view_->GetBoundsInScreen();
