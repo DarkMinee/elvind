@@ -51,6 +51,9 @@ class Delegate {
   // it can't be installed there.
   virtual std::wstring CheckFolder(const std::wstring& folder) = 0;
   virtual void OpenElvind() = 0;
+  // Starts Elvind without windows, for who has it start with Windows but not
+  // open now: it is Elvind that registers itself with Windows.
+  virtual void StartElvindInBackground() = 0;
 };
 
 struct Setup {

@@ -32,6 +32,7 @@
 #include "base/win/scoped_com_initializer.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/chrome_switches.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/installer/setup/launch_chrome.h"
 #include "chrome/installer/util/helper.h"
@@ -290,6 +291,16 @@ class InstallerDelegate : public Delegate {
     ::AllowSetForegroundWindow(ASFW_ANY);
     installer::LaunchChromeBrowser(
         installer::GetInstalledDirectory(/*system_install=*/all_users_));
+  }
+
+  void StartElvindInBackground() override {
+    base::CommandLine command(
+        installer::GetInstalledDirectory(/*system_install=*/all_users_)
+            .Append(installer::kChromeExe));
+    command.AppendSwitch(switches::kNoStartupWindow);
+    if (!base::LaunchProcess(command, base::LaunchOptions()).IsValid()) {
+      PLOG(ERROR) << "Elvind can't be started in the background.";
+    }
   }
 
  private:

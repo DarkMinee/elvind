@@ -23,7 +23,7 @@ Portuguese). Over an Elvind already installed it only offers to update it.
 | Just me / all users, folder | just me, `%LOCALAPPDATA%\Elvind` | setup's `--system-level`, `--install-dir` (ADR 13) |
 | Desktop, Start menu, taskbar | on | `--installerdata`, `distribution` |
 | Open Elvind when done | on | the window itself |
-| Start with Windows | off (ADR 15) | Local State |
+| Start with Windows | off (ADR 15) | Local State; Elvind registers itself when it starts, so if it isn't to open when done, the window starts it with `--no-startup-window` |
 | Update automatically | on | Local State |
 | Language | Windows' | Local State |
 

@@ -607,6 +607,8 @@ void Window::Finish() {
   done_at_ = Now() + (still_ ? 600 : kShrinkTime + 380);
   if (choices_.open_when_done) {
     delegate_->OpenElvind();
+  } else if (choices_.start_with_windows) {
+    delegate_->StartElvindInBackground();
   }
   Announce();
 }
