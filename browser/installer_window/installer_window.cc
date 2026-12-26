@@ -89,18 +89,18 @@ struct Stage {
   double time;  // Milliseconds.
 };
 constexpr std::array<Stage, 13> kStages = {{
-    {.00f, 900},   // NO_STAGE: the installer unpacks setup.exe.
-    {.04f, 300},   // PRECONDITIONS
-    {.06f, 6000},  // UNCOMPRESSING
-    {.66f, 2000},  // UNPACKING
-    {.80f, 300},   // BUILDING
-    {.82f, 1500},  // EXECUTING
+    {.00f, 400},   // NO_STAGE: the installer unpacks setup.exe.
+    {.04f, 100},   // PRECONDITIONS
+    {.05f, 3500},  // UNCOMPRESSING
+    {.52f, 800},   // UNPACKING
+    {.63f, 100},   // BUILDING
+    {.64f, 2200},  // EXECUTING
     {.93f, 100},   // COPYING_PREFERENCES_FILE
-    {.94f, 700},   // CREATING_SHORTCUTS
-    {.97f, 300},   // REGISTERING_CHROME
-    {.98f, 300},   // REMOVING_OLD_VERSIONS
-    {.98f, 300},   // ROLLINGBACK
-    {.99f, 300},   // FINISHING
+    {.935f, 150},  // CREATING_SHORTCUTS
+    {.95f, 100},   // REGISTERING_CHROME
+    {.955f, 100},  // REMOVING_OLD_VERSIONS
+    {.955f, 300},  // ROLLINGBACK
+    {.96f, 600},   // FINISHING
     {1.f, 1},
 }};
 
