@@ -14,8 +14,8 @@
 
 </div>
 
-Elvind is an open source browser based on Chromium. It opens the same sites and
-runs the same extensions as Chrome, with an interface of its own: a compact top
+Elvind is an open source browser based on Chromium. It opens the same sites as
+Chrome and installs extensions from the Chrome Web Store, with an interface of its own: a compact top
 bar, an ad blocker that is already there, and animations drawn one by one for
 tabs, menus and downloads.
 
@@ -104,8 +104,7 @@ ad blocker, takes its place in part. The details are in
 ## The name
 
 **Elvind** joins **el-**, from *elio*, Italian for helium, the lightest gas after
-hydrogen, and
-**vind**, from Old Norse *vindr*, "wind", a word still alive in Swedish, Danish
+hydrogen, and **vind**, from Old Norse *vindr*, "wind", a word still alive in Swedish, Danish
 and Norwegian. Together: **a wind as light as helium**. It is pronounced
 **EL-vind**, with the stress on the first syllable.
 
