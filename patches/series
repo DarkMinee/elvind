@@ -303,6 +303,10 @@ elvind/containers-clear-data.patch
 elvind/containers-saved-groups.patch
 elvind/containers-welcome.patch
 elvind/containers-site-rules.patch
+elvind/containers-sync-prefs.patch
+elvind/containers-sync-groups.patch
+elvind/containers-sync-sessions.patch
+elvind/containers-sync-settings.patch
 # The looks and the switches of Settings > Appearance.
 elvind/address-bar-text-centered.patch
 elvind/tab-icons-only-square.patch

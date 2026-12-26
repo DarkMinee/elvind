@@ -22,6 +22,7 @@ constexpr char kIdKey[] = "id";
 constexpr char kNameKey[] = "name";
 constexpr char kColorKey[] = "color";
 constexpr char kIconKey[] = "icon";
+constexpr char kRemovedElsewhereKey[] = "removed_elsewhere";
 
 constexpr std::string_view kColors[] = {
     "blue", "orange", "green", "pink", "purple", "red", "teal", "olive",
@@ -112,7 +113,9 @@ std::vector<Container> ParseContainers(const base::ListValue& list) {
         {.id = *id,
          .name = name ? CleanName(base::UTF8ToUTF16(*name)) : std::u16string(),
          .color = color && IsColor(*color) ? *color : std::string(kColors[0]),
-         .icon = icon && IsIcon(*icon) ? *icon : std::string(kIcons[0])});
+         .icon = icon && IsIcon(*icon) ? *icon : std::string(kIcons[0]),
+         .removed_elsewhere =
+             dict->FindBool(kRemovedElsewhereKey).value_or(false)});
   }
   return containers;
 }
@@ -120,11 +123,15 @@ std::vector<Container> ParseContainers(const base::ListValue& list) {
 base::ListValue ContainersToValue(base::span<const Container> containers) {
   base::ListValue list;
   for (const Container& container : containers) {
-    list.Append(base::DictValue()
+    auto dict = base::DictValue()
                     .Set(kIdKey, container.id)
                     .Set(kNameKey, base::UTF16ToUTF8(container.name))
                     .Set(kColorKey, container.color)
-                    .Set(kIconKey, container.icon));
+                    .Set(kIconKey, container.icon);
+    if (container.removed_elsewhere) {
+      dict.Set(kRemovedElsewhereKey, true);
+    }
+    list.Append(std::move(dict));
   }
   return list;
 }

@@ -5,6 +5,7 @@
 #include "elvind/containers/container_chip.h"
 
 #include "base/functional/bind.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -69,6 +70,15 @@ void ContainerChip::Watch(content::WebContents* contents) {
         store ? store->RegisterOnChanged(base::BindRepeating(
                     &ContainerChip::Refresh, base::Unretained(this)))
               : base::CallbackListSubscription();
+    // A tab of an open group may come from another device before its container
+    // does. It is done here because every window has a chip: the first one
+    // opens the tabs of all.
+    synced_subscription_ =
+        store ? store->RegisterOnSynced(base::BindRepeating(
+                    &OpenMissingTabs,
+                    base::Unretained(Profile::FromBrowserContext(
+                        contents->GetBrowserContext()))))
+              : base::CallbackListSubscription();
   }
   Refresh();
 }
@@ -88,8 +98,8 @@ void ContainerChip::Refresh() {
   const SkColor color = GetColor(container->color);
   SetText(container->name);
   SetImageModel(views::Button::STATE_NORMAL,
-                ui::ImageModel::FromVectorIcon(GetContainerIcon(container->icon),
-                                               color, kIconSize));
+                ui::ImageModel::FromVectorIcon(
+                    GetContainerIcon(container->icon), color, kIconSize));
   SetBackground(views::CreateRoundedRectBackground(
       SkColorSetA(color, kBackgroundAlpha), kRadius));
   const std::u16string label =

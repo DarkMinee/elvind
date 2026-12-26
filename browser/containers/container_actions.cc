@@ -174,64 +174,6 @@ void TurnOffNow(base::WeakPtr<Profile> profile) {
   store->set_closed_tabs(std::move(closed));
 }
 
-// Opens the tabs that the switch closed in the saved groups that are open.
-void OpenMissingTabs(Profile* profile) {
-  tab_groups::TabGroupSyncService* const service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
-  if (!service) {
-    return;
-  }
-  for (const tab_groups::SavedTabGroup& group : service->GetAllGroups()) {
-    BrowserWindowInterface* const browser =
-        group.local_group_id()
-            ? tab_groups::SavedTabGroupUtils::GetBrowserWithTabGroupId(
-                  *group.local_group_id())
-            : nullptr;
-    if (!browser) {
-      continue;
-    }
-    TabStripModel* const tab_strip = browser->GetTabStripModel();
-    int index = 0;
-    for (const tab_groups::SavedTabGroupTab& saved_tab : group.saved_tabs()) {
-      const base::Uuid& guid = saved_tab.saved_tab_guid();
-      if (!IsSavedTabMissing(profile, saved_tab)) {
-        ++index;
-        continue;
-      }
-      if (!CanOpenSavedTab(profile, guid)) {
-        continue;
-      }
-      NavigateParams params(browser,
-                            saved_tab.url().SchemeIsHTTPOrHTTPS()
-                                ? saved_tab.url()
-                                : GURL(chrome::kChromeUINewTabURL),
-                            ui::PAGE_TRANSITION_LINK);
-      params.disposition = WindowOpenDisposition::kNewBackgroundTab;
-      params.elvind_container = GetSavedTabContainer(profile, guid);
-      Navigate(&params);
-      tabs::TabInterface* const tab = tab_strip->GetTabForWebContents(
-          params.navigated_or_inserted_contents);
-      if (!tab) {
-        continue;
-      }
-      // First the saved tab is this one, then it goes into the group: so the
-      // group does not save it as a new one.
-      service->UpdateLocalTabId(*group.local_group_id(), guid,
-                                tab->GetHandle().raw_value());
-      tab_strip->AddToExistingGroup({tab_strip->GetIndexOfTab(tab)},
-                                    *group.local_group_id(),
-                                    /*add_to_end=*/true);
-      const int first =
-          tab_strip->GetIndexOfTab(tab_strip->group_model()
-                                       ->GetTabGroup(*group.local_group_id())
-                                       ->GetFirstTab());
-      tab_strip->MoveWebContentsAt(tab_strip->GetIndexOfTab(tab), first + index,
-                                   /*select_after_move=*/false);
-      ++index;
-    }
-  }
-}
-
 void ReopenLater(base::WeakPtr<content::WebContents> contents,
                  const std::string& id) {
   tabs::TabInterface* const tab =
@@ -368,6 +310,66 @@ void DeleteContainer(Profile* profile, const std::string& id) {
 void TurnOff(Profile* profile) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&TurnOffNow, profile->GetWeakPtr()));
+}
+
+void OpenMissingTabs(Profile* profile) {
+  tab_groups::TabGroupSyncService* const service =
+      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
+  if (!service) {
+    return;
+  }
+  for (const tab_groups::SavedTabGroup& group : service->GetAllGroups()) {
+    BrowserWindowInterface* const browser =
+        group.local_group_id()
+            ? tab_groups::SavedTabGroupUtils::GetBrowserWithTabGroupId(
+                  *group.local_group_id())
+            : nullptr;
+    if (!browser) {
+      continue;
+    }
+    TabStripModel* const tab_strip = browser->GetTabStripModel();
+    int index = 0;
+    for (const tab_groups::SavedTabGroupTab& saved_tab : group.saved_tabs()) {
+      const base::Uuid& guid = saved_tab.saved_tab_guid();
+      if (!IsSavedTabMissing(profile, saved_tab)) {
+        ++index;
+        continue;
+      }
+      if (!CanOpenSavedTab(profile, saved_tab)) {
+        continue;
+      }
+      NavigateParams params(browser,
+                            saved_tab.url().SchemeIsHTTPOrHTTPS()
+                                ? saved_tab.url()
+                                : GURL(chrome::kChromeUINewTabURL),
+                            ui::PAGE_TRANSITION_LINK);
+      params.disposition = WindowOpenDisposition::kNewBackgroundTab;
+      // At the end: next to an active tab of the group it would go into the
+      // group at once, and be saved twice.
+      params.tabstrip_index = tab_strip->count();
+      params.elvind_container = GetSavedTabContainer(profile, saved_tab);
+      Navigate(&params);
+      tabs::TabInterface* const tab = tab_strip->GetTabForWebContents(
+          params.navigated_or_inserted_contents);
+      if (!tab) {
+        continue;
+      }
+      // First the saved tab is this one, then it goes into the group: so the
+      // group does not save it as a new one.
+      service->UpdateLocalTabId(*group.local_group_id(), guid,
+                                tab->GetHandle().raw_value());
+      tab_strip->AddToExistingGroup({tab_strip->GetIndexOfTab(tab)},
+                                    *group.local_group_id(),
+                                    /*add_to_end=*/true);
+      const int first =
+          tab_strip->GetIndexOfTab(tab_strip->group_model()
+                                       ->GetTabGroup(*group.local_group_id())
+                                       ->GetFirstTab());
+      tab_strip->MoveWebContentsAt(tab_strip->GetIndexOfTab(tab), first + index,
+                                   /*select_after_move=*/false);
+      ++index;
+    }
+  }
 }
 
 void TurnOn(Profile* profile) {

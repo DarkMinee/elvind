@@ -31,6 +31,20 @@ source_set("site_rules") {
   ]
 }
 
+# What the devices of a sync chain tell each other. Without browser code, for
+# the tests.
+source_set("container_sync") {
+  sources = [
+    "container_sync.cc",
+    "container_sync.h",
+  ]
+  public_deps = [
+    ":container_list",
+    ":site_rules",
+    "//base",
+  ]
+}
+
 source_set("containers") {
   sources = [
     "container_store.cc",
@@ -44,14 +58,16 @@ source_set("containers") {
     ":container_list",
     ":site_rules",
     "//base",
+    "//components/prefs",
+    "//components/sync_preferences",
     "//content/public/browser",
     "//url",
   ]
   deps = [
+    ":container_sync",
     "//chrome/app:generated_resources",
     "//chrome/common:constants",
     "//components/pref_registry",
-    "//components/prefs",
     "//components/user_prefs",
     "//content/public/common",
     "//ui/base",
@@ -98,11 +114,14 @@ source_set("container_menu_model") {
 test("elvind_containers_unittests") {
   sources = [
     "container_list_unittest.cc",
+    "container_sync_unittest.cc",
     "site_rules_unittest.cc",
   ]
   deps = [
     ":container_list",
+    ":container_sync",
     ":site_rules",
+    "//base",
     "//base/test:run_all_unittests",
     "//testing/gtest",
     "//url",
@@ -200,6 +219,7 @@ source_set("container_chip") {
     ":container_menu_model",
     ":containers",
     "//chrome/app:generated_resources_grit",
+    "//chrome/browser/profiles:profile",
     "//components/tabs:public",
     "//content/public/browser",
     "//skia",

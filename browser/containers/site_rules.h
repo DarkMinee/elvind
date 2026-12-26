@@ -28,6 +28,7 @@ std::string GetSite(const GURL& url);
 
 // Leaves out what cannot be a rule.
 SiteRules ParseSiteRules(const base::DictValue& dict);
+base::DictValue SiteRulesToValue(const SiteRules& rules);
 
 }  // namespace elvind::containers
 

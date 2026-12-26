@@ -49,6 +49,7 @@ class ContainerChip : public views::LabelButton {
 
   base::WeakPtr<content::WebContents> contents_;
   base::CallbackListSubscription changed_subscription_;
+  base::CallbackListSubscription synced_subscription_;
   std::unique_ptr<ui::SimpleMenuModel> menu_model_;
   std::unique_ptr<views::MenuRunner> menu_runner_;
 };

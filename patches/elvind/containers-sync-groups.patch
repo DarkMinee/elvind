@@ -1,0 +1,466 @@
+Elvind (ADR 16): the container of a saved group and those of its tabs are synced
+with them, like the icon of the group. The tabs that open because of another
+device take the container from the saved tab: the preferences are not up to
+date yet.
+
+diff --git a/chrome/browser/ui/tabs/saved_tab_groups/local_tab_group_listener.cc b/chrome/browser/ui/tabs/saved_tab_groups/local_tab_group_listener.cc
+index 40ae600..6ced767 100644
+--- a/chrome/browser/ui/tabs/saved_tab_groups/local_tab_group_listener.cc
++++ b/chrome/browser/ui/tabs/saved_tab_groups/local_tab_group_listener.cc
+@@ -322,8 +322,8 @@ LocalTabGroupListener::Liveness LocalTabGroupListener::UpdateFromSync() {
+             ? tabs::TabHandle(saved_tab.local_tab_id().value()).Get()
+             : nullptr;
+     // Elvind: not outside its container, if that is off or gone (ADR 16).
+-    if (!tab && !elvind::containers::CanOpenSavedTab(
+-                    elvind_profile_, saved_tab.saved_tab_guid())) {
++    if (!tab && !elvind::containers::CanOpenSavedTab(elvind_profile_,
++                                                          saved_tab)) {
+       continue;
+     }
+     MatchLocalTabToSavedTab(saved_tab, tab, tab_strip_model,
+@@ -405,8 +405,7 @@ void LocalTabGroupListener::OpenWebContentsFromSync(
+           url_to_open, browser, browser->GetProfile(),
+           WindowOpenDisposition::kNewBackgroundTab, index_in_tabstrip,
+           local_id_,
+-          elvind::containers::GetSavedTabContainer(elvind_profile_,
+-                                                   tab.saved_tab_guid()));
++          elvind::containers::GetSavedTabContainer(elvind_profile_, tab));
+   content::WebContents* opened_contents =
+       navigation_handle ? navigation_handle->GetWebContents() : nullptr;
+ 
+diff --git a/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc b/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
+index a2c94a9..6c962f4 100644
+--- a/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
++++ b/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
+@@ -123,8 +123,7 @@ tabs::TabInterface* MaybeOpenTabFromSavedTab(const SavedTabGroupTab& saved_tab,
+     return nullptr;
+   }
+   // Elvind: not outside its container, if that is off or gone (ADR 16).
+-  if (!elvind::containers::CanOpenSavedTab(browser->GetProfile(),
+-                                           saved_tab.saved_tab_guid())) {
++  if (!elvind::containers::CanOpenSavedTab(browser->GetProfile(), saved_tab)) {
+     return nullptr;
+   }
+ 
+@@ -133,8 +132,8 @@ tabs::TabInterface* MaybeOpenTabFromSavedTab(const SavedTabGroupTab& saved_tab,
+           saved_tab.url(), browser, browser->GetProfile(),
+           WindowOpenDisposition::kNewBackgroundTab,
+           /*tabstrip_index=*/std::nullopt, /*local_group_id=*/std::nullopt,
+-          elvind::containers::GetSavedTabContainer(
+-              browser->GetProfile(), saved_tab.saved_tab_guid()));
++          elvind::containers::GetSavedTabContainer(browser->GetProfile(),
++                                                   saved_tab));
+   if (!navigation_handle) {
+     return nullptr;
+   }
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_model.cc b/components/saved_tab_groups/internal/saved_tab_group_model.cc
+index 6c96615..23365fc 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_model.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_model.cc
+@@ -1140,6 +1140,45 @@ void SavedTabGroupModel::MergeRemoteElvindIcon(const base::Uuid& id,
+   group->SetElvindIcon(icon);
+ }
+ 
++void SavedTabGroupModel::UpdateElvindContainer(const base::Uuid& id,
++                                               const std::string& container) {
++  SavedTabGroup* const group = GetMutableGroup(id);
++  CHECK(group);
++  group->SetElvindContainer(container);
++  // The last change wins between devices.
++  group->SetUpdateTime(base::Time::Now());
++
++  for (auto& observer : observers_) {
++    observer.SavedTabGroupUpdatedLocally(id, /*tab_guid=*/std::nullopt);
++  }
++}
++
++void SavedTabGroupModel::UpdateElvindTabContainer(
++    const base::Uuid& group_id,
++    const base::Uuid& tab_id,
++    const std::string& container) {
++  SavedTabGroup* const group = GetMutableGroup(group_id);
++  CHECK(group);
++  SavedTabGroupTab* const tab = group->GetTab(tab_id);
++  CHECK(tab);
++  tab->SetElvindContainer(container);
++  tab->SetUpdateTime(base::Time::Now());
++
++  // A copy: `tab_id` may belong to the tab.
++  const base::Uuid tab_guid = tab_id;
++  for (auto& observer : observers_) {
++    observer.SavedTabGroupUpdatedLocally(group_id, tab_guid);
++  }
++}
++
++void SavedTabGroupModel::MergeRemoteElvindContainer(
++    const base::Uuid& id,
++    const std::string& container) {
++  SavedTabGroup* const group = GetMutableGroup(id);
++  CHECK(group);
++  group->SetElvindContainer(container);
++}
++
+ void SavedTabGroupModel::HandleTabGroupRemovedFromSync(int index) {
+   // If this is a shared group that is transitioning to saved, make the
+   // transition complete and that will delete the shared group during the
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_model.h b/components/saved_tab_groups/internal/saved_tab_group_model.h
+index 3a46b4f..6b1ccf1 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_model.h
++++ b/components/saved_tab_groups/internal/saved_tab_group_model.h
+@@ -278,6 +278,16 @@ class SavedTabGroupModel {
+   void UpdateElvindIcon(const base::Uuid& id, const std::string& icon);
+   void MergeRemoteElvindIcon(const base::Uuid& id, const std::string& icon);
+ 
++  // Elvind: the containers of the group and of its tabs (ADR 16). As above. The
++  // container of a tab of another device comes in with MergeRemoteTab().
++  void UpdateElvindContainer(const base::Uuid& id,
++                             const std::string& container);
++  void UpdateElvindTabContainer(const base::Uuid& group_id,
++                                const base::Uuid& tab_id,
++                                const std::string& container);
++  void MergeRemoteElvindContainer(const base::Uuid& id,
++                                  const std::string& container);
++
+  private:
+   // Returns mutable group containing tab with ID `saved_tab_guid`, otherwise
+   // returns null.
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc b/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
+index d2b0da9..88b2414 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
+@@ -209,6 +209,11 @@ SavedTabGroup DataToSavedTabGroup(const proto::SavedTabGroupData& data) {
+     group.SetElvindIcon(specific.group().elvind_icon());
+   }
+ 
++  // Elvind: the container of its new tabs (ADR 16).
++  if (specific.group().has_elvind_container()) {
++    group.SetElvindContainer(specific.group().elvind_container());
++  }
++
+   return group;
+ }
+ 
+@@ -284,6 +289,13 @@ proto::SavedTabGroupData SavedTabGroupToData(
+     pb_group->clear_elvind_icon();
+   }
+ 
++  // Elvind: the container of its new tabs (ADR 16).
++  if (group.elvind_container().has_value()) {
++    pb_group->set_elvind_container(group.elvind_container().value());
++  } else {
++    pb_group->clear_elvind_container();
++  }
++
+   // Local only fields.
+   if (AreLocalIdsPersisted()) {
+     const auto& local_group_id = group.local_group_id();
+@@ -352,6 +364,10 @@ SavedTabGroupTab DataToSavedTabGroupTab(const proto::SavedTabGroupData& data) {
+       std::move(last_updater_cache_guid), creation_time, update_time,
+       /*favicon=*/std::nullopt,
+       /*is_pending_ntp=*/false);
++  // Elvind: the container of the tab (ADR 16).
++  if (specific.tab().has_elvind_container()) {
++    tab.SetElvindContainer(specific.tab().elvind_container());
++  }
+   return tab;
+ }
+ 
+@@ -409,6 +425,12 @@ proto::SavedTabGroupData SavedTabGroupTabToData(
+   pb_tab->set_group_guid(tab.saved_group_guid().AsLowercaseString());
+   pb_tab->set_title(base::UTF16ToUTF8(tab.title()));
+   pb_tab->set_position(tab.position().value());
++  // Elvind: the container of the tab (ADR 16).
++  if (tab.elvind_container().has_value()) {
++    pb_tab->set_elvind_container(tab.elvind_container().value());
++  } else {
++    pb_tab->clear_elvind_container();
++  }
+   // Note: When adding a new syncable field, also update IsSyncEquivalent().
+ 
+   // Version fields.
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc b/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
+index c3af0c9..44367ce 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
+@@ -416,6 +416,7 @@ SavedTabGroupSyncBridge::TrimAllSupportedFieldsFromRemoteSpecifics(
+     tab->clear_position();
+     tab->clear_url();
+     tab->clear_title();
++    tab->clear_elvind_container();
+ 
+     if (tab->ByteSizeLong() == 0) {
+       trimmed_specifics.clear_tab();
+@@ -431,6 +432,7 @@ SavedTabGroupSyncBridge::TrimAllSupportedFieldsFromRemoteSpecifics(
+     tab_group->clear_bookmark_node_id();
+     tab_group->clear_projects_position();
+     tab_group->clear_elvind_icon();
++    tab_group->clear_elvind_container();
+ 
+     if (tab_group->ByteSizeLong() == 0) {
+       trimmed_specifics.clear_group();
+@@ -805,6 +807,11 @@ void SavedTabGroupSyncBridge::AddDataToLocalStorage(
+         model_wrapper_->MergeRemoteElvindIcon(group_guid,
+                                               specifics.group().elvind_icon());
+       }
++      // Elvind: the same, for its container (ADR 16).
++      if (specifics.group().has_elvind_container()) {
++        model_wrapper_->MergeRemoteElvindContainer(
++            group_guid, specifics.group().elvind_container());
++      }
+       existing_group = model_wrapper_->MergeRemoteGroupMetadata(
+           group_guid, base::UTF8ToUTF16(specifics.group().title()),
+           SyncColorToTabGroupColor(specifics.group().color()),
+diff --git a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
+index 42a18ca..f8a120a 100644
+--- a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
++++ b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
+@@ -104,6 +104,12 @@ void SyncBridgeTabGroupModelWrapper::MergeRemoteElvindIcon(
+   model_->MergeRemoteElvindIcon(group_id, icon);
+ }
+ 
++void SyncBridgeTabGroupModelWrapper::MergeRemoteElvindContainer(
++    const base::Uuid& group_id,
++    const std::string& container) {
++  model_->MergeRemoteElvindContainer(group_id, container);
++}
++
+ const SavedTabGroupTab* SyncBridgeTabGroupModelWrapper::MergeRemoteTab(
+     const SavedTabGroupTab& remote_tab) {
+   return model_->MergeRemoteTab(remote_tab);
+diff --git a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
+index 70854d0..770bc88 100644
+--- a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
++++ b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
+@@ -82,6 +82,10 @@ class SyncBridgeTabGroupModelWrapper {
+   void MergeRemoteElvindIcon(const base::Uuid& group_id,
+                              const std::string& icon);
+ 
++  // Elvind: the same, for its container (ADR 16).
++  void MergeRemoteElvindContainer(const base::Uuid& group_id,
++                                  const std::string& container);
++
+   // Updates the tab with the given remote data.
+   const SavedTabGroupTab* MergeRemoteTab(const SavedTabGroupTab& remote_tab);
+ 
+diff --git a/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc b/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
+index 968f561..88a835f 100644
+--- a/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
++++ b/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
+@@ -541,6 +541,28 @@ void TabGroupSyncServiceImpl::UpdateElvindIcon(const base::Uuid& sync_id,
+   }
+ }
+ 
++void TabGroupSyncServiceImpl::UpdateElvindContainer(
++    const base::Uuid& sync_id,
++    const std::string& container) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  const SavedTabGroup* tab_group = model_->Get(sync_id);
++  if (tab_group && tab_group->elvind_container() != container) {
++    model_->UpdateElvindContainer(sync_id, container);
++  }
++}
++
++void TabGroupSyncServiceImpl::UpdateElvindTabContainer(
++    const base::Uuid& sync_id,
++    const base::Uuid& tab_id,
++    const std::string& container) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  const SavedTabGroup* tab_group = model_->Get(sync_id);
++  const SavedTabGroupTab* tab = tab_group ? tab_group->GetTab(tab_id) : nullptr;
++  if (tab && tab->elvind_container() != container) {
++    model_->UpdateElvindTabContainer(sync_id, tab_id, container);
++  }
++}
++
+ void TabGroupSyncServiceImpl::AddTab(const LocalTabGroupID& group_id,
+                                      const LocalTabID& tab_id,
+                                      const std::u16string& title,
+diff --git a/components/saved_tab_groups/internal/tab_group_sync_service_impl.h b/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
+index dc35ca4..c0a7246 100644
+--- a/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
++++ b/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
+@@ -100,6 +100,11 @@ class TabGroupSyncServiceImpl : public TabGroupSyncService,
+       std::optional<base::Uuid> bookmark_node_id) override;
+   void UpdateElvindIcon(const base::Uuid& sync_id,
+                         const std::string& icon) override;
++  void UpdateElvindContainer(const base::Uuid& sync_id,
++                             const std::string& container) override;
++  void UpdateElvindTabContainer(const base::Uuid& sync_id,
++                                const base::Uuid& tab_id,
++                                const std::string& container) override;
+ 
+   void AddTab(const LocalTabGroupID& group_id,
+               const LocalTabID& tab_id,
+diff --git a/components/saved_tab_groups/public/saved_tab_group.cc b/components/saved_tab_groups/public/saved_tab_group.cc
+index a484ad4..45e8eeb 100644
+--- a/components/saved_tab_groups/public/saved_tab_group.cc
++++ b/components/saved_tab_groups/public/saved_tab_group.cc
+@@ -237,6 +237,12 @@ SavedTabGroup& SavedTabGroup::SetElvindIcon(std::optional<std::string> icon) {
+   return *this;
+ }
+ 
++SavedTabGroup& SavedTabGroup::SetElvindContainer(
++    std::optional<std::string> container) {
++  elvind_container_ = std::move(container);
++  return *this;
++}
++
+ SavedTabGroup& SavedTabGroup::SetCollaborationId(
+     std::optional<syncer::CollaborationId> collaboration_id) {
+   collaboration_id_ = std::move(collaboration_id);
+@@ -509,6 +515,7 @@ void SavedTabGroup::RemoveTabImpl(const base::Uuid& saved_tab_guid,
+ SavedTabGroup SavedTabGroup::CopyBaseFieldsWithTabs() const {
+   SavedTabGroup cloned_group(title(), color(), /*urls=*/{}, position_);
+   cloned_group.SetElvindIcon(elvind_icon_);
++  cloned_group.SetElvindContainer(elvind_container_);
+ 
+   for (size_t i = 0; i < saved_tabs().size(); ++i) {
+     const SavedTabGroupTab& tab = saved_tabs()[i];
+@@ -518,6 +525,7 @@ SavedTabGroup SavedTabGroup::CopyBaseFieldsWithTabs() const {
+     SavedTabGroupTab cloned_tab(tab.url(), tab.title(),
+                                 cloned_group.saved_guid(), /*position=*/i);
+     cloned_tab.SetFavicon(tab.favicon());
++    cloned_tab.SetElvindContainer(tab.elvind_container());
+     cloned_group.AddTabLocally(std::move(cloned_tab));
+   }
+   return cloned_group;
+diff --git a/components/saved_tab_groups/public/saved_tab_group.h b/components/saved_tab_groups/public/saved_tab_group.h
+index 252a236..02b22df 100644
+--- a/components/saved_tab_groups/public/saved_tab_group.h
++++ b/components/saved_tab_groups/public/saved_tab_group.h
+@@ -108,6 +108,11 @@ class SavedTabGroup {
+   const std::optional<std::string>& elvind_icon() const {
+     return elvind_icon_;
+   }
++  // Elvind: the id of the container its new tabs open in (ADR 16): empty for
++  // none, no value if never chosen.
++  const std::optional<std::string>& elvind_container() const {
++    return elvind_container_;
++  }
+ 
+   bool is_pinned() const { return position_.has_value(); }
+   bool is_shared_tab_group() const { return collaboration_id_.has_value(); }
+@@ -170,6 +175,7 @@ class SavedTabGroup {
+   SavedTabGroup& SetPinned(bool pinned);
+   SavedTabGroup& SetBookmarkNodeId(std::optional<base::Uuid> bookmark_node_id);
+   SavedTabGroup& SetElvindIcon(std::optional<std::string> icon);
++  SavedTabGroup& SetElvindContainer(std::optional<std::string> container);
+   SavedTabGroup& SetCollaborationId(
+       std::optional<syncer::CollaborationId> collaboration_id);
+   SavedTabGroup& SetSharedGroupStatus(SharedGroupStatus shared_group_status);
+@@ -389,6 +395,9 @@ class SavedTabGroup {
+ 
+   // Elvind: see elvind_icon().
+   std::optional<std::string> elvind_icon_;
++
++  // Elvind: see elvind_container().
++  std::optional<std::string> elvind_container_;
+ };
+ 
+ }  // namespace tab_groups
+diff --git a/components/saved_tab_groups/public/saved_tab_group_tab.cc b/components/saved_tab_groups/public/saved_tab_group_tab.cc
+index 77ad03f..564b489 100644
+--- a/components/saved_tab_groups/public/saved_tab_group_tab.cc
++++ b/components/saved_tab_groups/public/saved_tab_group_tab.cc
+@@ -79,12 +79,18 @@ void SavedTabGroupTab::MergeRemoteTab(const SavedTabGroupTab& remote_tab) {
+   SetUpdatedByAttribution(remote_tab.shared_attribution().updated_by);
+   SetUpdateTime(remote_tab.update_time());
+   SetNavigationTime(remote_tab.navigation_time());
++  // Elvind: a device that knows no containers leaves the one of this device
++  // (ADR 16).
++  if (remote_tab.elvind_container()) {
++    SetElvindContainer(remote_tab.elvind_container());
++  }
+ }
+ 
+ bool SavedTabGroupTab::IsSyncEquivalent(const SavedTabGroupTab& other) const {
+   return saved_tab_guid() == other.saved_tab_guid() && url() == other.url() &&
+          saved_group_guid() == other.saved_group_guid() &&
+-         title() == other.title() && position() == other.position();
++         title() == other.title() && position() == other.position() &&
++         elvind_container() == other.elvind_container();
+ }
+ 
+ bool SavedTabGroupTab::IsURLInRedirectChain(const GURL& url) const {
+diff --git a/components/saved_tab_groups/public/saved_tab_group_tab.h b/components/saved_tab_groups/public/saved_tab_group_tab.h
+index 5914c0d..c44c25d 100644
+--- a/components/saved_tab_groups/public/saved_tab_group_tab.h
++++ b/components/saved_tab_groups/public/saved_tab_group_tab.h
+@@ -71,6 +71,11 @@ class SavedTabGroupTab {
+     return shared_attribution_;
+   }
+   bool is_pending_ntp() const { return is_pending_ntp_; }
++  // Elvind: the id of the container the tab is in (ADR 16): empty for none, no
++  // value if it is not known.
++  const std::optional<std::string>& elvind_container() const {
++    return elvind_container_;
++  }
+ 
+   // Mutators.
+   SavedTabGroupTab& SetURL(GURL url) {
+@@ -128,6 +133,10 @@ class SavedTabGroupTab {
+     is_pending_ntp_ = is_pending_ntp;
+     return *this;
+   }
++  SavedTabGroupTab& SetElvindContainer(std::optional<std::string> container) {
++    elvind_container_ = std::move(container);
++    return *this;
++  }
+ 
+   // Sets the updater of the tab, and also the creator if it's the first update.
+   // This method should be preferred over SetCreatedByAttribution() for local
+@@ -207,6 +216,9 @@ class SavedTabGroupTab {
+   // manages syncing and saving this to disk.
+   std::optional<base::Time> last_seen_time_;
+ 
++  // Elvind: see elvind_container().
++  std::optional<std::string> elvind_container_;
++
+   // The following fields aren't synced across devices.
+ 
+   // The favicon of the website this SavedTabGroupTab represents.
+diff --git a/components/saved_tab_groups/public/tab_group_sync_service.h b/components/saved_tab_groups/public/tab_group_sync_service.h
+index f964951..3b0b11b 100644
+--- a/components/saved_tab_groups/public/tab_group_sync_service.h
++++ b/components/saved_tab_groups/public/tab_group_sync_service.h
+@@ -199,6 +199,14 @@ class TabGroupSyncService : public KeyedService, public base::SupportsUserData {
+   virtual void UpdateElvindIcon(const base::Uuid& sync_id,
+                                 const std::string& icon) {}
+ 
++  // Elvind: the containers of the group and of a tab of it (ADR 16), synced
++  // with them.
++  virtual void UpdateElvindContainer(const base::Uuid& sync_id,
++                                     const std::string& container) {}
++  virtual void UpdateElvindTabContainer(const base::Uuid& sync_id,
++                                        const base::Uuid& tab_id,
++                                        const std::string& container) {}
++
+   // Mutator methods that result in tab metadata mutation.
+   virtual void AddTab(const LocalTabGroupID& group_id,
+                       const LocalTabID& tab_id,
+diff --git a/components/sync/protocol/saved_tab_group_specifics.proto b/components/sync/protocol/saved_tab_group_specifics.proto
+index 2a3d21d..911dc9b 100644
+--- a/components/sync/protocol/saved_tab_group_specifics.proto
++++ b/components/sync/protocol/saved_tab_group_specifics.proto
+@@ -69,6 +69,10 @@ message SavedTabGroup {
+   // Elvind: the icon the group shows instead of the first letter of its name
+   // (ADR 12). Empty for the letter; missing if it was never chosen.
+   optional string elvind_icon = 1001;
++
++  // Elvind: the id of the container the new tabs of the group open in (ADR 16).
++  // Empty for none; missing if it was never chosen.
++  optional string elvind_container = 1002;
+ }
+ 
+ // Sync protocol datatype extension for saved tab group tabs. SavedTabGroupTab
+@@ -90,6 +94,10 @@ message SavedTabGroupTab {
+   // The displayed title of the tab, shown on the saved tab group button's
+   // context menu.
+   optional string title = 4;
++
++  // Elvind: the id of the container the tab is in (ADR 16). Empty for none;
++  // missing if the device does not know.
++  optional string elvind_container = 1001;
+ }
+ 
+ message SavedTabGroupSpecifics {

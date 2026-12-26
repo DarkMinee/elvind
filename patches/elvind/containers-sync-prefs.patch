@@ -1,0 +1,29 @@
+Elvind (ADR 16): the preference with the containers and the rules for sites
+goes to the other devices of the sync chain.
+
+diff --git a/chrome/browser/sync/prefs/chrome_syncable_prefs_database.cc b/chrome/browser/sync/prefs/chrome_syncable_prefs_database.cc
+index 6018748..15af8a1 100644
+--- a/chrome/browser/sync/prefs/chrome_syncable_prefs_database.cc
++++ b/chrome/browser/sync/prefs/chrome_syncable_prefs_database.cc
+@@ -451,6 +451,8 @@ enum {
+   kExtensionsPinnedByDefault = 100385,
+   kAudioFocusEnforcementEnabled = 100386,
+   kTtcAutoPinnedMigration = 100387,
++  // Elvind: far from the ids of Chromium.
++  kElvindContainers = 190001,
+   // See components/sync_preferences/README.md about adding new entries here.
+   // vvvvv IMPORTANT! vvvvv
+   // Note to the reviewer: IT IS YOUR RESPONSIBILITY to ensure that new syncable
+@@ -697,6 +699,12 @@ constexpr auto kChromeSyncablePrefsAllowlist = base::MakeFixedFlatMap<
+       sync_preferences::PrefSensitivity::kNone,
+       sync_preferences::MergeBehavior::kNone,
+       sync_preferences::WriteBehavior::kWriteToBoth}},
++    // Elvind: the containers (ADR 16, elvind/containers/container_store.h).
++    {"elvind.containers.synced",
++     {syncable_prefs_ids::kElvindContainers, syncer::PREFERENCES,
++      sync_preferences::PrefSensitivity::kNone,
++      sync_preferences::MergeBehavior::kNone,
++      sync_preferences::WriteBehavior::kWriteToBoth}},
+     {prefs::kTtcAutoPinnedMigration,
+      {syncable_prefs_ids::kTtcAutoPinnedMigration, syncer::PREFERENCES,
+       sync_preferences::PrefSensitivity::kNone,

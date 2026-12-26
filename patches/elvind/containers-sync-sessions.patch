@@ -1,0 +1,168 @@
+Elvind (ADR 16): the open tabs that the other devices list say which container
+they are in, and open in it. proto_visitors.h also has the fields of
+containers-sync-groups.patch.
+
+diff --git a/chrome/browser/ui/sync/BUILD.gn b/chrome/browser/ui/sync/BUILD.gn
+index 8a146b9..c139f22 100644
+--- a/chrome/browser/ui/sync/BUILD.gn
++++ b/chrome/browser/ui/sync/BUILD.gn
+@@ -46,6 +46,7 @@ source_set("impl") {
+     "//components/sync_sessions",
+     "//components/tabs:public",
+     "//content/public/browser",
++    "//elvind/containers",
+     "//extensions/buildflags",
+   ]
+ 
+diff --git a/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.cc b/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.cc
+index d77a8e4..5234a1a 100644
+--- a/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.cc
++++ b/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.cc
+@@ -17,6 +17,8 @@
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/containers/container_list.h"
++#include "elvind/containers/containers.h"
+ #include "extensions/buildflags/buildflags.h"
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+@@ -81,6 +83,12 @@ std::string TabContentsSyncedTabDelegate::GetExtensionAppId() const {
+ #endif
+ }
+ 
++std::string TabContentsSyncedTabDelegate::GetElvindContainer() const {
++  // The temporary containers are only of this device.
++  const std::string id = elvind::containers::GetContainerId(web_contents_);
++  return elvind::containers::IsTemporaryId(id) ? std::string() : id;
++}
++
+ bool TabContentsSyncedTabDelegate::IsInitialBlankNavigation() const {
+   return web_contents_->GetController().IsInitialBlankNavigation();
+ }
+diff --git a/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h b/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h
+index c71ef05..25e4bbd 100644
+--- a/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h
++++ b/chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h
+@@ -44,6 +44,7 @@ class TabContentsSyncedTabDelegate : public sync_sessions::SyncedTabDelegate {
+   base::Time GetLastActiveTime() override;
+   bool IsBeingDestroyed() const override;
+   std::string GetExtensionAppId() const override;
++  std::string GetElvindContainer() const override;
+   bool IsInitialBlankNavigation() const override;
+   int GetCurrentEntryIndex() const override;
+   int GetEntryCount() const override;
+diff --git a/components/sync/protocol/proto_visitors.h b/components/sync/protocol/proto_visitors.h
+index 1d4ca61..be1b32b 100644
+--- a/components/sync/protocol/proto_visitors.h
++++ b/components/sync/protocol/proto_visitors.h
+@@ -1336,6 +1336,7 @@ VISIT_PROTO_FIELDS(const sync_pb::SavedTabGroup& proto) {
+   VISIT(bookmark_node_id);
+   VISIT(projects_position);
+   VISIT(elvind_icon);
++  VISIT(elvind_container);
+ }
+ 
+ VISIT_PROTO_FIELDS(const sync_pb::SavedTabGroupTab& proto) {
+@@ -1343,6 +1344,7 @@ VISIT_PROTO_FIELDS(const sync_pb::SavedTabGroupTab& proto) {
+   VISIT(group_guid);
+   VISIT(url);
+   VISIT(title);
++  VISIT(elvind_container);
+ }
+ 
+ VISIT_PROTO_FIELDS(const sync_pb::AttributionMetadata& proto) {
+@@ -1478,6 +1480,7 @@ VISIT_PROTO_FIELDS(const sync_pb::SessionTab& proto) {
+   VISIT_REP(variation_id);
+   VISIT_ENUM(browser_type);
+   VISIT(last_active_time_unix_epoch_millis);
++  VISIT(elvind_container);
+ }
+ 
+ VISIT_PROTO_FIELDS(const sync_pb::SessionTabScreenshot& proto) {
+diff --git a/components/sync/protocol/session_specifics.proto b/components/sync/protocol/session_specifics.proto
+index 8534958..2954303 100644
+--- a/components/sync/protocol/session_specifics.proto
++++ b/components/sync/protocol/session_specifics.proto
+@@ -102,6 +102,9 @@ message SessionTab {
+   optional string favicon_source = 11 [deprecated = true];
+   // Ids of the currently assigned variations which should be sent to sync.
+   repeated uint64 variation_id = 12 [deprecated = true];
++
++  // Elvind: the id of the container the tab is in (ADR 16). Missing if none.
++  optional string elvind_container = 1001;
+ }
+ 
+ message SessionTabScreenshot {
+diff --git a/components/sync_sessions/local_session_event_handler_impl.cc b/components/sync_sessions/local_session_event_handler_impl.cc
+index f0d12fc..df227b9 100644
+--- a/components/sync_sessions/local_session_event_handler_impl.cc
++++ b/components/sync_sessions/local_session_event_handler_impl.cc
+@@ -414,6 +414,11 @@ sync_pb::SessionTab LocalSessionEventHandlerImpl::GetTabSpecificsFromDelegate(
+   specifics.set_pinned(
+       window_delegate ? window_delegate->IsTabPinned(&tab_delegate) : false);
+   specifics.set_extension_app_id(tab_delegate.GetExtensionAppId());
++  // Elvind: the container of the tab (ADR 16).
++  if (const std::string container = tab_delegate.GetElvindContainer();
++      !container.empty()) {
++    specifics.set_elvind_container(container);
++  }
+   specifics.set_last_active_time_unix_epoch_millis(
+       (tab_delegate.GetLastActiveTime() - base::Time::UnixEpoch())
+           .InMilliseconds());
+diff --git a/components/sync_sessions/synced_session.cc b/components/sync_sessions/synced_session.cc
+index 9426a50..87fe866 100644
+--- a/components/sync_sessions/synced_session.cc
++++ b/components/sync_sessions/synced_session.cc
+@@ -172,6 +172,12 @@ void SetSessionTabFromSyncData(const sync_pb::SessionTab& sync_data,
+         SessionNavigationFromSyncData(i, sync_data.navigation(i)));
+   }
+   tab->session_storage_persistent_id.clear();
++  // Elvind: as in the tabs saved on this device, so it opens in its container
++  // (ADR 16, kTabExtraDataKey in elvind/containers/containers.h).
++  tab->extra_data.erase("elvind_container");
++  if (sync_data.has_elvind_container()) {
++    tab->extra_data["elvind_container"] = sync_data.elvind_container();
++  }
+ }
+ 
+ sync_pb::SessionTab SessionTabToSyncData(
+@@ -192,6 +198,11 @@ sync_pb::SessionTab SessionTabToSyncData(
+   if (browser_type.has_value()) {
+     sync_data.set_browser_type(*browser_type);
+   }
++  // Elvind: see SetSessionTabFromSyncData().
++  if (const auto it = tab.extra_data.find("elvind_container");
++      it != tab.extra_data.end()) {
++    sync_data.set_elvind_container(it->second);
++  }
+   return sync_data;
+ }
+ 
+diff --git a/components/sync_sessions/synced_tab_delegate.cc b/components/sync_sessions/synced_tab_delegate.cc
+index 6b90b79..edeae71 100644
+--- a/components/sync_sessions/synced_tab_delegate.cc
++++ b/components/sync_sessions/synced_tab_delegate.cc
+@@ -9,4 +9,8 @@ namespace sync_sessions {
+ SyncedTabDelegate::SyncedTabDelegate() = default;
+ SyncedTabDelegate::~SyncedTabDelegate() = default;
+ 
++std::string SyncedTabDelegate::GetElvindContainer() const {
++  return std::string();
++}
++
+ }  // namespace sync_sessions
+diff --git a/components/sync_sessions/synced_tab_delegate.h b/components/sync_sessions/synced_tab_delegate.h
+index 58365b7..8446cc9 100644
+--- a/components/sync_sessions/synced_tab_delegate.h
++++ b/components/sync_sessions/synced_tab_delegate.h
+@@ -40,6 +40,9 @@ class SyncedTabDelegate {
+   // Method derived from extensions TabHelper.
+   virtual std::string GetExtensionAppId() const = 0;
+ 
++  // Elvind: the id of the container the tab is in (ADR 16), empty for none.
++  virtual std::string GetElvindContainer() const;
++
+   // Methods from NavigationController.
+   virtual bool IsInitialBlankNavigation() const = 0;
+   virtual int GetCurrentEntryIndex() const = 0;

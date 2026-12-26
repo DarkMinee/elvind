@@ -89,6 +89,11 @@ ContainerMenuModel::ContainerMenuModel(content::BrowserContext* browser_context,
     if (options.without == container.id) {
       continue;
     }
+    // More than that only if some were deleted on another device and are still
+    // here.
+    if (ids_.size() > kMaxContainers) {
+      break;
+    }
     // In a menu "&" underlines the letter after it.
     const std::u16string name = ui::EscapeMenuLabelAmpersands(container.name);
     Add(container.id,
