@@ -1,0 +1,20 @@
+Elvind (ADR 17): Chromium's page of the permissions at its new
+address.
+
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.html b/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
+@@ -77,11 +77,11 @@
+   </template>
+ 
+   <template is="dom-if" if="[[renderView_(
+-      routes_.SITE_SETTINGS, currentRoute, inSearchMode)]]"
++      routes_.ELVIND_RECENT_PERMISSIONS, currentRoute, inSearchMode)]]"
+       update-when-false>
+     <settings-site-settings-page slot="view" id="siteSettings"
+         data-parent-view-id="privacy"
+-        route-path$="[[routes_.SITE_SETTINGS.path]]">
++        route-path$="[[routes_.ELVIND_RECENT_PERMISSIONS.path]]">
+     </settings-site-settings-page>
+   </template>
+ 

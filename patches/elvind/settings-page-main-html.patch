@@ -1,0 +1,25 @@
+Elvind (ADR 17): the place of the new page, which has its own
+"nothing found".
+
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -1,7 +1,3 @@
+-<div id="noSearchResults" ?hidden="${!this.showNoResultsFound_}">
+-  <div>$i18n{searchNoResults}</div>
+-  <div>$i18nRaw{searchNoResultsHelp}</div>
+-</div>
+ ${this.showManagedHeader_() ? html`
+   <managed-footnote></managed-footnote>
+ ` : ''}
+@@ -12,6 +8,10 @@
+ ` : ''}
+ 
+ <cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}">
++  <div slot="view" id="elvind">
++    <elvind-settings-page></elvind-settings-page>
++  </div>
++
+   ${this.showPage_(this.pageVisibility_?.people) ? html`
+     <div slot="view" id="people">
+       ${this.renderPlugin_(this.routes_.PEOPLE) ? html`

@@ -1,0 +1,41 @@
+Elvind (ADR 17): the new menu in place of Chromium's.
+
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -2,7 +2,7 @@
+         page-name="$i18n{settings}"
+         clear-label="$i18n{clearSearch}"
+         autofocus
+-        search-prompt="$i18n{searchPrompt}"
++        search-prompt="$i18n{elvindSetSearchHint}"
+         @cr-toolbar-menu-click="${this.onCrToolbarMenuClick_}"
+         ?spinner-active="${this.toolbarSpinnerActive_}"
+         menu-label="$i18n{menuButtonLabel}"
+@@ -18,21 +18,19 @@
+       <div slot="body">
+         <cr-lazy-render-lit id="drawerMenu"
+             .template="${() => html`
+-              <settings-menu @iron-activate="${this.onIronActivate_}">
+-              </settings-menu>
++              <elvind-settings-menu></elvind-settings-menu>
+             `}">
+         </cr-lazy-render-lit>
+       </div>
+     </cr-drawer>
+-    <div id="container" class="no-outline cr-scrollable">
++    <div id="container" class="no-outline cr-scrollable"
++        ?narrow="${this.narrow_}">
+       <div id="scrollableShadow" class="cr-scrollable-top-shadow"></div>
+       <div id="left"
+           ?hidden="${this.getLeftMenuHidden_()}"
+           ?collapsed="${this.getLeftMenuCollapsed_()}">
+-        <settings-menu id="leftMenu"
+-            .collapsed="${this.getLeftMenuCollapsed_()}"
+-            @iron-activate="${this.onIronActivate_}">
+-        </settings-menu>
++        <elvind-settings-menu id="leftMenu" ?narrow="${this.narrow_}">
++        </elvind-settings-menu>
+       </div>
+       <settings-main id="main"
+           .toolbarSpinnerActive="${this.toolbarSpinnerActive_}"
