@@ -1,0 +1,33 @@
+The bookmarks bar that shows on hover, with vertical tabs: when "tabs below"
+is also chosen (it stays so for when the tabs are horizontal again), the area
+that opens the bar went down to the end of the column, so the bar was open with
+the mouse on the page and closed with the mouse on the tabs.
+
+diff --git a/a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+index d264175..d4df704 100644
+--- a/a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -1201,17 +1201,18 @@ bool BookmarkBarView::ElvindHoverContains(const gfx::Point& point) {
+   // and this bar.
+   const gfx::Rect window = browser_view_->GetBoundsInScreen();
+   int bottom = browser_view_->toolbar()->GetBoundsInScreen().bottom();
+-  if (browser_view_->toolbar()->elvind_tabs_below() > 0) {
+-    bottom = std::max(
+-        bottom, browser_view_->tab_strip_view()->GetBoundsInScreen().bottom());
++  // Not a column of vertical tabs, that is as tall as the window: "tabs below"
++  // stays chosen for when they are horizontal again.
++  const views::View* const column = browser_view_->elvind_vertical_tab_strip();
++  const views::View* const tabs = browser_view_->tab_strip_view();
++  if (browser_view_->toolbar()->elvind_tabs_below() > 0 && tabs != column) {
++    bottom = std::max(bottom, tabs->GetBoundsInScreen().bottom());
+   }
+   if (IsDrawn() && height() > 0) {
+     bottom = std::max(bottom, GetBoundsInScreen().bottom() + 6);
+   }
+   // Not over the column of vertical tabs, that may have opened over them: the
+   // pointer opens one or the other.
+-  const views::View* const column =
+-      browser_view_->elvind_vertical_tab_strip();
+   if (column && column->IsDrawn() &&
+       column->GetBoundsInScreen().Contains(point)) {
+     return false;
