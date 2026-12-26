@@ -1,9 +1,44 @@
 Elvind (ADR 16): the last step of the first run has a switch that turns the
 containers on. Off unless the user chooses it; not there when they are already
-on.
+on. The step stays as high as the others, and a card that grows shows no
+scrollbar meanwhile.
 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
+index 3bbef83..4b257fb 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
+@@ -942,14 +942,18 @@
+         display: flex;
+         gap: 14px;
+         justify-content: space-between;
+-        margin-top: 14px;
+-        padding: 12px 14px;
++        margin-top: 8px;
++        padding: 8px 14px;
+       }
+ 
+       html[day] #welcome .switch {
+         border-color: rgba(27, 34, 48, .13);
+       }
+ 
++      #welcome .note + .switch {
++        margin-top: 12px;
++      }
++
+       #welcome .switch small {
+         display: block;
+         font-size: 13px;
+@@ -975,7 +979,7 @@
+         font-size: 13px;
+         font-weight: 500;
+         gap: 9px;
+-        height: 112px;
++        height: 96px;
+         justify-content: center;
+         min-width: 0;
+         padding: 6px;
 diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
-index 58219b0..5216f6c 100644
+index 58219b0..62eed37 100644
 --- a/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 +++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
 @@ -26,6 +26,7 @@ interface Choices {
@@ -54,7 +89,46 @@ index 58219b0..5216f6c 100644
              `<label class="switch"><span>${
                     escape(text('elvindWelcomeDefault'))}<small>${
                     escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
-@@ -966,6 +979,9 @@ export class Welcome {
+@@ -594,8 +607,7 @@ export class Welcome {
+       off.hidden = hide;
+       const to = card?.offsetHeight ?? 0;
+       if (card && to !== from && this.animate_) {
+-        card.animate([{height: `${from}px`}, {height: `${to}px`}],
+-                     {duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        this.resizeCard_(card, from, to, 260);
+       }
+       if (!hide && this.animate_) {
+         off.animate(
+@@ -670,8 +682,7 @@ export class Welcome {
+         // frames even on a fast PC.
+         const to = card.offsetHeight;
+         if (to !== from) {
+-          card.animate([{height: `${from}px`}, {height: `${to}px`}],
+-                       {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++          this.resizeCard_(card, from, to, 320);
+         }
+         body.animate(
+             [
+@@ -699,6 +710,18 @@ export class Welcome {
+     }
+   }
+ 
++  // While the card grows its content is taller than it: without a scrollbar,
++  // that would come and go and move everything sideways.
++  private resizeCard_(card: HTMLElement, from: number, to: number,
++                      duration: number) {
++    card.animate(
++        [
++          {height: `${from}px`, overflow: 'hidden'},
++          {height: `${to}px`, overflow: 'hidden'},
++        ],
++        {duration, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++  }
++
+   // Redraws the current step in place (a choice changed what it shows).
+   private refresh_() {
+     const card = this.card_;
+@@ -966,6 +989,9 @@ export class Welcome {
            this.handler_.installPasswordManagers(c.passwordManagers,
                                                  c.stopSaving);
          }
@@ -64,7 +138,7 @@ index 58219b0..5216f6c 100644
          if (c.setDefault) {
            this.handler_.setAsDefaultBrowser();
          }
-@@ -979,6 +995,8 @@ export class Welcome {
+@@ -979,6 +1005,8 @@ export class Welcome {
      const what = input.dataset['what'];
      if (what === 'default') {
        this.choices_.setDefault = input.checked;
