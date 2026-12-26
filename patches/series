@@ -283,3 +283,11 @@ elvind/sync-history-line-strings.patch
 elvind/sync-history-line.patch
 elvind/start-with-windows.patch
 elvind/graphite-precompile.patch
+# The looks and the switches of Settings > Appearance.
+elvind/address-bar-text-centered.patch
+elvind/tab-icons-only-square.patch
+elvind/settings-reset-value-strings.patch
+elvind/settings-reset-value.patch
+elvind/settings-slider-follows-value.patch
+elvind/bookmarks-bar-hover-menu.patch
+elvind/tab-layout-switch.patch

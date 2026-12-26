@@ -193,6 +193,30 @@ timings, with the axis turned.
   It keeps its icon while it is dragged, and can be dragged from the X too,
   that under the pointer takes most of it.
 
+**Tabs move to the side: "Si ripiega e si srotola"** (David, 2026-12-25;
+preview `docs/motion/tab-layout-switch.html`, proposal 2;
+`browser/tabs/layout_switch.h`). When the tabs go from the row to the column:
+
+- 0-190 ms: the tabs of the row slide straight into the first one and vanish,
+  the first one last;
+- from 130 ms: the column opens while the page narrows (300 ms, soft curve);
+- from 190 ms: the items of the column unroll from the top, one every 35 ms
+  (at most 260 ms in all), 300 ms each, 16 px down plus a fade.
+
+From the column to the row it is the reverse: the column folds upwards and
+closes from 60 ms, then the row unrolls from the left (22 px). Group chips and
+the new tab button move as the tabs do; the group lines fade out at the start
+and come back at the end. No bounce, and row and column are never both full.
+
+What moves are pictures of the items that can be seen, each in its own layer:
+the window takes its new layout at once and only opens or closes the column a
+bit at a time. The page keeps the width it has without the column until the
+end, and what does not fit is cut, so it is laid out once. The two buttons on
+top of the column are not pictures: they come and go with it. Switching again on
+the way plays the same pictures backwards. A tab that opens, closes or becomes
+the active one, or a window that changes size, ends it at once. Switch:
+`ElvindTabLayoutSwitch`.
+
 #### Address bar and navigation
 
 - **Address bar: "Barra curata + frecce + linea"** (`barra-cd`). The bar
