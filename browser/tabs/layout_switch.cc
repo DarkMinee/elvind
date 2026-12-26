@@ -310,6 +310,11 @@ void LayoutSwitch::Update() {
     retaken_ = true;
     if (views::View* const to = to_.view(); to && clock_.IsShowing()) {
       client_.hide_strips.Run(false);
+      // As it is at the end: next to a column that is still closing the row is
+      // narrower, and its tabs would jump to their places once it is real.
+      open_ = to_vertical_ ? 1 : 0;
+      client_.relayout.Run();
+      to->GetWidget()->LayoutRootViewIfNecessary();
       Capture(to, to_side_);
       client_.hide_strips.Run(true);
     }
