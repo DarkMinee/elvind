@@ -1,0 +1,31 @@
+Elvind (ADR 17): the sliders of the new pages have their colours and
+are as tall as a row.
+
+diff --git a/chrome/browser/resources/settings/controls/settings_slider.css b/chrome/browser/resources/settings/controls/settings_slider.css
+--- a/chrome/browser/resources/settings/controls/settings_slider.css
++++ b/chrome/browser/resources/settings/controls/settings_slider.css
+@@ -59,3 +59,24 @@
+ #label-end {
+   margin-inline-start: 4px;
+ }
++
++/* Elvind: the look of its own settings pages. */
++:host-context(elvind-settings-row) div.outer {
++  flex: 1;
++  margin: 0;
++  min-width: 0;
++}
++
++:host-context(elvind-settings-row) cr-slider {
++  --cr-slider-active-color: var(--elvind-accent);
++  --cr-slider-container-color: var(--elvind-control);
++  --cr-slider-knob-color: var(--elvind-accent);
++  --cr-slider-knob-color-rgb: var(--elvind-accent-rgb);
++  box-sizing: border-box;
++}
++
++@media (forced-colors: active) {
++  :host-context(elvind-settings-row) cr-slider {
++    forced-color-adjust: none;
++  }
++}

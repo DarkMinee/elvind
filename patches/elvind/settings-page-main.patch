@@ -1,0 +1,93 @@
+Elvind (ADR 17): one page draws all the main sections; the pages
+of Chromium live only while one of their detail pages is shown.
+
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -14,6 +14,7 @@
+ import '../appearance_page/appearance_page_index.js';
+ import '../autofill_page/autofill_page_index.js';
+ import '../elvind_containers_page/elvind_containers_page.js';
++import '../elvind_page/elvind_settings_page.js';
+ import '../on_startup_page/on_startup_page.js';
+ import '../people_page/people_page_index.js';
+ import '../performance_page/performance_page_index.js';
+@@ -33,6 +34,7 @@
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {isMainRoute} from '../elvind_page/elvind_settings_model.js';
+ import {ensureLazyLoaded} from '../ensure_lazy_loaded.js';
+ import {loadTimeData} from '../i18n_setup.js';
+ import {pageVisibility} from '../page_visibility.js';
+@@ -60,7 +62,6 @@
+ 
+ export interface SettingsMainElement {
+   $: {
+-    noSearchResults: HTMLElement,
+     switcher: CrViewManagerElement,
+   };
+ }
+@@ -113,8 +114,6 @@
+   private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
+   private topLevelEquivalentRoute_: Route = getTopLevelRoute();
+   private currentQuery_: string = '';
+-  private hasSearched_: boolean = false;
+-  private renderedRoutes_: Set<Route> = new Set();
+ 
+   override connectedCallback() {
+     super.connectedCallback();
+@@ -128,21 +127,6 @@
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+     this.eventTracker_.removeAll();
+-  }
+-
+-  override willUpdate(changedProperties: PropertyValues<this>) {
+-    super.willUpdate(changedProperties);
+-
+-    const changedPrivateProperties =
+-        changedProperties as Map<PropertyKey, unknown>;
+-    if (changedPrivateProperties.has('inSearchMode_')) {
+-      this.hasSearched_ ||= this.inSearchMode_;
+-    }
+-    if (changedPrivateProperties.has('lastRoute_') && this.lastRoute_) {
+-      for (let r: Route|null = this.lastRoute_; r !== null; r = r.parent) {
+-        this.renderedRoutes_.add(r);
+-      }
+-    }
+   }
+ 
+   override updated(changedProperties: PropertyValues<this>) {
+@@ -183,7 +167,9 @@
+       return;
+     }
+ 
+-    const newSection = effectiveRoute.section;
++    // Elvind: one page draws all the main sections.
++    const newSection =
++        isMainRoute(effectiveRoute) ? 'elvind' : effectiveRoute.section;
+     const sectionElement = this.$.switcher.querySelector(`#${newSection}`);
+     assert(sectionElement);
+     await this.$.switcher.switchView(
+@@ -218,7 +204,7 @@
+     // Issue a search requests for each plugin.
+     const toSearch =
+         Array.from(this.$.switcher.querySelectorAll<HTMLElement&SettingsPlugin>(
+-            '[slot=view] > *:not(dom-if)'));
++            '#elvind > *'));
+     const promises = toSearch.map(async element => {
+       await customElements.whenDefined(element.tagName.toLowerCase());
+       if (query !== this.currentQuery_) {
+@@ -293,7 +279,10 @@
+   }
+ 
+   protected renderPlugin_(route: Route): boolean {
+-    return this.hasSearched_ || this.renderedRoutes_.has(route);
++    // Elvind: the pages of Chromium live only while one of their detail pages
++    // is shown, or they would open their own dialogs behind Elvind's page.
++    return !!this.lastRoute_ && !isMainRoute(this.lastRoute_) &&
++        route.contains(this.lastRoute_);
+   }
+ 
+   protected showPage_(

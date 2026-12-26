@@ -1,0 +1,25 @@
+Elvind (ADR 17): texts and initial values of the new pages.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -125,6 +125,7 @@
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/content_switches.h"
+ #include "crypto/crypto_buildflags.h"
++#include "elvind/settings/settings_page_data.h"
+ #include "elvind/tabs/tab_appearance.h"
+ #include "elvind/toolbar/address_bar_width.h"
+ #include "elvind/toolbar/bookmark_bar_prefs.h"
+@@ -799,7 +800,10 @@
+   };
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+   html_source->AddLocalizedStrings(base::DictValue().Set(
+-      "elvindPrefDefaults", GetElvindPrefDefaults(profile->GetPrefs())));
++      "elvindPrefDefaults",
++      elvind::settings::AddPageDefaults(
++          profile, GetElvindPrefDefaults(profile->GetPrefs()))));
++  elvind::settings::AddPageStrings(html_source);
+ 
+   html_source->AddBoolean("ntpSimplificationBookmarksBarEnabled",
+                           base::FeatureList::IsEnabled(
