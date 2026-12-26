@@ -364,7 +364,7 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
           const rows =
               this.getRows_([...group.rows, ...(group.more || [])])
                   .filter(row => {
-                    const known = wordsOf(section, group, row);
+                    const known = wordsOf(section, group, row, this.store_);
                     return words.every(word => known.includes(word));
                   });
           const title = group.text && group.text !== section.text ?
