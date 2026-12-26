@@ -155,6 +155,9 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   distances between the buttons, same 8 px before the window buttons. Going from
   the row to the column moves only the address bar and what the column on the
   left pushes.
+- **From the column to another row** (2026-12-26): the tabs unroll in the row
+  just chosen, never in the one they had before. A layout chosen while they are
+  still moving is reached from there, once they have arrived.
 
 ## Consequences
 

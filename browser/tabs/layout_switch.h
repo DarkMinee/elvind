@@ -69,6 +69,11 @@ class LayoutSwitch : public gfx::AnimationDelegate {
   // only while the layout at the end of the way is being measured, which the
   // page must not notice.
   double open_for_page() const { return open_for_page_; }
+  // Whether the row may still become another one at once: it is on its way in,
+  // but nothing of it is seen and its pictures are not taken yet.
+  bool row_can_change() const {
+    return !to_vertical_ && !retaken_ && open_ == 1;
+  }
   // The width of the column when it is all open.
   int column_width() const { return column_width_; }
 
