@@ -25,12 +25,14 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
    /* Centered cards has a max-width of var(--cr-centered-card-max-width)
     * and a width of a certain percentage. Therefore, to make room for the
     * cards to be at their max width, the flex-basis of #main needs to be
-@@ -53,10 +56,20 @@
+@@ -53,10 +56,22 @@
  cr-toolbar {
    min-height: 56px;
    --cr-toolbar-center-basis: var(--settings-main-basis);
-+  /* Without the padding that the field adds. */
-+  --cr-toolbar-field-width: calc(var(--settings-main-basis) - 12px);
++  /* As wide as the page below, also when that has less room. The 12px are the
++   * padding that the field adds. */
++  --cr-toolbar-field-max-width: calc(var(--settings-main-basis) - 12px);
++  --cr-toolbar-field-width: calc(100% - 12px);
 +  --cr-toolbar-search-field-background: var(--elvind-card);
 +  background: var(--elvind-ground);
  }
@@ -40,13 +42,13 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
    --cr-toolbar-left-spacer-width: var(--settings-menu-width);
 +  --elvind-side: calc((100% - 15px - var(--settings-menu-width) -
 +      var(--settings-main-basis)) / 2);
-+  /* 15px: the place of the scrollbar below. */
++  /* On the right the scrollbar below has 15px, and 12px are in the toolbar. */
 +  padding-inline: max(20px, var(--elvind-side))
-+      max(35px, var(--elvind-side));
++      max(23px, calc(var(--elvind-side) + 3px));
  }
  
  @media (prefers-color-scheme: light) {
-@@ -66,23 +79,25 @@
+@@ -66,23 +81,25 @@
  }
  
  #container {
@@ -75,7 +77,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
  }
  
  #left settings-menu {
-@@ -97,7 +112,7 @@
+@@ -97,7 +114,7 @@
  }
  
  #main {
@@ -84,7 +86,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
  }
  
  /* The breakpoint of 980px was decided on by the rounded sum of
-@@ -111,3 +126,46 @@
+@@ -111,3 +128,46 @@
      padding: 0 3px;
    }
  }
