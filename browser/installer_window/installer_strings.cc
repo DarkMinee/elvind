@@ -188,8 +188,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Ajouter Elvind à",
         .desktop = L"Bureau",
         .start_menu = L"Menu Démarrer",
-        .taskbar_hint = L"Pour la barre des tâches : clic droit sur Elvind dans le menu "
-                         L"Démarrer, puis « Épingler à la barre des tâches ».",
+        .taskbar_hint = L"Pour la barre des tâches : clic droit sur Elvind dans le menu "
+                         L"Démarrer, puis « Épingler à la barre des tâches ».",
         .open_when_done = L"Ouvrir Elvind à la fin",
         .start_with_windows = L"Démarrer Elvind avec Windows",
         .update_automatically = L"Mettre à jour Elvind automatiquement",
