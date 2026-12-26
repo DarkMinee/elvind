@@ -290,6 +290,8 @@ class Window {
   HGDIOBJ old_bitmap_ = nullptr;
   uint32_t* pixels_ = nullptr;
   SIZE size_ = {};
+  std::vector<uint8_t> blur_copy_;
+  std::vector<uint32_t> blur_sums_;
 
   Page page_ = Page::kStart;
   Result failure_ = Result::kFailed;
@@ -870,7 +872,8 @@ void Window::DrawLogo(float top) {
   }
 
   // A gust: a line that curls at the end, up (sign -1) or down (1).
-  const auto draw_gust = [&](float end, float y, float sign, float speed) {
+  const auto draw_gust = [&](float end, float y, float sign, float speed,
+                             float dash, float gap) {
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
     if (FAILED(factory_->CreatePathGeometry(&path)) ||
@@ -899,20 +902,21 @@ void Window::DrawLogo(float top) {
     dashed.lineJoin = D2D1_LINE_JOIN_ROUND;
     dashed.miterLimit = 10;
     dashed.dashStyle = D2D1_DASH_STYLE_CUSTOM;
-    constexpr std::array<float, 2> kDashes = {9, 55};  // In stroke widths.
+    // In stroke widths, and the stroke is 3.
+    const std::array<float, 2> dashes = {dash / 3, gap / 3};
     dashed.dashOffset = static_cast<float>(
-        -std::fmod((Now() - work_start_) * speed / 3, 64.0));
+        -std::fmod((Now() - work_start_) * speed, dash + gap) / 3);
     ComPtr<ID2D1StrokeStyle> style;
     if (SUCCEEDED(factory_->CreateStrokeStyle(
-            &dashed, kDashes.data(), static_cast<UINT32>(kDashes.size()),
+            &dashed, dashes.data(), static_cast<UINT32>(dashes.size()),
             &style))) {
       const float shine = .75f * stretch * std::min(1.f, progress_ * 5);
       target_->DrawGeometry(path.Get(), Brush(Rgb(0xFFFFFF, shine)), 3,
                             style.Get());
     }
   };
-  draw_gust(82 + 290 * amount, 36, -1, .16f);
-  draw_gust(92 + 400 * amount, 84, 1, .22f);
+  draw_gust(82 + 290 * amount, 36, -1, .16f, 26, 150);
+  draw_gust(92 + 400 * amount, 84, 1, .22f, 34, 190);
   Line(26, 60, 68 + 500 * amount, 60, helium, 9);
   target_->SetTransform(&base);
 }
@@ -1097,12 +1101,19 @@ void Window::Draw() {
   card_ = {kMargin, std::round(middle - height / 2), kMargin + kWidth,
            std::round(middle + height / 2)};
 
-  // The shadow, a few soft layers under the card.
-  for (int i = 0; i < 14; ++i) {
-    const float spread = 28.f - 2 * i;
-    Fill({card_.left - spread, card_.top - spread + 12, card_.right + spread,
-          card_.bottom + spread + 12},
-         kRadius + spread, Rgb(0, .021f));
+  // The shadow, 12 lower than the card: equal layers, thicker around its edge
+  // and thinner far from it, as in a blurred one (the inverse of smoothstep).
+  constexpr int kShadowLayers = 32;
+  constexpr float kShadowDrop = 12;
+  for (int i = 0; i < kShadowLayers; ++i) {
+    const float part = (i + .5f) / kShadowLayers;
+    const float spread = 64 * std::sin(std::asin(1 - 2 * part) / 3);
+    if (spread < -kShadowDrop) {
+      break;  // All under the card.
+    }
+    Fill({card_.left - spread, card_.top - spread + kShadowDrop,
+          card_.right + spread, card_.bottom + spread + kShadowDrop},
+         std::max(0.f, kRadius + spread), Rgb(0, 4 / 255.f));
   }
   Fill({card_.left - 1, card_.top - 1, card_.right + 1, card_.bottom + 1},
        kRadius + 1, Rgb(0, .14f));
@@ -1146,7 +1157,7 @@ void Window::Draw() {
     if (label) {
       label->GetMetrics(&metrics);
     }
-    const float half = std::max(72.f, metrics.width / 2 + 44);
+    const float half = metrics.width / 2 + 44;
     DrawButton(kMain, {kCenter - half, foot + 20, kCenter + half, foot + 66},
                main);
     const D2D1_RECT_F row = {card_.left + kPadding, foot + 74,
@@ -1202,52 +1213,75 @@ void Window::Draw() {
   }
 }
 
-// Three box blurs in place, close to a Gaussian one. Only when the window
-// opens and closes.
+// Two rounds of box blur, close to a Gaussian one. Only when the window opens
+// and closes, and only on the rows around the card: at 150% and more the
+// whole bitmap would not be ready for every frame. The vertical blur also goes
+// row by row, which is much faster than following each column down.
 void Window::Blur(int radius) {
   if (radius < 1) {
     return;
   }
   const int width = size_.cx;
-  const int height = size_.cy;
+  const int channels = width * 4;
+  // The shadow, and the window slightly larger while it leaves.
+  const float around = (kMargin + 14) * scale_ + 2 * radius;
+  const int top =
+      std::max(0, static_cast<int>(card_.top * scale_ - around));
+  const int bottom =
+      std::min(static_cast<int>(size_.cy),
+               static_cast<int>(card_.bottom * scale_ + around));
+  const int rows = bottom - top;
+  if (rows < 1) {
+    return;
+  }
   const uint32_t weight = 65536 / (2 * radius + 1);
-  std::vector<uint32_t> line(std::max(width, height));
-  const auto pass = [&](uint32_t* first, int count, int step) {
-    for (int i = 0; i < count; ++i) {
-      line[i] = first[i * step];
-    }
-    std::array<uint32_t, 4> sum = {};
-    const auto add = [&](int i, int sign) {
-      if (i < 0 || i >= count) {
-        return;
-      }
-      for (int c = 0; c < 4; ++c) {
-        sum[c] += sign * ((line[i] >> (8 * c)) & 255);
-      }
-    };
-    for (int i = 0; i < radius; ++i) {
-      add(i, 1);
-    }
-    for (int i = 0; i < count; ++i) {
-      add(i + radius, 1);
-      uint32_t pixel = 0;
-      for (int c = 0; c < 4; ++c) {
-        pixel |= ((sum[c] * weight) >> 16) << (8 * c);
-      }
-      first[i * step] = pixel;
-      add(i - radius, -1);
-    }
-  };
+  uint8_t* const image = reinterpret_cast<uint8_t*>(pixels_ + top * width);
+  blur_copy_.resize(static_cast<size_t>(rows) * channels);
+  blur_sums_.resize(channels);
   for (int round = 0; round < 2; ++round) {
-    for (int y = 0; y < height; ++y) {
-      pass(pixels_ + y * width, width, 1);
+    // Across: from the image to the copy.
+    for (int y = 0; y < rows; ++y) {
+      const uint8_t* const from = image + y * channels;
+      uint8_t* const to = blur_copy_.data() + y * channels;
+      std::array<uint32_t, 4> sum = {};
+      for (int x = -radius; x < width; ++x) {
+        const int in = (x + radius) * 4;
+        const int out = (x - radius - 1) * 4;
+        for (int c = 0; c < 4; ++c) {
+          sum[c] += in < channels ? from[in + c] : 0;
+          sum[c] -= out >= 0 ? from[out + c] : 0;
+          if (x >= 0) {
+            to[x * 4 + c] = static_cast<uint8_t>((sum[c] * weight) >> 16);
+          }
+        }
+      }
     }
-    for (int x = 0; x < width; ++x) {
-      pass(pixels_ + x, height, width);
+    // Down: from the copy back to the image.
+    std::fill(blur_sums_.begin(), blur_sums_.end(), 0u);
+    uint32_t* const sums = blur_sums_.data();
+    for (int y = -radius; y < rows; ++y) {
+      if (y + radius < rows) {
+        const uint8_t* const in = blur_copy_.data() + (y + radius) * channels;
+        for (int i = 0; i < channels; ++i) {
+          sums[i] += in[i];
+        }
+      }
+      if (y - radius - 1 >= 0) {
+        const uint8_t* const out =
+            blur_copy_.data() + (y - radius - 1) * channels;
+        for (int i = 0; i < channels; ++i) {
+          sums[i] -= out[i];
+        }
+      }
+      if (y >= 0) {
+        uint8_t* const to = image + y * channels;
+        for (int i = 0; i < channels; ++i) {
+          to[i] = static_cast<uint8_t>((sums[i] * weight) >> 16);
+        }
+      }
     }
   }
 }
-
 void Window::Render() {
   const RECT bounds = {0, 0, size_.cx, size_.cy};
   if (!window_ || FAILED(target_->BindDC(dc_, &bounds))) {

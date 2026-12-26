@@ -28,6 +28,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "base/win/dark_mode_support.h"
 #include "base/win/scoped_com_initializer.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_paths.h"
@@ -307,6 +308,8 @@ int ShowInstallerWindow(const base::CommandLine& command_line) {
   }
   base::win::ScopedCOMInitializer com;
   ::SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  // The menu of the languages is Windows' own: dark with the dark theme too.
+  base::win::AllowDarkModeForApp(true);
 
   Setup setup;
   // An Elvind already here is updated where it is, with no options.
