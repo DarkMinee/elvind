@@ -306,6 +306,9 @@ elvind/settings-reset-value.patch
 elvind/settings-slider-follows-value.patch
 elvind/bookmarks-bar-hover-menu.patch
 elvind/tab-layout-switch.patch
+elvind/toolbar-buttons-one-movement.patch
+elvind/tab-search-even-room.patch
+elvind/bookmarks-bar-hover-vertical-tabs.patch
 # The settings, arranged again (ADR 17): last, over all the pages before.
 elvind/settings-page-build.patch
 elvind/settings-page-router.patch

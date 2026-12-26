@@ -76,6 +76,9 @@ closed column begins, on either side, and the open column is in front of it, as
 it is in front of the page; the bookmarks do not move sideways. The pointer
 over the column does not open the bar or keep it open.
 
+With vertical tabs the bar opens from the row of the address bar only, also
+when "tabs below" stays chosen for when the tabs are horizontal again.
+
 ### The tab preview beside the column (2026-12-24)
 
 With vertical tabs the preview of a tab or of a group opens beside the
@@ -143,6 +146,11 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   of the window, with the order and the names of Settings. Ctrl+Shift+B pins a
   bar that shows on hover; pressed again, the bar shows on hover as before.
 - **From the row to the column and back**: ADR 10, "Tabs move to the side".
+- **Buttons that come and go** (2026-12-26): one movement for each, in 300 ms,
+  with what goes with it (the bar beside the shield). The room between its two
+  neighbours goes straight from what the row gives without the button to what
+  it gives with it, both asked to the layout before the start, so no icon
+  goes back or jumps at the ends (`browser/toolbar/appear.cc`).
 
 ## Consequences
 
