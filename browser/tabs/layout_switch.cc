@@ -317,6 +317,8 @@ void LayoutSwitch::Update() {
       open_ = to_vertical_ ? 1 : 0;
       client_.relayout.Run();
       to->GetWidget()->LayoutRootViewIfNecessary();
+      // The row may be another one than at the start: see row_can_change().
+      to_side_.region = to->ConvertRectToWidget(to->GetLocalBounds());
       Capture(to, to_side_);
       client_.hide_strips.Run(true);
     }
