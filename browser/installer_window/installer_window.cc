@@ -1282,6 +1282,7 @@ void Window::Blur(int radius) {
     }
   }
 }
+
 void Window::Render() {
   const RECT bounds = {0, 0, size_.cx, size_.cy};
   if (!window_ || FAILED(target_->BindDC(dc_, &bounds))) {
