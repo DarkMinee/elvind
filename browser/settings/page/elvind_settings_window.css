@@ -28,8 +28,16 @@
   column-gap: 5px;
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
-  grid-template-rows: 36px auto auto 112px;
+  /* The bars take their room from the page, as in a real window: always as
+   * tall, so what is under it does not move while a choice is made. */
+  grid-template-rows: 36px 0 auto minmax(0, 1fr);
+  height: 192px;
   overflow: clip;
+  transition: grid-template-rows 300ms var(--elvind-ease);
+}
+
+:host([layout=two-rows]) #window {
+  grid-template-rows: 36px 31px auto minmax(0, 1fr);
 }
 
 button {
@@ -253,7 +261,9 @@ cr-icon {
   grid-column: 1 / -1;
   grid-row: 4;
   justify-content: center;
+  min-height: 0;
   overflow: hidden;
+  transition: margin 300ms var(--elvind-ease);
 }
 
 :host([layout=vertical][side=left]) #page {
