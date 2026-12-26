@@ -76,6 +76,9 @@ closed column begins, on either side, and the open column is in front of it, as
 it is in front of the page; the bookmarks do not move sideways. The pointer
 over the column does not open the bar or keep it open.
 
+With vertical tabs the bar opens from the row of the address bar only, also
+when "tabs below" stays chosen for when the tabs are horizontal again.
+
 ### The tab preview beside the column (2026-12-24)
 
 With vertical tabs the preview of a tab or of a group opens beside the
@@ -124,6 +127,37 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
 - In a column of icons the new tab button looks like a square of 28 px, as
   the tabs and the groups. It is still clicked in all of its 32 px, and its
   shape grows to them while the column opens.
+
+### Centred, square, and back to the default (2026-12-25)
+
+- **Text of the address bar**: in a bar of 28 px its box was 18 px high, less
+  than the height of the font (19), and the text stood 1 px below the centre.
+  The box is now as high as the font needs. Capital letters are centred in the
+  bar, as in Brave and Helium.
+- **Icons only, in the row**: the visible part of a tab is a square of 28 px,
+  pinned tabs included; the site icon, the X that takes its place and the
+  sound icon are at its centre. The gaps between tabs do not change.
+- **Back to the default**: a small arrow before each slider and menu of
+  *Settings > Appearance* that Elvind adds, and before font size and page zoom,
+  shows only while the value is not the default one (`elvind-reset-button`).
+  Its place is always kept. The defaults are read from the prefs. Theme, new
+  tab page, switches and position of the tabs do not have it.
+- **Bookmarks bar**: "Show on mouse hover" is also in the menus of the bar and
+  of the window, with the order and the names of Settings. Ctrl+Shift+B pins a
+  bar that shows on hover; pressed again, the bar shows on hover as before.
+- **From the row to the column and back**: ADR 10, "Tabs move to the side".
+- **Buttons that come and go** (2026-12-26): one movement for each, in 300 ms,
+  with what goes with it (the bar beside the shield). The room between its two
+  neighbours goes straight from what the row gives without the button to what
+  it gives with it, both asked to the layout before the start, so no icon
+  goes back or jumps at the ends (`browser/toolbar/appear.cc`).
+- **The first row is the same in every layout** (2026-12-26): same height, same
+  distances between the buttons, same 8 px before the window buttons. Going from
+  the row to the column moves only the address bar and what the column on the
+  left pushes.
+- **From the column to another row** (2026-12-26): the tabs unroll in the row
+  just chosen, never in the one they had before. A layout chosen while they are
+  still moving is reached from there, once they have arrived.
 
 ## Consequences
 

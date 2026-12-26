@@ -1,0 +1,318 @@
+Elvind: the menus with "Show bookmarks bar" (right click on the bar, menu of the
+window) offer the bar that shows on hover too, with the order and the names of
+Settings > Appearance. Ctrl+Shift+B pins such a bar and, pressed again, puts it
+back to showing on hover.
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -435,6 +435,7 @@
+ #define IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW 51026
+ #define IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP 51027
+ #define IDC_BOOKMARK_BAR_OPEN_ALL_ISOLATED 51028
++#define IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER 51029
+ 
+ // Context menu items for Sharing
+ #define IDC_CONTENT_CONTEXT_GENERATE_QR_CODE 51034
+diff --git a/chrome/browser/ui/actions/chrome_action_id.h b/chrome/browser/ui/actions/chrome_action_id.h
+--- a/chrome/browser/ui/actions/chrome_action_id.h
++++ b/chrome/browser/ui/actions/chrome_action_id.h
+@@ -154,6 +154,8 @@
+     IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW) \
+   E(kActionBookmarkBarSubmenuAlwaysHide, \
+     IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE) \
++  E(kActionElvindBookmarkBarSubmenuOnHover, \
++    IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER) \
+   E(kActionBookmarkBarSubmenuOnlyOnNtp, \
+     IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP) \
+   E(kActionShowHistory, IDC_SHOW_HISTORY) \
+diff --git a/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc b/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
+--- a/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
+@@ -609,6 +609,14 @@ void BookmarkContextMenuController::ExecuteCommand(int id, int event_flags) {
+       break;
+     }
+ 
++    case IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER: {
++      prefs->SetInteger(
++          bookmarks::prefs::kBookmarkBarVisibilityState,
++          static_cast<int>(
++              bookmarks::BookmarkBarVisibilityState::kShowOnHover));
++      break;
++    }
++
+     case IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP: {
+       base::RecordAction(
+           base::UserMetricsAction("BookmarkBar_ContextMenu_OnlyShowOnNtp"));
+@@ -682,6 +690,10 @@ bool BookmarkContextMenuController::IsCommandIdChecked(int command_id) const {
+     return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
+            static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide);
+   }
++  if (command_id == IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER) {
++    return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
++           static_cast<int>(bookmarks::BookmarkBarVisibilityState::kShowOnHover);
++  }
+   if (command_id == IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP) {
+     return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
+            static_cast<int>(
+@@ -784,6 +796,7 @@ bool BookmarkContextMenuController::IsCommandIdEnabled(int command_id) const {
+     case IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW:
+     case IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE:
+     case IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP:
++    case IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER:
+       return !prefs->IsManagedPreference(
+                  bookmarks::prefs::kBookmarkBarVisibilityState) &&
+              !prefs->IsManagedPreference(bookmarks::prefs::kShowBookmarkBar);
+@@ -858,15 +871,19 @@ BookmarkContextMenuController::ComputeNodeToFocusForBookmarkManager() const {
+ }
+ 
+ void BookmarkContextMenuController::AddSubmenuItems() {
+-  submenu_model_->AddCheckItemWithStringId(
+-      IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
+-      IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE);
++  // Elvind: the choices of Settings > Appearance, with its order and names.
+   submenu_model_->AddCheckItemWithStringId(
+       IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW,
+-      IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW);
++      IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_SHOW);
++  submenu_model_->AddCheckItemWithStringId(
++      IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER,
++      IDS_SETTINGS_ELVIND_BOOKMARKS_BAR_ON_HOVER);
+   submenu_model_->AddCheckItemWithStringId(
+       IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP,
+-      IDS_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP);
++      IDS_SETTINGS_BOOKMARKS_BAR_ONLY_SHOW_ON_NTP);
++  submenu_model_->AddCheckItemWithStringId(
++      IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
++      IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_HIDE);
+   submenu_model_->AddSeparator(ui::NORMAL_SEPARATOR);
+   if (chrome::IsAppsShortcutEnabled(profile_)) {
+     submenu_model_->AddCheckItemWithStringId(
+diff --git a/chrome/browser/ui/bookmarks/bookmark_utils.cc b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+--- a/chrome/browser/ui/bookmarks/bookmark_utils.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+@@ -6,12 +6,15 @@
+ 
+ #include <stddef.h>
+ 
++#include <memory>
++
+ #include "base/check.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/notreached.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/supports_user_data.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
+ #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
+@@ -203,11 +206,25 @@ void ToggleBookmarkBarWhenVisible(content::BrowserContext* browser_context) {
+           ntp_features::kNtpSimplificationBookmarkBar)) {
+     auto current_state = static_cast<bookmarks::BookmarkBarVisibilityState>(
+         prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState));
++    // Elvind: a bar that shows on hover is pinned by the shortcut, and goes
++    // back to showing on hover when it is pressed again.
++    static constexpr char kElvindPinnedKey[] = "elvind_bookmark_bar_pinned";
+     if (current_state == bookmarks::BookmarkBarVisibilityState::kAlwaysShow) {
++      const bool on_hover = browser_context->GetUserData(kElvindPinnedKey);
++      browser_context->RemoveUserData(kElvindPinnedKey);
+       prefs->SetInteger(
+           bookmarks::prefs::kBookmarkBarVisibilityState,
+-          static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide));
++          static_cast<int>(
++              on_hover ? bookmarks::BookmarkBarVisibilityState::kShowOnHover
++                       : bookmarks::BookmarkBarVisibilityState::kAlwaysHide));
+     } else {
++      if (current_state ==
++          bookmarks::BookmarkBarVisibilityState::kShowOnHover) {
++        browser_context->SetUserData(
++            kElvindPinnedKey, std::make_unique<base::SupportsUserData::Data>());
++      } else {
++        browser_context->RemoveUserData(kElvindPinnedKey);
++      }
+       prefs->SetInteger(
+           bookmarks::prefs::kBookmarkBarVisibilityState,
+           static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysShow));
+diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -4473,7 +4473,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
+               bwi))
+           .SetActionId(kActionBookmarkBarSubmenuAlwaysShow)
+           .SetText(
+-              l10n_util::GetStringUTF16(IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW))
++              l10n_util::GetStringUTF16(IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_SHOW))
+           .Build());
+   root_action_item_->AddChild(
+       actions::ActionItem::Builder(
+@@ -4488,7 +4488,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
+               bwi))
+           .SetActionId(kActionBookmarkBarSubmenuAlwaysHide)
+           .SetText(
+-              l10n_util::GetStringUTF16(IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE))
++              l10n_util::GetStringUTF16(IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_HIDE))
+           .Build());
+   root_action_item_->AddChild(
+       actions::ActionItem::Builder(
+@@ -4503,7 +4503,22 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
+               bwi))
+           .SetActionId(kActionBookmarkBarSubmenuOnlyOnNtp)
+           .SetText(
+-              l10n_util::GetStringUTF16(IDS_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP))
++              l10n_util::GetStringUTF16(
++                  IDS_SETTINGS_BOOKMARKS_BAR_ONLY_SHOW_ON_NTP))
++          .Build());
++  // Elvind: the bar that comes down with the mouse on the top row.
++  root_action_item_->AddChild(
++      actions::ActionItem::Builder(
++          base::BindRepeating(
++              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
++                 actions::ActionInvocationContext context) {
++                chrome::SetBookmarkBarVisibilityState(
++                    bwi, bookmarks::BookmarkBarVisibilityState::kShowOnHover);
++              },
++              bwi))
++          .SetActionId(kActionElvindBookmarkBarSubmenuOnHover)
++          .SetText(l10n_util::GetStringUTF16(
++              IDS_SETTINGS_ELVIND_BOOKMARKS_BAR_ON_HOVER))
+           .Build());
+ 
+   root_action_item_->AddChild(
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1256,6 +1256,10 @@ void BrowserCommandController::HandleCommandWithDisposition(
+       SetBookmarkBarVisibilityState(
+           browser_, bookmarks::BookmarkBarVisibilityState::kAlwaysHide);
+       break;
++    case IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER:
++      SetBookmarkBarVisibilityState(
++          browser_, bookmarks::BookmarkBarVisibilityState::kShowOnHover);
++      break;
+     case IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP:
+       base::RecordAction(base::UserMetricsAction(
+           "WrenchMenu_Bookmarks_OnlyShowBookmarkBarOnNtp"));
+@@ -2417,6 +2421,8 @@ void BrowserCommandController::UpdateCommandsForBookmarkBar() {
+                                          visibility_commands_enabled);
+   command_updater_->UpdateCommandEnabled(IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP,
+                                          visibility_commands_enabled);
++  command_updater_->UpdateCommandEnabled(
++      IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER, visibility_commands_enabled);
+ 
+   const int bookmark_bar_state = profile()->GetPrefs()->GetInteger(
+       bookmarks::prefs::kBookmarkBarVisibilityState);
+@@ -2428,6 +2434,11 @@ void BrowserCommandController::UpdateCommandsForBookmarkBar() {
+       kActionBookmarkBarSubmenuAlwaysHide,
+       bookmark_bar_state ==
+           static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide));
++  UpdateCheckedState(
++      kActionElvindBookmarkBarSubmenuOnHover,
++      bookmark_bar_state ==
++          static_cast<int>(
++              bookmarks::BookmarkBarVisibilityState::kShowOnHover));
+   UpdateCheckedState(
+       kActionBookmarkBarSubmenuOnlyOnNtp,
+       bookmark_bar_state ==
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2030,6 +2030,10 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+     return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
+            static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide);
+   }
++  if (command_id == IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER) {
++    return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
++           static_cast<int>(bookmarks::BookmarkBarVisibilityState::kShowOnHover);
++  }
+   if (command_id == IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP) {
+     return prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) ==
+            static_cast<int>(
+diff --git a/chrome/browser/ui/toolbar/bookmark_sub_menu_model.cc b/chrome/browser/ui/toolbar/bookmark_sub_menu_model.cc
+--- a/chrome/browser/ui/toolbar/bookmark_sub_menu_model.cc
++++ b/chrome/browser/ui/toolbar/bookmark_sub_menu_model.cc
+@@ -54,15 +54,19 @@ void BookmarkSubMenuModel::Build(BrowserWindowInterface* browser) {
+           ntp_features::kNtpSimplificationBookmarkBar)) {
+     bookmark_bar_sub_menu_model_ =
+         std::make_unique<ui::SimpleMenuModel>(delegate());
+-    bookmark_bar_sub_menu_model_->AddCheckItemWithStringId(
+-        IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
+-        IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE);
++    // Elvind: the choices of Settings > Appearance, with its order and names.
+     bookmark_bar_sub_menu_model_->AddCheckItemWithStringId(
+         IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW,
+-        IDS_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW);
++        IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_SHOW);
++    bookmark_bar_sub_menu_model_->AddCheckItemWithStringId(
++        IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER,
++        IDS_SETTINGS_ELVIND_BOOKMARKS_BAR_ON_HOVER);
+     bookmark_bar_sub_menu_model_->AddCheckItemWithStringId(
+         IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP,
+-        IDS_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP);
++        IDS_SETTINGS_BOOKMARKS_BAR_ONLY_SHOW_ON_NTP);
++    bookmark_bar_sub_menu_model_->AddCheckItemWithStringId(
++        IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
++        IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_HIDE);
+     AddSubMenuWithStringIdAndIcon(
+         IDC_BOOKMARK_BAR_SUBMENU, IDS_BOOKMARK_BAR_SUBMENU_LABEL,
+         bookmark_bar_sub_menu_model_.get(),
+diff --git a/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc b/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc
+--- a/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc
++++ b/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc
+@@ -806,11 +806,14 @@ void ActionAppMenuManager::AddYourChromeActions(actions::ActionItem* root) {
+                       kActionBookmarkBarSubmenu,
+                       [](AppMenuBuilder& bar_sub) {
+                         bar_sub
+-                            .AddAction(kActionBookmarkBarSubmenuAlwaysHide,
+-                                       {.is_checkable = true})
++                            // Elvind: in the order of Settings > Appearance.
+                             .AddAction(kActionBookmarkBarSubmenuAlwaysShow,
+                                        {.is_checkable = true})
++                            .AddAction(kActionElvindBookmarkBarSubmenuOnHover,
++                                       {.is_checkable = true})
+                             .AddAction(kActionBookmarkBarSubmenuOnlyOnNtp,
++                                       {.is_checkable = true})
++                            .AddAction(kActionBookmarkBarSubmenuAlwaysHide,
+                                        {.is_checkable = true});
+                       },
+                       {.element_id =
+diff --git a/chrome/browser/ui/views/app_menu/action_app_menu_metrics.cc b/chrome/browser/ui/views/app_menu/action_app_menu_metrics.cc
+--- a/chrome/browser/ui/views/app_menu/action_app_menu_metrics.cc
++++ b/chrome/browser/ui/views/app_menu/action_app_menu_metrics.cc
+@@ -503,6 +503,9 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
+       RecordAction(MENU_ACTION_BOOKMARK_BAR_ALWAYS_SHOW,
+                    "BookmarkBarAlwaysShow");
+       break;
++    case kActionElvindBookmarkBarSubmenuOnHover:
++      RecordTimeToAction();
++      break;
+     case kActionBookmarkBarSubmenuOnlyOnNtp:
+       RecordAction(MENU_ACTION_BOOKMARK_BAR_ONLY_ON_NTP,
+                    "BookmarkBarOnlyOnNtp");
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_context_menu.cc b/chrome/browser/ui/views/bookmarks/bookmark_context_menu.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_context_menu.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_context_menu.cc
+@@ -152,6 +152,7 @@ bool BookmarkContextMenu::ShouldExecuteCommandWithoutClosingMenu(
+     const ui::Event& e) {
+   if (id == IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW ||
+       id == IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE ||
++      id == IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER ||
+       id == IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP) {
+     return true;
+   }
+@@ -187,6 +188,7 @@ void BookmarkContextMenu::DidExecuteCommand(int command_id) {
+ 
+   if (command_id == IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW ||
+       command_id == IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE ||
++      command_id == IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER ||
+       command_id == IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP) {
+     UpdateSubMenuState();
+   }
+@@ -195,6 +197,7 @@ void BookmarkContextMenu::DidExecuteCommand(int command_id) {
+ void BookmarkContextMenu::UpdateSubMenuState() {
+   for (int id : {IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW,
+                  IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
++                 IDC_ELVIND_BOOKMARK_BAR_SUBMENU_ON_HOVER,
+                  IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP}) {
+     views::MenuItemView* item = menu_->GetMenuItemByID(id);
+     if (item) {

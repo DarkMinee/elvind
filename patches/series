@@ -198,10 +198,13 @@ elvind/tab-group-underline-flat.patch
 elvind/motion-permission-options.patch
 elvind/cookies-block-third-party.patch
 elvind/updater.patch
-elvind/installer-scope-choice.patch
+elvind/installer-window-start.patch
 elvind/installer-folder-switch.patch
 elvind/installer-folder-setup.patch
 elvind/installer-uninstall-folder.patch
+elvind/installer-window.patch
+elvind/installer-window-progress.patch
+elvind/installer-window-start-menu.patch
 elvind/version-elvind-release.patch
 elvind/elvind-scheme.patch
 elvind/executable-name.patch
@@ -299,3 +302,17 @@ elvind/containers-clear-data.patch
 elvind/containers-saved-groups.patch
 elvind/containers-welcome.patch
 elvind/containers-site-rules.patch
+# The looks and the switches of Settings > Appearance.
+elvind/address-bar-text-centered.patch
+elvind/tab-icons-only-square.patch
+elvind/settings-reset-value-strings.patch
+elvind/settings-reset-value.patch
+elvind/settings-slider-follows-value.patch
+elvind/bookmarks-bar-hover-menu.patch
+elvind/tab-layout-switch.patch
+elvind/toolbar-buttons-one-movement.patch
+elvind/tab-search-even-room.patch
+elvind/bookmarks-bar-hover-vertical-tabs.patch
+elvind/first-row-same-place.patch
+elvind/page-follows-column.patch
+elvind/row-chosen-in-vertical-tabs.patch
