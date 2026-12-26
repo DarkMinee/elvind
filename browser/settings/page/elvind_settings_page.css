@@ -37,7 +37,9 @@ section {
   scroll-margin-top: 12px;
 }
 
-elvind-settings-window ~ section {
+/* Below the window on top, which stays in sight. */
+elvind-settings-window ~ section,
+elvind-settings-window ~ section elvind-settings-row {
   scroll-margin-top: 220px;
 }
 

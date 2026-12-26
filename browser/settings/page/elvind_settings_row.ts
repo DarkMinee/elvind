@@ -151,11 +151,11 @@ export class ElvindSettingsRowElement extends CrLitElement {
     body.classList.add('flash');
   }
 
-  focusControl() {
+  focusControl(options?: FocusOptions) {
     this.shadowRoot
         .querySelector<HTMLElement>(
             '#control, [role=radio][tabindex="0"], button, cr-button')
-        ?.focus();
+        ?.focus(options);
   }
 
   // Values.

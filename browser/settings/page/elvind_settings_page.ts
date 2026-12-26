@@ -238,18 +238,19 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
       // A row that this browser does not have.
       return;
     }
-    target.scrollIntoView({
-      block: target.dataset['row'] ? 'center' : 'start',
-      behavior: quiet || prefersReducedMotion() ? 'auto' : 'smooth',
-    });
     if (target.dataset['row']) {
       const row = target as ElvindSettingsRowElement;
       await row.updateComplete;
-      row.focusControl();
+      // Before the scroll: the focus would stop it halfway.
+      row.focusControl({preventScroll: true});
       if (!quiet) {
         row.flash();
       }
     }
+    target.scrollIntoView({
+      block: target.dataset['row'] ? 'center' : 'start',
+      behavior: quiet || prefersReducedMotion() ? 'auto' : 'smooth',
+    });
   }
 
   private async whenReady_() {
