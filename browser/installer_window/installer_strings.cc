@@ -33,7 +33,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Add Elvind to",
         .desktop = L"Desktop",
         .start_menu = L"Start menu",
-        .taskbar = L"Taskbar",
+        .taskbar_hint = L"For the taskbar: right-click Elvind in the Start menu, "
+                         L"then “Pin to taskbar”.",
         .open_when_done = L"Open Elvind when done",
         .start_with_windows = L"Start Elvind with Windows",
         .update_automatically = L"Update Elvind automatically",
@@ -83,7 +84,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Aggiungi Elvind a",
         .desktop = L"Desktop",
         .start_menu = L"Menu Start",
-        .taskbar = L"Barra applicazioni",
+        .taskbar_hint = L"Per la barra delle applicazioni: tasto destro su Elvind nel "
+                         L"menu Start, poi “Aggiungi alla barra delle applicazioni”.",
         .open_when_done = L"Apri Elvind al termine",
         .start_with_windows = L"Avvia Elvind con Windows",
         .update_automatically = L"Aggiorna Elvind automaticamente",
@@ -134,7 +136,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Añadir Elvind a",
         .desktop = L"Escritorio",
         .start_menu = L"Menú Inicio",
-        .taskbar = L"Barra de tareas",
+        .taskbar_hint = L"Para la barra de tareas: clic derecho en Elvind en el menú "
+                         L"Inicio y “Anclar a la barra de tareas”.",
         .open_when_done = L"Abrir Elvind al terminar",
         .start_with_windows = L"Iniciar Elvind con Windows",
         .update_automatically = L"Actualizar Elvind automáticamente",
@@ -185,7 +188,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Ajouter Elvind à",
         .desktop = L"Bureau",
         .start_menu = L"Menu Démarrer",
-        .taskbar = L"Barre des tâches",
+        .taskbar_hint = L"Pour la barre des tâches : clic droit sur Elvind dans le menu "
+                         L"Démarrer, puis « Épingler à la barre des tâches ».",
         .open_when_done = L"Ouvrir Elvind à la fin",
         .start_with_windows = L"Démarrer Elvind avec Windows",
         .update_automatically = L"Mettre à jour Elvind automatiquement",
@@ -235,7 +239,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Elvind hinzufügen zu",
         .desktop = L"Desktop",
         .start_menu = L"Startmenü",
-        .taskbar = L"Taskleiste",
+        .taskbar_hint = L"Für die Taskleiste: Rechtsklick auf Elvind im Startmenü, "
+                         L"dann „An Taskleiste anheften“.",
         .open_when_done = L"Elvind danach öffnen",
         .start_with_windows = L"Elvind mit Windows starten",
         .update_automatically = L"Elvind automatisch aktualisieren",
@@ -287,7 +292,8 @@ constexpr std::array<Strings, 6> kStrings = {{
         .add_to = L"Adicionar o Elvind a",
         .desktop = L"Área de trabalho",
         .start_menu = L"Menu Iniciar",
-        .taskbar = L"Barra de tarefas",
+        .taskbar_hint = L"Para a barra de tarefas: clique com o botão direito no Elvind "
+                         L"no menu Iniciar e em “Fixar na barra de tarefas”.",
         .open_when_done = L"Abrir o Elvind ao terminar",
         .start_with_windows = L"Iniciar o Elvind com o Windows",
         .update_automatically = L"Atualizar o Elvind automaticamente",

@@ -38,7 +38,7 @@ using Microsoft::WRL::ComPtr;
 // Everything is in the design's units (1/96 inch) and scaled for the screen.
 constexpr float kWidth = 520;
 constexpr float kMargin = 44;  // Room for the shadow around the card.
-constexpr float kMaxHeight = 640;
+constexpr float kMaxHeight = 688;
 constexpr float kPadding = 28;
 constexpr float kRadius = 12;
 constexpr float kLogoHeight = 121;
@@ -178,7 +178,6 @@ enum Item {
   kFolder,
   kDesktop,
   kStartMenu,
-  kTaskbar,
   kOpenWhenDone,
   kStartWithWindows,
   kUpdateAutomatically,
@@ -436,7 +435,6 @@ bool Window::Create() {
   theme_ = light_ ? kLight : kDark;
   on_[kDesktop].Set(choices_.desktop);
   on_[kStartMenu].Set(choices_.start_menu);
-  on_[kTaskbar].Set(choices_.taskbar);
   on_[kOpenWhenDone].Set(choices_.open_when_done);
   on_[kStartWithWindows].Set(choices_.start_with_windows);
   on_[kUpdateAutomatically].Set(choices_.update_automatically);
@@ -805,10 +803,6 @@ void Window::DrawTile(Item item,
       }
       break;
     default:
-      Outline({x + 2.2f, y + 3.2f, x + 21.8f, y + 20.8f}, 2.8f, ink, kPen);
-      Line(x + 3, y + 15, x + 21, y + 15, ink, kPen);
-      Line(x + 8, y + 17.9f, x + 8.01f, y + 17.9f, ink, kPen);
-      Line(x + 12, y + 17.9f, x + 12.01f, y + 17.9f, ink, kPen);
       break;
   }
   if (t > .01f) {  // The tick grows from its corner.
@@ -991,14 +985,16 @@ float Window::DrawPanel(float top) {
   // The icons.
   Text(text.add_to, {left, y, right, y + 18}, 13, theme_.soft, false, true);
   y += 24;
-  const float tile = (width - 16) / 3;
+  const float tile = (width - 8) / 2;
   DrawTile(kDesktop, {left, y, left + tile, y + 68}, text.desktop,
            choices_.desktop);
-  DrawTile(kStartMenu, {left + tile + 8, y, left + 2 * tile + 8, y + 68},
-           text.start_menu, choices_.start_menu);
-  DrawTile(kTaskbar, {right - tile, y, right, y + 68}, text.taskbar,
-           choices_.taskbar && !choices_.all_users);
-  y += 80;
+  DrawTile(kStartMenu, {right - tile, y, right, y + 68}, text.start_menu,
+           choices_.start_menu);
+  y += 76;
+  const float hint_height = TextHeight(text.taskbar_hint, width, 13);
+  Text(text.taskbar_hint, {left, y, right, y + hint_height}, 13, theme_.soft,
+       false, false, true);
+  y += hint_height + 12;
 
   DrawSwitch(kOpenWhenDone, y, text.open_when_done, choices_.open_when_done);
   y += 31;
@@ -1044,7 +1040,8 @@ void Window::Draw() {
       TextHeight(choices_.all_users ? text.note_all_users : text.note_just_me,
                  inner, 13) +
       (bad_folder_ ? TextHeight(text.bad_folder, inner, 13) + 6 : 0);
-  const float panel_height = 390 + note_height;
+  const float panel_height =
+      398 + note_height + TextHeight(text.taskbar_hint, inner, 13);
   std::wstring title = L"Elvind";
   std::wstring subtitle;
   const wchar_t* main = nullptr;
@@ -1095,7 +1092,7 @@ void Window::Draw() {
   }
   foot_.Go(main ? 126 : 56, still_ ? 0 : kUnrollTime);
   const float foot_height = foot_.Get();
-  static_assert(kTop + 390 + 90 + 126 <= kMaxHeight);
+  static_assert(kTop + 398 + 90 + 40 + 126 <= kMaxHeight);
   const float height =
       kTop + Lerp(head_height, panel_height, open) + foot_height;
 
@@ -1329,10 +1326,7 @@ void Window::Render() {
 
 bool Window::Enabled(Item item) const {
   switch (item) {
-    case kFolder:
-    case kTaskbar:
-      // For everyone the folder is Program Files, and Windows has no taskbar
-      // shared by all the users.
+    case kFolder:  // For everyone it is Program Files.
       return !choices_.all_users;
     default:
       return true;
@@ -1402,7 +1396,6 @@ void Window::Press(Item item) {
       choices_.all_users = item == kAllUsers;
       bad_folder_ = false;
       scope_.Go(choices_.all_users, still_ ? 0 : 280);
-      on_[kTaskbar].Go(choices_.taskbar && !choices_.all_users, time);
       break;
     case kFolder:
       PickFolder();
@@ -1412,18 +1405,6 @@ void Window::Press(Item item) {
       break;
     case kStartMenu:
       flip(choices_.start_menu);
-      // Windows pins to the taskbar the icon that is in the Start menu.
-      if (!choices_.start_menu) {
-        choices_.taskbar = false;
-        on_[kTaskbar].Go(0, time);
-      }
-      break;
-    case kTaskbar:
-      flip(choices_.taskbar);
-      if (choices_.taskbar) {
-        choices_.start_menu = true;
-        on_[kStartMenu].Go(1, time);
-      }
       break;
     case kOpenWhenDone:
       flip(choices_.open_when_done);

@@ -21,7 +21,7 @@ Portuguese). Over an Elvind already installed it only offers to update it.
 | Option | At first | Where it goes |
 | --- | --- | --- |
 | Just me / all users, folder | just me, `%LOCALAPPDATA%\Elvind` | setup's `--system-level`, `--install-dir` (ADR 13) |
-| Desktop, Start menu, taskbar | on | `--installerdata`, `distribution` |
+| Desktop, Start menu | on | `--installerdata`, `distribution` |
 | Open Elvind when done | on | the window itself |
 | Start with Windows | off (ADR 15) | Local State; Elvind registers itself when it starts, so if it isn't to open when done, the window starts it with `--no-startup-window` |
 | Update automatically | on | Local State |
@@ -47,10 +47,10 @@ Limits:
 
 - Windows lets nobody pin to the top of the Start menu: Elvind is among the
   apps and in the search.
-- Pinning to the taskbar is Chromium's own code, on an interface Microsoft
-  doesn't document. It starts from the icon in the Start menu, so it needs it
-  (`installer-window-start-menu.patch`), and it works only for the user who
-  installs: it is not offered for all users.
+- No icon on the taskbar: Chromium's code for it uses an interface Microsoft
+  doesn't document, and on Windows 11 it reports success while no icon appears
+  (tried with real installations, 2026-12-26). Options says how to add it by
+  hand from the Start menu.
 - The settings in Local State are of the person who installs, also when Elvind
   is installed for all users.
 - The window works with the keyboard, but a screen reader only gets its title:

@@ -19,7 +19,6 @@ struct Choices {
   std::wstring folder;
   bool desktop = true;
   bool start_menu = true;
-  bool taskbar = true;
   bool open_when_done = true;
   bool start_with_windows = false;
   bool update_automatically = true;

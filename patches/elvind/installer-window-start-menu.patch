@@ -1,5 +1,5 @@
-Elvind (ADR 17): the icon in the Start menu can be left out, like those on
-the desktop and on the taskbar. Pinning to the taskbar needs it.
+Elvind (ADR 17): the icon in the Start menu can be left out, like the one
+on the desktop. Pinning to the taskbar needs it, so it is skipped too.
 diff --git a/chrome/installer/setup/install.cc b/chrome/installer/setup/install.cc
 --- a/chrome/installer/setup/install.cc
 +++ b/chrome/installer/setup/install.cc

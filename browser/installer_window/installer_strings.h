@@ -35,7 +35,7 @@ struct Strings {
   const wchar_t* add_to;
   const wchar_t* desktop;
   const wchar_t* start_menu;
-  const wchar_t* taskbar;
+  const wchar_t* taskbar_hint;
   const wchar_t* open_when_done;
   const wchar_t* start_with_windows;
   const wchar_t* update_automatically;

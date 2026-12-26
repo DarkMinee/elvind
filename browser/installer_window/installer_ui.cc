@@ -131,7 +131,7 @@ void WriteBrowserChoices(const Choices& initial, const Choices& choices) {
 }
 
 // The icons not wanted, in the file setup.exe takes with --installerdata and
-// then deletes. Empty if they are all wanted.
+// then deletes. Empty if it can't be written.
 base::FilePath WriteInstallerData(const Choices& choices) {
   base::DictValue distribution;
   if (!choices.desktop) {
@@ -141,13 +141,9 @@ base::FilePath WriteInstallerData(const Choices& choices) {
   if (!choices.start_menu) {
     distribution.Set(kDoNotCreateStartMenuShortcut, true);
   }
-  if (!choices.taskbar) {
-    distribution.Set(installer::initial_preferences::kDoNotCreateTaskbarShortcut,
-                     true);
-  }
-  if (distribution.empty()) {
-    return {};
-  }
+  // Windows says yes to an installer that pins to the taskbar, but doesn't pin.
+  distribution.Set(installer::initial_preferences::kDoNotCreateTaskbarShortcut,
+                   true);
   base::DictValue data;
   data.Set(installer::initial_preferences::kDistroDict,
            std::move(distribution));
