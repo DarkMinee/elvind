@@ -1,0 +1,87 @@
+Elvind (ADR 16): icon and name of the container on the right of the address
+bar.
+
+diff --git a/chrome/browser/ui/views/location_bar/BUILD.gn b/chrome/browser/ui/views/location_bar/BUILD.gn
+index be035d9..16437af 100644
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -73,6 +73,7 @@ source_set("impl") {
+   deps = [
+     ":icon_label_bubble",
+     ":location_bar",
++    "//elvind/containers:container_chip",
+     "//elvind/motion",
+     "//elvind/motion:flight",
+     "//elvind/toolbar:load_line",
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index c70cb59..76d989b 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -143,6 +143,7 @@
+ #include "base/containers/flat_map.h"
+ #include "base/containers/flat_set.h"
+ #include "base/task/sequenced_task_runner.h"
++#include "elvind/containers/container_chip.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/motion/widget_motion.h"
+ #include "elvind/toolbar/load_line_view.h"
+@@ -540,6 +541,9 @@ void LocationBarView::Init() {
+         std::make_unique<elvind::toolbar::PermissionCapsuleModel>(
+             base::BindRepeating(&LocationBarView::UpdateContentSettingsIcons,
+                                 base::Unretained(this)));
++    // The container of the tab (ADR 16).
++    elvind_container_chip_ =
++        AddChildView(std::make_unique<elvind::containers::ContainerChip>());
+   }
+ 
+   std::vector<actions::ActionItem*> page_action_items = {};
+@@ -1028,6 +1032,15 @@ void LocationBarView::Layout(PassKey) {
+                   LayoutConstant::kLocationBarTrailingDecorationAimEdgePadding)
+             : trailing_decorations_edge_padding);
+   }
++  // Elvind (ADR 16): the container, before the icons of the page.
++  if (elvind_container_chip_ && elvind_container_chip_->GetVisible()) {
++    const int chip_height =
++        std::min(elvind::containers::ContainerChip::kHeight, height());
++    trailing_decorations.AddDecoration(
++        (height() - chip_height) / 2, chip_height, /*auto_collapse=*/false,
++        /*max_fraction=*/0, /*intra_item_padding=*/0,
++        /*edge_padding=*/kElvindCapsuleMargin, elvind_container_chip_);
++  }
+   add_trailing_decoration(ai_mode_hint_label_, /*intra_item_padding=*/0,
+                           /*edge_padding=*/trailing_decorations_edge_padding);
+   for (ContentSettingImageView* view :
+@@ -1197,6 +1210,9 @@ void LocationBarView::Update(WebContents* contents) {
+   if (elvind_load_line_) {
+     elvind_load_line_->Watch(GetWebContents());
+   }
++  if (elvind_container_chip_) {
++    elvind_container_chip_->Watch(GetWebContents());
++  }
+ 
+   RefreshContentSettingViews();
+   RefreshPageActionIconViews();
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.h b/chrome/browser/ui/views/location_bar/location_bar_view.h
+index cd780af..e0e8655 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -78,6 +78,10 @@ class ImageButton;
+ class Label;
+ }  // namespace views
+ 
++namespace elvind::containers {
++class ContainerChip;
++}
++
+ namespace elvind::toolbar {
+ class LoadLineView;
+ class PermissionCapsule;
+@@ -667,6 +671,8 @@ class LocationBarView
+   raw_ptr<elvind::toolbar::LoadLineView> elvind_load_line_ = nullptr;
+   // Elvind (ADR 10): the permission capsule.
+   raw_ptr<elvind::toolbar::PermissionCapsule> elvind_capsule_ = nullptr;
++  // The container of the tab (ADR 16).
++  raw_ptr<elvind::containers::ContainerChip> elvind_container_chip_ = nullptr;
+   std::unique_ptr<elvind::toolbar::PermissionCapsuleModel>
+       elvind_capsule_model_;
+   // The tab whose permissions it shows.

@@ -1,0 +1,300 @@
+Elvind (ADR 16): the line on a tab in the colour of its container, on top and
+in the column; the container in the accessible name and in the hover card.
+
+diff --git a/chrome/browser/ui/tabs/tab_data.cc b/chrome/browser/ui/tabs/tab_data.cc
+index fd524a9..6d875c3 100644
+--- a/chrome/browser/ui/tabs/tab_data.cc
++++ b/chrome/browser/ui/tabs/tab_data.cc
+@@ -24,6 +24,8 @@
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/containers/container_store.h"
++#include "elvind/containers/containers.h"
+ 
+ namespace tabs {
+ 
+@@ -57,6 +59,15 @@ TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
+   tab_data.pinned = tab_interface->IsPinned();
+   tab_data.blocked = tab_interface->IsBlocked();
+ 
++  // Elvind: the container of the tab (ADR 16).
++  if (const elvind::containers::Container* const container =
++          elvind::containers::GetContainer(tab_interface->GetContents())) {
++    tab_data.elvind_container_id = container->id;
++    tab_data.elvind_container_name = container->name;
++    tab_data.elvind_container_color =
++        elvind::containers::GetColor(container->color);
++  }
++
+   ThumbnailTabHelper* const thumbnail_tab_helper =
+       ThumbnailTabHelper::From(tab_interface);
+   tab_data.thumbnail =
+@@ -100,7 +111,10 @@ bool TabData::operator==(const TabData& other) const {
+          last_committed_url == other.last_committed_url &&
+          alert_state == other.alert_state && pinned == other.pinned &&
+          blocked == other.blocked && thumbnail == other.thumbnail &&
+-         tab_resource_usage == other.tab_resource_usage;
++         tab_resource_usage == other.tab_resource_usage &&
++         elvind_container_id == other.elvind_container_id &&
++         elvind_container_name == other.elvind_container_name &&
++         elvind_container_color == other.elvind_container_color;
+ }
+ 
+ TabDataObserver::TabDataObserver(TabInterface* tab_interface)
+@@ -134,6 +148,14 @@ TabDataObserver::TabDataObserver(TabInterface* tab_interface)
+           base::BindRepeating(&TabDataObserver::OnResourceUsageChanged,
+                               base::Unretained(this)));
+ 
++  // Elvind: name and color of the container can change in Settings (ADR 16).
++  if (auto* const containers = elvind::containers::ContainerStore::From(
++          tab_interface_->GetContents()->GetBrowserContext())) {
++    elvind_containers_subscription_ =
++        containers->RegisterOnChanged(base::BindRepeating(
++            &TabDataObserver::OnTabUIChange, base::Unretained(this)));
++  }
++
+   // Initialize the tab data.
+   OnTabUIChange();
+ }
+@@ -209,6 +231,7 @@ void TabDataObserver::OnTabDetached(tabs::TabInterface* tab_interface,
+     blocked_state_change_subscription_ = base::CallbackListSubscription();
+     tab_detached_subscription_ = base::CallbackListSubscription();
+     tab_resource_usage_subscription_ = base::CallbackListSubscription();
++    elvind_containers_subscription_ = base::CallbackListSubscription();
+     tab_interface_ = nullptr;
+   }
+ }
+diff --git a/chrome/browser/ui/tabs/tab_data.h b/chrome/browser/ui/tabs/tab_data.h
+index 13cf9c4..fa6d5f2 100644
+--- a/chrome/browser/ui/tabs/tab_data.h
++++ b/chrome/browser/ui/tabs/tab_data.h
+@@ -69,6 +69,11 @@ struct TabData {
+   bool pinned = false;
+   bool blocked = false;
+ 
++  // Elvind: the container of the tab; no id for none (ADR 16).
++  std::string elvind_container_id;
++  std::u16string elvind_container_name;
++  uint32_t elvind_container_color = 0;
++
+   scoped_refptr<ThumbnailImage> thumbnail;
+   scoped_refptr<const TabResourceUsage> tab_resource_usage;
+   base::WeakPtr<tab_groups::CollaborationMessagingTabData>
+@@ -112,6 +117,7 @@ class TabDataObserver {
+   base::CallbackListSubscription tab_discarded_subscription_;
+   base::CallbackListSubscription tab_detached_subscription_;
+   base::CallbackListSubscription tab_resource_usage_subscription_;
++  base::CallbackListSubscription elvind_containers_subscription_;
+   base::RepeatingCallbackList<void(TabChangeType, const TabData&)>
+       tab_data_changed_callback_list_;
+ };
+diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
+index 94bd214..509e528 100644
+--- a/chrome/browser/ui/views/tabs/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/BUILD.gn
+@@ -259,6 +259,7 @@ source_set("tab_impl") {
+   sources = [ "tab.cc" ]
+ 
+   deps = [
++    "//elvind/containers:container_line",
+     ":base",
+     ":tab",
+     ":tab_strip",
+diff --git a/chrome/browser/ui/views/tabs/common/BUILD.gn b/chrome/browser/ui/views/tabs/common/BUILD.gn
+index 343eeda..9fc6269 100644
+--- a/chrome/browser/ui/views/tabs/common/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/common/BUILD.gn
+@@ -99,6 +99,7 @@ source_set("impl") {
+   deps = [
+     "//base:i18n",
+     "//elvind/motion",
++    "//elvind/containers:container_line",
+     "//elvind/tabs:group_chip",
+     "//elvind/tabs:group_icons",
+     "//elvind/tabs:tab_motion",
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
+index 02dc9d1..3306626 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -67,6 +67,7 @@
+ #include "components/tabs/public/tab_collection_types.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/containers/container_line.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/tabs/group_chip.h"
+ #include "elvind/tabs/tab_motion.h"
+@@ -941,13 +942,26 @@ void TabView::PaintChildren(const views::PaintInfo& info) {
+ }
+ 
+ void TabView::OnPaint(gfx::Canvas* canvas) {
++  // Elvind: the line of the container, over the tab (ADR 16).
++  const auto paint_line = [&] {
++    if (elvind_container_line_) {
++      const bool in_column = orientation_ == TabStripOrientation::kVertical;
++      elvind_container_line_->Paint(
++          canvas,
++          in_column ? ElvindFill() : gfx::SkRectToRectF(GetPath().getBounds()),
++          in_column);
++    }
++  };
++
+   // Split pinned tabs have a merged background that is rendered in
+   // `SplitTabView`.
+   if (pinned_ && split_) {
++    paint_line();
+     return;
+   }
+ 
+   tab_styling()->PaintTab(canvas);
++  paint_line();
+ 
+   views::View::OnPaint(canvas);
+ }
+@@ -1306,6 +1320,12 @@ void TabView::SetSelection(bool selected) {
+ void TabView::UpdateTabData(const tabs::TabData& data) {
+   tabs::TabData old_data = std::move(tab_data_);
+   tab_data_ = data;
++  if (!elvind_container_line_) {
++    elvind_container_line_ =
++        std::make_unique<elvind::containers::ContainerLine>(this);
++  }
++  elvind_container_line_->SetContainer(tab_data_.elvind_container_id,
++                                       tab_data_.elvind_container_color);
+ 
+   tabs::TabInterface* tab = const_cast<tabs::TabInterface*>(GetTabInterface());
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.h b/chrome/browser/ui/views/tabs/common/tab_view.h
+index 5561e04..eae3535 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_view.h
+@@ -38,6 +38,10 @@ class TabIcon;
+ class TabTitle;
+ class TabStyleViews;
+ 
++namespace elvind::containers {
++class ContainerLine;
++}
++
+ namespace base {
+ class TimeDelta;
+ }  // namespace base
+@@ -250,6 +254,7 @@ class TabView : public views::View,
+   base::CallbackListSubscription tab_data_changed_subscription_;
+   base::CallbackListSubscription elvind_will_detach_subscription_;
+   bool elvind_slot_held_ = false;
++  std::unique_ptr<elvind::containers::ContainerLine> elvind_container_line_;
+   bool elvind_dust_ = false;
+ 
+   tabs::TabData tab_data_;
+diff --git a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
+index f881db9..758d681 100644
+--- a/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.cc
+@@ -121,6 +121,15 @@ void HoverCardAnchorTarget::SetHoverCardDataFrom(
+     }
+   }
+ 
++  // Elvind: after the site, the container of the tab (ADR 16).
++  if (!tab_data.elvind_container_name.empty()) {
++    is_domain_url = false;
++    if (!domain.empty()) {
++      domain += u" \u00B7 ";
++    }
++    domain += tab_data.elvind_container_name;
++  }
++
+   TabCardData& card_data = std::get<TabCardData>(hover_card_data_);
+ 
+   card_data.thumbnail = tab_data.thumbnail;
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+index 7469179..dc2c311 100644
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -97,6 +97,7 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/tooltip_manager.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/containers/container_line.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
+ #include "elvind/tabs/tab_appearance.h"
+@@ -978,6 +979,16 @@ void Tab::PaintChildren(const views::PaintInfo& info) {
+ 
+ void Tab::OnPaint(gfx::Canvas* canvas) {
+   tab_style_views()->PaintTab(canvas);
++  // Elvind: the line of the container (ADR 16).
++  if (elvind_container_line_) {
++    elvind_container_line_->Paint(
++        canvas,
++        gfx::SkRectToRectF(
++            tab_style_views()
++                ->GetPath(TabStyle::PathType::kHighlight, 1.0f, {})
++                .getBounds()),
++        /*in_column=*/false);
++  }
+ }
+ 
+ void Tab::AddedToWidget() {
+@@ -1769,6 +1780,12 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
+ 
+   tabs::TabData old(std::move(data_));
+   data_ = tab_data;
++  if (!elvind_container_line_) {
++    elvind_container_line_ =
++        std::make_unique<elvind::containers::ContainerLine>(this);
++  }
++  elvind_container_line_->SetContainer(data_.elvind_container_id,
++                                       data_.elvind_container_color);
+   icon_->SetData(data_);
+   icon_->SetCanPaintToLayer(controller_->CanPaintThrobberToLayer());
+   UpdateTabIconAttention();
+diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
+index 5922c48..abf9bdb 100644
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -41,6 +41,10 @@ struct TabSizeInfo;
+ class TabTitle;
+ class TabStyleViewDelegate;
+ 
++namespace elvind::containers {
++class ContainerLine;
++}
++
+ namespace gfx {
+ class Animation;
+ class LinearAnimation;
+@@ -351,6 +355,7 @@ class Tab : public gfx::AnimationDelegate,
+   void ElvindShow(views::View* view, bool& shown, bool show);
+   void ElvindShown(views::View* view);
+   bool elvind_close_shown_ = false;
++  std::unique_ptr<elvind::containers::ContainerLine> elvind_container_line_;
+   bool elvind_icon_shown_ = true;
+   bool elvind_title_shown_ = true;
+   bool elvind_dust_ = false;
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+index 05f5ffe..778480c 100644
+--- a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+@@ -79,6 +79,7 @@ bool ShouldUpdateAccessibleName(const TabData& old_data,
+               new_data.discarded_memory_savings ||
+           old_data.tab_resource_usage != new_data.tab_resource_usage ||
+           old_data.pinned != new_data.pinned ||
++          old_data.elvind_container_name != new_data.elvind_container_name ||
+           old_data.title != new_data.title || collaboration_message_changed);
+ }
+ 
+@@ -103,6 +104,12 @@ std::u16string GetAccessibleTabLabel(const TabInterface* tab,
+       is_for_tab ? controller->GetTitleForTab(tab->GetHandle())
+                  : controller->GetWindowTitleForTab(tab->GetHandle());
+ 
++  // Elvind: the container of the tab (ADR 16).
++  if (is_for_tab && !tab_data->elvind_container_name.empty()) {
++    title = l10n_util::GetStringFUTF16(IDS_ELVIND_CONTAINER_TAB_LABEL, title,
++                                       tab_data->elvind_container_name);
++  }
++
+   if (const std::optional<split_tabs::SplitTabId> split = tab->GetSplit()) {
+     if (!tab_strip_model->ContainsSplit(split.value())) {
+       // This can happen when a split tab is in the process of being closed and
