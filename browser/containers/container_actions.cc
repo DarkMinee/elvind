@@ -344,6 +344,9 @@ void OpenMissingTabs(Profile* profile) {
                                 : GURL(chrome::kChromeUINewTabURL),
                             ui::PAGE_TRANSITION_LINK);
       params.disposition = WindowOpenDisposition::kNewBackgroundTab;
+      // At the end: next to an active tab of the group it would go into the
+      // group at once, and be saved twice.
+      params.tabstrip_index = tab_strip->count();
       params.elvind_container = GetSavedTabContainer(profile, saved_tab);
       Navigate(&params);
       tabs::TabInterface* const tab = tab_strip->GetTabForWebContents(
