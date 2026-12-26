@@ -143,6 +143,11 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   of the window, with the order and the names of Settings. Ctrl+Shift+B pins a
   bar that shows on hover; pressed again, the bar shows on hover as before.
 - **From the row to the column and back**: ADR 10, "Tabs move to the side".
+- **Buttons that come and go** (2026-12-26): one movement for each, in 300 ms,
+  with what goes with it (the bar beside the shield). The room between its two
+  neighbours goes straight from what the row gives without the button to what
+  it gives with it, both asked to the layout before the start, so no icon
+  goes back or jumps at the ends (`browser/toolbar/appear.cc`).
 
 ## Consequences
 

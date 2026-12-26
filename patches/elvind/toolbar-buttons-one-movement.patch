@@ -1,0 +1,87 @@
+The buttons of the address bar row come and go in one movement: the bar at the
+left of the shield moves together with it (it waited for the shield to be gone,
+and only then went away in turn), and the address bar follows the room that a
+button on its left really takes (elvind/toolbar/appear.h). The padding that takes
+the room away stays out of the insets of the button, which kept it after the end
+and was as much wider the next time.
+
+diff --git a/a/chrome/browser/ui/views/toolbar/toolbar_view.h b/b/chrome/browser/ui/views/toolbar/toolbar_view.h
+index b3ac861..a8fac22 100644
+--- a/a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -476,7 +476,6 @@ class ToolbarView : public views::AccessiblePaneView,
+   // Elvind: the side panel button, off by default (Settings > Appearance).
+   raw_ptr<elvind::toolbar::SidePanelButton> elvind_side_panel_button_ =
+       nullptr;
+-  base::CallbackListSubscription elvind_shield_visible_subscription_;
+   raw_ptr<BatterySaverButton> battery_saver_button_ = nullptr;
+   raw_ptr<PerformanceInterventionButton> performance_intervention_button_ =
+       nullptr;
+diff --git a/a/chrome/browser/ui/views/toolbar/toolbar_button.cc b/b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+index 1f8c0f5..42a1f63 100644
+--- a/a/chrome/browser/ui/views/toolbar/toolbar_button.cc
++++ b/b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+@@ -58,6 +58,7 @@
+ #include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/toolbar/appear.h"
+ #include "elvind/toolbar/icon_corner_radius_views.h"
+ 
+ namespace {
+@@ -195,7 +196,9 @@ void ToolbarButton::UpdateColorsAndInsets() {
+       std::max(0, target_size.height() -
+                       GetLayoutConstant(LayoutConstant::kLocationBarHeight));
+   const gfx::Insets paint_insets =
+-      gfx::Insets(extra_height / 2) + *GetProperty(views::kInternalPaddingKey);
++      gfx::Insets(extra_height / 2) +
++      *GetProperty(views::kInternalPaddingKey) -
++      elvind::toolbar::GetAddedPadding(this);
+ 
+   std::optional<SkColor> background_color =
+       highlight_color_animation_.GetBackgroundColor();
+@@ -400,7 +403,8 @@ void ToolbarButton::SetLayoutInsets(const std::optional<gfx::Insets>& insets) {
+ 
+ const gfx::Insets ToolbarButton::GetTargetInsets() const {
+   return layout_insets_.value_or(::GetLayoutInsets(TOOLBAR_BUTTON)) +
+-         layout_inset_delta_ + *GetProperty(views::kInternalPaddingKey);
++         layout_inset_delta_ + *GetProperty(views::kInternalPaddingKey) -
++         elvind::toolbar::GetAddedPadding(this);
+ }
+ 
+ const gfx::Size ToolbarButton::GetTargetSize() const {
+diff --git a/a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index 2bb2f06..a100538 100644
+--- a/a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -664,14 +664,7 @@ void ToolbarView::Init() {
+           0, GetLayoutConstant(LayoutConstant::kToolbarDividerSpacing)));
+   elvind_shield_ = AddChildView(
+       std::make_unique<elvind::adblock::ShieldButton>(browser_));
+-  elvind_shield_divider_->SetVisible(elvind_shield_->GetVisible());
+-  elvind_shield_visible_subscription_ =
+-      elvind_shield_->AddVisibleChangedCallback(base::BindRepeating(
+-          [](ToolbarView* toolbar) {
+-            elvind::toolbar::SetShown(toolbar->elvind_shield_divider_,
+-                                      toolbar->elvind_shield_->GetVisible());
+-          },
+-          base::Unretained(this)));
++  elvind::toolbar::SetCompanion(elvind_shield_, elvind_shield_divider_);
+ 
+   // WebUI app menu button handles these internally, so no need to set these
+   // properties here, and the control is added as part of the WebUI toolbar.
+@@ -1739,9 +1732,12 @@ gfx::Size ToolbarView::GetElvindLeadGapSize(
+     if (child == view) {
+       break;
+     }
+-    if (child->GetVisible()) {
++    if (child->GetVisible() &&
++        !child->GetProperty(views::kViewIgnoredByLayoutKey)) {
+       const gfx::Insets* const margins = child->GetProperty(views::kMarginsKey);
+-      before += child->GetPreferredSize().width() +
++      // A button that comes or goes takes a part of its room.
++      before += child->GetPreferredSize().width() -
++                elvind::toolbar::GetMissingRoom(child) +
+                 (margins ? margins->right()
+                          : GetLayoutConstant(
+                                LayoutConstant::kToolbarIconDefaultMargin));
