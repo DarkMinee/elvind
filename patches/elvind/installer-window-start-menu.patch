@@ -1,0 +1,29 @@
+Elvind (ADR 17): the icon in the Start menu can be left out, like those on
+the desktop and on the taskbar. Pinning to the taskbar needs it.
+diff --git a/chrome/installer/setup/install.cc b/chrome/installer/setup/install.cc
+--- a/chrome/installer/setup/install.cc
++++ b/chrome/installer/setup/install.cc
+@@ -45,6 +45,7 @@
+ #include "chrome/installer/util/util_constants.h"
+ #include "chrome/installer/util/work_item.h"
+ #include "chrome/installer/util/work_item_list.h"
++#include "elvind/installer_window/installer_switches.h"
+ 
+ namespace installer {
+ 
+@@ -358,6 +359,15 @@ void CreateOrUpdateShortcuts(const base::FilePath& target,
+                                    quick_launch_properties, shortcut_operation);
+   }
+ 
++  // Elvind (ADR 17): the icon in the Start menu is a choice, as the others.
++  bool do_not_create_start_menu_shortcut = false;
++  prefs.GetBool(elvind::installer_window::kDoNotCreateStartMenuShortcut,
++                &do_not_create_start_menu_shortcut);
++  if (do_not_create_start_menu_shortcut &&
++      shortcut_operation != ShellUtil::SHELL_SHORTCUT_REPLACE_EXISTING) {
++    return;
++  }
++
+   ShellUtil::ShortcutProperties start_menu_properties(base_properties);
+   start_menu_properties.set_arguments_to_merge(GetSourceShortcutLocationArg(
+       ::switches::kSourceShortcutLocationStartMenu));

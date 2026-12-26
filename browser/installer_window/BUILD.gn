@@ -1,0 +1,37 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+assert(is_win)
+
+source_set("switches") {
+  sources = [ "installer_switches.h" ]
+}
+
+# The installer's window (ADR 17), linked into setup.exe.
+source_set("installer_window") {
+  sources = [
+    "installer_strings.cc",
+    "installer_strings.h",
+    "installer_ui.cc",
+    "installer_ui.h",
+    "installer_window.cc",
+    "installer_window.h",
+  ]
+
+  public_deps = [ ":switches" ]
+
+  deps = [
+    "//base",
+    "//chrome/common:constants",
+    "//chrome/install_static:install_static_util",
+    "//chrome/installer/setup:lib",
+    "//chrome/installer/util:with_rc_strings",
+  ]
+
+  libs = [
+    "d2d1.lib",
+    "dwmapi.lib",
+    "dwrite.lib",
+  ]
+}

@@ -29,9 +29,8 @@ is not available to Chromium builds.
 
 **Installer**: Chromium's `mini_installer.exe` with Elvind's identity
 (ADR 8, `install-modes-own-identity.patch`), with shortcuts and an entry in
-Windows' installed apps. Opened with a double click it asks (in Italian or
-English, after Windows' language) where to install it
-(`installer-scope-choice.patch`):
+Windows' installed apps. Opened with a double click it shows Elvind's own
+window (ADR 17), where the options say where to install it:
 
 - just for me: `%LOCALAPPDATA%\Elvind\Application`, no administrator rights;
 - for everyone: it runs itself again as administrator with
