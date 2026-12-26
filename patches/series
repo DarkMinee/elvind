@@ -271,6 +271,7 @@ elvind/vertical-tab-square-fill.patch
 elvind/address-bar-vertical.patch
 elvind/vertical-new-tab-button-square.patch
 elvind/vertical-tab-drag-from-close.patch
+elvind/tab-close-button-right-click.patch
 elvind/vertical-tab-motion.patch
 elvind/tab-detach-distance-strings.patch
 elvind/tab-detach-distance.patch

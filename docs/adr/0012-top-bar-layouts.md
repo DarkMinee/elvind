@@ -137,6 +137,9 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
 - **Icons only, in the row**: the visible part of a tab is a square of 28 px,
   pinned tabs included; the site icon, the X that takes its place and the
   sound icon are at its centre. The gaps between tabs do not change.
+- **Right click on the X** (David, 2026-12-26): it opens the menu of the tab, in
+  every layout and width. With icons only the X covers nearly all of the active
+  tab, and that click did nothing.
 - **Back to the default**: a small arrow before each slider and menu of
   *Settings > Appearance* that Elvind adds, and before font size and page zoom,
   shows only while the value is not the default one (`elvind-reset-button`).
