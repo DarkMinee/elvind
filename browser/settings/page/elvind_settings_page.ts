@@ -32,6 +32,7 @@ import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
 import {routes} from '../route.js';
 import type {Route} from '../router.js';
 import {RouteObserverMixinLit, Router} from '../router.js';
+import type {SettingsResetProfileDialogElement} from '../reset_page/reset_profile_dialog.js';
 import type {SearchResult} from '../search_settings.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
@@ -127,6 +128,18 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     this.found_ = this.query_ === '' ? [] : this.search_();
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('dialog_') && this.dialog_ === 'reset') {
+      // The only one that does not open by itself.
+      this.shadowRoot
+          .querySelector<SettingsResetProfileDialogElement>(
+              'settings-reset-profile-dialog')!.show();
+    }
   }
 
   override currentRouteChanged(route: Route, oldRoute?: Route) {
