@@ -417,7 +417,7 @@ output {
   background: var(--elvind-seta-night) center / cover;
 }
 
-@media (min-width: 561px) {
+@media (min-width: 761px) {
   :host([beside-first]) #body {
     box-shadow: none;
   }

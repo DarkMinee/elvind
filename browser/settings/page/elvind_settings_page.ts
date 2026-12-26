@@ -212,6 +212,10 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
     const hidden = holder.groups.find(g => g.more?.some(r => r.id === id));
     if (hidden && !this.opened_.has(hidden.id)) {
       await this.open_(hidden.id);
+      // Only then the row is where it will stay.
+      const fold = this.shadowRoot.querySelector(`#more-${hidden.id}`);
+      await Promise.allSettled(
+          fold ? fold.getAnimations().map(a => a.finished) : []);
     }
     await this.updateComplete;
 

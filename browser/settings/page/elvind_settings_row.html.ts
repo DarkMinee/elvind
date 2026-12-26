@@ -115,7 +115,7 @@ ${this.hasFrame_() ? html`
               .ticks="${this.ticks_}" label-aria="${this.getLabel_()}">
           </settings-slider>
         ` : html`
-          <cr-slider id="control" .min="${this.row!.min!}"
+          <cr-slider id="control" snaps .min="${this.row!.min!}"
               .max="${this.row!.max!}" .value="${this.getSliderValue_()}"
               aria-label="${this.getLabel_()}"
               aria-valuetext="${this.getSliderText_()}"

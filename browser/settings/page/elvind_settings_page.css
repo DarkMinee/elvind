@@ -133,7 +133,7 @@ button:focus-visible {
   visibility: hidden;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   .columns {
     grid-template-columns: 1fr;
   }

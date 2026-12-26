@@ -752,7 +752,7 @@ function privacy(): Group[] {
                () => routes.SITE_SETTINGS_LOCAL_FONTS, ASK),
     permission(
         p.AUTO_PICTURE_IN_PICTURE, 'PermPictureInPicture',
-        () => routes.SITE_SETTINGS_AUTO_PICTURE_IN_PICTURE, ALLOW),
+        () => routes.SITE_SETTINGS_AUTO_PICTURE_IN_PICTURE, ASK),
     permission(
         p.FEDERATED_IDENTITY_API, 'PermFederated',
         () => routes.SITE_SETTINGS_FEDERATED_IDENTITY_API, ALLOW,

@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, repeat} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {ElvindSettingsPageElement} from './elvind_settings_page.js';
 
@@ -15,12 +15,12 @@ ${this.ready_ && this.query_ === '' ? html`
     <elvind-settings-window @elvind-part-click="${this.onElvindPartClick_}">
     </elvind-settings-window>
   ` : ''}
-  ${this.section_.groups.map(group => html`
+  ${repeat(this.section_.groups, group => group.id, group => html`
     <section data-group="${group.id}">
       ${group.text ? html`<h3>${this.getText_(group.text)}</h3>` : ''}
       <div class="card">
         <div class="${group.twoColumns ? 'columns' : ''}">
-          ${this.getRows_(group.rows).map(row => html`
+          ${repeat(this.getRows_(group.rows), row => row.id, row => html`
             <elvind-settings-row data-row="${row.id}" .row="${row}"
                 .handler="${this.getHandler_(row)}"
                 ?wide="${this.isWide_(group, row)}"
@@ -41,7 +41,7 @@ ${this.ready_ && this.query_ === '' ? html`
           <div id="more-${group.id}" class="fold" ?inert="${!this.isOpen_(group)}"
               ?open="${this.isOpen_(group)}">
             <div class="${group.twoColumns ? 'columns' : ''}">
-              ${this.getMore_(group).map(row => html`
+              ${repeat(this.getMore_(group), row => row.id, row => html`
                 <elvind-settings-row data-row="${row.id}" .row="${row}"
                     .handler="${this.getHandler_(row)}"
                     ?wide="${this.isWide_(group, row)}"
@@ -57,14 +57,14 @@ ${this.ready_ && this.query_ === '' ? html`
 ` : ''}
 
 ${this.ready_ && this.query_ !== '' ? html`
-  ${this.found_.map(found => html`
+  ${repeat(this.found_, found => found.title, found => html`
     <section>
       <h3>
         <button class="found" data-section="${found.section.id}"
             @click="${this.onFoundTitleClick_}">${found.title}</button>
       </h3>
       <div class="card">
-        ${found.rows.map(row => html`
+        ${repeat(found.rows, row => row.id, row => html`
           <elvind-settings-row .row="${row}" .query="${this.query_}"
               .handler="${this.getHandler_(row)}"
               ?first="${row === found.rows[0]}"
