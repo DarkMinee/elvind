@@ -401,12 +401,47 @@ output {
   width: auto;
 }
 
+/* The new tab page, small: its background, the name and the search. */
+.pictures i:is(.background-0, .background-1) {
+  color: #fff;
+  height: 128px;
+}
+
+.pictures i:is(.background-0, .background-1).day {
+  color: #1b2230;
+}
+
+.pictures i:is(.background-0, .background-1)::before {
+  content: 'Elvind';
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 600;
+  inset: 34px 0 auto;
+  line-height: 1;
+  position: absolute;
+  text-align: center;
+}
+
+.pictures i:is(.background-0, .background-1) b:first-child {
+  background: #ffffff2e;
+  border-radius: 5px;
+  display: block;
+  height: 18px;
+  left: 27%;
+  top: 65px;
+  width: 46%;
+}
+
+.pictures i:is(.background-0, .background-1).day b:first-child {
+  background: #ffffffb0;
+}
+
 .pictures .background-0.day {
-  background: var(--elvind-aurora-day);
+  background: var(--elvind-aurora-day) center / cover;
 }
 
 .pictures .background-0.night {
-  background: var(--elvind-aurora-night);
+  background: var(--elvind-aurora-night) center / cover;
 }
 
 .pictures .background-1.day {

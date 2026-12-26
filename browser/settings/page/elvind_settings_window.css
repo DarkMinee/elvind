@@ -317,11 +317,11 @@ cr-icon {
 }
 
 .aurora.night {
-  background: var(--elvind-aurora-night);
+  background: var(--elvind-aurora-night) center / cover;
 }
 
 .aurora.day {
-  background: var(--elvind-aurora-day);
+  background: var(--elvind-aurora-day) center / cover;
 }
 
 .seta.night {
