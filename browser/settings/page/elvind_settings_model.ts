@@ -1017,7 +1017,8 @@ function data(): Group[] {
              {old: ['autofillPageTitle', 'identityDocsCardTitle']}),
         link('travel', 'Travel', () => routes.TRAVEL,
              {old: ['autofillPageTitle', 'travelCardTitle']}),
-        link('shopping', 'Shopping', () => routes.SHOPPING),
+        link('shopping', 'Shopping', () => routes.SHOPPING,
+             {exists: flag('shoppingIntegrationEnabled')}),
         {
           id: 'autofill-settings',
           type: RowType.CUSTOM,

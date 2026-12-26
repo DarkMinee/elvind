@@ -350,7 +350,7 @@ export function createHandlers(store: ElvindSettingsStore, host: HandlerHost):
     },
     'more-accessibility': {
       click: () => OpenWindowProxyImpl.getInstance().openUrl(
-          'https://chrome.9oo91e.qjz9zk/webstore/category/collection/' +
+          'https://chrome.google.com/webstore/category/collection/' +
           '3p_accessibility_extensions'),
     },
     'welcome': {
