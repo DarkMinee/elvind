@@ -152,10 +152,17 @@ export class ElvindSettingsRowElement extends CrLitElement {
   }
 
   focusControl(options?: FocusOptions) {
-    this.shadowRoot
-        .querySelector<HTMLElement>(
-            '#control, [role=radio][tabindex="0"], button, cr-button')
-        ?.focus(options);
+    let control = this.shadowRoot.querySelector<HTMLElement>(
+        '#control, [role=radio][tabindex="0"], button, cr-button');
+    // Chromium's controls do not pass the options to what they contain.
+    let inner = control;
+    while (inner) {
+      control = inner;
+      inner = control.shadowRoot?.querySelector<HTMLElement>(
+                  'cr-toggle, cr-slider, cr-input, select, input') ??
+          null;
+    }
+    control?.focus(options);
   }
 
   // Values.

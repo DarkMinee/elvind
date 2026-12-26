@@ -25,7 +25,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
    /* Centered cards has a max-width of var(--cr-centered-card-max-width)
     * and a width of a certain percentage. Therefore, to make room for the
     * cards to be at their max width, the flex-basis of #main needs to be
-@@ -53,10 +56,18 @@
+@@ -53,10 +56,20 @@
  cr-toolbar {
    min-height: 56px;
    --cr-toolbar-center-basis: var(--settings-main-basis);
@@ -38,13 +38,15 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
  cr-toolbar:not([narrow]) {
 +  --cr-toolbar-field-margin: var(--settings-menu-width);
    --cr-toolbar-left-spacer-width: var(--settings-menu-width);
-+  /* 15px: the place of the scrollbar below. */
-+  padding-inline: max(0px, (100% - 15px - var(--settings-menu-width) -
++  --elvind-side: calc((100% - 15px - var(--settings-menu-width) -
 +      var(--settings-main-basis)) / 2);
++  /* 15px: the place of the scrollbar below. */
++  padding-inline: max(20px, var(--elvind-side))
++      max(35px, var(--elvind-side));
  }
  
  @media (prefers-color-scheme: light) {
-@@ -66,23 +77,25 @@
+@@ -66,23 +79,25 @@
  }
  
  #container {
@@ -73,7 +75,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
  }
  
  #left settings-menu {
-@@ -97,7 +110,7 @@
+@@ -97,7 +112,7 @@
  }
  
  #main {
@@ -82,7 +84,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
  }
  
  /* The breakpoint of 980px was decided on by the rounded sum of
-@@ -111,3 +124,37 @@
+@@ -111,3 +126,46 @@
      padding: 0 3px;
    }
  }
@@ -119,4 +121,13 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chr
 +#container[narrow] > #main {
 +  flex: none;
 +  padding: 0 16px;
++}
++
++/* Never against the edge of the window or the scrollbar. */
++#container:not([narrow]) > #left {
++  margin-inline-start: 20px;
++}
++
++#container:not([narrow]) > #main {
++  margin-inline-end: 20px;
 +}
