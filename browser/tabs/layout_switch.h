@@ -64,6 +64,11 @@ class LayoutSwitch : public gfx::AnimationDelegate {
   bool active() const { return active_; }
   // How much of the column is open, from 0 to 1.
   double open() const { return open_; }
+  // The same for the size of the page, which changes step by step together with
+  // the column: in one go what is centred in the page would jump. It differs
+  // only while the layout at the end of the way is being measured, which the
+  // page must not notice.
+  double open_for_page() const { return open_for_page_; }
   // The width of the column when it is all open.
   int column_width() const { return column_width_; }
 
@@ -95,6 +100,7 @@ class LayoutSwitch : public gfx::AnimationDelegate {
   Client client_;
   bool active_ = true;
   double open_ = 0;
+  double open_for_page_ = 0;
   int column_width_ = 0;
   int tabs_state_ = 0;
   // In milliseconds.

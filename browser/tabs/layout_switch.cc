@@ -205,6 +205,8 @@ std::unique_ptr<LayoutSwitch> LayoutSwitch::Start(views::View* from,
   }
   // First the layout at the end of the way, to know where things go.
   result->open_ = to_vertical ? 1 : 0;
+  // The page is still as it was.
+  result->open_for_page_ = 1 - result->open_;
   return result;
 }
 
@@ -324,8 +326,8 @@ void LayoutSwitch::Update() {
       motion::kSoft,
       (t - (to_vertical_ ? kColumnOpens : kColumnCloses)) / kColumn);
   const double open = to_vertical_ ? column : 1 - column;
-  if (open != open_) {
-    open_ = open;
+  if (open != open_ || open != open_for_page_) {
+    open_ = open_for_page_ = open;
     client_.relayout.Run();
   }
 
