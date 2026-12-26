@@ -222,6 +222,9 @@ change: it sees what it saw before, encrypted.
 - Temporary containers are never sent. A tab of a saved group only says that it
   is in one, so that no other device opens it outside.
 
+Built and tried on 2026-12-26 with two profiles and a local sync server. Not tried
+yet: the online server, two computers.
+
 ## Not done yet
 
 - The cookies API of the extensions sees only the default partition.
