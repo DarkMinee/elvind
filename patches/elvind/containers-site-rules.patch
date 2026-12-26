@@ -1,0 +1,308 @@
+Elvind (ADR 16): the sites that always open in a container: the check before a
+page loads, the exception of a tab whose container was chosen by hand, and the
+list in Settings.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 526fe81..eb59fe3 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -13232,6 +13232,15 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
+       <message name="IDS_ELVIND_CONTAINER_WELCOME_SUB" desc="First run, last step: under the switch &quot;Use containers&quot;." meaning="Elvind container">
+         Several accounts of the same site in one window
+       </message>
++      <message name="IDS_ELVIND_CONTAINER_ALWAYS" desc="In the menu of the containers: the site of the page always opens in this container." meaning="Elvind container">
++        Always open <ph name="SITE">$1<ex>example.com</ex></ph> in <ph name="NAME">$2<ex>Work</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_SITES" desc="Title above the sites that always open in a container." meaning="Elvind container">
++        Assigned sites
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_SITE_REMOVE" desc="Button that removes a site from those that always open in a container." meaning="Elvind container">
++        Remove <ph name="SITE">$1<ex>example.com</ex></ph>
++      </message>
+       <message name="IDS_ELVIND_CONTAINER_SETTINGS_CLEAR" desc="Switch: the &quot;Delete browsing data&quot; dialog deletes the data of the containers too." meaning="Elvind container">
+         Include containers in "Delete browsing data"
+       </message>
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index a5518c1..5c8ef8f 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10984,6 +10984,9 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="1101831224399812329">Container</translation>
+ <translation id="8647602413098084778">Jeder Container hält Anmeldungen und Websitedaten von den anderen getrennt. Verlauf, Lesezeichen, Passwörter, Erweiterungen und Websiteberechtigungen bleiben gemeinsam. Er trennt deine Konten, er verbirgt nicht, wer du bist.</translation>
+ <translation id="6224052118739445505">Container verwenden</translation>
++<translation id="256639105305803731"><ph name="SITE"/> immer in <ph name="NAME"/> öffnen</translation>
++<translation id="8907628359727019251">Zugewiesene Websites</translation>
++<translation id="7814277293130948542"><ph name="SITE"/> entfernen</translation>
+ <translation id="6592756798502965409">Mehrere Konten derselben Website in einem Fenster</translation>
+ <translation id="965208221192447145">Container bei "Browserdaten löschen" einbeziehen</translation>
+ <translation id="8944580719695361435">Name</translation>
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index f8eb989..8573ce8 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10989,6 +10989,9 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="1101831224399812329">Contenedores</translation>
+ <translation id="8647602413098084778">Cada contenedor mantiene los inicios de sesión y los datos de los sitios separados de los demás. El historial, los marcadores, las contraseñas, las extensiones y los permisos de los sitios siguen siendo comunes. Separa tus cuentas, no oculta quién eres.</translation>
+ <translation id="6224052118739445505">Usar contenedores</translation>
++<translation id="256639105305803731">Abrir siempre <ph name="SITE"/> en <ph name="NAME"/></translation>
++<translation id="8907628359727019251">Sitios asignados</translation>
++<translation id="7814277293130948542">Quitar <ph name="SITE"/></translation>
+ <translation id="6592756798502965409">Varias cuentas del mismo sitio en una sola ventana</translation>
+ <translation id="965208221192447145">Incluir los contenedores en "Borrar datos de navegación"</translation>
+ <translation id="8944580719695361435">Nombre</translation>
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index 5737c3c..da6f09d 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10990,6 +10990,9 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="1101831224399812329">Conteneurs</translation>
+ <translation id="8647602413098084778">Chaque conteneur garde les connexions et les données des sites à part des autres. L'historique, les favoris, les mots de passe, les extensions et les autorisations des sites restent communs. Il sépare vos comptes, il ne cache pas qui vous êtes.</translation>
+ <translation id="6224052118739445505">Utiliser les conteneurs</translation>
++<translation id="256639105305803731">Toujours ouvrir <ph name="SITE"/> dans <ph name="NAME"/></translation>
++<translation id="8907628359727019251">Sites attribués</translation>
++<translation id="7814277293130948542">Supprimer <ph name="SITE"/></translation>
+ <translation id="6592756798502965409">Plusieurs comptes d'un même site dans une seule fenêtre</translation>
+ <translation id="965208221192447145">Inclure les conteneurs dans "Supprimer les données de navigation"</translation>
+ <translation id="8944580719695361435">Nom</translation>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+index 66e0225..6f7d76e 100644
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11094,6 +11094,9 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="1101831224399812329">Contenitori</translation>
+ <translation id="8647602413098084778">Ogni contenitore tiene accessi e dati dei siti separati dagli altri. Cronologia, preferiti, password, estensioni e permessi dei siti restano in comune. Separa gli account, non nasconde chi sei.</translation>
+ <translation id="6224052118739445505">Usa i contenitori</translation>
++<translation id="256639105305803731">Apri sempre <ph name="SITE"/> in <ph name="NAME"/></translation>
++<translation id="8907628359727019251">Siti assegnati</translation>
++<translation id="7814277293130948542">Rimuovi <ph name="SITE"/></translation>
+ <translation id="6592756798502965409">Più account dello stesso sito nella stessa finestra</translation>
+ <translation id="965208221192447145">Comprendi i contenitori in "Elimina dati navigazione"</translation>
+ <translation id="8944580719695361435">Nome</translation>
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index f782932..dafba80 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -11007,6 +11007,9 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="1101831224399812329">Contêineres</translation>
+ <translation id="8647602413098084778">Cada contêiner mantém os logins e os dados dos sites separados dos outros. Histórico, favoritos, senhas, extensões e permissões dos sites continuam em comum. Ele separa suas contas, não esconde quem você é.</translation>
+ <translation id="6224052118739445505">Usar contêineres</translation>
++<translation id="256639105305803731">Sempre abrir <ph name="SITE"/> em <ph name="NAME"/></translation>
++<translation id="8907628359727019251">Sites atribuídos</translation>
++<translation id="7814277293130948542">Remover <ph name="SITE"/></translation>
+ <translation id="6592756798502965409">Várias contas do mesmo site em uma só janela</translation>
+ <translation id="965208221192447145">Incluir os contêineres em "Excluir dados de navegação"</translation>
+ <translation id="8944580719695361435">Nome</translation>
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 1ff13fd..5382895 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1048,6 +1048,10 @@ source_set("core") {
+     "//elvind/adblock/adblock_tab_helper.h",
+     "//elvind/adblock/adblock_url_loader_factory.cc",
+     "//elvind/adblock/adblock_url_loader_factory.h",
++
++    # Elvind: the sites that always open in a container (ADR 16).
++    "//elvind/containers/container_throttle.cc",
++    "//elvind/containers/container_throttle.h",
+   ]
+ 
+   # Elvind: updates from GitHub Releases (ADR 13).
+@@ -1072,6 +1076,7 @@ source_set("core") {
+     "//elvind/adblock:engine",
+     "//elvind/adblock:mojom",
+     "//elvind/containers",
++    "//elvind/containers:container_actions",
+     ":bad_message",
+     ":browser_about_handler",
+     ":browser_features",
+diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+index 1dc3fdf..bcc5bdf 100644
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -110,6 +110,7 @@
+ #include "chrome/browser/ui/webui/ntp_microsoft_auth/ntp_microsoft_auth_response_capture_navigation_throttle.h"
+ #include "chrome/browser/ui/webui/skills/skills_navigation_throttle.h"
+ #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_throttle.h"
++#include "elvind/containers/container_throttle.h"
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+@@ -618,6 +619,9 @@ void CreateAndAddChromeThrottlesForNavigation(
+   data_sharing::DataSharingNavigationThrottle::MaybeCreateAndAdd(registry);
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++  // Elvind: the sites that always open in a container (ADR 16).
++  elvind::containers::ContainerThrottle::MaybeCreateAndAdd(registry);
++
+   BackgroundContentsNavigationThrottle::MaybeCreateAndAdd(registry);
+   web_app::IsolatedWebAppThrottle::MaybeCreateAndAdd(registry);
+   DevToolsNavigationThrottle::MaybeCreateAndAdd(registry);
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+index 29a8c3e..68b5d23 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+@@ -4,9 +4,10 @@
+ 
+ /* #css_wrapper_metadata_start
+  * #type=style-lit
++ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+  * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+  * #import=../settings_shared_lit.css.js
+- * #include=cr-shared-style-lit settings-shared-lit
++ * #include=cr-icons-lit cr-shared-style-lit settings-shared-lit
+  * #css_wrapper_metadata_end */
+ 
+ .intro {
+@@ -116,6 +117,20 @@ button:focus-visible {
+   width: 24px;
+ }
+ 
++.site {
++  gap: 10px;
++}
++
++.site .dot {
++  flex: none;
++  height: 10px;
++  width: 10px;
++}
++
++.sites-title h2 {
++  margin: 0;
++}
++
+ .actions {
+   gap: 8px;
+ }
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+index 83fdda3..4595ffa 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+@@ -99,6 +99,24 @@ export function getHtml(this: SettingsElvindContainersPageElement) {
+           $i18n{elvindContainersNew}
+         </cr-button>
+       </div>
++      ${this.state_.sites.length ? html`
++        <div class="cr-row sites-title">
++          <h2 class="cr-title-text">$i18n{elvindContainersSites}</h2>
++        </div>
++        ${this.state_.sites.map(site => html`
++          <div class="cr-row site">
++            <span class="name">${site.label}</span>
++            <span class="dot" aria-hidden="true"
++                style="background-color: ${this.colorValue_(site.color)}"></span>
++            <span class="secondary">${site.name}</span>
++            <cr-icon-button class="icon-clear" data-site="${site.site}"
++                aria-label="${this.i18n('elvindContainersSiteRemove', site.label)}"
++                title="${this.i18n('elvindContainersSiteRemove', site.label)}"
++                @click="${this.onSiteRemoveClick_}">
++            </cr-icon-button>
++          </div>
++        `)}
++      ` : ''}
+       <div class="cr-row">
+         <div class="flex cr-padded-text" id="clearLabel">
+           $i18n{elvindContainersClear}
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+index 2b33947..cee56d6 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+@@ -8,6 +8,7 @@
+  * their data, delete them. Talks to elvind/containers/containers_handler.cc.
+  */
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ import 'chrome://resources/cr_elements/cr_input/cr_input.js';
+ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ import '../settings_page/settings_section.js';
+@@ -32,6 +33,15 @@ export interface ElvindContainer {
+   deleteLabel: string;
+ }
+ 
++export interface ElvindContainerSite {
++  site: string;
++  // The site as it is shown.
++  label: string;
++  // Name and colour of its container.
++  name: string;
++  color: string;
++}
++
+ export interface ElvindContainersState {
+   enabled: boolean;
+   clear: boolean;
+@@ -39,6 +49,7 @@ export interface ElvindContainersState {
+   tabs: number;
+   offLabel: string;
+   containers: ElvindContainer[];
++  sites: ElvindContainerSite[];
+   colors: Array<{id: string, value: string}>;
+   icons: string[];
+ }
+@@ -229,6 +240,13 @@ export class SettingsElvindContainersPageElement extends
+     this.message_ = this.format_('elvindContainersDeleted', name);
+   }
+ 
++  protected onSiteRemoveClick_(e: Event) {
++    this.message_ = '';
++    chrome.send('removeElvindContainerSite', [
++      (e.currentTarget as HTMLElement).dataset['site']!,
++    ]);
++  }
++
+   // SettingsPlugin implementation
+   async searchContents(query: string) {
+     const searchRequest = await getSearchManager().search(query, this);
+diff --git a/chrome/browser/ui/navigator/browser_navigator.cc b/chrome/browser/ui/navigator/browser_navigator.cc
+index 670796f..fa1f390 100644
+--- a/chrome/browser/ui/navigator/browser_navigator.cc
++++ b/chrome/browser/ui/navigator/browser_navigator.cc
+@@ -78,6 +78,7 @@
+ #include "content/public/browser/web_contents.h"
+ #include "elvind/containers/containers.h"
+ #include "elvind/containers/group_containers.h"
++#include "elvind/containers/site_exceptions.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "third_party/blink/public/common/features_generated.h"
+ #include "third_party/blink/public/common/permissions/permission_utils.h"
+@@ -638,7 +639,14 @@ std::unique_ptr<content::WebContents> CreateTargetContents(
+   }
+ #endif
+ 
+-  return WebContents::Create(create_params);
++  std::unique_ptr<WebContents> target_contents =
++      WebContents::Create(create_params);
++  // Elvind: a site opened in a container by hand stays there, whatever its rule
++  // (ADR 16).
++  if (params.elvind_container) {
++    elvind::containers::SiteExceptions::Add(target_contents.get(), url);
++  }
++  return target_contents;
+ }
+ 
+ }  // namespace
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+index 0517ed4..72eb818 100644
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -274,6 +274,7 @@ source_set("impl") {
+     "//content/public/browser",
+     "//elvind/containers",
+     "//elvind/containers:container_actions",
++    "//components/url_formatter",
+     "//elvind/sync:sync_code",
+     "//net",
+     "//services/network/public/cpp",
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index e3857b4..c29e6d8 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -340,6 +340,8 @@ void AddElvindContainersStrings(content::WebUIDataSource* html_source) {
+       {"elvindContainersIntro", IDS_ELVIND_CONTAINER_SETTINGS_INTRO},
+       {"elvindContainersUse", IDS_ELVIND_CONTAINER_SETTINGS_USE},
+       {"elvindContainersClear", IDS_ELVIND_CONTAINER_SETTINGS_CLEAR},
++      {"elvindContainersSites", IDS_ELVIND_CONTAINER_SETTINGS_SITES},
++      {"elvindContainersSiteRemove", IDS_ELVIND_CONTAINER_SETTINGS_SITE_REMOVE},
+       {"elvindContainersName", IDS_ELVIND_CONTAINER_SETTINGS_NAME},
+       {"elvindContainersColor", IDS_ELVIND_CONTAINER_SETTINGS_COLOR},
+       {"elvindContainersIcon", IDS_ELVIND_CONTAINER_SETTINGS_ICON},

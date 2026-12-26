@@ -16,15 +16,33 @@ source_set("container_list") {
   public_deps = [ "//base" ]
 }
 
+# The sites that always open in a container. Without browser code, for the
+# tests.
+source_set("site_rules") {
+  sources = [
+    "site_rules.cc",
+    "site_rules.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    ":container_list",
+    "//net",
+    "//url",
+  ]
+}
+
 source_set("containers") {
   sources = [
     "container_store.cc",
     "container_store.h",
     "containers.cc",
     "containers.h",
+    "site_exceptions.cc",
+    "site_exceptions.h",
   ]
   public_deps = [
     ":container_list",
+    ":site_rules",
     "//base",
     "//content/public/browser",
     "//url",
@@ -67,6 +85,7 @@ source_set("container_menu_model") {
     ":container_vector_icons",
     ":containers",
     "//chrome/app:generated_resources",
+    "//components/url_formatter",
     "//elvind/third_party/lucide",
     "//skia",
     "//ui/base",
@@ -77,11 +96,16 @@ source_set("container_menu_model") {
 
 # autoninja -C out/Official elvind_containers_unittests
 test("elvind_containers_unittests") {
-  sources = [ "container_list_unittest.cc" ]
+  sources = [
+    "container_list_unittest.cc",
+    "site_rules_unittest.cc",
+  ]
   deps = [
     ":container_list",
+    ":site_rules",
     "//base/test:run_all_unittests",
     "//testing/gtest",
+    "//url",
   ]
 }
 

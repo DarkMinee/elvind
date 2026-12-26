@@ -149,6 +149,41 @@ Choices made while building, where the preview or the rules left room:
     the next one.
 - The Italian text names the dialog as Elvind does, "Elimina dati navigazione".
 
+## Rules for sites
+
+"Apri sempre questo sito in Lavoro" (phase 5 of the plan). Built and tried in the
+real browser on 2026-12-26.
+
+- **What a rule is.** A site and a container (`elvind.containers.sites`). The
+  site is the domain with its subdomains, by the public suffix list with its
+  private part (two users of `github.io` are two sites), or the host alone for
+  an address or `localhost`. A temporary container cannot have rules. Deleting a
+  container removes its rules; while the switch is off they wait.
+- **Where.** The last item of the menu in the address bar and of "Riapri nel
+  contenitore" of a tab that is in a container; it is ticked while the rule is
+  there, and a click removes it. Settings > Contenitori lists the rules, if any, and
+  removes them.
+- **When it acts.** On the page of a tab of a normal window, before the request
+  leaves and again at each redirect (`container_throttle.h`). Links from other
+  programs too. A page prepared in advance (prerender) for such a site is thrown
+  away, because it would come in without this check.
+- **When it does not.** A form that was sent; back, forward, reload and restored
+  tabs; a window that talks to the page that opened it (those to sign in); a
+  link or an address of the site the tab is on already. A site without a rule
+  stays in the container it was opened from, so a sign-in through another site
+  works.
+- **Which tab.** An empty tab becomes the one in the container: no empty tab is
+  left behind. A tab with a page keeps it, and the site opens beside. A page
+  that leads there by itself, without a click, or twice in two seconds, is
+  replaced: it cannot fill the window with tabs.
+- **"Solo per questa volta"** is the choice of another container by hand, from
+  the menus: in that tab the rule of that site does not count until it closes.
+  There is no item of its own. A tab put to sleep forgets the exception when it
+  wakes up, but its page stays where it was.
+
+Not tried yet: prerendered pages, a tab that was put to sleep, a real sign-in
+through another site.
+
 ## Not done yet
 
 - The cookies API of the extensions sees only the default partition.

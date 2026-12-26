@@ -13,6 +13,12 @@
 class BrowserWindowInterface;
 class Profile;
 
+class GURL;
+
+namespace content {
+class WebContents;
+}
+
 namespace tabs {
 class TabInterface;
 }
@@ -33,6 +39,17 @@ bool CanReopen(tabs::TabInterface* tab);
 // Opens the page of `tab` in the container `id`, or in none, in the place of
 // the one that is there. The history of the tab does not go with it.
 void Reopen(tabs::TabInterface* tab, const std::string& id);
+
+// Whether a page of `contents` can open in another container by a rule of its
+// site: only in a tab of a normal window.
+bool CanMove(content::WebContents* contents);
+
+// Opens `url`, that was about to open in `contents`, in the container `id`: in
+// the same tab if it was empty or if not `keep_page`, else in a new one beside.
+void MoveToContainer(content::WebContents* contents,
+                     const GURL& url,
+                     const std::string& id,
+                     bool keep_page);
 
 // The containers `tab` can be reopened in. Null if there are none.
 std::unique_ptr<ui::SimpleMenuModel> CreateReopenMenu(tabs::TabInterface* tab);

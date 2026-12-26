@@ -68,6 +68,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kClearWithBrowsingDataPref, true);
   registry->RegisterDictionaryPref(kGroupsPref);
   registry->RegisterDictionaryPref(kSavedTabsPref);
+  registry->RegisterDictionaryPref(kSitesPref);
 }
 
 std::vector<Container> ReadContainers(const PrefService* prefs) {
@@ -112,7 +113,8 @@ ContainerStore::ContainerStore(content::BrowserContext* browser_context,
                                PrefService* prefs)
     : browser_context_(browser_context),
       prefs_(prefs),
-      containers_(ReadContainers(prefs)) {
+      containers_(ReadContainers(prefs)),
+      site_rules_(ParseSiteRules(prefs->GetDict(kSitesPref))) {
   if (!prefs_->GetList(kDeletedPref).empty()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
@@ -229,6 +231,31 @@ void ContainerStore::SetIcon(std::string_view id, std::string_view icon) {
   }
 }
 
+std::string ContainerStore::GetContainerForSite(std::string_view site) const {
+  const auto it = site_rules_.find(site);
+  return it != site_rules_.end() && IsUsable(it->second) ? it->second
+                                                         : std::string();
+}
+
+void ContainerStore::SetContainerForSite(std::string_view site,
+                                         std::string_view id) {
+  if (site.empty()) {
+    return;
+  }
+  if (id.empty()) {
+    const auto it = site_rules_.find(site);
+    if (it == site_rules_.end()) {
+      return;
+    }
+    site_rules_.erase(it);
+  } else if (FindMutable(id)) {
+    site_rules_.insert_or_assign(std::string(site), std::string(id));
+  } else {
+    return;
+  }
+  SaveSiteRules();
+}
+
 void ContainerStore::Empty(std::string_view id, base::OnceClosure done) {
   if (!Find(id)) {
     return;
@@ -261,6 +288,11 @@ void ContainerStore::Delete(std::string_view id) {
     update->Append(deleted);
   }
   containers_.erase(it);
+  if (std::erase_if(site_rules_, [&](const auto& rule) {
+        return rule.second == deleted;
+      })) {
+    SaveSiteRules();
+  }
   Save();
   DeleteFolder(deleted);
 }
@@ -319,6 +351,15 @@ Container* ContainerStore::FindMutable(std::string_view id) {
 
 void ContainerStore::Save() {
   prefs_->SetList(kListPref, ContainersToValue(containers_));
+  changed_.Notify();
+}
+
+void ContainerStore::SaveSiteRules() {
+  base::DictValue dict;
+  for (const auto& [site, id] : site_rules_) {
+    dict.Set(site, id);
+  }
+  prefs_->SetDict(kSitesPref, std::move(dict));
   changed_.Notify();
 }
 

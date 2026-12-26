@@ -23,6 +23,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "elvind/containers/container_list.h"
+#include "elvind/containers/site_rules.h"
 #include "url/gurl.h"
 
 class PrefService;
@@ -48,6 +49,8 @@ inline constexpr char kClearWithBrowsingDataPref[] =
 inline constexpr char kGroupsPref[] = "elvind.containers.groups";
 // Container of each tab of the saved groups, by the sync id of the tab.
 inline constexpr char kSavedTabsPref[] = "elvind.containers.saved_tabs";
+// The sites that always open in a container (site_rules.h).
+inline constexpr char kSitesPref[] = "elvind.containers.sites";
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
@@ -90,10 +93,18 @@ class ContainerStore : public base::SupportsUserData::Data {
   void SetColor(std::string_view id, std::string_view color);
   void SetIcon(std::string_view id, std::string_view icon);
 
+  // The sites that always open in a container.
+  const SiteRules& site_rules() const { return site_rules_; }
+  // The container `site`, from GetSite(), always opens in. Empty if in none, or
+  // if it cannot be used now.
+  std::string GetContainerForSite(std::string_view site) const;
+  // An empty `id` removes the rule. A temporary container cannot have rules.
+  void SetContainerForSite(std::string_view site, std::string_view id);
+
   // Removes all the site data of a container; `done` runs after that.
   void Empty(std::string_view id, base::OnceClosure done);
 
-  // Forgets the container and deletes its folder. Its tabs must be closed.
+  // Forgets the container, with its rules, and deletes its folder. Its tabs must be closed.
   void Delete(std::string_view id);
 
   // A container in memory, gone with its last tab.
@@ -131,6 +142,7 @@ class ContainerStore : public base::SupportsUserData::Data {
 
   Container* FindMutable(std::string_view id);
   void Save();
+  void SaveSiteRules();
   void OnTabGone(content::WebContents* contents);
   void RemoveTemporaryIfUnused(const std::string& id);
   // Deletes the folders of kDeletedPref.
@@ -142,6 +154,7 @@ class ContainerStore : public base::SupportsUserData::Data {
   const raw_ptr<PrefService> prefs_;
   std::vector<Container> containers_;
   std::vector<std::unique_ptr<Container>> temporary_;
+  SiteRules site_rules_;
   std::map<content::WebContents*, std::unique_ptr<Tracker>> trackers_;
   std::vector<ClosedTab> closed_tabs_;
   base::RepeatingClosureList changed_;
