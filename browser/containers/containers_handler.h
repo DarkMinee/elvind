@@ -42,6 +42,7 @@ class ContainersHandler : public settings::SettingsPageUIHandler {
   void HandleSetIcon(const base::ListValue& args);
   void HandleEmpty(const base::ListValue& args);
   void HandleDelete(const base::ListValue& args);
+  void HandleRemoveSite(const base::ListValue& args);
 
   void OnEmptied(const std::string& callback_id);
   base::DictValue GetState() const;

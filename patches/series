@@ -301,6 +301,7 @@ elvind/containers-settings.patch
 elvind/containers-clear-data.patch
 elvind/containers-saved-groups.patch
 elvind/containers-welcome.patch
+elvind/containers-site-rules.patch
 # The looks and the switches of Settings > Appearance.
 elvind/address-bar-text-centered.patch
 elvind/tab-icons-only-square.patch

@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -32,12 +33,15 @@
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/referrer.h"
 #include "elvind/containers/container_menu_model.h"
 #include "elvind/containers/container_store.h"
 #include "elvind/containers/containers.h"
 #include "elvind/containers/group_containers.h"
 #include "elvind/containers/saved_tab_containers.h"
+#include "elvind/containers/site_exceptions.h"
+#include "elvind/containers/site_rules.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
@@ -46,10 +50,69 @@ namespace elvind::containers {
 
 namespace {
 
+constexpr base::TimeDelta kOpenBesideInterval = base::Seconds(2);
+
 // Where a page opens again when it changes container.
 GURL GetUrlToReopen(content::WebContents* contents) {
   const GURL& url = contents->GetVisibleURL();
   return url.SchemeIsHTTPOrHTTPS() ? url : GURL(chrome::kChromeUINewTabURL);
+}
+
+// The same tab with other contents, as when it is put to sleep: it keeps its
+// place, its group and the rest, and the line on it stretches.
+void ReplaceContents(BrowserWindowInterface* browser,
+                     tabs::TabInterface* tab,
+                     const GURL& url,
+                     const std::string& id) {
+  Profile* const profile = browser->GetProfile();
+  TabStripModel* const tab_strip = browser->GetTabStripModel();
+  content::WebContents* const old_contents = tab->GetContents();
+  content::WebContents::CreateParams create_params(
+      profile, CreateSiteInstance(profile, id, url));
+  create_params.initially_hidden =
+      old_contents->GetVisibility() == content::Visibility::HIDDEN;
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContents::Create(create_params);
+  content::WebContents* const contents = new_contents.get();
+  SiteExceptions::Add(contents, url);
+  std::unique_ptr<content::WebContents> deleted =
+      tab_strip->DiscardWebContents(old_contents, std::move(new_contents));
+  deleted.reset();
+  contents->GetController().LoadURL(url, content::Referrer(),
+                                    ui::PAGE_TRANSITION_LINK, std::string());
+  if (tab_strip->GetActiveWebContents() == contents) {
+    contents->Focus();
+  }
+}
+
+// Whether a page can stay while a site it leads to opens beside. Not twice in a
+// moment: a page cannot fill the window with tabs after one click.
+class LastOpenedBeside : public content::WebContentsUserData<LastOpenedBeside> {
+ public:
+  ~LastOpenedBeside() override = default;
+
+  bool Update() {
+    const base::TimeTicks now = base::TimeTicks::Now();
+    const bool may_open = time_.is_null() || now - time_ > kOpenBesideInterval;
+    time_ = now;
+    return may_open;
+  }
+
+ private:
+  explicit LastOpenedBeside(content::WebContents* contents)
+      : content::WebContentsUserData<LastOpenedBeside>(*contents) {}
+
+  friend WebContentsUserData;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  base::TimeTicks time_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(LastOpenedBeside);
+
+bool MayOpenBeside(content::WebContents* contents) {
+  LastOpenedBeside::CreateForWebContents(contents);
+  return LastOpenedBeside::FromWebContents(contents)->Update();
 }
 
 // Closes `tabs` without asking their pages, and without a trace among the
@@ -200,7 +263,6 @@ void Reopen(tabs::TabInterface* tab, const std::string& id) {
   if (!browser || !CanReopen(tab) || GetContainerId(old_contents) == id) {
     return;
   }
-  Profile* const profile = browser->GetProfile();
   const GURL url = GetUrlToReopen(old_contents);
   TabStripModel* const tab_strip = browser->GetTabStripModel();
 
@@ -227,23 +289,44 @@ void Reopen(tabs::TabInterface* tab, const std::string& id) {
     return;
   }
 
-  // The same tab with other contents, as when it is put to sleep: it keeps its
-  // place, its group and the rest, and the line on it stretches.
-  content::WebContents::CreateParams create_params(
-      profile, CreateSiteInstance(profile, id, url));
-  create_params.initially_hidden =
-      old_contents->GetVisibility() == content::Visibility::HIDDEN;
-  std::unique_ptr<content::WebContents> new_contents =
-      content::WebContents::Create(create_params);
-  content::WebContents* const contents = new_contents.get();
-  std::unique_ptr<content::WebContents> deleted =
-      tab_strip->DiscardWebContents(old_contents, std::move(new_contents));
-  deleted.reset();
-  contents->GetController().LoadURL(url, content::Referrer(),
-                                    ui::PAGE_TRANSITION_LINK, std::string());
-  if (tab_strip->GetActiveWebContents() == contents) {
-    contents->Focus();
+  ReplaceContents(browser, tab, url, id);
+}
+
+bool CanMove(content::WebContents* contents) {
+  tabs::TabInterface* const tab =
+      tabs::TabInterface::MaybeGetFromContents(contents);
+  BrowserWindowInterface* const browser =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  return browser &&
+         browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
+}
+
+void MoveToContainer(content::WebContents* contents,
+                     const GURL& url,
+                     const std::string& id,
+                     bool keep_page) {
+  if (!CanMove(contents)) {
+    return;
   }
+  tabs::TabInterface* const tab =
+      tabs::TabInterface::MaybeGetFromContents(contents);
+  BrowserWindowInterface* const browser = tab->GetBrowserWindowInterface();
+  const GURL& page = contents->GetLastCommittedURL();
+  const bool empty = contents->GetController().GetEntryCount() <= 1 &&
+                     !page.SchemeIsHTTPOrHTTPS() &&
+                     (page.IsAboutBlank() || IsContainerUrl(page));
+  if (empty || !keep_page || !MayOpenBeside(contents)) {
+    ReplaceContents(browser, tab, url, id);
+    return;
+  }
+  NavigateParams params(browser, url, ui::PAGE_TRANSITION_LINK);
+  params.disposition = tab->IsActivated()
+                           ? WindowOpenDisposition::kNewForegroundTab
+                           : WindowOpenDisposition::kNewBackgroundTab;
+  params.tabstrip_index = browser->GetTabStripModel()->GetIndexOfTab(tab) + 1;
+  params.group = tab->GetGroup();
+  params.elvind_container = id;
+  Navigate(&params);
 }
 
 std::unique_ptr<ui::SimpleMenuModel> CreateReopenMenu(tabs::TabInterface* tab) {
@@ -251,10 +334,13 @@ std::unique_ptr<ui::SimpleMenuModel> CreateReopenMenu(tabs::TabInterface* tab) {
     return nullptr;
   }
   content::WebContents* const contents = tab->GetContents();
+  const std::string id = GetContainerId(contents);
+  ContainerMenuModel::Options options{.none = true, .without = id};
+  if (!id.empty() && !IsTemporaryId(id)) {
+    options.site = GetSite(contents->GetVisibleURL());
+  }
   auto menu = std::make_unique<ContainerMenuModel>(
-      contents->GetBrowserContext(),
-      ContainerMenuModel::Options{.none = true,
-                                  .without = GetContainerId(contents)},
+      contents->GetBrowserContext(), options,
       // Later: the menu belongs to the tab whose contents are replaced.
       base::BindOnce(
           [](base::WeakPtr<content::WebContents> contents,
