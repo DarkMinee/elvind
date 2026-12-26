@@ -28,7 +28,7 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/
      switcher: CrViewManagerElement,
    };
  }
-@@ -113,8 +114,6 @@
+@@ -113,13 +114,15 @@
    private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
    private topLevelEquivalentRoute_: Route = getTopLevelRoute();
    private currentQuery_: string = '';
@@ -37,7 +37,16 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/
  
    override connectedCallback() {
      super.connectedCallback();
-@@ -128,21 +127,6 @@
+ 
+     this.setAttribute('role', 'main');
++    // Elvind: rows were found or lost without a new search.
++    this.eventTracker_.add(
++        this, 'elvind-found-changed',
++        () => this.searchContents(this.currentQuery_));
+ 
+     // Request loading of the lazy loaded module within an idle callback.
+     requestIdleCallback(() => ensureLazyLoaded());
+@@ -128,21 +131,6 @@
    override disconnectedCallback() {
      super.disconnectedCallback();
      this.eventTracker_.removeAll();
@@ -59,7 +68,7 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/
    }
  
    override updated(changedProperties: PropertyValues<this>) {
-@@ -183,7 +167,9 @@
+@@ -183,7 +171,9 @@
        return;
      }
  
@@ -70,7 +79,7 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/
      const sectionElement = this.$.switcher.querySelector(`#${newSection}`);
      assert(sectionElement);
      await this.$.switcher.switchView(
-@@ -218,7 +204,7 @@
+@@ -218,7 +208,7 @@
      // Issue a search requests for each plugin.
      const toSearch =
          Array.from(this.$.switcher.querySelectorAll<HTMLElement&SettingsPlugin>(
@@ -79,7 +88,7 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/
      const promises = toSearch.map(async element => {
        await customElements.whenDefined(element.tagName.toLowerCase());
        if (query !== this.currentQuery_) {
-@@ -293,7 +279,10 @@
+@@ -293,7 +283,10 @@
    }
  
    protected renderPlugin_(route: Route): boolean {
