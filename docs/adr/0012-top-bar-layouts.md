@@ -151,6 +151,10 @@ label: one distance, 6 px, for all of them (`browser/tabs/beside_column.h`).
   neighbours goes straight from what the row gives without the button to what
   it gives with it, both asked to the layout before the start, so no icon
   goes back or jumps at the ends (`browser/toolbar/appear.cc`).
+- **The first row is the same in every layout** (2026-12-26): same height, same
+  distances between the buttons, same 8 px before the window buttons. Going from
+  the row to the column moves only the address bar and what the column on the
+  left pushes.
 
 ## Consequences
 
