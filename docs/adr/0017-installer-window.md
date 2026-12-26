@@ -1,7 +1,7 @@
 # 17. The installer's own window
 
 Date: 2026-12-25. Status: accepted (David, 2026-12-25, from a clickable
-preview), being tried on Windows.
+preview), tried on Windows 11 for one user and for all users.
 
 ## Context
 
@@ -56,3 +56,5 @@ Limits:
 - The window works with the keyboard, but a screen reader only gets its title:
   the text is drawn, and there is no UI Automation yet.
 - Default browser, import and passwords stay in the first run (ADR 14).
+- Uninstalling leaves the unused `ElvindPDF` class in the registry, as
+  Chromium does (crbug.com/40384442).
