@@ -1,0 +1,177 @@
+Elvind (ADR 16): "Reopen in container" in the menu of a tab, a new tab in a
+container in the menu of the new tab button.
+
+diff --git a/chrome/browser/ui/tabs/BUILD.gn b/chrome/browser/ui/tabs/BUILD.gn
+index d747eb7..40bbcd9 100644
+--- a/chrome/browser/ui/tabs/BUILD.gn
++++ b/chrome/browser/ui/tabs/BUILD.gn
+@@ -176,6 +176,8 @@ if (!is_android) {
+     ]
+ 
+     deps = [
++      "//elvind/containers:container_actions",
++      "//elvind/containers:container_menu_model",
+       ":tab_menu",
+       ":tab_model",
+       ":tab_strip",
+@@ -544,6 +546,7 @@ if (!is_android) {
+     }
+ 
+     deps = [
++      "//elvind/containers",
+       ":tab_group",
+       ":tab_model",
+       ":tab_strip",
+diff --git a/chrome/browser/ui/tabs/tab_features.cc b/chrome/browser/ui/tabs/tab_features.cc
+index 84d204a..4ab4845 100644
+--- a/chrome/browser/ui/tabs/tab_features.cc
++++ b/chrome/browser/ui/tabs/tab_features.cc
+@@ -295,6 +295,7 @@
+ #include "components/webapps/browser/installable/installable_manager.h"
+ #include "components/webapps/browser/installable/ml_installability_promoter.h"
+ #include "net/base/features.h"
++#include "elvind/containers/container_store.h"
+ #include "ui/accessibility/accessibility_features.h"
+ #include "ui/base/unowned_user_data/user_data_factory.h"
+ 
+@@ -439,6 +440,12 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
+   // Elvind: blocked-request count and cosmetic filters (ADR 9).
+   elvind::adblock::AdblockTabHelper::CreateForWebContents(tab.GetContents());
+ 
++  // Elvind: the tabs of the containers (ADR 16).
++  if (auto* const containers =
++          elvind::containers::ContainerStore::From(profile)) {
++    containers->Track(tab.GetContents());
++  }
++
+   infobars::ContentInfoBarManager::CreateForWebContents(tab.GetContents());
+ 
+   autofill::AutofillClientProvider& autofill_client_provider =
+@@ -1502,6 +1509,12 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
+ 
+   Profile* profile = tab->GetBrowserWindowInterface()->GetProfile();
+ 
++  // Elvind: the new contents can be in another container (ADR 16).
++  if (auto* const containers =
++          elvind::containers::ContainerStore::From(profile)) {
++    containers->Track(new_contents);
++  }
++
+   CreateSessionServiceTabHelper(new_contents);
+ 
+   zoom::ZoomController::CreateForWebContents(new_contents);
+diff --git a/chrome/browser/ui/tabs/tab_menu_model.cc b/chrome/browser/ui/tabs/tab_menu_model.cc
+index c896514..bc62c40 100644
+--- a/chrome/browser/ui/tabs/tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/tab_menu_model.cc
+@@ -63,6 +63,8 @@
+ #include "content/public/browser/context_menu_params.h"
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "elvind/containers/container_actions.h"
++#include "elvind/containers/container_menu_model.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/base/window_open_disposition.h"
+@@ -410,6 +412,16 @@ void TabMenuModel::Build(int index) {
+     SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
+   }
+ 
++  // Elvind: reopen the page in another container (ADR 16).
++  elvind_container_submenu_ =
++      num_tabs == 1 ? elvind::containers::CreateReopenMenu(tabs.front())
++                    : nullptr;
++  if (elvind_container_submenu_) {
++    AddSubMenuWithStringId(elvind::containers::kContainerMenuCommandId,
++                           IDS_ELVIND_CONTAINER_REOPEN,
++                           elvind_container_submenu_.get());
++  }
++
+   if (tab_strip_->SupportsTabGroups() &&
+       base::FeatureList::IsEnabled(features::kTabGroupsFocusing) &&
+       std::ranges::none_of(
+@@ -751,6 +763,10 @@ bool TabMenuModel::IsEnabledAt(size_t index) const {
+     return matcher->IsCommandIdEnabled(GetCommandIdAt(index));
+   }
+ #endif
++  // Elvind: TabStripModel does not know this submenu (ADR 16).
++  if (GetCommandIdAt(index) == elvind::containers::kContainerMenuCommandId) {
++    return true;
++  }
+   return ui::SimpleMenuModel::IsEnabledAt(index);
+ }
+ 
+diff --git a/chrome/browser/ui/tabs/tab_menu_model.h b/chrome/browser/ui/tabs/tab_menu_model.h
+index f1cc0e7..de111f1 100644
+--- a/chrome/browser/ui/tabs/tab_menu_model.h
++++ b/chrome/browser/ui/tabs/tab_menu_model.h
+@@ -106,6 +106,7 @@ class TabMenuModel : public ui::SimpleMenuModel {
+   std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
+   std::unique_ptr<ui::SimpleMenuModel> contextual_tasks_tab_sub_menu_model_;
+   std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
++  std::unique_ptr<ui::SimpleMenuModel> elvind_container_submenu_;
+ 
+   // `tab_strip_` needs to outlive this class.
+   raw_ptr<TabStripModel> tab_strip_;
+diff --git a/chrome/browser/ui/views/tabs/shared/BUILD.gn b/chrome/browser/ui/views/tabs/shared/BUILD.gn
+index b33f113..b7fdfab 100644
+--- a/chrome/browser/ui/views/tabs/shared/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/shared/BUILD.gn
+@@ -67,6 +67,8 @@ source_set("impl") {
+     "//ui/base/interaction",
+     "//ui/menus",
+     "//ui/views",
++    "//elvind/containers:container_actions",
++    "//elvind/containers:container_menu_model",
+     "//elvind/motion",
+   ]
+ }
+diff --git a/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.cc b/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.cc
+index 4a94dc6..60070f6 100644
+--- a/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.cc
++++ b/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.cc
+@@ -19,6 +19,8 @@
+ #include "components/tab_groups/tab_group_id.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "elvind/containers/container_actions.h"
++#include "elvind/containers/container_menu_model.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -39,6 +41,14 @@ NewTabButtonMenuModel::NewTabButtonMenuModel(BrowserWindowInterface* browser)
+   AddItemWithStringId(IDC_NEW_TAB, IDS_NEW_TAB_BUTTON_CXMENU_NEW_TAB);
+   SetElementIdentifierAt(GetIndexOfCommandId(IDC_NEW_TAB).value(), kNewTab);
+ 
++  // Elvind: a new tab in a container (ADR 16).
++  elvind_container_submenu_ = elvind::containers::CreateNewTabMenu(browser_);
++  if (elvind_container_submenu_) {
++    AddSubMenuWithStringId(elvind::containers::kContainerMenuCommandId,
++                           IDS_ELVIND_CONTAINER_NEW_TAB,
++                           elvind_container_submenu_.get());
++  }
++
+   if (tab_strip_model->SupportsTabGroups()) {
+     AddNewTabInGroupItem();
+ 
+diff --git a/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h b/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h
+index 60489fb..d4a3538 100644
+--- a/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h
++++ b/chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h
+@@ -5,6 +5,8 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_
+ #define CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_
+ 
++#include <memory>
++
+ #include "base/memory/raw_ptr.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/menus/simple_menu_model.h"
+@@ -33,6 +35,7 @@ class NewTabButtonMenuModel : public ui::SimpleMenuModel,
+   void AddNewSplitTabItem();
+ 
+   raw_ptr<BrowserWindowInterface> browser_;
++  std::unique_ptr<ui::SimpleMenuModel> elvind_container_submenu_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_NEW_TAB_BUTTON_MENU_MODEL_H_

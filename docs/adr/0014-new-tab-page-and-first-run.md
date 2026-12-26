@@ -61,7 +61,8 @@ with the theme choices, until they are over (`elvind.welcome.done`):
 5. Done: password manager extensions to install (Bitwarden, Proton Pass,
    1Password, Dashlane, KeePassXC: tiles with a coloured letter, any number,
    none chosen installs nothing), with "stop saving passwords in Elvind" when
-   one is chosen; "use Elvind as default browser" (no summary: the choices
+   one is chosen; "use containers", off (ADR 16; David, 2026-12-25); "use
+   Elvind as default browser" (no summary: the choices
    were just made), then the tab turns into the new tab page.
 
 The card stays for the whole first run: the step that ends slides away and
