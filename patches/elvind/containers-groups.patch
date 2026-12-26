@@ -1,0 +1,206 @@
+Elvind (ADR 16): the container of the new tabs of a group, chosen in its
+editor.
+
+diff --git a/chrome/browser/ui/browser_tab_strip_model_delegate.cc b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+index 3b45e69..772a15d 100644
+--- a/chrome/browser/ui/browser_tab_strip_model_delegate.cc
++++ b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+@@ -68,7 +68,11 @@
+ #include "content/public/browser/site_instance.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_contents_delegate.h"
++#include "elvind/containers/container_list.h"
++#include "elvind/containers/containers.h"
++#include "elvind/containers/group_containers.h"
+ #include "ui/base/mojom/window_show_state.mojom.h"
++#include "ui/gfx/range/range.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+@@ -232,7 +236,10 @@ void BrowserTabStripModelDelegate::MoveGroupToNewWindow(
+ 
+ std::optional<SessionID> BrowserTabStripModelDelegate::CreateHistoricalTab(
+     content::WebContents* contents) {
+-  if (!BrowserSupportsHistoricalEntries()) {
++  // Elvind: a temporary container is gone with its last tab (ADR 16).
++  if (!BrowserSupportsHistoricalEntries() ||
++      elvind::containers::IsTemporaryId(
++          elvind::containers::GetContainerId(contents))) {
+     return std::nullopt;
+   }
+ 
+@@ -280,7 +287,21 @@ void BrowserTabStripModelDelegate::CreateHistoricalSplit(
+ }
+ 
+ void BrowserTabStripModelDelegate::GroupAdded(
+-    const tab_groups::TabGroupId& group) {}
++    const tab_groups::TabGroupId& group) {
++  // Elvind: made from tabs of one container, it opens its new tabs in that one
++  // (ADR 16).
++  if (auto* const containers = elvind::containers::GroupContainers::From(
++          browser_->GetProfile())) {
++    std::vector<content::WebContents*> tabs;
++    TabStripModel* const tab_strip = browser_->GetTabStripModel();
++    const gfx::Range range =
++        tab_strip->group_model()->GetTabGroup(group)->ListTabs();
++    for (size_t i = range.start(); i < range.end(); ++i) {
++      tabs.push_back(tab_strip->GetWebContentsAt(i));
++    }
++    containers->OnGroupCreated(group, tabs);
++  }
++}
+ 
+ void BrowserTabStripModelDelegate::WillCloseGroup(
+     const tab_groups::TabGroupId& group) {
+diff --git a/chrome/browser/ui/views/tabs/groups/BUILD.gn b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+index c112649..a0bb9f4 100644
+--- a/chrome/browser/ui/views/tabs/groups/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+@@ -96,6 +96,9 @@ source_set("impl") {
+     "//components/strings",
+     "//components/tabs:public",
+     "//components/vector_icons",
++    "//elvind/containers",
++    "//elvind/containers:container_menu_model",
++    "//elvind/containers:group_containers",
+     "//elvind/tabs:beside_column",
+     "//elvind/tabs:group_chip",
+     "//elvind/tabs:group_icon_picker",
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+index 8f719bf..511c859 100644
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+@@ -79,6 +79,10 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "elvind/containers/container_list.h"
++#include "elvind/containers/container_menu_model.h"
++#include "elvind/containers/container_store.h"
++#include "elvind/containers/group_containers.h"
+ #include "elvind/tabs/beside_column.h"
+ #include "elvind/tabs/group_chip.h"
+ #include "elvind/tabs/group_icon_picker.h"
+@@ -115,6 +119,7 @@
+ #include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/controls/styled_label.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+@@ -661,6 +666,7 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
+   manage_shared_group_button_ = nullptr;
+   color_selector_ = nullptr;
+   elvind_icon_picker_ = nullptr;
++  elvind_container_button_ = nullptr;
+   save_group_icon_ = nullptr;
+   save_group_label_ = nullptr;
+   footer_ = nullptr;
+@@ -679,6 +685,12 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
+     return;
+   }
+   elvind_icon_picker_ = AddChildView(ElvindBuildIconPicker());
++  if (std::unique_ptr<views::LabelButton> button =
++          ElvindBuildContainerButton()) {
++    AddChildView(BuildSeparator());
++    elvind_container_button_ = AddChildView(std::move(button));
++    simple_menu_items_.push_back(elvind_container_button_);
++  }
+   AddChildView(BuildSeparator());
+ 
+   if (!CanSaveGroups()) {
+@@ -830,6 +842,68 @@ void TabGroupEditorBubbleView::ElvindIconPicked(std::string_view id) {
+   elvind::tabs::GroupIconStore::From(browser_->GetProfile())->Set(group_, id);
+ }
+ 
++std::unique_ptr<views::LabelButton>
++TabGroupEditorBubbleView::ElvindBuildContainerButton() {
++  Profile* const profile = browser_->GetProfile();
++  const auto* const store = elvind::containers::ContainerStore::From(profile);
++  if (!store || !store->enabled()) {
++    return nullptr;
++  }
++  const elvind::containers::Container* const container = store->Find(
++      elvind::containers::GroupContainers::From(profile)->Get(group_));
++  return CreateMenuItem(
++      elvind::containers::kContainerMenuCommandId,
++      l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_GROUP),
++      base::BindRepeating(&TabGroupEditorBubbleView::ElvindContainerPressed,
++                          base::Unretained(this)),
++      container
++          ? ui::ImageModel::FromVectorIcon(
++                elvind::containers::GetContainerIcon(container->icon),
++                elvind::containers::GetColor(container->color),
++                kDefaultIconSize)
++          : ui::ImageModel::FromVectorIcon(
++                elvind::containers::GetContainerIcon(std::string_view()),
++                ui::kColorMenuIcon, kDefaultIconSize),
++      container ? container->name
++                : l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_NONE));
++}
++
++void TabGroupEditorBubbleView::ElvindContainerPressed() {
++  Profile* const profile = browser_->GetProfile();
++  elvind_container_menu_runner_.reset();
++  elvind_container_menu_ =
++      std::make_unique<elvind::containers::ContainerMenuModel>(
++          profile,
++          elvind::containers::ContainerMenuModel::Options{
++              .none = true,
++              .temporary = false,
++              .chosen =
++                  elvind::containers::GroupContainers::From(profile)->Get(
++                      group_),
++              .open_in = true},
++          base::BindOnce(&TabGroupEditorBubbleView::ElvindContainerPicked,
++                         base::Unretained(this)));
++  elvind_container_menu_runner_ = std::make_unique<views::MenuRunner>(
++      elvind_container_menu_.get(), views::MenuRunner::HAS_MNEMONICS);
++  elvind_container_menu_runner_->RunMenuAt(
++      GetWidget(), nullptr, elvind_container_button_->GetBoundsInScreen(),
++      views::MenuAnchorPosition::kTopLeft, ui::mojom::MenuSourceType::kNone);
++}
++
++void TabGroupEditorBubbleView::ElvindContainerPicked(const std::string& id) {
++  elvind::containers::GroupContainers::From(browser_->GetProfile())
++      ->Set(group_, id);
++  // The button in its place says the new one.
++  const size_t index = *GetIndexOf(elvind_container_button_);
++  std::erase(simple_menu_items_, elvind_container_button_);
++  const gfx::Insets insets = elvind_container_button_->GetInsets();
++  RemoveChildViewT(std::exchange(elvind_container_button_, nullptr));
++  elvind_container_button_ =
++      AddChildViewAt(ElvindBuildContainerButton(), index);
++  elvind_container_button_->SetBorder(views::CreateEmptyBorder(insets));
++  simple_menu_items_.push_back(elvind_container_button_);
++}
++
+ std::unique_ptr<views::Label>
+ TabGroupEditorBubbleView::BuildEphemeralGroupTitle() {
+   auto title_label = std::make_unique<views::Label>(
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+index ed6f06a..b01cb90 100644
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+@@ -140,6 +140,10 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+   std::unique_ptr<ColorPickerView> BuildColorPicker();
+   std::unique_ptr<elvind::tabs::GroupIconPicker> ElvindBuildIconPicker();
+   void ElvindIconPicked(std::string_view id);
++  // The container of the new tabs of the group (ADR 16).
++  std::unique_ptr<views::LabelButton> ElvindBuildContainerButton();
++  void ElvindContainerPressed();
++  void ElvindContainerPicked(const std::string& id);
+   std::unique_ptr<views::Label> BuildEphemeralGroupTitle();
+   std::unique_ptr<views::View> BuildEphemeralGroupButtons();
+   std::unique_ptr<views::LabelButton> BuildNewTabInGroupButton();
+@@ -256,6 +260,9 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+   raw_ptr<TitleField> title_field_ = nullptr;
+   raw_ptr<ColorPickerView> color_selector_ = nullptr;
+   raw_ptr<elvind::tabs::GroupIconPicker> elvind_icon_picker_ = nullptr;
++  raw_ptr<views::LabelButton> elvind_container_button_ = nullptr;
++  std::unique_ptr<ui::SimpleMenuModel> elvind_container_menu_;
++  std::unique_ptr<views::MenuRunner> elvind_container_menu_runner_;
+   // Set with vertical tabs only.
+   views::ViewTracker elvind_column_;
+   raw_ptr<Footer> footer_ = nullptr;

@@ -34,6 +34,8 @@
 #include "components/user_data_importer/common/importer_type.h"  // nogncheck
 #include "content/public/browser/web_contents.h"
 #include "elvind/adblock/adblock_prefs.h"  // nogncheck
+#include "elvind/containers/container_actions.h"  // nogncheck
+#include "elvind/containers/container_store.h"
 #include "elvind/ntp/ntp_prefs.h"  // nogncheck
 #include "extensions/buildflags/buildflags.h"
 
@@ -349,6 +351,16 @@ void WelcomeSteps::SetAggressiveBlocking(bool aggressive) {
 void WelcomeSteps::SetAsDefaultBrowser() {
   base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
       ->StartSetAsDefault(base::DoNothing());
+}
+
+bool WelcomeSteps::CanTurnOnContainers() const {
+  const elvind::containers::ContainerStore* const store =
+      elvind::containers::ContainerStore::From(profile_);
+  return store && !store->enabled();
+}
+
+void WelcomeSteps::TurnOnContainers() {
+  elvind::containers::TurnOn(profile_);
 }
 
 void WelcomeSteps::InstallPasswordManagers(

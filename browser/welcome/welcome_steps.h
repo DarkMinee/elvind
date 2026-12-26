@@ -58,6 +58,8 @@ class WelcomeSteps : public importer::ImporterProgressObserver {
   // 0 follows the system, 1 light, 2 dark (ThemeService::BrowserColorScheme).
   int GetColorScheme() const;
   bool IsAggressiveBlocking() const;
+  // Whether the containers (ADR 16) are there but off.
+  bool CanTurnOnContainers() const;
 
   // The browsers found on this computer, then `callback`.
   void GetBrowsers(base::OnceCallback<void(std::vector<Browser>)> callback);
@@ -77,6 +79,7 @@ class WelcomeSteps : public importer::ImporterProgressObserver {
   // On Windows 10 and later this opens the Windows settings, where the user
   // picks Elvind.
   void SetAsDefaultBrowser();
+  void TurnOnContainers();
   // Installs the password manager extensions `ids` from the Chrome Web Store,
   // one after the other, each after the usual confirmation, without the
   // bubble that follows. Only the extensions offered by the first run are

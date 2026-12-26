@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Contenitori in Elvind</title>
+<meta name="claude:search" content="Anteprima interattiva dei contenitori di schede in un browser: una linea colorata sulla scheda dice in quale contenitore si trova. Si prova con schede orizzontali, verticali e solo icone, si riapre una scheda in un altro contenitore, dal menu del gruppo si sceglie dove aprire le nuove schede e si modificano i contenitori nelle impostazioni.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;650&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15131c);--ink:light-dark(#1b1826,#f0edf7);--soft:light-dark(#5b5569,#aaa3ba);--row:light-dark(#e4e0ec,#24202e);--tab:light-dark(#fff,#4a4359);--hov:light-dark(#f1eef6,#363042);--page:light-dark(#fbfafd,#17151e);--line:light-dark(#cfc8dc,#39334a);--el:light-dark(#7c4dff,#b49bff);--gc:light-dark(#7047e0,#a48bff);--e:cubic-bezier(.3,0,.1,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit;cursor:pointer}
+main{max-width:1160px;margin:auto;padding:26px 16px 40px}
+h1{font-size:34px;line-height:1.05;font-weight:650;margin:0 0 8px}h2{font-size:18px;font-weight:650;margin:0 0 8px}
+p{margin:0;color:var(--soft);max-width:68ch}
+.cs{display:flex;flex-wrap:wrap;gap:10px 18px;margin:18px 0}
+.seg{display:inline-flex;background:var(--row);border-radius:10px;padding:4px}
+.seg button{border:0;background:none;border-radius:7px;min-height:44px;padding:0 13px}.seg [aria-pressed=true]{background:var(--tab)}
+.w{position:relative;height:500px;border:1px solid var(--line);border-radius:10px;background:var(--row);overflow:hidden;display:grid;grid-template:auto 1fr/auto 1fr}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 8px}
+.adr{flex:0 1 270px;display:flex;align-items:center;gap:8px;height:30px;border-radius:6px;background:var(--tab);padding:0 4px 0 10px;font-size:14px}
+.adr span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cap{border:0;height:22px;border-radius:5px;background:color-mix(in srgb,var(--c) 18%,transparent);font-size:13px;padding:0 7px;display:flex;align-items:center;gap:5px}
+.cap svg{width:13px;height:13px;color:var(--c)}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.tabs{display:flex;gap:4px;flex:1 1 340px;align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.t{position:relative;border:0;background:none;height:30px;border-radius:6px;display:flex;align-items:center;gap:7px;padding:0 9px;font-size:14px;flex:0 1 132px;min-width:36px;overflow:hidden;text-align:left}
+.t:hover{background:var(--hov)}.t.on{background:var(--tab)}
+.t b{flex:none;width:17px;height:17px;border-radius:5px;color:#fff;font-size:11px;line-height:17px;text-align:center}
+.t u{text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t i{position:absolute;background:var(--c);border-radius:2px;top:0;left:7px;right:7px;height:2.5px}
+.t.new{animation:f .42s var(--e)}@keyframes f{from{opacity:0;filter:blur(9px)}}
+.t.mv i{animation:s .5s var(--e)}@keyframes s{from{transform:scaleX(0)}}
+.g{position:relative;display:flex;gap:4px;align-items:center;flex:0 1 auto;padding:3px 0}
+.g::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:var(--gc)}
+.h{border:0;height:24px;border-radius:6px;background:var(--gc);color:light-dark(#fff,#1b1826);font-size:13px;font-weight:650;padding:0 9px;flex:none}
+.p{border:0;background:none;width:28px;height:28px;border-radius:6px;font-size:19px;line-height:1;flex:none;color:var(--soft)}.p:hover{background:var(--hov)}
+.col{display:none}[hidden]{display:none!important}
+.v .col{display:flex;flex-direction:column;gap:4px;width:216px;padding:2px 8px;overflow:auto;scrollbar-width:none}
+.v .top .tabs{display:none}
+.v .t{flex:none;height:34px;padding:0 11px}.v .g{flex-direction:column;align-items:stretch;flex:none;padding:0}
+.v .g::after{left:-5px;right:auto;top:0;height:auto;width:2px}
+.v .h{align-self:flex-start;height:28px;margin-left:6px}
+.v .t i{top:7px;bottom:7px;right:0;left:auto;width:3px;height:auto}
+.v .t.mv i{animation-name:sv}@keyframes sv{from{transform:scaleY(0)}}
+.n .col{width:56px}.n .t u{display:none}.n .h{width:28px;padding:0;overflow:hidden}.n .p{align-self:center}
+.pg{background:var(--page);grid-column:2;padding:26px;overflow:hidden}.w:not(.v) .pg{grid-column:1/-1}.v .pg{border-top-left-radius:8px}
+.pg strong{display:block;font-size:22px;font-weight:650;line-height:1.2}.pg em{display:block;font-style:normal;color:var(--soft);margin:4px 0 22px}
+.pg s{display:block;height:10px;border-radius:5px;background:var(--line);opacity:.6;margin-bottom:14px}
+.m{position:absolute;z-index:3;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:5px;width:236px;box-shadow:0 8px 26px #0004;font-size:14px}
+.m small{display:block;color:var(--soft);font-size:13px;padding:5px 9px}
+.m button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;border:0;background:none;border-radius:6px;padding:0 9px;text-align:left}.m button:hover{background:var(--hov)}
+.m svg{width:16px;height:16px;color:var(--c)}
+#set{margin-top:34px;border-top:1px solid var(--line);padding-top:26px}#set h2{font-size:24px}
+.sw{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 0;cursor:pointer}.sw input{appearance:none;flex:none;margin:0;width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}.sw input::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;left:3px;top:3px;transition:left .2s var(--e)}.sw input:checked{background:var(--el)}.sw input:checked::before{left:21px}
+.r{border-top:1px solid var(--line)}.r>button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border:0;background:none;text-align:left;padding:0}.r>button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r>button small{color:var(--soft);font-size:14px}
+.k{width:32px;height:32px;border-radius:8px;background:var(--c);color:#fff;display:grid;place-items:center;flex:none}.k svg{width:18px;height:18px}
+.ed{padding:2px 0 18px;max-width:560px}.ed input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 12px;width:100%}.ed p{font-size:14px;margin:12px 0 6px}
+.pk{display:flex;flex-wrap:wrap;gap:6px}.pk button{width:44px;height:44px;border:0;border-radius:8px;background:none;display:grid;place-items:center}.pk button svg{width:20px;height:20px}.pk button[aria-pressed=true]{background:var(--row);outline:2px solid var(--el);outline-offset:-2px}.pk i{width:24px;height:24px;border-radius:50%;background:var(--c)}
+.ac{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.bt{border:1px solid var(--line);background:none;border-radius:8px;min-height:44px;padding:0 15px}.bt:hover{background:var(--hov)}.bt.x{background:light-dark(#b3261e,#f2b8b5);color:light-dark(#fff,#4a1010);border-color:transparent}
+#say{min-height:24px;font-size:14px;margin-top:10px}
+.b{margin-top:22px}@media(max-width:680px){.w:not(.v) .tabs .t{flex:none;width:112px}.w:not(.v) .g{flex:none}.pg{padding:18px}.v:not(.n) .col{width:172px}}
+:focus-visible{outline:2px solid var(--el);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><main>
+<h1>Contenitori in Elvind</h1>
+<p>La linea sulla scheda dice in quale contenitore si trova. Clic destro o pressione lunga su una scheda per riaprirla in un altro; tocca il nome del gruppo per scegliere dove si aprono le sue nuove schede. In fondo ci sono le Impostazioni, collegate alla finestra. Siti e account sono di esempio.</p>
+<div class="cs"><div class="seg" id="lay" role="group" aria-label="Posizione schede"><button type="button">In alto</button><button type="button">In colonna</button><button type="button">Solo icone</button></div>
+</div>
+<div class="w" id="w"><div class="top"><div class="adr"><span id="url"></span><button class="cap" id="cap" type="button"></button></div><div class="tabs" id="ta"></div></div><div class="col" id="co"></div><div class="pg"><strong id="ti"></strong><em id="ac"></em><s style="width:92%"></s><s style="width:80%"></s><s style="width:86%"></s><s style="width:54%"></s></div><div class="m" id="m" hidden></div></div>
+<div class="b"><h2 id="rh"></h2><p id="rt"></p></div>
+<section id="set"><h2>Impostazioni &gt; Contenitori</h2><p>Ogni contenitore tiene accessi e dati dei siti separati dagli altri. Cronologia, preferiti, password, estensioni e permessi dei siti restano in comune. Separa gli account, non nasconde chi sei.</p>
+<label class="sw" for="on"><span>Usa i contenitori</span><input type="checkbox" id="on" role="switch" checked></label><div id="li"></div>
+<label class="sw r" for="cl"><span>Comprendi i contenitori in "Cancella dati di navigazione"</span><input type="checkbox" id="cl" role="switch" checked></label><p id="say" role="status"></p></section>
+</main><script>{
+const C=[['Personale','#2f7fe6','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'],['Lavoro','#ee7a1a','<rect width="20" height="14" x="2" y="6" rx="2"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>'],['Banca','#27a35a','<path d="M3 10 12 4l9 6M5 10v9M10 10v9M14 10v9M19 10v9M3 20h18"/>'],['Acquisti','#e0489a','<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l3 12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2l2-7H5"/>']];
+const AC=['personale','di lavoro','della banca','per gli acquisti'];
+const $=i=>document.getElementById(i),w=$('w'),m=$('m');let id=9,cur=2,lay=0,rule=1,fx=null;
+const S=[['P','#d9483b','Posta','posta.example'],['D','#2f6fde','Documenti','documenti.example'],['A','#22875a','Attività','attivita.example'],['B','#0f7f8c','Conto','banca.example'],['N','#8a6d1c','Notizie','notizie.example'],['E','#5a5470','Nuova scheda','elvind://newtab']];
+let T=[{id:1,s:0,c:-1},{id:2,s:0,c:1,g:1},{id:3,s:1,c:1,g:1},{id:4,s:2,c:1,g:1},{id:5,s:3,c:2},{id:6,s:4,c:-1}];
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');const svg=c=>`<svg viewBox="0 0 24 24">${C[c][2]}</svg>`,nm=c=>c<0?'Nessun contenitore':C[c][0];
+const next=()=>w.dataset.off?-1:rule;
+const alive=()=>[...C.keys()].filter(c=>!C[c].dead),count=c=>T.filter(t=>t.c===c).length;
+const tab=t=>{const s=S[t.s];return `<button type="button" class="t ${t.id===cur?'on':''} ${fx&&fx[0]===t.id?fx[1]:''}" data-t="${t.id}" aria-label="${s[2]}, ${esc(nm(t.c))}" title="${s[2]}${t.c<0?'':' · '+esc(nm(t.c))}" style="--c:${t.c<0?'transparent':C[t.c][1]}">${t.c<0?'':'<i></i>'}<b style="background:${s[1]}">${s[0]}</b><u>${s[2]}</u></button>`};
+function draw(){if(!T.length)T.push({id:++id,s:5,c:-1});if(!T.some(t=>t.id===cur))cur=T[0].id;const g=T.filter(t=>t.g),a=T.filter(t=>!t.g),html=a.slice(0,1).map(tab).join('')+(g.length?`<div class="g"><button type="button" class="h" data-h>${lay===2?'P':'Progetto'}</button>${g.map(tab).join('')}<button type="button" class="p" data-p="g" aria-label="Nuova scheda nel gruppo" title="Nuova scheda nel gruppo">+</button></div>`:'')+a.slice(1).map(tab).join('')+'<button type="button" class="p" data-p="" aria-label="Nuova scheda" title="Nuova scheda">+</button>';
+ $('ta').innerHTML=lay?'':html;$('co').innerHTML=lay?html:'';w.className='w'+(lay?' v':'')+(lay===2?' n':'');
+ const t=T.find(t=>t.id===cur),s=S[t.s];$('url').textContent=s[3];$('ti').textContent=s[2];
+ $('ac').textContent=t.s===5?(t.c<0?'Senza contenitore':'I siti aperti da qui useranno '+nm(t.c)):t.s===4?'Nessun accesso':t.c<0?'Collegato con l’account normale':'Collegato con l’account '+(AC[t.c]||'di '+C[t.c][0]);
+ const c=$('cap');c.hidden=t.c<0;c.style.display=t.c<0?'none':'';if(t.c>=0){c.style.setProperty('--c',C[t.c][1]);c.innerHTML=svg(t.c)+esc(C[t.c][0])}
+ [...$('lay').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===lay));
+ const n=next();$('rh').textContent=n<0?'Il + nel gruppo apre senza contenitore':'Il + nel gruppo apre in '+nm(n);$('rt').textContent='Tocca il nome del gruppo per cambiarlo. Vale solo per le schede nuove: quelle già aperte tengono il loro contenitore.';
+ fx=null;const on=w.querySelector('.t.on');if(on&&!lay)$('ta').scrollLeft+=on.getBoundingClientRect().left-$('ta').getBoundingClientRect().left-90}
+const place=(x,y)=>{m.hidden=false;const r=w.getBoundingClientRect();m.style.left=Math.max(6,Math.min(x-r.left,r.width-244))+'px';m.style.top=Math.min(y-r.top+6,r.height-m.offsetHeight-6)+'px'};
+const off='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>';
+function gmenu(b){if(w.dataset.off)return;const r=b.getBoundingClientRect();m.innerHTML='<small>Nuove schede del gruppo</small>'+[-1,...alive()].map(c=>`<button type="button" data-r="${c}" aria-pressed="${c===rule}" style="--c:${c<0?'var(--soft)':C[c][1]}">${c<0?off:svg(c)}<span style="flex:1">${c<0?'Nessun contenitore':'Apri in '+esc(nm(c))}</span>${c===rule?'<svg viewBox="0 0 24 24" style="color:var(--ink)"><path d="m5 12 5 5 9-10"/></svg>':''}</button>`).join('');place(r.left,r.bottom)}
+function menu(t,x,y){if(w.dataset.off)return;cur=t.id;draw();m.innerHTML='<small>Riapri nel contenitore</small>'+[...alive(),-1].filter(c=>c!==t.c).map(c=>`<button type="button" data-c="${c}" style="--c:${c<0?'var(--soft)':C[c][1]}">${c<0?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>':svg(c)}${esc(nm(c))}</button>`).join('');place(x,y)}
+const hit=e=>{const b=e.target.closest('[data-t]');return b&&T.find(t=>t.id===+b.dataset.t)};
+let lp,held=0;
+w.addEventListener('contextmenu',e=>{const t=hit(e);if(t){e.preventDefault();clearTimeout(lp);menu(t,e.clientX,e.clientY)}});
+w.addEventListener('pointerdown',e=>{held=0;const t=hit(e);if(t&&e.pointerType!=='mouse')lp=setTimeout(()=>{held=1;menu(t,e.clientX,e.clientY)},480)});
+for(const k of['pointerup','pointercancel','pointermove'])w.addEventListener(k,e=>{if(k!=='pointermove'||Math.hypot(e.movementX,e.movementY)>5)clearTimeout(lp)});
+document.addEventListener('click',e=>{if(held){held=0;return}
+ const c=e.target.closest('[data-c]');if(c){const t=T.find(t=>t.id===cur);t.c=+c.dataset.c;fx=[t.id,'mv'];m.hidden=true;return draw()}
+ if(e.target.closest('#cap')){const r=$('cap').getBoundingClientRect();return menu(T.find(t=>t.id===cur),r.left,r.bottom)}
+ const ru=e.target.closest('[data-r]');if(ru){rule=+ru.dataset.r;m.hidden=true;return draw()}
+ const h=e.target.closest('[data-h]');if(h)return gmenu(h);
+ m.hidden=true;const p=e.target.closest('[data-p]');if(p){const t={id:++id,s:5,c:p.dataset.p?next():-1};if(p.dataset.p)t.g=1;T.push(t);cur=t.id;fx=[t.id,'new'];return draw()}
+ 
+ const t=hit(e);if(t){cur=t.id;draw()}});
+addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true});
+[...$('lay').children].forEach((b,i)=>b.onclick=()=>{lay=i;draw()});
+const CO=['#2f7fe6','#ee7a1a','#27a35a','#e0489a','#8a5cf0','#d9483b','#0f8f9c','#857022'],IK=[...C.map(c=>c[2]),'<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>','<path d="m22 10-10-5L2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>','<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>','<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'];
+let ope=-1,del=-1;const say=t=>$('say').textContent=t,qt=n=>n===1?'1 scheda':n+' schede';
+function list(){$('li').innerHTML=alive().map(i=>`<div class="r" style="--c:${C[i][1]}"><button type="button" data-o="${i}" aria-expanded="${i===ope}"><b class="k">${svg(i)}</b><span>${esc(C[i][0])}</span><small>${count(i)?qt(count(i)):'nessuna scheda'}</small></button>${i!==ope?'':`<div class="ed"><label for="nm"><p>Nome</p></label><input id="nm" maxlength="30" value="${esc(C[i][0])}"><p>Colore</p><div class="pk">${CO.map((c,k)=>`<button type="button" data-k="${k}" aria-label="Colore ${k+1}" aria-pressed="${c===C[i][1]}" style="--c:${c}"><i></i></button>`).join('')}</div><p>Icona</p><div class="pk">${IK.map((c,k)=>`<button type="button" data-i="${k}" aria-label="Icona ${k+1}" aria-pressed="${c===C[i][2]}"><svg viewBox="0 0 24 24">${c}</svg></button>`).join('')}</div><div class="ac">${del===i?`<button type="button" class="bt x" data-d="2">${count(i)?'Elimina e chiudi '+qt(count(i)):'Elimina con i suoi dati'}</button><button type="button" class="bt" data-d="0">Annulla</button>`:'<button type="button" class="bt" data-v>Svuota dati</button><button type="button" class="bt" data-d="1">Elimina</button>'}</div></div>`}</div>`).join('')+'<div class="r" style="padding:12px 0"><button type="button" class="bt" data-n style="width:auto;display:inline-block;min-height:44px;border:1px solid var(--line);padding:0 15px">Nuovo contenitore</button></div>'}
+$('li').addEventListener('click',e=>{const q=k=>e.target.closest('['+k+']'),c=C[ope];let b;say('');
+ if(b=q('data-o')){const i=+b.dataset.o;ope=ope===i?-1:i;del=-1}
+ else if(q('data-n')){C.push(['Nuovo contenitore',CO[C.length%8],IK[4+C.length%4]]);ope=C.length-1;del=-1}
+ else if(b=q('data-k'))c[1]=CO[b.dataset.k];else if(b=q('data-i'))c[2]=IK[b.dataset.i];
+ else if(q('data-v'))say('Dati di '+c[0]+' cancellati. Nei siti aperti dovrai accedere di nuovo.');
+ else if(b=q('data-d')){del=b.dataset.d==='1'?ope:-1;if(b.dataset.d==='2'){const i=ope;T=T.filter(t=>t.c!==i);c.dead=1;ope=-1;if(rule===i)rule=-1;say(c[0]+' eliminato con i suoi dati.')}}
+ else return;list();draw()});
+$('li').addEventListener('input',e=>{if(e.target.id!=='nm')return;C[ope][0]=e.target.value.trim()||'Senza nome';e.target.closest('.r').querySelector('span').textContent=C[ope][0];draw()});
+let kept=[];$('on').onchange=e=>{const v=e.target.checked;if(v){T.push(...kept);kept=[];say('')}else{kept=T.filter(t=>t.c>=0);T=T.filter(t=>t.c<0);say('Schede dei contenitori chiuse. I dati restano: li ritrovi riaccendendo l’opzione.')}$('li').hidden=!v;$('cl').closest('label').hidden=!v;w.dataset.off=v?'':1;m.hidden=true;list();draw()};
+document.addEventListener('click',()=>{if($('on').checked)[...$('li').querySelectorAll('[data-o]')].forEach(b=>{const n=count(+b.dataset.o);b.lastElementChild.textContent=n?qt(n):'nessuna scheda'})});
+list();draw();
+}</script></body></html>
