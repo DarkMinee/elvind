@@ -210,8 +210,8 @@ and come back at the end. No bounce, and row and column are never both full.
 
 What moves are pictures of the items that can be seen, each in its own layer:
 the window takes its new layout at once and only opens or closes the column a
-bit at a time. The page keeps the width it has without the column until the
-end, and what does not fit is cut, so it is laid out once. The two buttons on
+bit at a time. The page takes its new size with the column, step by step: with the
+whole change at the end (as until 2026-12-26) what is centred in it jumped. The two buttons on
 top of the column are not pictures: they come and go with it. Switching again on
 the way plays the same pictures backwards. A tab that opens, closes or becomes
 the active one, or a window that changes size, ends it at once. Switch:

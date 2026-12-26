@@ -1,0 +1,75 @@
+The page takes its new size together with the column of the tabs.
+
+While the tabs went from the row to the column the page kept its whole width and
+was cut, and got its real one at the end: what is centred in it, like Settings,
+jumped by half the column in one frame. The other way it jumped at the start.
+Now its size follows the column at every step (browser/tabs/layout_switch.cc).
+
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+index 159efe5..a7e509d 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -337,6 +337,8 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
+   int elvind_overlay_height = 0;
+   // Elvind: the height of the row of the tabs under the toolbar.
+   int elvind_tabs_row_height = 0;
++  // The same while the column is closed.
++  double elvind_tabs_row_whole_height = 0;
+   // Elvind: while the tabs move from the row to the column or back, how much
+   // of the column is out of the edge of the window and how much is seen. All
+   // of it is seen otherwise.
+@@ -1069,9 +1071,11 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+           const int row_x = single_row_x + first_tab_offset +
+                             GetLayoutConstant(
+                                 LayoutConstant::kLocationBarMargin);
++          layout_data_->elvind_tabs_row_whole_height =
++              down * tabstrip_bounds.height();
+           layout_data_->elvind_tabs_row_height =
+-              base::ClampRound(down * ElvindRowShown() *
+-                               tabstrip_bounds.height());
++              base::ClampRound(ElvindRowShown() *
++                               layout_data_->elvind_tabs_row_whole_height);
+           tabstrip_bounds.SetHorizontalBounds(
+               gfx::Tween::IntValueBetween(wide, tabstrip_bounds.x(), row_x),
+               gfx::Tween::IntValueBetween(
+@@ -1549,12 +1553,17 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                                 params.visual_client_area.height()));
+ 
+   // Elvind: while the tabs move from the row to the column or back the page
+-  // has the size it has without the column, and what does not fit is cut: it
+-  // is laid out once, not at every frame.
+-  if (layout_data_->elvind_switching) {
++  // takes its new size with them, step by step. While the end of the way is
++  // measured it keeps the size it has.
++  if (const auto* const layout_switch = delegate().ElvindLayoutSwitch()) {
+     const gfx::Insets cut = gfx::Insets::TLBR(
+-        0, 0, layout_data_->elvind_tabs_row_height,
+-        layout_data_->elvind_column_shown);
++        0, 0,
++        layout_data_->elvind_tabs_row_height -
++            base::ClampRound((1 - layout_switch->open_for_page()) *
++                             layout_data_->elvind_tabs_row_whole_height),
++        layout_data_->elvind_column_shown -
++            base::ClampRound(layout_switch->open_for_page() *
++                             layout_data_->elvind_column_width));
+     gfx::Size whole = contents_layout.bounds.size();
+     whole.Enlarge(cut.width(), cut.height());
+     views().multi_contents_view->SetTargetContentBounds(
+@@ -1754,10 +1763,13 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+       // that opens.
+       if (layout_data_->elvind_switching && delegate().ElvindTabsBelow() > 0 &&
+           layout_data_->tab_strip_type == TabStripType::kVertical) {
+-        layout_data_->elvind_tabs_row_height = base::ClampRound(
+-            ElvindRowShown() *
+-            views().horizontal_tab_strip_region_view->GetPreferredSize()
+-                .height());
++        layout_data_->elvind_tabs_row_whole_height =
++            views()
++                .horizontal_tab_strip_region_view->GetPreferredSize()
++                .height();
++        layout_data_->elvind_tabs_row_height =
++            base::ClampRound(ElvindRowShown() *
++                             layout_data_->elvind_tabs_row_whole_height);
+       }
+       params.SetTop(toolbar_bounds.bottom() +
+                     layout_data_->elvind_tabs_row_height);
