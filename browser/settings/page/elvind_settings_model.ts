@@ -83,6 +83,8 @@ export interface Row {
   words?: string;
   /** Old names of the row or of its page, already in Chromium. */
   old?: string[];
+  /** Names the user gave, for the search: a fact that is a list of them. */
+  names?: string;
   /** The permission this row is about. */
   category?: ContentSettingsTypes;
   /** Over the whole width where rows are in two columns. */
@@ -1198,13 +1200,14 @@ function system(): Group[] {
 }
 
 const elsewhere =
-    (id: string, name: string, route: () => Route | undefined): Section => ({
+    (id: string, name: string, route: () => Route | undefined,
+     names?: string): Section => ({
       id,
       text: name,
       icon: id,
       route,
       elsewhere: true,
-      groups: [{id, rows: [link(id, name, route, {words: `Words${name}`})]}],
+      groups: [{id, rows: [link(id, name, route, {words: `Words${name}`, names})]}],
     });
 
 let sections: Section[]|null = null;
@@ -1250,7 +1253,9 @@ export function getSections(): Section[] {
       route: () => routes.PEOPLE,
       groups: data(),
     },
-    elsewhere('containers', 'Containers', () => routes.ELVIND_CONTAINERS),
+    elsewhere(
+        'containers', 'Containers', () => routes.ELVIND_CONTAINERS,
+        'containerNames'),
     {
       id: 'system',
       text: 'System',
@@ -1320,7 +1325,8 @@ export function plain(value: string): string {
 }
 
 /** The words a row is found by. */
-export function wordsOf(section: Section, group: Group, row: Row): string {
+export function wordsOf(
+    section: Section, group: Group, row: Row, state: SettingsState): string {
   return plain([
     text(row.text),
     row.words ? text(row.words) : '',
@@ -1329,5 +1335,6 @@ export function wordsOf(section: Section, group: Group, row: Row): string {
     group.text ? text(group.text) : '',
     text(section.text),
     ...(row.options || []).map(o => o.label || (o.text ? text(o.text) : '')),
+    ...(row.names && state.fact(row.names) as string[] || []),
   ].join(' '));
 }

@@ -140,6 +140,13 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
           .querySelector<SettingsResetProfileDialogElement>(
               'settings-reset-profile-dialog')!.show();
     }
+    // The settings hide a page that finds nothing until the next search, but
+    // what is found can also change by itself, such as with the containers.
+    const before = changedPrivateProperties.get('found_') as Found[]|undefined;
+    if (this.query_ !== '' && !changedPrivateProperties.has('query_') &&
+        before && (before.length === 0) !== (this.found_.length === 0)) {
+      this.fire('elvind-found-changed');
+    }
   }
 
   override currentRouteChanged(route: Route, oldRoute?: Route) {
@@ -364,7 +371,7 @@ export class ElvindSettingsPageElement extends ElvindSettingsPageElementBase
           const rows =
               this.getRows_([...group.rows, ...(group.more || [])])
                   .filter(row => {
-                    const known = wordsOf(section, group, row);
+                    const known = wordsOf(section, group, row, this.store_);
                     return words.every(word => known.includes(word));
                   });
           const title = group.text && group.text !== section.text ?

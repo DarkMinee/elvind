@@ -49,7 +49,7 @@ page of Chromium, unchanged.
 | All'avvio: what opens, list of pages, foreground launch (if) | Generale > Avvio |
 | Sistema: start with Windows | Generale > Avvio |
 | Contenitori: the whole page | Contenitori |
-| Contenitori: sites that always open in one container (being added there) | Contenitori |
+| Contenitori: sites that always open in one container | Contenitori; the search finds them, and the names of the containers |
 | Lingue: language of Elvind (and restart), preferred languages, spell check, dictionaries → | Generale > Lingua |
 | Download: folder, ask where, show when done, types opened by themselves (if) | Generale > Download |
 | Accessibilità: captions →, page colours, focus highlight, caret browsing | Sistema > Accessibilità |
