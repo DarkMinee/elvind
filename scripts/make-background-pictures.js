@@ -101,7 +101,7 @@ async function picture(browser, kind, day) {
       if (!line.test(css)) {
         throw new Error(`Not in the colors: ${kind} ${light}`);
       }
-      css = css.replace(line, `$1url("${url}");`);
+      css = css.replace(line, `$1url('${url}');`);
       console.log(`${kind} ${light}: ${Math.round(url.length / 1024)} KB`);
     }
   }

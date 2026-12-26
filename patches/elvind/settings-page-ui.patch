@@ -1,5 +1,5 @@
 Elvind (ADR 17): the new menu, which in a narrow window is a strip on
-top and not a drawer.
+top and not a drawer; an emptied search goes back to where it began.
 
 diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
 --- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
@@ -43,7 +43,39 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chro
      main: SettingsMainElement,
      scrollableShadow: HTMLElement,
      toolbar: CrToolbarElement,
-@@ -292,7 +292,8 @@
+@@ -85,6 +85,9 @@
+   protected accessor toolbarSpinnerActive_: boolean = false;
+   protected accessor narrow_: boolean = false;
+   private accessor lastSearchQuery_: string = '';
++  // Elvind: where the search began. Null when it came with the address.
++  private beforeSearch_: {route: Route, parameters: URLSearchParams}|null =
++      null;
+   private accessor isSettingsRefresh2026_: boolean =
+       loadTimeData.getString('settingsRefresh2026') !== '';
+ 
+@@ -233,7 +236,20 @@
+     if (query.length > MAX_QUERY_LENGTH) {
+       query = query.substring(0, MAX_QUERY_LENGTH);
+     }
+-    Router.getInstance().navigateTo(
++    const router = Router.getInstance();
++    if (query.length === 0 && this.beforeSearch_) {
++      // Elvind: back to the page where the search began.
++      const {route, parameters} = this.beforeSearch_;
++      router.navigateTo(route, parameters, /* removeSearch */ true);
++      return;
++    }
++    if (query.length > 0 && !router.getQueryParameters().has('search')) {
++      this.beforeSearch_ = {
++        route: router.getCurrentRoute(),
++        parameters: router.getQueryParameters(),
++      };
++    }
++    router.navigateTo(
+         routes.BASIC,
+         query.length > 0 ?
+             new URLSearchParams('search=' + encodeURIComponent(query)) :
+@@ -292,7 +308,8 @@
    }
  
    protected getLeftMenuHidden_(): boolean {
@@ -53,7 +85,7 @@ diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chro
    }
  
    protected getLeftMenuCollapsed_(): boolean {
-@@ -311,7 +312,7 @@
+@@ -311,7 +328,7 @@
      // In SettingsRefresh2026, the left menu collapses instead of hiding and
      // the drawer menu is not used, so focus does not need to move to the
      // toolbar drawer button.
