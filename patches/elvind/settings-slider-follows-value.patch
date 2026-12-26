@@ -1,0 +1,26 @@
+Settings: the knob of a slider follows its value after a drag too.
+
+While it is dragged the slider does not take over the new value. When the
+arrow then went back to the value from before the drag, the preference changed
+but the knob stayed where it was.
+
+--- a/chrome/browser/resources/settings/controls/settings_slider.ts
++++ b/chrome/browser/resources/settings/controls/settings_slider.ts
+@@ -192,6 +192,7 @@
+     // The preference and slider values are continuous when |ticks| is empty.
+     if (numTicks === 0) {
+       this.sliderValue_ = prefValue * this.scale;
++      this.$.slider.value = this.sliderValue_;
+       return;
+     }
+ 
+@@ -214,6 +215,9 @@
+             .index;
+     assert(index !== -1);
+     this.sliderValue_ = index;
++    // Elvind: a drag moves the knob but not `sliderValue_`, so going back to
++    // the value from before the drag would not be seen as a change.
++    this.$.slider.value = index;
+ 
+     const tickValue = this.getTickValueAtIndex_(index);
+     if (this.pref.value !== tickValue) {
