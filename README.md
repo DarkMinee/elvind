@@ -4,7 +4,7 @@
 
 <h3>A fast, clean web browser where motion is part of the design.</h3>
 
-<a href="https://github.com/DarkMinee/elvind/releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows-7C5CDB?style=for-the-badge" alt="Download for Windows" height="40"></a>
+<a href="https://github.com/DarkMinee/elvind/releases/latest"><img src="branding/download-button.png" alt="Download for Windows" width="240"></a>
 
 [![Version](https://img.shields.io/github/v/release/DarkMinee/elvind?include_prereleases&label=version&color=0E1726)](https://github.com/DarkMinee/elvind/releases)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL_2.0-0E1726)](LICENSE)
@@ -103,7 +103,8 @@ ad blocker, takes its place in part. The details are in
 
 ## The name
 
-**Elvind** joins **el-**, from *helium*, one of the lightest things there is, and
+**Elvind** joins **el-**, from *elio*, Italian for helium, the lightest gas after
+hydrogen, and
 **vind**, from Old Norse *vindr*, "wind", a word still alive in Swedish, Danish
 and Norwegian. Together: **a wind as light as helium**. It is pronounced
 **EL-vind**, with the stress on the first syllable.
