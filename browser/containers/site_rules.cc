@@ -34,4 +34,12 @@ SiteRules ParseSiteRules(const base::DictValue& dict) {
   return rules;
 }
 
+base::DictValue SiteRulesToValue(const SiteRules& rules) {
+  base::DictValue dict;
+  for (const auto& [site, id] : rules) {
+    dict.Set(site, id);
+  }
+  return dict;
+}
+
 }  // namespace elvind::containers

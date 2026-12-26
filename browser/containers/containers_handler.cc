@@ -44,6 +44,7 @@ void ContainersHandler::RegisterMessages() {
   add("emptyElvindContainer", &ContainersHandler::HandleEmpty);
   add("deleteElvindContainer", &ContainersHandler::HandleDelete);
   add("removeElvindContainerSite", &ContainersHandler::HandleRemoveSite);
+  add("keepElvindContainer", &ContainersHandler::HandleKeep);
 }
 
 void ContainersHandler::OnJavascriptAllowed() {
@@ -131,6 +132,10 @@ void ContainersHandler::HandleRemoveSite(const base::ListValue& args) {
   ContainerStore::From(profile_)->SetContainerForSite(args[0].GetString(), "");
 }
 
+void ContainersHandler::HandleKeep(const base::ListValue& args) {
+  ContainerStore::From(profile_)->Keep(args[0].GetString());
+}
+
 base::DictValue ContainersHandler::GetState() const {
   const ContainerStore* const store = ContainerStore::From(profile_);
   base::ListValue containers;
@@ -142,6 +147,7 @@ base::DictValue ContainersHandler::GetState() const {
             .Set("name", container.name)
             .Set("color", container.color)
             .Set("icon", container.icon)
+            .Set("removedElsewhere", container.removed_elsewhere)
             .Set("tabsLabel", l10n_util::GetPluralStringFUTF16(
                                   IDS_ELVIND_CONTAINER_SETTINGS_TABS, tabs))
             .Set("deleteLabel",

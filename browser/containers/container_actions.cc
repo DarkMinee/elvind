@@ -198,7 +198,7 @@ void OpenMissingTabs(Profile* profile) {
         ++index;
         continue;
       }
-      if (!CanOpenSavedTab(profile, guid)) {
+      if (!CanOpenSavedTab(profile, saved_tab)) {
         continue;
       }
       NavigateParams params(browser,
@@ -207,7 +207,7 @@ void OpenMissingTabs(Profile* profile) {
                                 : GURL(chrome::kChromeUINewTabURL),
                             ui::PAGE_TRANSITION_LINK);
       params.disposition = WindowOpenDisposition::kNewBackgroundTab;
-      params.elvind_container = GetSavedTabContainer(profile, guid);
+      params.elvind_container = GetSavedTabContainer(profile, saved_tab);
       Navigate(&params);
       tabs::TabInterface* const tab = tab_strip->GetTabForWebContents(
           params.navigated_or_inserted_contents);

@@ -77,7 +77,7 @@ not show:
   into the group, keep theirs. A group made from tabs that are all in the same
   container starts with that one; otherwise with "Nessun contenitore". If the
   container is deleted, the group goes back to "Nessun contenitore". Kept with
-  the group, like its icon (ADR 12), but not synced yet.
+  the group, like its icon (ADR 12), and synced with it.
 - **Address bar.** Icon and name of the container on the right of the address
   bar; a click opens the menu "Riapri nel contenitore".
 - **Settings > Contenitori.** As in the preview: switch, list, name, colour,
@@ -132,9 +132,9 @@ Choices made while building, where the preview or the rules left room:
   memory.
 - **Saved groups.** The container of each tab of a saved group is kept in the
   profile (`elvind.containers.saved_tabs`, by the sync id of the tab), and the
-  group opens again with every tab in its own. Only on this device: not synced,
-  so on another one those tabs would open without a container. It follows the
-  tabs that are added, moved, navigated or reopened in another container.
+  group opens again with every tab in its own. Synced with the tab (see "Sync").
+  It follows the tabs that are added, moved, navigated or reopened in another
+  container.
   - A tab whose container is off or gone does not open, also from the menu of
     the saved group, and stays in the saved group; the others open. If none can
     open, nothing opens. This holds with the feature off too.
@@ -184,6 +184,43 @@ real browser on 2026-12-26.
 Not tried yet: prerendered pages, a tab that was put to sleep, a real sign-in
 through another site.
 
+## Sync
+
+With the sync of ADR 7, the devices of a chain share the containers (name, color,
+icon, place), the rules for sites, the container of each saved group and of its
+tabs, and the container of the tabs listed under "Schede di altri dispositivi".
+**Cookies, sign-ins and site data never leave the device.** The server does not
+change: it sees what it saw before, encrypted.
+
+- **How they merge** (`container_sync.h`). One synced preference,
+  `elvind.containers.synced`, with an entry for each container, for each site and
+  for the switch, each with the time of its last change. The newer of each entry
+  wins, so two devices that each create a container end with both, and the order
+  they meet in does not matter. The list, the rules and the switch that this
+  device uses stay in their own preferences. `elvind.containers.sync_state` is
+  what this device knows: what comes in is merged with it, never taken as it is,
+  because Chromium replaces the whole preference.
+- **Deletions are remembered**: the entry stays with its time alone. A container
+  that was deleted elsewhere goes at once if here it has neither data nor open
+  tabs. Otherwise it stays and works, and Settings > Contenitori shows it as
+  "Eliminato su un altro dispositivo" with two buttons: delete it here too, or
+  keep it, which brings it back on all the devices.
+- **The four of the first start** have fixed ids, so they are the same on every
+  device. They are sent only once someone changes or deletes them; until then
+  each device shows them in its language.
+- **What was there before the sync** counts as the oldest change.
+- **The switch.** A device where it was never used follows the others when they
+  turn it on. It never follows them when they turn it off: that would close tabs
+  here.
+- **Saved groups and tabs of other devices.** A field `elvind_container` in the
+  specifics of Chromium (`containers-sync-groups.patch`,
+  `containers-sync-sessions.patch`), as for the icon of the groups. A tab that
+  is open stays in the container it is in, and sends it only when it changes
+  here: two devices with the same tab in two containers would correct each
+  other forever. A closed one opens in the last container any device used.
+- A tab of another device whose container cannot be used here opens without one.
+- Temporary containers are never sent.
+
 ## Not done yet
 
 - The cookies API of the extensions sees only the default partition.
@@ -191,5 +228,5 @@ through another site.
   the default partition.
 - `sessionStorage` does not come back after a restart in a container.
 - An entry of the closed tabs whose container is gone does nothing.
-- Sync of the list and of the containers of the saved groups (last phase of the
-  plan).
+- The containers have no order that the user can change: they are in the order
+  they were created in.

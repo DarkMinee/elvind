@@ -38,6 +38,23 @@ bool IsOpen(const tab_groups::SavedTabGroupTab& saved_tab) {
          tabs::TabHandle(*saved_tab.local_tab_id()).Get();
 }
 
+// A closed tab opens in the last container any device gave it; an open one is
+// where it is.
+std::string ReadContainer(Profile* profile,
+                          const tab_groups::SavedTabGroupTab& saved_tab) {
+  return saved_tab.elvind_container() && !IsOpen(saved_tab)
+             ? *saved_tab.elvind_container()
+             : ReadContainer(profile, saved_tab.saved_tab_guid());
+}
+
+bool CanOpenIn(Profile* profile, const std::string& id) {
+  if (id.empty()) {
+    return true;
+  }
+  const ContainerStore* const store = ContainerStore::From(profile);
+  return store && store->IsUsable(id);
+}
+
 }  // namespace
 
 std::optional<std::string> GetSavedTabContainer(Profile* profile,
@@ -47,11 +64,19 @@ std::optional<std::string> GetSavedTabContainer(Profile* profile,
              : std::nullopt;
 }
 
-void SetSavedTabContainer(Profile* profile,
+std::optional<std::string> GetSavedTabContainer(
+    Profile* profile,
+    const tab_groups::SavedTabGroupTab& saved_tab) {
+  return ContainerStore::From(profile)
+             ? std::make_optional(ReadContainer(profile, saved_tab))
+             : std::nullopt;
+}
+
+bool SetSavedTabContainer(Profile* profile,
                           const base::Uuid& saved_tab,
                           const std::string& id) {
   if (ReadContainer(profile, saved_tab) == id) {
-    return;
+    return false;
   }
   ScopedDictPrefUpdate update(profile->GetPrefs(), kSavedTabsPref);
   if (id.empty()) {
@@ -59,21 +84,21 @@ void SetSavedTabContainer(Profile* profile,
   } else {
     update->Set(saved_tab.AsLowercaseString(), id);
   }
+  return true;
 }
 
 bool CanOpenSavedTab(Profile* profile, const base::Uuid& saved_tab) {
-  const std::string id = ReadContainer(profile, saved_tab);
-  if (id.empty()) {
-    return true;
-  }
-  const ContainerStore* const store = ContainerStore::From(profile);
-  return store && store->IsUsable(id);
+  return CanOpenIn(profile, ReadContainer(profile, saved_tab));
+}
+
+bool CanOpenSavedTab(Profile* profile,
+                     const tab_groups::SavedTabGroupTab& saved_tab) {
+  return CanOpenIn(profile, ReadContainer(profile, saved_tab));
 }
 
 bool IsSavedTabMissing(Profile* profile,
                        const tab_groups::SavedTabGroupTab& saved_tab) {
-  return !IsOpen(saved_tab) &&
-         !ReadContainer(profile, saved_tab.saved_tab_guid()).empty();
+  return !IsOpen(saved_tab) && !ReadContainer(profile, saved_tab).empty();
 }
 
 size_t CountMissingTabs(Profile* profile,
@@ -129,11 +154,10 @@ bool KeepSavedTab(content::WebContents* contents) {
 bool HasContainers(Profile* profile,
                    const tab_groups::SavedTabGroup& group,
                    const std::vector<tabs::TabInterface*>& tabs) {
-  return std::ranges::any_of(
-             group.saved_tabs(),
-             [&](const auto& tab) {
-               return !ReadContainer(profile, tab.saved_tab_guid()).empty();
-             }) ||
+  return std::ranges::any_of(group.saved_tabs(),
+                             [&](const auto& tab) {
+                               return !ReadContainer(profile, tab).empty();
+                             }) ||
          std::ranges::any_of(tabs, [](tabs::TabInterface* tab) {
            return !GetContainerId(tab->GetContents()).empty();
          });
@@ -158,7 +182,7 @@ std::map<tabs::TabInterface*, base::Uuid> MatchSavedTabs(
       const GURL& url = tab->GetContents()->GetVisibleURL();
       for (const tab_groups::SavedTabGroupTab& saved_tab : group.saved_tabs()) {
         const base::Uuid& guid = saved_tab.saved_tab_guid();
-        const std::string saved_id = ReadContainer(profile, guid);
+        const std::string saved_id = ReadContainer(profile, saved_tab);
         if (used.contains(guid) || (same_url && saved_tab.url() != url) ||
             (same_container ? saved_id != id : !saved_id.empty())) {
           continue;

@@ -29,6 +29,9 @@ struct Container {
   // One of GetColorIds() and of GetIconIds().
   std::string color;
   std::string icon;
+  // Another device of the sync chain deleted it. Here it stays, with its data,
+  // until the user says what to do.
+  bool removed_elsewhere = false;
 
   bool operator==(const Container&) const = default;
 };

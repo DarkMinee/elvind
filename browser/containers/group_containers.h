@@ -5,7 +5,9 @@
 // Which container the new tabs of a tab group open in (ADR 16), chosen in the
 // editor of the group, and the container of each tab of a saved group, for when
 // it opens again (saved_tab_containers.h). Kept in the preferences by the sync
-// id of the group; a group that is not saved keeps it in memory. Not synced.
+// id of the group; a group that is not saved keeps it in memory. Both are also
+// fields of the saved group and of its tabs, that go to the other devices with
+// it (SavedTabGroup::elvind_container()): there the last change of any device.
 
 #ifndef ELVIND_CONTAINERS_GROUP_CONTAINERS_H_
 #define ELVIND_CONTAINERS_GROUP_CONTAINERS_H_
@@ -14,6 +16,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -57,6 +60,7 @@ class GroupContainers : public base::SupportsUserData::Data,
   bool IsSaved(const tab_groups::TabGroupId& group) const;
 
   // tab_groups::TabGroupSyncService::Observer:
+  void OnInitialized() override;
   void OnWillBeDestroyed() override;
   void OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
                        tab_groups::TriggerSource source) override;
@@ -73,10 +77,17 @@ class GroupContainers : public base::SupportsUserData::Data,
   void SaveUnsaved(const tab_groups::TabGroupId& group,
                    const base::Uuid& sync_id);
 
-  // Saves the containers of the open tabs of the saved groups.
+  // Saves the containers of the open tabs of the saved groups, and takes from
+  // the other devices those of the closed ones. An open tab stays where it is.
   void RecordTabs(const tab_groups::SavedTabGroup& group);
   void RecordAllTabs();
   void RecordAllTabsLater();
+  // Tells the other devices the container of a group, or of a tab of it. Later:
+  // the service may be in the middle of a change.
+  void PublishLater(const base::Uuid& group,
+                    std::optional<base::Uuid> tab,
+                    const std::string& id);
+  void Publish();
   // Forgets the tabs of `group` that are not in `saved_tabs` any more.
   void ForgetTabs(const base::Uuid& group,
                   const std::set<base::Uuid>& saved_tabs);
@@ -88,6 +99,9 @@ class GroupContainers : public base::SupportsUserData::Data,
   // The tabs of every saved group seen, to know which ones go.
   std::map<base::Uuid, std::set<base::Uuid>> known_tabs_;
   bool record_pending_ = false;
+  // What Publish() tells: the container by group and tab.
+  std::map<std::pair<base::Uuid, std::optional<base::Uuid>>, std::string>
+      to_publish_;
   base::CallbackListSubscription tabs_subscription_;
   base::WeakPtrFactory<GroupContainers> weak_factory_{this};
 };

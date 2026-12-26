@@ -22,6 +22,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
+#include "base/values.h"
+#include "components/prefs/pref_change_registrar.h"
+#include "components/sync_preferences/pref_service_syncable_observer.h"
 #include "elvind/containers/container_list.h"
 #include "elvind/containers/site_rules.h"
 #include "url/gurl.h"
@@ -51,6 +54,12 @@ inline constexpr char kGroupsPref[] = "elvind.containers.groups";
 inline constexpr char kSavedTabsPref[] = "elvind.containers.saved_tabs";
 // The sites that always open in a container (site_rules.h).
 inline constexpr char kSitesPref[] = "elvind.containers.sites";
+// The containers as the devices of the sync chain exchange them
+// (container_sync.h): the first is the one that is synced, and changes when
+// another device writes it; the second is what this device has seen so far. The
+// other preferences are only of this device.
+inline constexpr char kSyncedPref[] = "elvind.containers.synced";
+inline constexpr char kSyncStatePref[] = "elvind.containers.sync_state";
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
@@ -58,7 +67,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 // are at the first start.
 std::vector<Container> ReadContainers(const PrefService* prefs);
 
-class ContainerStore : public base::SupportsUserData::Data {
+class ContainerStore : public base::SupportsUserData::Data,
+                       public sync_preferences::PrefServiceSyncableObserver {
  public:
   ContainerStore(content::BrowserContext* browser_context, PrefService* prefs);
   ContainerStore(const ContainerStore&) = delete;
@@ -104,8 +114,13 @@ class ContainerStore : public base::SupportsUserData::Data {
   // Removes all the site data of a container; `done` runs after that.
   void Empty(std::string_view id, base::OnceClosure done);
 
-  // Forgets the container, with its rules, and deletes its folder. Its tabs must be closed.
+  // Forgets the container, with its rules, and deletes its folder. Its tabs
+  // must be closed.
   void Delete(std::string_view id);
+
+  // For a container that another device deleted (Container::removed_elsewhere):
+  // it comes back on all the devices.
+  void Keep(std::string_view id);
 
   // A container in memory, gone with its last tab.
   std::string CreateTemporary();
@@ -137,12 +152,26 @@ class ContainerStore : public base::SupportsUserData::Data {
   base::CallbackListSubscription RegisterOnTabsChanged(
       base::RepeatingClosure callback);
 
+  // sync_preferences::PrefServiceSyncableObserver:
+  void OnIsSyncingChanged() override;
+
  private:
   class Tracker;
 
   Container* FindMutable(std::string_view id);
   void Save();
   void SaveSiteRules();
+  // Writes for the other devices what changed on this one.
+  void RecordChanges();
+  void SaveSyncState();
+  // Merges what the other devices wrote. Always later: Chromium does not send
+  // what is written while a change comes in.
+  void MergeSyncedLater();
+  void MergeSynced();
+  void ApplySyncState();
+  // Deletes a container that another device deleted, if there is nothing of it
+  // here.
+  void DeleteIfUnused(const std::string& id);
   void OnTabGone(content::WebContents* contents);
   void RemoveTemporaryIfUnused(const std::string& id);
   // Deletes the folders of kDeletedPref.
@@ -155,6 +184,13 @@ class ContainerStore : public base::SupportsUserData::Data {
   std::vector<Container> containers_;
   std::vector<std::unique_ptr<Container>> temporary_;
   SiteRules site_rules_;
+  // The containers of the first start, for GetSyncedContainers().
+  std::vector<Container> initial_;
+  base::DictValue sync_state_;
+  PrefChangeRegistrar registrar_;
+  bool merge_pending_ = false;
+  // Whether the state was written since the sync last started.
+  bool sent_ = false;
   std::map<content::WebContents*, std::unique_ptr<Tracker>> trackers_;
   std::vector<ClosedTab> closed_tabs_;
   base::RepeatingClosureList changed_;

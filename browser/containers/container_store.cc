@@ -20,6 +20,7 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/sync_preferences/pref_service_syncable.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
@@ -27,6 +28,7 @@
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "elvind/containers/container_sync.h"
 #include "elvind/containers/containers.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -59,23 +61,9 @@ class RemovalObserver : public content::BrowsingDataRemover::Observer {
   base::OnceClosure done_;
 };
 
-}  // namespace
-
-void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-  registry->RegisterBooleanPref(kEnabledPref, false);
-  registry->RegisterListPref(kListPref);
-  registry->RegisterListPref(kDeletedPref);
-  registry->RegisterBooleanPref(kClearWithBrowsingDataPref, true);
-  registry->RegisterDictionaryPref(kGroupsPref);
-  registry->RegisterDictionaryPref(kSavedTabsPref);
-  registry->RegisterDictionaryPref(kSitesPref);
-}
-
-std::vector<Container> ReadContainers(const PrefService* prefs) {
-  if (prefs->HasPrefPath(kListPref)) {
-    return ParseContainers(prefs->GetList(kListPref));
-  }
-  // The ids are those of phase 0: whoever tried it keeps the data.
+// The ids are fixed: on two devices these are the same containers. They are
+// those of phase 0: whoever tried it keeps the data.
+std::vector<Container> GetInitialContainers() {
   return {
       {"personal", l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_PERSONAL),
        "blue", "person"},
@@ -86,6 +74,34 @@ std::vector<Container> ReadContainers(const PrefService* prefs) {
       {"shopping", l10n_util::GetStringUTF16(IDS_ELVIND_CONTAINER_SHOPPING),
        "pink", "shopping"},
   };
+}
+
+// The preferences of a profile are always these (pref_service_syncable_util.h,
+// that this target cannot use).
+sync_preferences::PrefServiceSyncable* GetSyncable(PrefService* prefs) {
+  return static_cast<sync_preferences::PrefServiceSyncable*>(prefs);
+}
+
+}  // namespace
+
+void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+  registry->RegisterBooleanPref(kEnabledPref, false);
+  registry->RegisterListPref(kListPref);
+  registry->RegisterListPref(kDeletedPref);
+  registry->RegisterBooleanPref(kClearWithBrowsingDataPref, true);
+  registry->RegisterDictionaryPref(kGroupsPref);
+  registry->RegisterDictionaryPref(kSavedTabsPref);
+  registry->RegisterDictionaryPref(kSitesPref);
+  registry->RegisterDictionaryPref(
+      kSyncedPref, user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+  registry->RegisterDictionaryPref(kSyncStatePref);
+}
+
+std::vector<Container> ReadContainers(const PrefService* prefs) {
+  if (prefs->HasPrefPath(kListPref)) {
+    return ParseContainers(prefs->GetList(kListPref));
+  }
+  return GetInitialContainers();
 }
 
 // Says when a tab closes.
@@ -114,7 +130,34 @@ ContainerStore::ContainerStore(content::BrowserContext* browser_context,
     : browser_context_(browser_context),
       prefs_(prefs),
       containers_(ReadContainers(prefs)),
-      site_rules_(ParseSiteRules(prefs->GetDict(kSitesPref))) {
+      site_rules_(ParseSiteRules(prefs->GetDict(kSitesPref))),
+      initial_(GetInitialContainers()),
+      sync_state_(prefs->GetDict(kSyncStatePref).Clone()) {
+  if (!prefs_->HasPrefPath(kSyncStatePref)) {
+    // What the user did before there was a sync. What they never touched is
+    // left out, so it does not win over the choices made on another device.
+    RecordContainers(sync_state_, containers_, initial_, GetFirstSyncTime());
+    RecordSiteRules(sync_state_, site_rules_, GetFirstSyncTime());
+    if (prefs_->HasPrefPath(kEnabledPref)) {
+      RecordEnabled(sync_state_, enabled(), GetFirstSyncTime());
+    }
+    SaveSyncState();
+  }
+  // With the names they were saved with, if the language changed since.
+  for (Container& container : initial_) {
+    const Container* const saved = Find(container.id);
+    if (saved && !saved->removed_elsewhere &&
+        !sync_state_.FindDictByDottedPath("containers." + container.id)) {
+      container = *saved;
+    }
+  }
+  registrar_.Init(prefs_);
+  registrar_.Add(kSyncedPref,
+                 base::BindRepeating(&ContainerStore::MergeSyncedLater,
+                                     base::Unretained(this)));
+  GetSyncable(prefs_)->AddObserver(this);
+  MergeSyncedLater();
+
   if (!prefs_->GetList(kDeletedPref).empty()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
@@ -124,7 +167,9 @@ ContainerStore::ContainerStore(content::BrowserContext* browser_context,
   }
 }
 
-ContainerStore::~ContainerStore() = default;
+ContainerStore::~ContainerStore() {
+  GetSyncable(prefs_)->RemoveObserver(this);
+}
 
 // static
 ContainerStore* ContainerStore::From(content::BrowserContext* browser_context) {
@@ -153,6 +198,9 @@ bool ContainerStore::enabled() const {
 void ContainerStore::SetEnabled(bool enabled) {
   if (enabled != this->enabled()) {
     prefs_->SetBoolean(kEnabledPref, enabled);
+    if (RecordEnabled(sync_state_, enabled, base::Time::Now())) {
+      SaveSyncState();
+    }
     changed_.Notify();
   }
 }
@@ -188,7 +236,7 @@ std::string ContainerStore::Add() {
   }
   // The first color and the first icon no other container has.
   const auto pick = [this](base::span<const std::string_view> ids,
-                           std::string Container::* field) {
+                           std::string Container::*field) {
     for (std::string_view id : ids) {
       if (!std::ranges::contains(containers_, id, field)) {
         return std::string(id);
@@ -288,13 +336,20 @@ void ContainerStore::Delete(std::string_view id) {
     update->Append(deleted);
   }
   containers_.erase(it);
-  if (std::erase_if(site_rules_, [&](const auto& rule) {
-        return rule.second == deleted;
-      })) {
+  if (std::erase_if(site_rules_,
+                    [&](const auto& rule) { return rule.second == deleted; })) {
     SaveSiteRules();
   }
   Save();
   DeleteFolder(deleted);
+}
+
+void ContainerStore::Keep(std::string_view id) {
+  Container* const container = FindMutable(id);
+  if (container && container->removed_elsewhere) {
+    container->removed_elsewhere = false;
+    Save();
+  }
 }
 
 std::string ContainerStore::CreateTemporary() {
@@ -344,6 +399,13 @@ base::CallbackListSubscription ContainerStore::RegisterOnTabsChanged(
   return tabs_changed_.Add(std::move(callback));
 }
 
+void ContainerStore::OnIsSyncingChanged() {
+  sent_ = false;
+  if (GetSyncable(prefs_)->IsSyncing()) {
+    MergeSyncedLater();
+  }
+}
+
 Container* ContainerStore::FindMutable(std::string_view id) {
   const auto it = std::ranges::find(containers_, id, &Container::id);
   return it == containers_.end() ? nullptr : &*it;
@@ -351,16 +413,113 @@ Container* ContainerStore::FindMutable(std::string_view id) {
 
 void ContainerStore::Save() {
   prefs_->SetList(kListPref, ContainersToValue(containers_));
+  RecordChanges();
   changed_.Notify();
 }
 
 void ContainerStore::SaveSiteRules() {
-  base::DictValue dict;
-  for (const auto& [site, id] : site_rules_) {
-    dict.Set(site, id);
-  }
-  prefs_->SetDict(kSitesPref, std::move(dict));
+  prefs_->SetDict(kSitesPref, SiteRulesToValue(site_rules_));
+  RecordChanges();
   changed_.Notify();
+}
+
+void ContainerStore::RecordChanges() {
+  const base::Time now = base::Time::Now();
+  const bool containers_changed =
+      RecordContainers(sync_state_, containers_, initial_, now);
+  if (RecordSiteRules(sync_state_, site_rules_, now) || containers_changed) {
+    SaveSyncState();
+  }
+}
+
+void ContainerStore::SaveSyncState() {
+  prefs_->SetDict(kSyncStatePref, sync_state_.Clone());
+  // Also when it is the same: when the sync starts, Chromium sends only what is
+  // written from then on.
+  prefs_->SetDict(kSyncedPref, sync_state_.Clone());
+}
+
+void ContainerStore::MergeSyncedLater() {
+  if (!std::exchange(merge_pending_, true)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ContainerStore::MergeSynced,
+                                  weak_factory_.GetWeakPtr()));
+  }
+}
+
+void ContainerStore::MergeSynced() {
+  merge_pending_ = false;
+  const base::DictValue& synced = prefs_->GetDict(kSyncedPref);
+  base::DictValue merged = MergeSyncState(sync_state_, synced);
+  const bool news_here = merged != sync_state_;
+  const bool news_there = merged != synced;
+  if (news_here) {
+    sync_state_ = std::move(merged);
+    ApplySyncState();
+  }
+  // The first time that this device syncs, the others may have nothing yet.
+  if (news_here || news_there ||
+      (!sync_state_.empty() && GetSyncable(prefs_)->IsSyncing() &&
+       !std::exchange(sent_, true))) {
+    SaveSyncState();
+  }
+}
+
+void ContainerStore::ApplySyncState() {
+  std::vector<Container> containers =
+      GetSyncedContainers(sync_state_, initial_);
+  // Those another device deleted: with their data, or their open tabs, they
+  // wait for the user.
+  std::vector<std::string> removed;
+  for (const Container& container : containers_) {
+    if (!std::ranges::contains(containers, container.id, &Container::id)) {
+      removed.push_back(container.id);
+      containers.push_back(container);
+      containers.back().removed_elsewhere = true;
+    }
+  }
+  SiteRules site_rules = GetSyncedSiteRules(sync_state_);
+  // A device where the switch was never used follows the others when they turn
+  // it on. Never off: that would close tabs here.
+  const bool turn_on = !prefs_->HasPrefPath(kEnabledPref) &&
+                       GetSyncedEnabled(sync_state_).value_or(false);
+  if (turn_on) {
+    prefs_->SetBoolean(kEnabledPref, true);
+  }
+  const bool changed =
+      turn_on || containers != containers_ || site_rules != site_rules_;
+  if (containers != containers_) {
+    containers_ = std::move(containers);
+    prefs_->SetList(kListPref, ContainersToValue(containers_));
+  }
+  if (site_rules != site_rules_) {
+    site_rules_ = std::move(site_rules);
+    prefs_->SetDict(kSitesPref, SiteRulesToValue(site_rules_));
+  }
+  if (changed) {
+    changed_.Notify();
+  }
+  for (const std::string& id : removed) {
+    DeleteIfUnused(id);
+  }
+}
+
+void ContainerStore::DeleteIfUnused(const std::string& id) {
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&base::PathExists,
+                     GetStoragePath(browser_context_->GetPath(), id)),
+      base::BindOnce(
+          [](base::WeakPtr<ContainerStore> store, const std::string& id,
+             bool has_data) {
+            const Container* const container =
+                store ? store->Find(id) : nullptr;
+            if (container && container->removed_elsewhere && !has_data &&
+                store->GetTabs(id).empty()) {
+              store->Delete(id);
+            }
+          },
+          weak_factory_.GetWeakPtr(), id));
 }
 
 void ContainerStore::OnTabGone(content::WebContents* contents) {

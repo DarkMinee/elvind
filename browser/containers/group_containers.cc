@@ -73,9 +73,11 @@ std::string GroupContainers::Get(const tab_groups::TabGroupId& group) const {
     if (const std::optional<tab_groups::SavedTabGroup> saved =
             service_->GetGroup(group)) {
       const std::string* const value =
-          profile_->GetPrefs()
-              ->GetDict(kGroupsPref)
-              .FindString(saved->saved_guid().AsLowercaseString());
+          saved->elvind_container()
+              ? &*saved->elvind_container()
+              : profile_->GetPrefs()
+                    ->GetDict(kGroupsPref)
+                    .FindString(saved->saved_guid().AsLowercaseString());
       id = value ? *value : std::string();
     }
   }
@@ -91,13 +93,16 @@ void GroupContainers::Set(const tab_groups::TabGroupId& group,
     return;
   }
   unsaved_.erase(group);
-  ScopedDictPrefUpdate update(profile_->GetPrefs(), kGroupsPref);
-  const std::string key = saved->saved_guid().AsLowercaseString();
-  if (id.empty()) {
-    update->Remove(key);
-  } else {
-    update->Set(key, id);
+  {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(), kGroupsPref);
+    const std::string key = saved->saved_guid().AsLowercaseString();
+    if (id.empty()) {
+      update->Remove(key);
+    } else {
+      update->Set(key, id);
+    }
   }
+  service_->UpdateElvindContainer(saved->saved_guid(), id);
 }
 
 void GroupContainers::OnGroupCreated(
@@ -119,6 +124,10 @@ void GroupContainers::OnGroupCreated(
 
 bool GroupContainers::IsSaved(const tab_groups::TabGroupId& group) const {
   return service_ && service_->GetGroup(group);
+}
+
+void GroupContainers::OnInitialized() {
+  RecordAllTabsLater();
 }
 
 void GroupContainers::OnWillBeDestroyed() {
@@ -161,11 +170,20 @@ void GroupContainers::OnTabGroupLocalIdChanged(
     const std::optional<tab_groups::LocalTabGroupID>& local_id) {
   if (local_id) {
     SaveUnsaved(*local_id, sync_id);
-    RecordAllTabsLater();
   }
+  RecordAllTabsLater();
 }
 
 void GroupContainers::RecordTabs(const tab_groups::SavedTabGroup& group) {
+  // Chosen before there was a sync.
+  if (!group.elvind_container()) {
+    if (const std::string* const id =
+            profile_->GetPrefs()
+                ->GetDict(kGroupsPref)
+                .FindString(group.saved_guid().AsLowercaseString())) {
+      PublishLater(group.saved_guid(), std::nullopt, *id);
+    }
+  }
   std::set<base::Uuid>& known = known_tabs_[group.saved_guid()];
   for (const tab_groups::SavedTabGroupTab& saved_tab : group.saved_tabs()) {
     known.insert(saved_tab.saved_tab_guid());
@@ -173,10 +191,24 @@ void GroupContainers::RecordTabs(const tab_groups::SavedTabGroup& group) {
         saved_tab.local_tab_id()
             ? tabs::TabHandle(*saved_tab.local_tab_id()).Get()
             : nullptr;
-    // A closed tab keeps the container it had.
+    const base::Uuid& guid = saved_tab.saved_tab_guid();
     if (tab && tab->GetContents()) {
-      SetSavedTabContainer(profile_, saved_tab.saved_tab_guid(),
-                           GetContainerId(tab->GetContents()));
+      // Published only if it changed here: two devices with the same tab open
+      // in two containers would go on correcting each other.
+      const std::string id = GetContainerId(tab->GetContents());
+      if (SetSavedTabContainer(profile_, guid, id) ||
+          (!saved_tab.elvind_container() && !id.empty())) {
+        PublishLater(group.saved_guid(), guid, id);
+      }
+    } else if (!tab && saved_tab.elvind_container()) {
+      SetSavedTabContainer(profile_, guid, *saved_tab.elvind_container());
+    } else if (!tab) {
+      // Saved before there was a sync.
+      const std::string id =
+          GetSavedTabContainer(profile_, guid).value_or(std::string());
+      if (!id.empty()) {
+        PublishLater(group.saved_guid(), guid, id);
+      }
     }
   }
 }
@@ -195,6 +227,33 @@ void GroupContainers::RecordAllTabsLater() {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GroupContainers::RecordAllTabs,
                                   weak_factory_.GetWeakPtr()));
+  }
+}
+
+void GroupContainers::PublishLater(const base::Uuid& group,
+                                   std::optional<base::Uuid> tab,
+                                   const std::string& id) {
+  if (to_publish_.empty()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&GroupContainers::Publish, weak_factory_.GetWeakPtr()));
+  }
+  to_publish_.insert_or_assign(std::pair(group, std::move(tab)), id);
+}
+
+void GroupContainers::Publish() {
+  // The service tells its observers, this one too.
+  const auto to_publish = std::exchange(to_publish_, {});
+  if (!service_) {
+    return;
+  }
+  for (const auto& [key, id] : to_publish) {
+    const auto& [group, tab] = key;
+    if (tab) {
+      service_->UpdateElvindTabContainer(group, *tab, id);
+    } else {
+      service_->UpdateElvindContainer(group, id);
+    }
   }
 }
 
@@ -225,6 +284,7 @@ void GroupContainers::SaveUnsaved(const tab_groups::TabGroupId& group,
   if (!it->second.empty()) {
     ScopedDictPrefUpdate update(profile_->GetPrefs(), kGroupsPref);
     update->Set(sync_id.AsLowercaseString(), it->second);
+    PublishLater(sync_id, std::nullopt, it->second);
   }
   unsaved_.erase(it);
 }

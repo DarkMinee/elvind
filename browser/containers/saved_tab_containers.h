@@ -42,14 +42,21 @@ namespace elvind::containers {
 // are no containers.
 std::optional<std::string> GetSavedTabContainer(Profile* profile,
                                                 const base::Uuid& saved_tab);
+// The same. To be used while a change of another device comes in: the
+// preferences may not have it yet.
+std::optional<std::string> GetSavedTabContainer(
+    Profile* profile,
+    const tab_groups::SavedTabGroupTab& saved_tab);
 
-// Empty `id` for no container.
-void SetSavedTabContainer(Profile* profile,
+// Empty `id` for no container. True if it was another one.
+bool SetSavedTabContainer(Profile* profile,
                           const base::Uuid& saved_tab,
                           const std::string& id);
 
 // False if its container is off or gone.
 bool CanOpenSavedTab(Profile* profile, const base::Uuid& saved_tab);
+bool CanOpenSavedTab(Profile* profile,
+                     const tab_groups::SavedTabGroupTab& saved_tab);
 
 // Whether the tab, of a group that is open, is not open because of its
 // container.
