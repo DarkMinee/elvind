@@ -1,0 +1,160 @@
+# 16. Containers
+
+Date: 2026-12-25. Status: plan accepted (David, 2026-12-25); phase 0, the
+technical proof, and the first version built and tried on Windows the same day.
+
+## Context
+
+David wants what Firefox calls containers: tabs of the same window with
+separate cookies and site data, so that two accounts of one site can be open at
+once. History, bookmarks, passwords and extensions stay shared.
+
+## Decision
+
+- Each container is a Chromium `StoragePartition` with a domain of its own,
+  `elvind-container-<id>`, so its data is one folder
+  (`Storage/ext/elvind-container-<id>`) that can be emptied or deleted alone.
+- A tab is in a container because its `SiteInstance` has that partition, fixed
+  (`CreateForFixedStoragePartition`). There is no second record of it on the
+  tab. Chromium then keeps the partition across every navigation in the tab.
+- The code is ours, in `browser/containers`; Chromium is patched only where it
+  loses the partition:
+
+| Where | Without the patch |
+| --- | --- |
+| Window opened with `noopener` (`containers-storage.patch`) | opens outside the container |
+| Prerendered page (`containers-storage.patch`) | loads outside it; we turn prerendering off in containers |
+| Link in a new tab or window, restart, closed tab opened again, tab put to sleep (`containers-tabs.patch`) | opens outside it |
+| Cleanup of unused partitions (`containers-tabs.patch`) | deletes the data of the containers |
+
+- The container of a saved tab is the extra data `elvind_container`, in the
+  session and in the list of closed tabs.
+- Everything is behind the feature `ElvindContainers`, on by default since David
+  tried the first version (2026-12-25). The user still has to turn the
+  containers on: see "Switch" below. The folders are protected from the cleanup
+  also while the feature is off.
+
+## Phase 0
+
+Four fixed containers and "Open link in container" in the menu of a link, in
+Italian only. Start with `--enable-features=ElvindContainers` and a separate
+`--user-data-dir`, and open the page of `scripts/containers-test-server.py`.
+To check: separate cookies; the links of the page; `elvind://` pages and
+extension pages in a tab of a container; restart; closed tab; the folders after
+an extension is removed.
+
+Result (Official build, 2026-12-25): all of these passed, and so did a tab put
+to sleep and woken up. Tried on a hidden Windows desktop, so nobody has looked
+at the menu on a screen yet.
+
+## First version
+
+What David saw and approved is `docs/containers/preview.html` (open it in a
+browser): it decides the look, the texts and the behaviour. The rules it does
+not show:
+
+- **List of containers.** Kept in the profile preferences: a random id that
+  never changes, name (30 characters at most), colour and icon by name, order.
+  First start: Personale, Lavoro, Banca, Acquisti, with the ids of phase 0. An
+  id is checked before it becomes a folder name (`[a-z0-9-]`, 36 at most).
+  Prefs are per profile; in incognito there are no containers.
+- **Line on the tab.** The whole line, in the colour of the container. Tabs on
+  top: on the upper edge, 2.5 px, 7 px from the sides (the line of the group is
+  at the bottom). Tabs in the column, also with icons only: on the right edge,
+  3 px, 7 px from top and bottom (the group is on the left). It stretches when
+  the tab changes container (0.5 s, `motion.h`; not with reduced motion). It is
+  part of the painting of the tab, so it follows drags and the "drop" of ADR
+  10. The tooltip and the accessible name of the tab say the container too.
+- **Menu of a tab.** "Riapri nel contenitore": the other containers and
+  "Nessun contenitore". It opens the same address in the same place, group and
+  pinned state, then closes the old tab. The history of the tab does not move
+  to the other container. Only for http and https pages and the new tab page.
+- **Button for a new tab.** Its context menu offers a new tab in each
+  container. A click, and Ctrl+T, open a tab without a container.
+- **Menu of a group.** "Nuove schede del gruppo": "Nessun contenitore" or
+  "Apri in ...". It holds for every new empty tab that is created in the group;
+  a link still opens in the container of its page. Tabs already open, or moved
+  into the group, keep theirs. A group made from tabs that are all in the same
+  container starts with that one; otherwise with "Nessun contenitore". If the
+  container is deleted, the group goes back to "Nessun contenitore". Kept with
+  the group, like its icon (ADR 12), but not synced yet.
+- **Address bar.** Icon and name of the container on the right of the address
+  bar; a click opens the menu "Riapri nel contenitore".
+- **Settings > Contenitori.** As in the preview: switch, list, name, colour,
+  icon, empty, delete, new. Emptying removes all the site data of the container
+  and reloads its tabs. Deleting asks first and says how many tabs it closes;
+  then it closes them, forgets the container and deletes its folder. If the
+  browser stops halfway, the deletion is finished at the next start.
+- **Switch.** The containers are off until the user turns them on (David,
+  2026-12-25), in Settings or with "Usa i contenitori" in the last step of the
+  first run (ADR 14, `containers-welcome.patch`), off there too. While they are
+  off nothing shows outside their page in Settings. The first run done again
+  has no such switch if they are already on: turning them off can close tabs,
+  and Settings says how many. Turning the switch off closes the tabs of the
+  containers (after saying how many) and keeps the data. A saved tab whose
+  container is off or gone is not opened again: opening it outside its
+  container would show the site to the wrong account.
+- **"Clear browsing data"** covers the containers too, unless the user turns
+  that off in Settings > Contenitori.
+- **Temporary container.** "Contenitore temporaneo" in the menus: a partition
+  in memory, grey line, gone when its last tab closes and never restored.
+- Texts in the six languages Elvind has (it, en, es, fr, de, pt-BR), as in the
+  other patches. English: "container"; Italian: "contenitore".
+
+## First version: result
+
+Built and tried on Windows on 2026-12-25 (Official build, still behind the
+feature). The rules above were tried with the real browser on a hidden Windows
+desktop, tabs on top, in the column and icons only, light and dark; the trials
+of phase 0 were repeated and pass. Tried too: the container in the hover card of
+a tab, the line with reduced motion (it is whole at once), the option of a group
+after a restart. With the feature off no menu, page or folder of the containers
+appears. The code is in `browser/containers`, the patches are
+`patches/elvind/containers-*.patch`.
+
+Choices made while building, where the preview or the rules left room:
+
+- The option of a group is one row of its editor, "Nuove schede del gruppo",
+  with the container in use; a click opens the list. The temporary container is
+  not in that list.
+- Turning the switch off asks first only if tabs of containers are open. If it
+  is turned on again before the browser closes, those tabs come back (address
+  and pinned state only).
+- "Riapri nel contenitore" replaces the page in its tab. A page that may ask
+  before closing, or a sleeping tab, opens beside instead and the old tab then
+  closes.
+- "Clear browsing data" covers the containers also while the switch is off. The
+  removal of the data of one site does not reach them.
+- The folder of a deleted container that was in use is emptied at once and
+  removed at the next start.
+- A temporary container has no shader cache on the disk
+  (`containers-storage.patch`): Chromium writes one even for a partition in
+  memory.
+- **Saved groups.** The container of each tab of a saved group is kept in the
+  profile (`elvind.containers.saved_tabs`, by the sync id of the tab), and the
+  group opens again with every tab in its own. Only on this device: not synced,
+  so on another one those tabs would open without a container. It follows the
+  tabs that are added, moved, navigated or reopened in another container.
+  - A tab whose container is off or gone does not open, also from the menu of
+    the saved group, and stays in the saved group; the others open. If none can
+    open, nothing opens. This holds with the feature off too.
+  - Turning the switch off closes those tabs but keeps them in the saved group.
+    Turning it on again opens them in their place if the group is open,
+    otherwise they open with the group. Deleting a container closes its open
+    tabs as the user would, so an open group loses them.
+  - The tab of a temporary container is never opened again from a saved group.
+  - A closed window that had only such tabs opens again with a new tab.
+  - After a restart the open tabs are paired with the saved ones by container
+    and address, not by place: by place, a missing tab would give its page to
+    the next one.
+- The Italian text names the dialog as Elvind does, "Elimina dati navigazione".
+
+## Not done yet
+
+- The cookies API of the extensions sees only the default partition.
+- `<link rel="prerender">` still goes through Chromium's NoStatePrefetch, in
+  the default partition.
+- `sessionStorage` does not come back after a restart in a container.
+- An entry of the closed tabs whose container is gone does nothing.
+- Sync of the list and of the containers of the saved groups (last phase of the
+  plan).

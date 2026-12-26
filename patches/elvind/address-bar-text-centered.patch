@@ -1,0 +1,28 @@
+Elvind: the bar is 28 DIP high and left the text a box of 18, less than the
+height of its font (19): the text stood one pixel below the centre. Its box is
+now at least as high as the font needs, and centred in the bar.
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -1102,6 +1102,20 @@ void LocationBarView::Layout(PassKey) {
+   }
+   SchedulePaint();
+ 
++  // Elvind: the text needs more height than the icons in a bar this low. In a
++  // box lower than the font RenderText does not move the baseline all the way
++  // to where the capitals are centred, so the text was 1 px too low.
++  const gfx::FontList& elvind_font = omnibox_view_->GetFontList();
++  const int elvind_leading =
++      elvind_font.GetBaseline() - elvind_font.GetCapHeight();
++  int elvind_text_height =
++      std::max(location_height, elvind_font.GetCapHeight() + 2 * elvind_leading);
++  // As much above as below.
++  elvind_text_height += (height() - elvind_text_height) & 1;
++  elvind_text_height = std::min(elvind_text_height, height());
++  location_bounds.set_y((height() - elvind_text_height) / 2);
++  location_bounds.set_height(elvind_text_height);
++
+   // |omnibox_view_| has an opaque background, so ensure it doesn't paint atop
+   // the rounded ends.
+   location_bounds.Intersect(GetLocalBoundsWithoutEndcaps());

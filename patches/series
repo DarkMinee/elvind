@@ -283,3 +283,49 @@ elvind/sync-history-line-strings.patch
 elvind/sync-history-line.patch
 elvind/start-with-windows.patch
 elvind/graphite-precompile.patch
+# Containers: tabs with their own cookies and site data (ADR 16); code in
+# browser/containers.
+elvind/containers-storage.patch
+elvind/containers-tabs.patch
+elvind/containers-link-menu.patch
+elvind/containers-strings.patch
+elvind/containers-prefs.patch
+elvind/containers-line.patch
+elvind/containers-menus.patch
+elvind/containers-address-bar.patch
+elvind/containers-groups.patch
+elvind/containers-settings.patch
+elvind/containers-clear-data.patch
+elvind/containers-saved-groups.patch
+elvind/containers-welcome.patch
+# The looks and the switches of Settings > Appearance.
+elvind/address-bar-text-centered.patch
+elvind/tab-icons-only-square.patch
+elvind/settings-reset-value-strings.patch
+elvind/settings-reset-value.patch
+elvind/settings-slider-follows-value.patch
+elvind/bookmarks-bar-hover-menu.patch
+elvind/tab-layout-switch.patch
+# The settings, arranged again (ADR 17): last, over all the pages before.
+elvind/settings-page-build.patch
+elvind/settings-page-router.patch
+elvind/settings-page-route.patch
+elvind/settings-page-main.patch
+elvind/settings-page-main-html.patch
+elvind/settings-page-ui.patch
+elvind/settings-page-ui-html.patch
+elvind/settings-page-ui-css.patch
+elvind/settings-page-dns.patch
+elvind/settings-page-slider.patch
+elvind/settings-page-menus.patch
+elvind/settings-page-languages.patch
+elvind/settings-page-permissions.patch
+elvind/settings-page-data-build.patch
+elvind/settings-page-data-prefs.patch
+elvind/settings-page-data.patch
+elvind/settings-page-strings.patch
+elvind/settings-page-strings-it.patch
+elvind/settings-page-strings-es.patch
+elvind/settings-page-strings-fr.patch
+elvind/settings-page-strings-de.patch
+elvind/settings-page-strings-pt-BR.patch

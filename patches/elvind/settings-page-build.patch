@@ -1,0 +1,37 @@
+Elvind (ADR 17): the new settings pages, copied to elvind_page by
+scripts/apply-patches.ps1.
+
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -303,6 +303,18 @@
+     "metrics_browser_proxy.ts",
+     "elvind_containers_page/elvind_containers_page.html.ts",
+     "elvind_containers_page/elvind_containers_page.ts",
++    "elvind_page/elvind_settings_handlers.ts",
++    "elvind_page/elvind_settings_icons.html.ts",
++    "elvind_page/elvind_settings_menu.html.ts",
++    "elvind_page/elvind_settings_menu.ts",
++    "elvind_page/elvind_settings_model.ts",
++    "elvind_page/elvind_settings_page.html.ts",
++    "elvind_page/elvind_settings_page.ts",
++    "elvind_page/elvind_settings_row.html.ts",
++    "elvind_page/elvind_settings_row.ts",
++    "elvind_page/elvind_settings_store.ts",
++    "elvind_page/elvind_settings_window.html.ts",
++    "elvind_page/elvind_settings_window.ts",
+     "on_startup_page/on_startup_browser_proxy.ts",
+     "on_startup_page/on_startup_page.html.ts",
+     "on_startup_page/on_startup_page.ts",
+@@ -648,6 +660,11 @@
+     "languages_page/languages_page_index.css",
+     "languages_page/spell_check_page.css",
+     "elvind_containers_page/elvind_containers_page.css",
++    "elvind_page/elvind_settings_colors.css",
++    "elvind_page/elvind_settings_menu.css",
++    "elvind_page/elvind_settings_page.css",
++    "elvind_page/elvind_settings_row.css",
++    "elvind_page/elvind_settings_window.css",
+     "on_startup_page/startup_url_entry.css",
+     "on_startup_page/startup_urls_page.css",
+     "people_page/account_page.css",

@@ -125,7 +125,8 @@ def main(argv):
     digest = hashlib.sha256()
     for p in (regex_file, list_file):
         with open(p, 'rb') as f:
-            digest.update(f.read())
+            # The same list with other line ends is not a new list.
+            digest.update(f.read().replace(b'\r\n', b'\n'))
     digest = digest.hexdigest()
 
     old_digest, done = read_state(state_file)

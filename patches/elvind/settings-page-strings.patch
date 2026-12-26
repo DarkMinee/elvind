@@ -1,0 +1,950 @@
+Elvind (ADR 17): texts of the new settings. Made by
+scripts/make-settings-strings.py from browser/settings/strings.txt.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -1,6 +1,943 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!-- Settings-specific strings (included from generated_resources.grd). -->
+ <grit-part>
++    <!-- Elvind: the settings, arranged again (ADR 17). -->
++    <message name="IDS_ELVIND_SET_GENERAL" desc="Settings of Elvind: General" meaning="Elvind settings: General">
++      General
++    </message>
++    <message name="IDS_ELVIND_SET_APPEARANCE" desc="Settings of Elvind: Appearance" meaning="Elvind settings: Appearance">
++      Appearance
++    </message>
++    <message name="IDS_ELVIND_SET_TABS_AND_BARS" desc="Settings of Elvind: Tabs And Bars" meaning="Elvind settings: Tabs And Bars">
++      Tabs and bars
++    </message>
++    <message name="IDS_ELVIND_SET_PRIVACY_AND_SHIELD" desc="Settings of Elvind: Privacy And Shield" meaning="Elvind settings: Privacy And Shield">
++      Privacy and shield
++    </message>
++    <message name="IDS_ELVIND_SET_DATA_AND_DEVICES" desc="Settings of Elvind: Data And Devices" meaning="Elvind settings: Data And Devices">
++      Data and devices
++    </message>
++    <message name="IDS_ELVIND_SET_CONTAINERS" desc="Settings of Elvind: Containers" meaning="Elvind settings: Containers">
++      Containers
++    </message>
++    <message name="IDS_ELVIND_SET_SYSTEM" desc="Settings of Elvind: System" meaning="Elvind settings: System">
++      System
++    </message>
++    <message name="IDS_ELVIND_SET_ABOUT" desc="Settings of Elvind: About" meaning="Elvind settings: About">
++      About Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_MORE_OPTIONS" desc="Settings of Elvind: More Options" meaning="Elvind settings: More Options">
++      More options
++    </message>
++    <message name="IDS_ELVIND_SET_CHANGED_ONE" desc="Settings of Elvind: Changed One" meaning="Elvind settings: Changed One">
++      1 changed
++    </message>
++    <message name="IDS_ELVIND_SET_CHANGED_MANY" desc="Settings of Elvind: Changed Many" meaning="Elvind settings: Changed Many">
++      <ph name="COUNT">$1<ex>2</ex></ph> changed
++    </message>
++    <message name="IDS_ELVIND_SET_NOTHING_FOUND" desc="Settings of Elvind: Nothing Found" meaning="Elvind settings: Nothing Found">
++      No settings found
++    </message>
++    <message name="IDS_ELVIND_SET_NOTHING_FOUND_HELP" desc="Settings of Elvind: Nothing Found Help" meaning="Elvind settings: Nothing Found Help">
++      Try another word, for example "corners" or "startup".
++    </message>
++    <message name="IDS_ELVIND_SET_SEARCH_HINT" desc="Settings of Elvind: Search Hint" meaning="Elvind settings: Search Hint">
++      Search for a setting
++    </message>
++    <message name="IDS_ELVIND_SET_MIXED" desc="Settings of Elvind: Mixed" meaning="Elvind settings: Mixed">
++      Different
++    </message>
++    <message name="IDS_ELVIND_SET_RESTART" desc="Settings of Elvind: Restart" meaning="Elvind settings: Restart">
++      Restart
++    </message>
++    <message name="IDS_ELVIND_SET_CLEAR" desc="Settings of Elvind: Clear" meaning="Elvind settings: Clear">
++      Clear
++    </message>
++    <message name="IDS_ELVIND_SET_RESTORE" desc="Settings of Elvind: Restore" meaning="Elvind settings: Restore">
++      Restore
++    </message>
++    <message name="IDS_ELVIND_SET_NEVER" desc="Settings of Elvind: Never" meaning="Elvind settings: Never">
++      Never
++    </message>
++    <message name="IDS_ELVIND_SET_ALWAYS" desc="Settings of Elvind: Always" meaning="Elvind settings: Always">
++      Always
++    </message>
++    <message name="IDS_ELVIND_SET_OFF" desc="Settings of Elvind: Off" meaning="Elvind settings: Off">
++      Off
++    </message>
++    <message name="IDS_ELVIND_SET_LEFT" desc="Settings of Elvind: Left" meaning="Elvind settings: Left">
++      Left
++    </message>
++    <message name="IDS_ELVIND_SET_CENTER" desc="Settings of Elvind: Center" meaning="Elvind settings: Center">
++      Center
++    </message>
++    <message name="IDS_ELVIND_SET_RIGHT" desc="Settings of Elvind: Right" meaning="Elvind settings: Right">
++      Right
++    </message>
++    <message name="IDS_ELVIND_SET_ASKS" desc="Settings of Elvind: Asks" meaning="Elvind settings: Asks">
++      Asks
++    </message>
++    <message name="IDS_ELVIND_SET_BLOCKED" desc="Settings of Elvind: Blocked" meaning="Elvind settings: Blocked">
++      Blocked
++    </message>
++    <message name="IDS_ELVIND_SET_ALLOWED" desc="Settings of Elvind: Allowed" meaning="Elvind settings: Allowed">
++      Allowed
++    </message>
++    <message name="IDS_ELVIND_SET_BLOCKED_PLURAL" desc="Settings of Elvind: Blocked Plural" meaning="Elvind settings: Blocked Plural">
++      Blocked
++    </message>
++    <message name="IDS_ELVIND_SET_ALLOWED_PLURAL" desc="Settings of Elvind: Allowed Plural" meaning="Elvind settings: Allowed Plural">
++      Allowed
++    </message>
++    <message name="IDS_ELVIND_SET_UNTIL_CLOSED" desc="Settings of Elvind: Until Closed" meaning="Elvind settings: Until Closed">
++      Until you close Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_BLOCKED_UNFAMILIAR" desc="Settings of Elvind: Blocked Unfamiliar" meaning="Elvind settings: Blocked Unfamiliar">
++      Blocked on unfamiliar sites
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_STARTUP" desc="Settings of Elvind: Group Startup" meaning="Elvind settings: Group Startup">
++      Startup
++    </message>
++    <message name="IDS_ELVIND_SET_DEFAULT_BROWSER" desc="Settings of Elvind: Default Browser" meaning="Elvind settings: Default Browser">
++      Default browser
++    </message>
++    <message name="IDS_ELVIND_SET_DEFAULT_BROWSER_BUTTON" desc="Settings of Elvind: Default Browser Button" meaning="Elvind settings: Default Browser Button">
++      Use Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_DEFAULT_BROWSER_YES" desc="Settings of Elvind: Default Browser Yes" meaning="Elvind settings: Default Browser Yes">
++      Elvind is your default browser
++    </message>
++    <message name="IDS_ELVIND_SET_ON_STARTUP" desc="Settings of Elvind: On Startup" meaning="Elvind settings: On Startup">
++      When you open Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_ON_STARTUP_CONTINUE" desc="Settings of Elvind: On Startup Continue" meaning="Elvind settings: On Startup Continue">
++      Continue where you left off
++    </message>
++    <message name="IDS_ELVIND_SET_ON_STARTUP_NEW_TAB" desc="Settings of Elvind: On Startup New Tab" meaning="Elvind settings: On Startup New Tab">
++      Open a new tab
++    </message>
++    <message name="IDS_ELVIND_SET_ON_STARTUP_PAGES" desc="Settings of Elvind: On Startup Pages" meaning="Elvind settings: On Startup Pages">
++      Open pages you choose
++    </message>
++    <message name="IDS_ELVIND_SET_ON_STARTUP_CONTINUE_AND_PAGES" desc="Settings of Elvind: On Startup Continue And Pages" meaning="Elvind settings: On Startup Continue And Pages">
++      Continue and open your pages
++    </message>
++    <message name="IDS_ELVIND_SET_STARTUP_PAGES" desc="Settings of Elvind: Startup Pages" meaning="Elvind settings: Startup Pages">
++      Pages to open
++    </message>
++    <message name="IDS_ELVIND_SET_STARTUP_PAGES_WHY" desc="Settings of Elvind: Startup Pages Why" meaning="Elvind settings: Startup Pages Why">
++      Applies if you choose "Open pages you choose"
++    </message>
++    <message name="IDS_ELVIND_SET_FOREGROUND_LAUNCH" desc="Settings of Elvind: Foreground Launch" meaning="Elvind settings: Foreground Launch">
++      Open Elvind when you sign in to Windows
++    </message>
++    <message name="IDS_ELVIND_SET_FOREGROUND_LAUNCH_SUB" desc="Settings of Elvind: Foreground Launch Sub" meaning="Elvind settings: Foreground Launch Sub">
++      The window opens by itself.
++    </message>
++    <message name="IDS_ELVIND_SET_START_WITH_WINDOWS_SUB" desc="Settings of Elvind: Start With Windows Sub" meaning="Elvind settings: Start With Windows Sub">
++      The window opens sooner, but Elvind stays in memory even after you close it.
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_SEARCH" desc="Settings of Elvind: Group Search" meaning="Elvind settings: Group Search">
++      Search
++    </message>
++    <message name="IDS_ELVIND_SET_MORE_SEARCH_ENGINES" desc="Settings of Elvind: More Search Engines" meaning="Elvind settings: More Search Engines">
++      Other search engines…
++    </message>
++    <message name="IDS_ELVIND_SET_SEARCH_SUGGESTIONS" desc="Settings of Elvind: Search Suggestions" meaning="Elvind settings: Search Suggestions">
++      Suggestions while you type
++    </message>
++    <message name="IDS_ELVIND_SET_SEARCH_SUGGESTIONS_SUB" desc="Settings of Elvind: Search Suggestions Sub" meaning="Elvind settings: Search Suggestions Sub">
++      What you type goes to the search engine.
++    </message>
++    <message name="IDS_ELVIND_SET_SITE_SEARCH" desc="Settings of Elvind: Site Search" meaning="Elvind settings: Site Search">
++      Search shortcuts
++    </message>
++    <message name="IDS_ELVIND_SET_SITE_SEARCH_NOTE" desc="Settings of Elvind: Site Search Note" meaning="Elvind settings: Site Search Note">
++      Search a site from the bar
++    </message>
++    <message name="IDS_ELVIND_SET_DOWNLOAD_FOLDER" desc="Settings of Elvind: Download Folder" meaning="Elvind settings: Download Folder">
++      Folder
++    </message>
++    <message name="IDS_ELVIND_SET_DOWNLOAD_ASK" desc="Settings of Elvind: Download Ask" meaning="Elvind settings: Download Ask">
++      Ask where to save each file
++    </message>
++    <message name="IDS_ELVIND_SET_DOWNLOAD_NOTIFY" desc="Settings of Elvind: Download Notify" meaning="Elvind settings: Download Notify">
++      Tell me when a download is finished
++    </message>
++    <message name="IDS_ELVIND_SET_DOWNLOAD_AUTO_OPEN" desc="Settings of Elvind: Download Auto Open" meaning="Elvind settings: Download Auto Open">
++      File types that open by themselves
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_LANGUAGE" desc="Settings of Elvind: Group Language" meaning="Elvind settings: Group Language">
++      Language
++    </message>
++    <message name="IDS_ELVIND_SET_UI_LANGUAGE" desc="Settings of Elvind: Ui Language" meaning="Elvind settings: Ui Language">
++      Language of Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_SITE_LANGUAGES" desc="Settings of Elvind: Site Languages" meaning="Elvind settings: Site Languages">
++      Preferred languages for sites
++    </message>
++    <message name="IDS_ELVIND_SET_SPELL_CHECK" desc="Settings of Elvind: Spell Check" meaning="Elvind settings: Spell Check">
++      Spell check
++    </message>
++    <message name="IDS_ELVIND_SET_SPELL_CHECK_LANGUAGES" desc="Settings of Elvind: Spell Check Languages" meaning="Elvind settings: Spell Check Languages">
++      Languages and words of the spell checker
++    </message>
++    <message name="IDS_ELVIND_SET_SPELL_CHECK_LANGUAGES_WHY" desc="Settings of Elvind: Spell Check Languages Why" meaning="Elvind settings: Spell Check Languages Why">
++      Applies with the spell check on
++    </message>
++    <message name="IDS_ELVIND_SET_COLORS" desc="Settings of Elvind: Colors" meaning="Elvind settings: Colors">
++      Colors
++    </message>
++    <message name="IDS_ELVIND_SET_COLORS_AUTO" desc="Settings of Elvind: Colors Auto" meaning="Elvind settings: Colors Auto">
++      Automatic
++    </message>
++    <message name="IDS_ELVIND_SET_COLORS_LIGHT" desc="Settings of Elvind: Colors Light" meaning="Elvind settings: Colors Light">
++      Light
++    </message>
++    <message name="IDS_ELVIND_SET_COLORS_DARK" desc="Settings of Elvind: Colors Dark" meaning="Elvind settings: Colors Dark">
++      Dark
++    </message>
++    <message name="IDS_ELVIND_SET_OTHER_THEMES" desc="Settings of Elvind: Other Themes" meaning="Elvind settings: Other Themes">
++      Other themes
++    </message>
++    <message name="IDS_ELVIND_SET_NO_THEME" desc="Settings of Elvind: No Theme" meaning="Elvind settings: No Theme">
++      None
++    </message>
++    <message name="IDS_ELVIND_SET_GLASS" desc="Settings of Elvind: Glass" meaning="Elvind settings: Glass">
++      Transparent window frame
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_NEW_TAB" desc="Settings of Elvind: Group New Tab" meaning="Elvind settings: Group New Tab">
++      New tab
++    </message>
++    <message name="IDS_ELVIND_SET_BACKGROUND" desc="Settings of Elvind: Background" meaning="Elvind settings: Background">
++      Background
++    </message>
++    <message name="IDS_ELVIND_SET_BACKGROUND_AURORA" desc="Settings of Elvind: Background Aurora" meaning="Elvind settings: Background Aurora">
++      Northern lights
++    </message>
++    <message name="IDS_ELVIND_SET_BACKGROUND_VERSION" desc="Settings of Elvind: Background Version" meaning="Elvind settings: Background Version">
++      Version of the background
++    </message>
++    <message name="IDS_ELVIND_SET_NIGHT" desc="Settings of Elvind: Night" meaning="Elvind settings: Night">
++      Night
++    </message>
++    <message name="IDS_ELVIND_SET_DAY" desc="Settings of Elvind: Day" meaning="Elvind settings: Day">
++      Day
++    </message>
++    <message name="IDS_ELVIND_SET_SHORTCUTS" desc="Settings of Elvind: Shortcuts" meaning="Elvind settings: Shortcuts">
++      Show shortcuts to sites
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_ROUNDING" desc="Settings of Elvind: Group Rounding" meaning="Elvind settings: Group Rounding">
++      Rounding of the corners
++    </message>
++    <message name="IDS_ELVIND_SET_ONE_BY_ONE" desc="Settings of Elvind: One By One" meaning="Elvind settings: One By One">
++      Adjust one by one
++    </message>
++    <message name="IDS_ELVIND_SET_ALL_CORNERS" desc="Settings of Elvind: All Corners" meaning="Elvind settings: All Corners">
++      All corners
++    </message>
++    <message name="IDS_ELVIND_SET_TABS" desc="Settings of Elvind: Tabs" meaning="Elvind settings: Tabs">
++      Tabs
++    </message>
++    <message name="IDS_ELVIND_SET_ADDRESS_BAR" desc="Settings of Elvind: Address Bar" meaning="Elvind settings: Address Bar">
++      Address bar
++    </message>
++    <message name="IDS_ELVIND_SET_ICONS" desc="Settings of Elvind: Icons" meaning="Elvind settings: Icons">
++      Icons
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_SITE_TEXT" desc="Settings of Elvind: Group Site Text" meaning="Elvind settings: Group Site Text">
++      Text of the sites
++    </message>
++    <message name="IDS_ELVIND_SET_ZOOM" desc="Settings of Elvind: Zoom" meaning="Elvind settings: Zoom">
++      Page zoom
++    </message>
++    <message name="IDS_ELVIND_SET_FONT_SIZE" desc="Settings of Elvind: Font Size" meaning="Elvind settings: Font Size">
++      Font size
++    </message>
++    <message name="IDS_ELVIND_SET_VERY_SMALL" desc="Settings of Elvind: Very Small" meaning="Elvind settings: Very Small">
++      Very small
++    </message>
++    <message name="IDS_ELVIND_SET_MEDIUM" desc="Settings of Elvind: Medium" meaning="Elvind settings: Medium">
++      Medium
++    </message>
++    <message name="IDS_ELVIND_SET_VERY_LARGE" desc="Settings of Elvind: Very Large" meaning="Elvind settings: Very Large">
++      Very large
++    </message>
++    <message name="IDS_ELVIND_SET_FONTS" desc="Settings of Elvind: Fonts" meaning="Elvind settings: Fonts">
++      Fonts
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_LAYOUT" desc="Settings of Elvind: Group Layout" meaning="Elvind settings: Group Layout">
++      Layout
++    </message>
++    <message name="IDS_ELVIND_SET_LAYOUT" desc="Settings of Elvind: Layout" meaning="Elvind settings: Layout">
++      Where tabs and search are
++    </message>
++    <message name="IDS_ELVIND_SET_LAYOUT_ONE_ROW" desc="Settings of Elvind: Layout One Row" meaning="Elvind settings: Layout One Row">
++      On one row
++    </message>
++    <message name="IDS_ELVIND_SET_LAYOUT_TWO_ROWS" desc="Settings of Elvind: Layout Two Rows" meaning="Elvind settings: Layout Two Rows">
++      On two rows
++    </message>
++    <message name="IDS_ELVIND_SET_LAYOUT_VERTICAL" desc="Settings of Elvind: Layout Vertical" meaning="Elvind settings: Layout Vertical">
++      Vertical tabs
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN" desc="Settings of Elvind: Column" meaning="Elvind settings: Column">
++      Column
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN_ICONS_OPEN" desc="Settings of Elvind: Column Icons Open" meaning="Elvind settings: Column Icons Open">
++      Icons only, opens on hover
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN_ICONS" desc="Settings of Elvind: Column Icons" meaning="Elvind settings: Column Icons">
++      Icons only
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN_FIT" desc="Settings of Elvind: Column Fit" meaning="Elvind settings: Column Fit">
++      Fits the titles
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN_FIXED" desc="Settings of Elvind: Column Fixed" meaning="Elvind settings: Column Fixed">
++      Fixed, drag the edge
++    </message>
++    <message name="IDS_ELVIND_SET_COLUMN_SIDE" desc="Settings of Elvind: Column Side" meaning="Elvind settings: Column Side">
++      Side of the column
++    </message>
++    <message name="IDS_ELVIND_SET_VERTICAL_WHY" desc="Settings of Elvind: Vertical Why" meaning="Elvind settings: Vertical Why">
++      Applies with vertical tabs
++    </message>
++    <message name="IDS_ELVIND_SET_SEARCH_BAR_POSITION" desc="Settings of Elvind: Search Bar Position" meaning="Elvind settings: Search Bar Position">
++      Position of the search bar
++    </message>
++    <message name="IDS_ELVIND_SET_SEARCH_BAR_POSITION_WHY" desc="Settings of Elvind: Search Bar Position Why" meaning="Elvind settings: Search Bar Position Why">
++      Applies on two rows or with vertical tabs
++    </message>
++    <message name="IDS_ELVIND_SET_TAB_SHOW" desc="Settings of Elvind: Tab Show" meaning="Elvind settings: Tab Show">
++      Show
++    </message>
++    <message name="IDS_ELVIND_SET_TAB_ICON_AND_TITLE" desc="Settings of Elvind: Tab Icon And Title" meaning="Elvind settings: Tab Icon And Title">
++      Icon and title
++    </message>
++    <message name="IDS_ELVIND_SET_TAB_TITLE" desc="Settings of Elvind: Tab Title" meaning="Elvind settings: Tab Title">
++      Title
++    </message>
++    <message name="IDS_ELVIND_SET_TAB_ICON" desc="Settings of Elvind: Tab Icon" meaning="Elvind settings: Tab Icon">
++      Icon
++    </message>
++    <message name="IDS_ELVIND_SET_HORIZONTAL_WHY" desc="Settings of Elvind: Horizontal Why" meaning="Elvind settings: Horizontal Why">
++      Applies with horizontal tabs
++    </message>
++    <message name="IDS_ELVIND_SET_WIDTH" desc="Settings of Elvind: Width" meaning="Elvind settings: Width">
++      Width
++    </message>
++    <message name="IDS_ELVIND_SET_WIDTH_STANDARD" desc="Settings of Elvind: Width Standard" meaning="Elvind settings: Width Standard">
++      Standard
++    </message>
++    <message name="IDS_ELVIND_SET_WIDTH_TITLE" desc="Settings of Elvind: Width Title" meaning="Elvind settings: Width Title">
++      Based on the title
++    </message>
++    <message name="IDS_ELVIND_SET_WIDTH_CUSTOM" desc="Settings of Elvind: Width Custom" meaning="Elvind settings: Width Custom">
++      Chosen by you
++    </message>
++    <message name="IDS_ELVIND_SET_WITH_TITLE_WHY" desc="Settings of Elvind: With Title Why" meaning="Elvind settings: With Title Why">
++      Applies with horizontal tabs that show the title
++    </message>
++    <message name="IDS_ELVIND_SET_CUSTOM_WIDTH" desc="Settings of Elvind: Custom Width" meaning="Elvind settings: Custom Width">
++      Chosen width
++    </message>
++    <message name="IDS_ELVIND_SET_CUSTOM_WIDTH_WHY" desc="Settings of Elvind: Custom Width Why" meaning="Elvind settings: Custom Width Why">
++      Applies with the width "Chosen by you"
++    </message>
++    <message name="IDS_ELVIND_SET_CLOSE_BUTTON" desc="Settings of Elvind: Close Button" meaning="Elvind settings: Close Button">
++      Close button
++    </message>
++    <message name="IDS_ELVIND_SET_ON_HOVER" desc="Settings of Elvind: On Hover" meaning="Elvind settings: On Hover">
++      On hover
++    </message>
++    <message name="IDS_ELVIND_SET_KEEP_WINDOW" desc="Settings of Elvind: Keep Window" meaning="Elvind settings: Keep Window">
++      Keep the window open when you close the last tab
++    </message>
++    <message name="IDS_ELVIND_SET_DETACH_DISTANCE" desc="Settings of Elvind: Detach Distance" meaning="Elvind settings: Detach Distance">
++      Distance to detach a tab
++    </message>
++    <message name="IDS_ELVIND_SET_DETACH_SHORT" desc="Settings of Elvind: Detach Short" meaning="Elvind settings: Detach Short">
++      Short
++    </message>
++    <message name="IDS_ELVIND_SET_DETACH_MEDIUM" desc="Settings of Elvind: Detach Medium" meaning="Elvind settings: Detach Medium">
++      Medium
++    </message>
++    <message name="IDS_ELVIND_SET_DETACH_LONG" desc="Settings of Elvind: Detach Long" meaning="Elvind settings: Detach Long">
++      Long
++    </message>
++    <message name="IDS_ELVIND_SET_HOVER_IMAGE" desc="Settings of Elvind: Hover Image" meaning="Elvind settings: Hover Image">
++      Picture of the page in the preview
++    </message>
++    <message name="IDS_ELVIND_SET_HOVER_MEMORY" desc="Settings of Elvind: Hover Memory" meaning="Elvind settings: Hover Memory">
++      Memory used in the preview
++    </message>
++    <message name="IDS_ELVIND_SET_SPLIT_VIEW" desc="Settings of Elvind: Split View" meaning="Elvind settings: Split View">
++      Drag a link to the edge to split the view
++    </message>
++    <message name="IDS_ELVIND_SET_CTRL_TAB" desc="Settings of Elvind: Ctrl Tab" meaning="Elvind settings: Ctrl Tab">
++      Ctrl+Tab goes through the tabs in the order you used them
++    </message>
++    <message name="IDS_ELVIND_SET_TAB_SCROLL" desc="Settings of Elvind: Tab Scroll" meaning="Elvind settings: Tab Scroll">
++      Buttons to scroll the tabs
++    </message>
++    <message name="IDS_ELVIND_SET_EVERYTHING_MENU" desc="Settings of Elvind: Everything Menu" meaning="Elvind settings: Everything Menu">
++      Button with all the tab groups
++    </message>
++    <message name="IDS_ELVIND_SET_WIDTH_IN_USE" desc="Settings of Elvind: Width In Use" meaning="Elvind settings: Width In Use">
++      Width while you use it
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_BUTTONS" desc="Settings of Elvind: Group Buttons" meaning="Elvind settings: Group Buttons">
++      Bookmarks and buttons
++    </message>
++    <message name="IDS_ELVIND_SET_BOOKMARKS_ALWAYS" desc="Settings of Elvind: Bookmarks Always" meaning="Elvind settings: Bookmarks Always">
++      Always visible
++    </message>
++    <message name="IDS_ELVIND_SET_BOOKMARKS_ON_HOVER" desc="Settings of Elvind: Bookmarks On Hover" meaning="Elvind settings: Bookmarks On Hover">
++      On mouse hover
++    </message>
++    <message name="IDS_ELVIND_SET_BOOKMARKS_NEW_TAB" desc="Settings of Elvind: Bookmarks New Tab" meaning="Elvind settings: Bookmarks New Tab">
++      Only in the new tab
++    </message>
++    <message name="IDS_ELVIND_SET_BOOKMARKS_HIDDEN" desc="Settings of Elvind: Bookmarks Hidden" meaning="Elvind settings: Bookmarks Hidden">
++      Hidden
++    </message>
++    <message name="IDS_ELVIND_SET_TOOLBAR_BUTTONS" desc="Settings of Elvind: Toolbar Buttons" meaning="Elvind settings: Toolbar Buttons">
++      Buttons in the bar
++    </message>
++    <message name="IDS_ELVIND_SET_BUTTON_HOME" desc="Settings of Elvind: Button Home" meaning="Elvind settings: Button Home">
++      Home
++    </message>
++    <message name="IDS_ELVIND_SET_BUTTON_TAB_SEARCH" desc="Settings of Elvind: Button Tab Search" meaning="Elvind settings: Button Tab Search">
++      Search tabs
++    </message>
++    <message name="IDS_ELVIND_SET_BUTTON_SIDE_PANEL" desc="Settings of Elvind: Button Side Panel" meaning="Elvind settings: Button Side Panel">
++      Side panel
++    </message>
++    <message name="IDS_ELVIND_SET_BUTTON_SHIELD" desc="Settings of Elvind: Button Shield" meaning="Elvind settings: Button Shield">
++      Shield
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_OPENS" desc="Settings of Elvind: Home Opens" meaning="Elvind settings: Home Opens">
++      The Home button opens
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_NEW_TAB" desc="Settings of Elvind: Home New Tab" meaning="Elvind settings: Home New Tab">
++      New tab
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_CUSTOM" desc="Settings of Elvind: Home Custom" meaning="Elvind settings: Home Custom">
++      A page you choose
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_WHY" desc="Settings of Elvind: Home Why" meaning="Elvind settings: Home Why">
++      Applies with the Home button
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_ADDRESS" desc="Settings of Elvind: Home Address" meaning="Elvind settings: Home Address">
++      Address of the home page
++    </message>
++    <message name="IDS_ELVIND_SET_HOME_ADDRESS_WHY" desc="Settings of Elvind: Home Address Why" meaning="Elvind settings: Home Address Why">
++      Applies if the Home button opens a page you choose
++    </message>
++    <message name="IDS_ELVIND_SET_SAVED_GROUPS" desc="Settings of Elvind: Saved Groups" meaning="Elvind settings: Saved Groups">
++      Saved tab groups in the bookmarks bar
++    </message>
++    <message name="IDS_ELVIND_SET_PIN_GROUPS" desc="Settings of Elvind: Pin Groups" meaning="Elvind settings: Pin Groups">
++      Add every new group to the bar
++    </message>
++    <message name="IDS_ELVIND_SET_PIN_GROUPS_WHY" desc="Settings of Elvind: Pin Groups Why" meaning="Elvind settings: Pin Groups Why">
++      Applies with the groups in the bookmarks bar
++    </message>
++    <message name="IDS_ELVIND_SET_SIDE_PANEL_SIDE" desc="Settings of Elvind: Side Panel Side" meaning="Elvind settings: Side Panel Side">
++      Side of the side panel
++    </message>
++    <message name="IDS_ELVIND_SET_CUSTOMIZE_TOOLBAR" desc="Settings of Elvind: Customize Toolbar" meaning="Elvind settings: Customize Toolbar">
++      Reorder the buttons of the bar
++    </message>
++    <message name="IDS_ELVIND_SET_RESET_TOOLBAR" desc="Settings of Elvind: Reset Toolbar" meaning="Elvind settings: Reset Toolbar">
++      Put the buttons of the bar back as they were
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_SHIELD" desc="Settings of Elvind: Group Shield" meaning="Elvind settings: Group Shield">
++      Shield
++    </message>
++    <message name="IDS_ELVIND_SET_SITES_LISTS_RULES" desc="Settings of Elvind: Sites Lists Rules" meaning="Elvind settings: Sites Lists Rules">
++      Sites, lists and rules
++    </message>
++    <message name="IDS_ELVIND_SET_ADBLOCK" desc="Settings of Elvind: Adblock" meaning="Elvind settings: Adblock">
++      Block ads and trackers
++    </message>
++    <message name="IDS_ELVIND_SET_LEVEL" desc="Settings of Elvind: Level" meaning="Elvind settings: Level">
++      Level
++    </message>
++    <message name="IDS_ELVIND_SET_LEVEL_STANDARD" desc="Settings of Elvind: Level Standard" meaning="Elvind settings: Level Standard">
++      Standard
++    </message>
++    <message name="IDS_ELVIND_SET_LEVEL_AGGRESSIVE" desc="Settings of Elvind: Level Aggressive" meaning="Elvind settings: Level Aggressive">
++      Aggressive
++    </message>
++    <message name="IDS_ELVIND_SET_BLOCKING_WHY" desc="Settings of Elvind: Blocking Why" meaning="Elvind settings: Blocking Why">
++      Applies with blocking on
++    </message>
++    <message name="IDS_ELVIND_SET_ADBLOCK_COUNT" desc="Settings of Elvind: Adblock Count" meaning="Elvind settings: Adblock Count">
++      Show how many items it blocked
++    </message>
++    <message name="IDS_ELVIND_SET_ADBLOCK_COUNT_WHY" desc="Settings of Elvind: Adblock Count Why" meaning="Elvind settings: Adblock Count Why">
++      Applies with blocking on and the shield in the bar
++    </message>
++    <message name="IDS_ELVIND_SET_PROTECTED_SITES" desc="Settings of Elvind: Protected Sites" meaning="Elvind settings: Protected Sites">
++      Sites with different protections
++    </message>
++    <message name="IDS_ELVIND_SET_PROTECTED_SITES_NONE" desc="Settings of Elvind: Protected Sites None" meaning="Elvind settings: Protected Sites None">
++      None
++    </message>
++    <message name="IDS_ELVIND_SET_PROTECT_AGAIN" desc="Settings of Elvind: Protect Again" meaning="Elvind settings: Protect Again">
++      Protect again
++    </message>
++    <message name="IDS_ELVIND_SET_FILTER_LISTS" desc="Settings of Elvind: Filter Lists" meaning="Elvind settings: Filter Lists">
++      Lists and rules
++    </message>
++    <message name="IDS_ELVIND_SET_FILTER_LISTS_LABEL" desc="Settings of Elvind: Filter Lists Label" meaning="Elvind settings: Filter Lists Label">
++      Additional filter lists, one address per line
++    </message>
++    <message name="IDS_ELVIND_SET_FILTER_RULES_LABEL" desc="Settings of Elvind: Filter Rules Label" meaning="Elvind settings: Filter Rules Label">
++      My rules, one per line
++    </message>
++    <message name="IDS_ELVIND_SET_SITES_WITH_RULES" desc="Settings of Elvind: Sites With Rules" meaning="Elvind settings: Sites With Rules">
++      Sites with their own rule
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_BROWSING_DATA" desc="Settings of Elvind: Group Browsing Data" meaning="Elvind settings: Group Browsing Data">
++      Browsing data
++    </message>
++    <message name="IDS_ELVIND_SET_CLEAR_DATA" desc="Settings of Elvind: Clear Data" meaning="Elvind settings: Clear Data">
++      Delete browsing data
++    </message>
++    <message name="IDS_ELVIND_SET_CHOOSE_WHAT" desc="Settings of Elvind: Choose What" meaning="Elvind settings: Choose What">
++      Choose what
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_PERMISSIONS" desc="Settings of Elvind: Group Permissions" meaning="Elvind settings: Group Permissions">
++      Permissions of the sites
++    </message>
++    <message name="IDS_ELVIND_SET_OTHER_PERMISSIONS" desc="Settings of Elvind: Other Permissions" meaning="Elvind settings: Other Permissions">
++      All the other permissions
++    </message>
++    <message name="IDS_ELVIND_SET_ZOOM_LEVELS" desc="Settings of Elvind: Zoom Levels" meaning="Elvind settings: Zoom Levels">
++      Zoom levels
++    </message>
++    <message name="IDS_ELVIND_SET_PDF_DOCUMENTS" desc="Settings of Elvind: Pdf Documents" meaning="Elvind settings: Pdf Documents">
++      PDF documents
++    </message>
++    <message name="IDS_ELVIND_SET_RECENT_PERMISSIONS" desc="Settings of Elvind: Recent Permissions" meaning="Elvind settings: Recent Permissions">
++      Recently used permissions
++    </message>
++    <message name="IDS_ELVIND_SET_UNUSED_PERMISSIONS" desc="Settings of Elvind: Unused Permissions" meaning="Elvind settings: Unused Permissions">
++      Remove permissions from sites you no longer use
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_CAMERA" desc="Settings of Elvind: Perm Camera" meaning="Elvind settings: Perm Camera">
++      Camera
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_MIC" desc="Settings of Elvind: Perm Mic" meaning="Elvind settings: Perm Mic">
++      Microphone
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_LOCATION" desc="Settings of Elvind: Perm Location" meaning="Elvind settings: Perm Location">
++      Location
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_POPUPS" desc="Settings of Elvind: Perm Popups" meaning="Elvind settings: Perm Popups">
++      Pop-ups and redirects
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_DOWNLOADS" desc="Settings of Elvind: Perm Downloads" meaning="Elvind settings: Perm Downloads">
++      Automatic downloads
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_SOUND" desc="Settings of Elvind: Perm Sound" meaning="Elvind settings: Perm Sound">
++      Sound
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_IMAGES" desc="Settings of Elvind: Perm Images" meaning="Elvind settings: Perm Images">
++      Images
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_JAVASCRIPT" desc="Settings of Elvind: Perm Javascript" meaning="Elvind settings: Perm Javascript">
++      JavaScript
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_SITE_DATA" desc="Settings of Elvind: Perm Site Data" meaning="Elvind settings: Perm Site Data">
++      Data saved by sites
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_CLIPBOARD" desc="Settings of Elvind: Perm Clipboard" meaning="Elvind settings: Perm Clipboard">
++      Clipboard
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_FILES" desc="Settings of Elvind: Perm Files" meaning="Elvind settings: Perm Files">
++      File editing
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_LOCAL_NETWORK" desc="Settings of Elvind: Perm Local Network" meaning="Elvind settings: Perm Local Network">
++      Local network
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_LOOPBACK" desc="Settings of Elvind: Perm Loopback" meaning="Elvind settings: Perm Loopback">
++      Apps and services on this device
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_USB" desc="Settings of Elvind: Perm Usb" meaning="Elvind settings: Perm Usb">
++      USB devices
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_BLUETOOTH" desc="Settings of Elvind: Perm Bluetooth" meaning="Elvind settings: Perm Bluetooth">
++      Bluetooth
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_BLUETOOTH_SCAN" desc="Settings of Elvind: Perm Bluetooth Scan" meaning="Elvind settings: Perm Bluetooth Scan">
++      Search for Bluetooth devices
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_SERIAL" desc="Settings of Elvind: Perm Serial" meaning="Elvind settings: Perm Serial">
++      Serial ports
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_HID" desc="Settings of Elvind: Perm Hid" meaning="Elvind settings: Perm Hid">
++      HID devices
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_MIDI" desc="Settings of Elvind: Perm Midi" meaning="Elvind settings: Perm Midi">
++      MIDI devices
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_SENSORS" desc="Settings of Elvind: Perm Sensors" meaning="Elvind settings: Perm Sensors">
++      Motion sensors
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_VR" desc="Settings of Elvind: Perm Vr" meaning="Elvind settings: Perm Vr">
++      Virtual reality
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_AR" desc="Settings of Elvind: Perm Ar" meaning="Elvind settings: Perm Ar">
++      Augmented reality
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_HANDS" desc="Settings of Elvind: Perm Hands" meaning="Elvind settings: Perm Hands">
++      Hand tracking
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_IDLE" desc="Settings of Elvind: Perm Idle" meaning="Elvind settings: Perm Idle">
++      Device use
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_WINDOWS" desc="Settings of Elvind: Perm Windows" meaning="Elvind settings: Perm Windows">
++      Window management
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_FONTS" desc="Settings of Elvind: Perm Fonts" meaning="Elvind settings: Perm Fonts">
++      Installed fonts
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_FULLSCREEN" desc="Settings of Elvind: Perm Fullscreen" meaning="Elvind settings: Perm Fullscreen">
++      Automatic full screen
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_PICTURE_IN_PICTURE" desc="Settings of Elvind: Perm Picture In Picture" meaning="Elvind settings: Perm Picture In Picture">
++      Automatic picture-in-picture
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_FEDERATED" desc="Settings of Elvind: Perm Federated" meaning="Elvind settings: Perm Federated">
++      Sign-in with other accounts
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_PAYMENT" desc="Settings of Elvind: Perm Payment" meaning="Elvind settings: Perm Payment">
++      Payment handlers
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_BACKGROUND_SYNC" desc="Settings of Elvind: Perm Background Sync" meaning="Elvind settings: Perm Background Sync">
++      Background sync
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_PROTECTED" desc="Settings of Elvind: Perm Protected" meaning="Elvind settings: Perm Protected">
++      Protected content
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_INSECURE" desc="Settings of Elvind: Perm Insecure" meaning="Elvind settings: Perm Insecure">
++      Insecure content
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_WEB_APPS" desc="Settings of Elvind: Perm Web Apps" meaning="Elvind settings: Perm Web Apps">
++      Web apps
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_HANDLERS" desc="Settings of Elvind: Perm Handlers" meaning="Elvind settings: Perm Handlers">
++      Protocols
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_KEYBOARD" desc="Settings of Elvind: Perm Keyboard" meaning="Elvind settings: Perm Keyboard">
++      Keyboard lock
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_SHARED_TABS" desc="Settings of Elvind: Perm Shared Tabs" meaning="Elvind settings: Perm Shared Tabs">
++      Control of shared tabs
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_STORAGE" desc="Settings of Elvind: Perm Storage" meaning="Elvind settings: Perm Storage">
++      Data of a site inside another
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_VERIFY" desc="Settings of Elvind: Perm Verify" meaning="Elvind settings: Perm Verify">
++      Automatic verification
++    </message>
++    <message name="IDS_ELVIND_SET_PERM_ADS" desc="Settings of Elvind: Perm Ads" meaning="Elvind settings: Perm Ads">
++      Intrusive ads
++    </message>
++    <message name="IDS_ELVIND_SET_SECURE_CONNECTIONS" desc="Settings of Elvind: Secure Connections" meaning="Elvind settings: Secure Connections">
++      Warn if a site does not use a secure connection
++    </message>
++    <message name="IDS_ELVIND_SET_PUBLIC_SITES" desc="Settings of Elvind: Public Sites" meaning="Elvind settings: Public Sites">
++      Public sites
++    </message>
++    <message name="IDS_ELVIND_SET_ALL_SITES_SHORT" desc="Settings of Elvind: All Sites Short" meaning="Elvind settings: All Sites Short">
++      All
++    </message>
++    <message name="IDS_ELVIND_SET_SECURE_DNS" desc="Settings of Elvind: Secure Dns" meaning="Elvind settings: Secure Dns">
++      Secure DNS
++    </message>
++    <message name="IDS_ELVIND_SET_DO_NOT_TRACK" desc="Settings of Elvind: Do Not Track" meaning="Elvind settings: Do Not Track">
++      Ask sites not to track you
++    </message>
++    <message name="IDS_ELVIND_SET_UNIVERSAL_OPT_OUT" desc="Settings of Elvind: Universal Opt Out" meaning="Elvind settings: Universal Opt Out">
++      Tell sites not to sell or share your data
++    </message>
++    <message name="IDS_ELVIND_SET_JAVASCRIPT_OPTIMIZER" desc="Settings of Elvind: Javascript Optimizer" meaning="Elvind settings: Javascript Optimizer">
++      JavaScript optimization
++    </message>
++    <message name="IDS_ELVIND_SET_PRIVACY_GUIDE" desc="Settings of Elvind: Privacy Guide" meaning="Elvind settings: Privacy Guide">
++      Privacy guide
++    </message>
++    <message name="IDS_ELVIND_SET_SAFETY_CHECK" desc="Settings of Elvind: Safety Check" meaning="Elvind settings: Safety Check">
++      Safety check
++    </message>
++    <message name="IDS_ELVIND_SET_SECURITY_KEYS" desc="Settings of Elvind: Security Keys" meaning="Elvind settings: Security Keys">
++      Security keys
++    </message>
++    <message name="IDS_ELVIND_SET_CERTIFICATES" desc="Settings of Elvind: Certificates" meaning="Elvind settings: Certificates">
++      Certificates
++    </message>
++    <message name="IDS_ELVIND_SET_PROFILE_NAME" desc="Settings of Elvind: Profile Name" meaning="Elvind settings: Profile Name">
++      Name and picture
++    </message>
++    <message name="IDS_ELVIND_SET_IMPORT" desc="Settings of Elvind: Import" meaning="Elvind settings: Import">
++      Import from another browser
++    </message>
++    <message name="IDS_ELVIND_SET_IMPORT_BUTTON" desc="Settings of Elvind: Import Button" meaning="Elvind settings: Import Button">
++      Import
++    </message>
++    <message name="IDS_ELVIND_SET_SYNC" desc="Settings of Elvind: Sync" meaning="Elvind settings: Sync">
++      Sync between devices
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_SAVED_DATA" desc="Settings of Elvind: Group Saved Data" meaning="Elvind settings: Group Saved Data">
++      Saved data
++    </message>
++    <message name="IDS_ELVIND_SET_PAYMENTS" desc="Settings of Elvind: Payments" meaning="Elvind settings: Payments">
++      Payment methods
++    </message>
++    <message name="IDS_ELVIND_SET_PASSKEYS" desc="Settings of Elvind: Passkeys" meaning="Elvind settings: Passkeys">
++      Passkeys
++    </message>
++    <message name="IDS_ELVIND_SET_CONTACTS" desc="Settings of Elvind: Contacts" meaning="Elvind settings: Contacts">
++      Addresses and contacts
++    </message>
++    <message name="IDS_ELVIND_SET_DOCUMENTS" desc="Settings of Elvind: Documents" meaning="Elvind settings: Documents">
++      Documents
++    </message>
++    <message name="IDS_ELVIND_SET_TRAVEL" desc="Settings of Elvind: Travel" meaning="Elvind settings: Travel">
++      Travel
++    </message>
++    <message name="IDS_ELVIND_SET_SHOPPING" desc="Settings of Elvind: Shopping" meaning="Elvind settings: Shopping">
++      Shopping
++    </message>
++    <message name="IDS_ELVIND_SET_AUTOFILL_SETTINGS" desc="Settings of Elvind: Autofill Settings" meaning="Elvind settings: Autofill Settings">
++      Filling in forms
++    </message>
++    <message name="IDS_ELVIND_SET_MEMORY_SAVER" desc="Settings of Elvind: Memory Saver" meaning="Elvind settings: Memory Saver">
++      Memory saver
++    </message>
++    <message name="IDS_ELVIND_SET_MEMORY_SAVER_SUB" desc="Settings of Elvind: Memory Saver Sub" meaning="Elvind settings: Memory Saver Sub">
++      Puts to rest the tabs you are not using.
++    </message>
++    <message name="IDS_ELVIND_SET_MEMORY_MODERATE" desc="Settings of Elvind: Memory Moderate" meaning="Elvind settings: Memory Moderate">
++      Moderate
++    </message>
++    <message name="IDS_ELVIND_SET_MEMORY_BALANCED" desc="Settings of Elvind: Memory Balanced" meaning="Elvind settings: Memory Balanced">
++      Balanced
++    </message>
++    <message name="IDS_ELVIND_SET_MEMORY_MAXIMUM" desc="Settings of Elvind: Memory Maximum" meaning="Elvind settings: Memory Maximum">
++      Maximum
++    </message>
++    <message name="IDS_ELVIND_SET_ENERGY_SAVER" desc="Settings of Elvind: Energy Saver" meaning="Elvind settings: Energy Saver">
++      Energy saver
++    </message>
++    <message name="IDS_ELVIND_SET_ENERGY_LOW" desc="Settings of Elvind: Energy Low" meaning="Elvind settings: Energy Low">
++      With battery below 20%
++    </message>
++    <message name="IDS_ELVIND_SET_ENERGY_ON_BATTERY" desc="Settings of Elvind: Energy On Battery" meaning="Elvind settings: Energy On Battery">
++      Always on battery
++    </message>
++    <message name="IDS_ELVIND_SET_PRELOAD" desc="Settings of Elvind: Preload" meaning="Elvind settings: Preload">
++      Preload pages you might open
++    </message>
++    <message name="IDS_ELVIND_SET_GRAPHICS" desc="Settings of Elvind: Graphics" meaning="Elvind settings: Graphics">
++      Graphics acceleration
++    </message>
++    <message name="IDS_ELVIND_SET_ALWAYS_ACTIVE" desc="Settings of Elvind: Always Active" meaning="Elvind settings: Always Active">
++      Sites always active
++    </message>
++    <message name="IDS_ELVIND_SET_PERFORMANCE_ALERTS" desc="Settings of Elvind: Performance Alerts" meaning="Elvind settings: Performance Alerts">
++      Tell me when a tab slows down the computer
++    </message>
++    <message name="IDS_ELVIND_SET_INACTIVE_RING" desc="Settings of Elvind: Inactive Ring" meaning="Elvind settings: Inactive Ring">
++      Mark the icon of the tabs at rest
++    </message>
++    <message name="IDS_ELVIND_SET_CPU_TIER" desc="Settings of Elvind: Cpu Tier" meaning="Elvind settings: Cpu Tier">
++      Performance level given to sites
++    </message>
++    <message name="IDS_ELVIND_SET_BACKGROUND_APPS" desc="Settings of Elvind: Background Apps" meaning="Elvind settings: Background Apps">
++      Leave background apps running when you close Elvind
++    </message>
++    <message name="IDS_ELVIND_SET_BACKGROUND_APPS_WHY" desc="Settings of Elvind: Background Apps Why" meaning="Elvind settings: Background Apps Why">
++      Already part of "Start Elvind with Windows"
++    </message>
++    <message name="IDS_ELVIND_SET_ISOLATION" desc="Settings of Elvind: Isolation" meaning="Elvind settings: Isolation">
++      Protect Elvind from other programs
++    </message>
++    <message name="IDS_ELVIND_SET_ISOLATION_SUB" desc="Settings of Elvind: Isolation Sub" meaning="Elvind settings: Isolation Sub">
++      Other programs cannot read its memory.
++    </message>
++    <message name="IDS_ELVIND_SET_PROXY" desc="Settings of Elvind: Proxy" meaning="Elvind settings: Proxy">
++      Proxy
++    </message>
++    <message name="IDS_ELVIND_SET_LIVE_CAPTION" desc="Settings of Elvind: Live Caption" meaning="Elvind settings: Live Caption">
++      Live captions
++    </message>
++    <message name="IDS_ELVIND_SET_CAPTIONS" desc="Settings of Elvind: Captions" meaning="Elvind settings: Captions">
++      Captions
++    </message>
++    <message name="IDS_ELVIND_SET_PAGE_COLORS" desc="Settings of Elvind: Page Colors" meaning="Elvind settings: Page Colors">
++      Colors of the pages
++    </message>
++    <message name="IDS_ELVIND_SET_PAGE_COLORS_CONTRAST" desc="Settings of Elvind: Page Colors Contrast" meaning="Elvind settings: Page Colors Contrast">
++      Use those colors only with the high contrast of Windows
++    </message>
++    <message name="IDS_ELVIND_SET_PAGE_COLORS_CONTRAST_WHY" desc="Settings of Elvind: Page Colors Contrast Why" meaning="Elvind settings: Page Colors Contrast Why">
++      Applies if you choose the colors of the pages
++    </message>
++    <message name="IDS_ELVIND_SET_FOCUS_HIGHLIGHT" desc="Settings of Elvind: Focus Highlight" meaning="Elvind settings: Focus Highlight">
++      Highlight the selected item
++    </message>
++    <message name="IDS_ELVIND_SET_CARET_BROWSING" desc="Settings of Elvind: Caret Browsing" meaning="Elvind settings: Caret Browsing">
++      Move through the text with the cursor
++    </message>
++    <message name="IDS_ELVIND_SET_CARET_BROWSING_SUB" desc="Settings of Elvind: Caret Browsing Sub" meaning="Elvind settings: Caret Browsing Sub">
++      F7 turns it on and off too.
++    </message>
++    <message name="IDS_ELVIND_SET_OVERSCROLL" desc="Settings of Elvind: Overscroll" meaning="Elvind settings: Overscroll">
++      Back and forward by swiping sideways
++    </message>
++    <message name="IDS_ELVIND_SET_TOASTS" desc="Settings of Elvind: Toasts" meaning="Elvind settings: Toasts">
++      Short messages
++    </message>
++    <message name="IDS_ELVIND_SET_TOASTS_ALL" desc="Settings of Elvind: Toasts All" meaning="Elvind settings: Toasts All">
++      All
++    </message>
++    <message name="IDS_ELVIND_SET_TOASTS_IMPORTANT" desc="Settings of Elvind: Toasts Important" meaning="Elvind settings: Toasts Important">
++      Only the important ones
++    </message>
++    <message name="IDS_ELVIND_SET_AX_TREE_FIXING" desc="Settings of Elvind: Ax Tree Fixing" meaning="Elvind settings: Ax Tree Fixing">
++      Improve pages for screen readers
++    </message>
++    <message name="IDS_ELVIND_SET_AX_ANNOTATIONS" desc="Settings of Elvind: Ax Annotations" meaning="Elvind settings: Ax Annotations">
++      Parts of the page for screen readers
++    </message>
++    <message name="IDS_ELVIND_SET_MORE_ACCESSIBILITY" desc="Settings of Elvind: More Accessibility" meaning="Elvind settings: More Accessibility">
++      Other accessibility features
++    </message>
++    <message name="IDS_ELVIND_SET_GROUP_RESTART" desc="Settings of Elvind: Group Restart" meaning="Elvind settings: Group Restart">
++      Start over
++    </message>
++    <message name="IDS_ELVIND_SET_WELCOME" desc="Settings of Elvind: Welcome" meaning="Elvind settings: Welcome">
++      Redo the initial setup
++    </message>
++    <message name="IDS_ELVIND_SET_WELCOME_BUTTON" desc="Settings of Elvind: Welcome Button" meaning="Elvind settings: Welcome Button">
++      Redo
++    </message>
++    <message name="IDS_ELVIND_SET_RESET" desc="Settings of Elvind: Reset" meaning="Elvind settings: Reset">
++      Put the settings back to their initial values
++    </message>
++    <message name="IDS_ELVIND_SET_RESET_SUB" desc="Settings of Elvind: Reset Sub" meaning="Elvind settings: Reset Sub">
++      Bookmarks, history and passwords stay.
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW" desc="Settings of Elvind: Window" meaning="Elvind settings: Window">
++      Preview of the window: choose a part to go to its settings
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_ADDRESS" desc="Settings of Elvind: Window Address" meaning="Elvind settings: Window Address">
++      Search or type an address
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_TAB_MAIL" desc="Settings of Elvind: Window Tab Mail" meaning="Elvind settings: Window Tab Mail">
++      Mail
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_TAB_DOCUMENTS" desc="Settings of Elvind: Window Tab Documents" meaning="Elvind settings: Window Tab Documents">
++      Documents
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_TAB_NEWS" desc="Settings of Elvind: Window Tab News" meaning="Elvind settings: Window Tab News">
++      News
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_TAB_MUSIC" desc="Settings of Elvind: Window Tab Music" meaning="Elvind settings: Window Tab Music">
++      Music
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_BOOKMARK1" desc="Settings of Elvind: Window Bookmark1" meaning="Elvind settings: Window Bookmark1">
++      Recipes
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_BOOKMARK2" desc="Settings of Elvind: Window Bookmark2" meaning="Elvind settings: Window Bookmark2">
++      Travel
++    </message>
++    <message name="IDS_ELVIND_SET_WINDOW_BOOKMARK3" desc="Settings of Elvind: Window Bookmark3" meaning="Elvind settings: Window Bookmark3">
++      Work
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_ROUNDING" desc="Settings of Elvind: Words Rounding" meaning="Elvind settings: Words Rounding">
++      rounding corners edges round radius buttons
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_PERMISSION" desc="Settings of Elvind: Words Permission" meaning="Elvind settings: Words Permission">
++      permissions sites authorizations
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_STARTUP" desc="Settings of Elvind: Words Startup" meaning="Elvind settings: Words Startup">
++      on startup restore session start power on system
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_ADDRESS_BAR" desc="Settings of Elvind: Words Address Bar" meaning="Elvind settings: Words Address Bar">
++      address bar default
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_SPELL_CHECK" desc="Settings of Elvind: Words Spell Check" meaning="Elvind settings: Words Spell Check">
++      corrector dictionary spelling
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_COLORS" desc="Settings of Elvind: Words Colors" meaning="Elvind settings: Words Colors">
++      mode theme dark light night day
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_LAYOUT" desc="Settings of Elvind: Words Layout" meaning="Elvind settings: Words Layout">
++      position horizontal vertical bar on top column
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_COLUMN" desc="Settings of Elvind: Words Column" meaning="Elvind settings: Words Column">
++      column of the tabs width
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_SPLIT_VIEW" desc="Settings of Elvind: Words Split View" meaning="Elvind settings: Words Split View">
++      split view side by side
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_TOOLBAR" desc="Settings of Elvind: Words Toolbar" meaning="Elvind settings: Words Toolbar">
++      customize toolbar
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_ADBLOCK" desc="Settings of Elvind: Words Adblock" meaning="Elvind settings: Words Adblock">
++      adblock ads filters shield easylist ublock number counter
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_COOKIES" desc="Settings of Elvind: Words Cookies" meaning="Elvind settings: Words Cookies">
++      tracking
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_EXCEPTIONS" desc="Settings of Elvind: Words Exceptions" meaning="Elvind settings: Words Exceptions">
++      exceptions allowed blocking off cookies
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_CLEAR_DATA" desc="Settings of Elvind: Words Clear Data" meaning="Elvind settings: Words Clear Data">
++      clear history cache cookies
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_DO_NOT_TRACK" desc="Settings of Elvind: Words Do Not Track" meaning="Elvind settings: Words Do Not Track">
++      do not track tracking
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_SYNC" desc="Settings of Elvind: Words Sync" meaning="Elvind settings: Words Sync">
++      sync 24 words code devices
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_PAYMENTS" desc="Settings of Elvind: Words Payments" meaning="Elvind settings: Words Payments">
++      cards credit autofill
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_PASSKEYS" desc="Settings of Elvind: Words Passkeys" meaning="Elvind settings: Words Passkeys">
++      windows hello sign in
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_MEMORY" desc="Settings of Elvind: Words Memory" meaning="Elvind settings: Words Memory">
++      ram inactive tabs
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_GRAPHICS" desc="Settings of Elvind: Words Graphics" meaning="Elvind settings: Words Graphics">
++      hardware gpu
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_NETWORK" desc="Settings of Elvind: Words Network" meaning="Elvind settings: Words Network">
++      network connection
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_CONTRAST" desc="Settings of Elvind: Words Contrast" meaning="Elvind settings: Words Contrast">
++      contrast
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_TOUCHPAD" desc="Settings of Elvind: Words Touchpad" meaning="Elvind settings: Words Touchpad">
++      touchpad gesture swipe
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_WELCOME" desc="Settings of Elvind: Words Welcome" meaning="Elvind settings: Words Welcome">
++      first run
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_CONTAINERS" desc="Settings of Elvind: Words Containers" meaning="Elvind settings: Words Containers">
++      separate accounts container sites websites
++    </message>
++    <message name="IDS_ELVIND_SET_WORDS_ABOUT" desc="Settings of Elvind: Words About" meaning="Elvind settings: Words About">
++      version update help
++    </message>
+   <message name="IDS_SETTINGS_OPENS_IN_NEW_TAB" desc="ARIA (accessibility) label describing a link which opens in a new tab.">
+     Opens in new tab
+   </message>

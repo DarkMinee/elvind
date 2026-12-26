@@ -1,0 +1,349 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  --elvind-ease: cubic-bezier(.3, 0, .1, 1);
+  /* A window 1340 px wide, in the width there is. */
+  --unit: calc(100cqw / 1340);
+  color: var(--cr-primary-text-color);
+  container-type: inline-size;
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+  position: sticky;
+  top: 12px;
+  z-index: 4;
+}
+
+#window {
+  align-items: center;
+  background: var(--elvind-bar);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--elvind-line), 0 0 0 14px var(--elvind-ground);
+  column-gap: 5px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: 36px auto auto 112px;
+  overflow: clip;
+}
+
+button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--elvind-accent);
+  outline-offset: -2px;
+}
+
+cr-icon {
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
+  flex: none;
+}
+
+#nav {
+  color: var(--cr-secondary-text-color);
+  display: flex;
+  gap: 9px;
+  grid-column: 1;
+  grid-row: 1;
+  padding-inline: 12px 5px;
+}
+
+#address {
+  background: var(--elvind-choice);
+  border-radius: calc(var(--round-address) * 1px);
+  grid-column: 2;
+  grid-row: 1;
+  height: 25px;
+  max-width: 62cqw;
+  min-width: 78px;
+  overflow: hidden;
+  padding: 0 9px;
+  text-align: start;
+  text-overflow: ellipsis;
+  transition: width 320ms var(--elvind-ease), border-radius 200ms;
+  white-space: nowrap;
+  width: calc(var(--address) * var(--unit));
+}
+
+:host([in-use]) #address {
+  outline: 2px solid var(--elvind-accent);
+  outline-offset: -2px;
+  width: calc(var(--address-in-use) * var(--unit));
+}
+
+:host(:not([layout=one-row])) #address {
+  grid-column: 2 / 4;
+}
+
+/* Left and right as on the screen, also from right to left. */
+:host(:not([layout=one-row])[align=left]) #address {
+  justify-self: left;
+}
+
+:host(:not([layout=one-row])[align=center]) #address {
+  justify-self: center;
+}
+
+:host(:not([layout=one-row])[align=right]) #address {
+  justify-self: right;
+}
+
+#tabs {
+  display: flex;
+  gap: 3px;
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+:host([layout=two-rows]) #tabs {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  padding: 0 7px 6px;
+}
+
+:host([layout=vertical]) #tabs {
+  align-self: start;
+  box-sizing: border-box;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-self: left;
+  padding: 2px 6px;
+  transition: width 320ms var(--elvind-ease);
+  width: var(--column);
+}
+
+:host([layout=vertical]) {
+  --column: 132px;
+}
+
+:host([layout=vertical][icons-only]) {
+  --column: 38px;
+}
+
+:host([layout=vertical][side=right]) #tabs {
+  justify-self: right;
+}
+
+.tab {
+  align-items: center;
+  background: var(--elvind-tab-rest);
+  border-radius: calc(var(--round-tab) * 1px);
+  display: flex;
+  flex: 0 1 calc(var(--tab) * var(--unit) + 12px);
+  gap: 6px;
+  height: 25px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 6px;
+  transition: flex-basis 300ms var(--elvind-ease), border-radius 200ms;
+  white-space: nowrap;
+}
+
+.tab[active] {
+  background: var(--elvind-choice);
+}
+
+:host([fit]) .tab {
+  flex-basis: auto;
+}
+
+:host([icons-only]) .tab {
+  flex: 0 0 26px;
+  justify-content: center;
+}
+
+:host([layout=vertical]) .tab {
+  flex: 0 0 25px;
+  width: 100%;
+}
+
+.tab b {
+  border-radius: 4px;
+  color: #fff;
+  flex: none;
+  font-size: 10px;
+  height: 14px;
+  line-height: 14px;
+  text-align: center;
+  width: 14px;
+}
+
+.tab span {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+}
+
+.close {
+  --iron-icon-height: 10px;
+  --iron-icon-width: 10px;
+  color: var(--cr-secondary-text-color);
+}
+
+#icons {
+  display: flex;
+  gap: 4px;
+  grid-column: 4;
+  grid-row: 1;
+  padding-inline: 4px 7px;
+}
+
+#icons > * {
+  background: var(--elvind-tab-rest);
+  border-radius: calc(var(--round-icon) * 1px);
+  display: grid;
+  height: 23px;
+  place-items: center;
+  width: 23px;
+}
+
+#shield {
+  color: var(--elvind-accent);
+}
+
+#bookmarks {
+  display: flex;
+  gap: 5px;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: 27px;
+  overflow: hidden;
+  padding: 0 7px;
+  transition: height 300ms var(--elvind-ease), opacity 300ms;
+}
+
+#bookmarks[away] {
+  height: 0;
+  opacity: 0;
+}
+
+#bookmarks span {
+  background: var(--elvind-tab-rest);
+  border-radius: calc(var(--round-bookmark) * 1px);
+  height: 21px;
+  line-height: 21px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+#page {
+  align-items: center;
+  align-self: stretch;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-content: center;
+  overflow: hidden;
+}
+
+:host([layout=vertical][side=left]) #page {
+  margin-left: var(--column);
+}
+
+:host([layout=vertical][side=right]) #page {
+  margin-right: var(--column);
+}
+
+#page.day {
+  color: #1b2230;
+}
+
+#page strong {
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.field {
+  background: #ffffff2e;
+  border-radius: 6px;
+  height: 22px;
+  width: 46%;
+}
+
+.day .field {
+  background: #ffffffb0;
+}
+
+.sites {
+  display: flex;
+  gap: 7px;
+}
+
+.sites i {
+  background: #ffffff40;
+  border-radius: 5px;
+  height: 16px;
+  width: 16px;
+}
+
+.day .sites i {
+  background: #ffffffc0;
+}
+
+.aurora.night {
+  background: var(--elvind-aurora-night);
+}
+
+.aurora.day {
+  background: var(--elvind-aurora-day);
+}
+
+.seta.night {
+  background: var(--elvind-seta-night) center / cover;
+}
+
+.seta.day {
+  background: var(--elvind-seta-day) center / cover;
+}
+
+@media (max-width: 560px) {
+  #nav cr-icon:last-child,
+  .small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  #address,
+  .tab,
+  #icons > *,
+  #bookmarks span,
+  .field {
+    border: 1px solid ButtonBorder;
+  }
+
+  .tab[active] {
+    border-color: Highlight;
+  }
+
+  .tab b {
+    forced-color-adjust: none;
+  }
+}

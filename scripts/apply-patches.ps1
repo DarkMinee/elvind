@@ -174,6 +174,21 @@ foreach ($name in $series) {
     Invoke-Git apply --whitespace=nowarn $patch
 }
 
+# The pages of the settings (ADR 17): Chromium builds its settings from one
+# folder, so ours are copied in it. Edit them in browser/settings/page.
+$pages = 'chrome/browser/resources/settings/elvind_page'
+New-Item -ItemType Directory -Force (Join-Path $src $pages) | Out-Null
+foreach ($file in (Get-ChildItem -File (Join-Path $browserDir 'settings\page'))) {
+    $touched.Add("new:$pages/$($file.Name)")
+    Set-Content -Path $stateFile -Value $touched -Encoding UTF8
+    $dest = Join-Path $src "$pages/$($file.Name)"
+    Copy-Item -Force $file.FullName $dest
+    # A new date only when the content is new, see $before above.
+    $old = $before["$pages/$($file.Name)"]
+    $same = $old -and $old[0] -eq (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash
+    (Get-Item -LiteralPath $dest).LastWriteTimeUtc = $(if ($same) { $old[1] } else { [DateTime]::UtcNow })
+}
+
 # Rust crates the patches add to chromium_crates_io (ADR 9). Kept between
 # runs: a crate already in place at the listed version is not downloaded.
 & $python (Join-Path $PSScriptRoot 'fetch-rust-crates.py') $src (Join-Path $repoRoot 'rust-crates.txt') (Join-Path $WorkDir 'downloads\crates')

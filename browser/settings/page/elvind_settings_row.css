@@ -1,0 +1,503 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=//resources/cr_elements/cr_shared_style_lit.css.js
+ * #import=../settings_shared_lit.css.js
+ * #include=cr-shared-style-lit settings-shared-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  --cr-section-padding: 16px;
+  --elvind-ease: cubic-bezier(.3, 0, .1, 1);
+  display: block;
+  min-width: 0;
+}
+
+cr-button {
+  --cr-button-background-color: var(--elvind-rest);
+  --cr-button-border: 0;
+  --cr-button-text-color: var(--cr-primary-text-color);
+  border-radius: 7px;
+  font-weight: normal;
+  min-height: 34px;
+}
+
+/* A row that does nothing now rolls up. */
+#fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+/* Not while the page is being filled the first time. */
+:host-context([settled]) #fold {
+  transition: grid-template-rows 300ms var(--elvind-ease), opacity 300ms;
+}
+
+:host([folded]) #fold {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+#body {
+  box-shadow: inset 0 1px var(--elvind-line);
+  min-width: 0;
+  overflow: hidden;
+}
+
+:host([first]) #body {
+  box-shadow: none;
+}
+
+:host([folded]) #body {
+  visibility: hidden;
+}
+
+:host([faded]) #body {
+  opacity: .55;
+}
+
+.flash {
+  animation: flash 1500ms var(--elvind-ease);
+}
+
+@keyframes flash {
+  0%,
+  60% {
+    background-color: color-mix(in srgb, var(--elvind-accent) 20%, transparent);
+  }
+}
+
+.row {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  min-height: 48px;
+  padding-block: 5px;
+  padding-inline: 16px 10px;
+  width: 100%;
+}
+
+.row.tall {
+  flex-wrap: wrap;
+  padding-block: 10px;
+}
+
+.row.tall > .label {
+  flex-basis: 100%;
+}
+
+.label {
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
+small,
+.note {
+  color: var(--cr-secondary-text-color);
+}
+
+small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  max-width: 58ch;
+}
+
+.found {
+  background: color-mix(in srgb, var(--elvind-accent) 32%, transparent);
+  border-radius: 3px;
+  color: inherit;
+}
+
+.control {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  max-width: 100%;
+}
+
+cr-icon {
+  --iron-icon-height: 18px;
+  --iron-icon-width: 18px;
+  flex: none;
+}
+
+button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--elvind-accent);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.link {
+  color: var(--cr-primary-text-color);
+}
+
+.link:hover {
+  background: var(--elvind-rest);
+}
+
+.link:focus-visible {
+  outline-offset: -2px;
+}
+
+.link .note {
+  font-size: 14px;
+  text-align: end;
+}
+
+.link cr-icon {
+  color: var(--cr-secondary-text-color);
+}
+
+:host-context([dir=rtl]) .link cr-icon {
+  transform: scaleX(-1);
+}
+
+settings-toggle-button {
+  --cr-section-min-height: 48px;
+  --cr-section-two-line-min-height: 48px;
+  --cr-section-vertical-padding: 5px;
+}
+
+/* One of a few: the coloured piece slides under the choice. */
+.segments {
+  background: var(--elvind-rest);
+  border-radius: 8px;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 3px;
+  position: relative;
+}
+
+.segments::before {
+  background: var(--elvind-choice);
+  border-radius: 6px;
+  content: '';
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  position: absolute;
+  transform: translateX(calc(var(--chosen) * 100%));
+  transition: transform 280ms var(--elvind-ease);
+  width: calc((100% - 6px) / var(--count));
+}
+
+:host-context([dir=rtl]) .segments::before {
+  transform: translateX(calc(var(--chosen) * -100%));
+}
+
+.segments[none]::before {
+  display: none;
+}
+
+.segments button {
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.slider {
+  align-items: center;
+  display: flex;
+}
+
+/* The slider keeps 16px of its own on each side: 170px are drawn. */
+.slider cr-slider,
+.slider settings-slider {
+  width: 202px;
+}
+
+.slider cr-slider {
+  --cr-slider-active-color: var(--elvind-accent);
+  --cr-slider-container-color: var(--elvind-control);
+  --cr-slider-knob-color: var(--elvind-accent);
+  --cr-slider-knob-color-rgb: var(--elvind-accent-rgb);
+  box-sizing: border-box;
+}
+
+output {
+  color: var(--cr-secondary-text-color);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  width: 56px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips button {
+  align-items: center;
+  background: var(--elvind-rest);
+  border-radius: 7px;
+  color: var(--cr-secondary-text-color);
+  display: flex;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px 0 10px;
+}
+
+.chips cr-icon {
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+}
+
+.chips [aria-pressed=true] {
+  background: color-mix(in srgb, var(--elvind-accent) 24%, var(--elvind-card));
+  color: var(--cr-primary-text-color);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.fields cr-button {
+  align-self: flex-start;
+}
+
+.pictures {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  padding: 3px 6px 6px 0;
+  width: 100%;
+}
+
+.pictures button {
+  border-radius: 8px;
+  padding: 0;
+  text-align: start;
+}
+
+.pictures i {
+  background: var(--elvind-bar);
+  border-radius: 8px;
+  display: block;
+  height: 74px;
+  margin-bottom: 6px;
+  outline: 1px solid var(--elvind-line);
+  overflow: hidden;
+  position: relative;
+}
+
+.pictures [aria-checked=true] {
+  font-weight: 600;
+}
+
+.pictures [aria-checked=true] i {
+  outline: 2px solid var(--elvind-accent);
+  outline-offset: 2px;
+}
+
+.pictures b {
+  background: var(--elvind-control);
+  border-radius: 2px;
+  display: none;
+  position: absolute;
+}
+
+/* The three layouts: address bar in colour, tabs in grey, the page below. */
+.layout-0 b,
+.layout-1 b,
+.layout-2 b {
+  display: block;
+  height: 8px;
+  left: 6px;
+  top: 7px;
+}
+
+.pictures b:nth-child(1) {
+  background: var(--elvind-accent);
+  width: 46%;
+}
+
+.pictures b:last-child {
+  background: var(--elvind-choice);
+  border-radius: 4px 4px 0 0;
+  bottom: 0;
+  height: auto;
+  right: 6px;
+  top: 34px;
+}
+
+.layout-0 b:nth-child(1) {
+  width: 32%;
+}
+
+.layout-0 b:nth-child(2),
+.layout-0 b:nth-child(3) {
+  width: 16%;
+}
+
+.layout-0 b:nth-child(2) {
+  left: 40%;
+}
+
+.layout-0 b:nth-child(3) {
+  left: 59%;
+}
+
+.layout-0 b:nth-child(4),
+.layout-1 b:nth-child(4) {
+  display: none;
+}
+
+.layout-0 b:last-child {
+  top: 22px;
+}
+
+.layout-1 b:nth-child(2),
+.layout-1 b:nth-child(3) {
+  top: 20px;
+  width: 22%;
+}
+
+.layout-1 b:nth-child(3) {
+  left: 30%;
+}
+
+.layout-2 b:nth-child(n + 2) {
+  top: 22px;
+  width: 20%;
+}
+
+.layout-2 b:nth-child(3) {
+  top: 34px;
+}
+
+.layout-2 b:nth-child(4) {
+  top: 46px;
+}
+
+.layout-2 b:last-child {
+  left: 27%;
+  width: auto;
+}
+
+.pictures .background-0.day {
+  background: var(--elvind-aurora-day);
+}
+
+.pictures .background-0.night {
+  background: var(--elvind-aurora-night);
+}
+
+.pictures .background-1.day {
+  background: var(--elvind-seta-day) center / cover;
+}
+
+.pictures .background-1.night {
+  background: var(--elvind-seta-night) center / cover;
+}
+
+@media (min-width: 761px) {
+  :host([beside-first]) #body {
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .row:has(.segments, .slider) {
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+
+  .row:has(.segments, .slider) .label {
+    flex-basis: 70%;
+  }
+
+  .row:has(.segments, .slider) .control {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .segments {
+    flex: 1;
+  }
+
+  .segments button {
+    padding: 0 6px;
+  }
+
+  .slider,
+  .slider cr-slider,
+  .slider settings-slider {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context([settled]) #fold,
+  .segments::before {
+    transition: none;
+  }
+
+  .flash {
+    animation: none;
+    background-color: color-mix(in srgb, var(--elvind-accent) 20%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  :host {
+    --elvind-accent: Highlight;
+    --elvind-control: ButtonText;
+  }
+
+  .pictures i,
+  .slider cr-slider {
+    forced-color-adjust: none;
+  }
+
+  .segments,
+  .chips button,
+  .pictures i {
+    border: 1px solid ButtonBorder;
+  }
+
+  .segments::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .segments [aria-checked=true] {
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .chips [aria-pressed=true],
+  .pictures [aria-checked=true] i {
+    outline: 2px solid Highlight;
+  }
+
+  .pictures b {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

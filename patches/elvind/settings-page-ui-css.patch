@@ -1,0 +1,122 @@
+Elvind (ADR 17): the colours, for every page of the settings, and the
+layout of a narrow window.
+
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -8,15 +8,18 @@
+  * #import=chrome://resources/cr_elements/cr_scrollable_lit.css.js
+  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+  * #import=../settings_shared_lit.css.js
++ * #import=../elvind_page/elvind_settings_colors.css.js
+  * #import=../settings_vars.css.js
+- * #include=cr-page-host-style-lit cr-scrollable-lit settings-shared-lit
++ * #include=cr-page-host-style-lit cr-scrollable-lit settings-shared-lit elvind-settings-colors
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+   display: flex;
+   flex-direction: column;
+   height: 100%;
+-  --settings-menu-width: 266px;
++  --cr-centered-card-max-width: 740px;
++  --cr-centered-card-width-percentage: 1;
++  --settings-menu-width: 268px;
+   /* Centered cards has a max-width of var(--cr-centered-card-max-width)
+    * and a width of a certain percentage. Therefore, to make room for the
+    * cards to be at their max width, the flex-basis of #main needs to be
+@@ -53,10 +56,18 @@
+ cr-toolbar {
+   min-height: 56px;
+   --cr-toolbar-center-basis: var(--settings-main-basis);
++  /* Without the padding that the field adds. */
++  --cr-toolbar-field-width: calc(var(--settings-main-basis) - 12px);
++  --cr-toolbar-search-field-background: var(--elvind-card);
++  background: var(--elvind-ground);
+ }
+ 
+ cr-toolbar:not([narrow]) {
++  --cr-toolbar-field-margin: var(--settings-menu-width);
+   --cr-toolbar-left-spacer-width: var(--settings-menu-width);
++  /* 15px: the place of the scrollbar below. */
++  padding-inline: max(0px, (100% - 15px - var(--settings-menu-width) -
++      var(--settings-main-basis)) / 2);
+ }
+ 
+ @media (prefers-color-scheme: light) {
+@@ -66,23 +77,25 @@
+ }
+ 
+ #container {
++  background: var(--elvind-ground);
+   display: flex;
+   flex: 1;
++  justify-content: center;
+   overflow: auto;
+   position: relative;
+   scrollbar-gutter: stable;
+ }
+ 
+-#left,
+-#main,
+ #right {
+-  flex: 1 1 0;
++  display: none;
+ }
+ 
+ #left {
++  flex: none;
+   height: 100%;
+   position: sticky;
+   top: 0;
++  width: var(--settings-menu-width);
+ }
+ 
+ #left settings-menu {
+@@ -97,7 +110,7 @@
+ }
+ 
+ #main {
+-  flex-basis: var(--settings-main-basis);
++  flex: 0 1 var(--settings-main-basis);
+ }
+ 
+ /* The breakpoint of 980px was decided on by the rounded sum of
+@@ -111,3 +124,37 @@
+     padding: 0 3px;
+   }
+ }
++
++/* Elvind: menu and page together in the middle of the window, and the menu on
++ * top in a narrow one. */
++cr-toolbar:not([narrow])::part(search-field) {
++  border-radius: 9px;
++  height: 40px;
++}
++
++#left elvind-settings-menu {
++  box-sizing: border-box;
++  max-height: 100%;
++  overflow: auto;
++  padding-inline-end: 36px;
++}
++
++#container[narrow] elvind-settings-menu {
++  padding: 0;
++}
++
++#container[narrow] {
++  flex-direction: column;
++  justify-content: flex-start;
++}
++
++#container[narrow] > #left {
++  height: auto;
++  position: static;
++  width: auto;
++}
++
++#container[narrow] > #main {
++  flex: none;
++  padding: 0 16px;
++}

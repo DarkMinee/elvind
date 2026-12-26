@@ -1,0 +1,739 @@
+Elvind (ADR 16): Settings > Containers.
+
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+index 9aea554..b7a1f90 100644
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -299,6 +299,8 @@ build_webui("build") {
+     "icons.html.ts",
+     "lazy_load.ts",
+     "metrics_browser_proxy.ts",
++    "elvind_containers_page/elvind_containers_page.html.ts",
++    "elvind_containers_page/elvind_containers_page.ts",
+     "on_startup_page/on_startup_browser_proxy.ts",
+     "on_startup_page/on_startup_page.html.ts",
+     "on_startup_page/on_startup_page.ts",
+@@ -642,6 +644,7 @@ build_webui("build") {
+     "languages_page/languages_page.css",
+     "languages_page/languages_page_index.css",
+     "languages_page/spell_check_page.css",
++    "elvind_containers_page/elvind_containers_page.css",
+     "on_startup_page/startup_url_entry.css",
+     "on_startup_page/startup_urls_page.css",
+     "people_page/account_page.css",
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+new file mode 100644
+index 0000000..29a8c3e
+--- /dev/null
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+@@ -0,0 +1,136 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
++ * #import=../settings_shared_lit.css.js
++ * #include=cr-shared-style-lit settings-shared-lit
++ * #css_wrapper_metadata_end */
++
++.intro {
++  color: var(--cr-secondary-text-color);
++  padding-bottom: 12px;
++  padding-top: 12px;
++}
++
++svg {
++  fill: none;
++  height: 18px;
++  stroke: currentColor;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 2;
++  width: 18px;
++}
++
++button {
++  background: none;
++  border: 0;
++  color: inherit;
++  cursor: pointer;
++  font: inherit;
++}
++
++button:focus-visible {
++  outline: 2px solid var(--cr-focus-outline-color);
++  outline-offset: -2px;
++}
++
++.container {
++  border-top: var(--cr-separator-line);
++  box-sizing: border-box;
++  gap: 12px;
++  min-height: 56px;
++  text-align: start;
++  width: 100%;
++}
++
++.container:hover {
++  background-color: var(--cr-hover-background-color);
++}
++
++.badge {
++  align-items: center;
++  border-radius: 8px;
++  color: #fff;
++  display: flex;
++  flex: none;
++  height: 32px;
++  justify-content: center;
++  width: 32px;
++}
++
++.name {
++  flex: 1;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.editor {
++  max-width: 560px;
++  padding: 4px var(--cr-section-padding) 18px;
++}
++
++.label {
++  margin: 12px 0 6px;
++}
++
++.choices,
++.actions {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 6px;
++}
++
++.choices button {
++  align-items: center;
++  border-radius: 8px;
++  display: flex;
++  height: 44px;
++  justify-content: center;
++  padding: 0;
++  width: 44px;
++}
++
++.choices button:hover {
++  background-color: var(--cr-hover-background-color);
++}
++
++.choices button[aria-pressed='true'] {
++  background-color: var(--cr-hover-background-color);
++  outline: 2px solid var(--cr-focus-outline-color);
++  outline-offset: -2px;
++}
++
++.choices svg {
++  height: 20px;
++  width: 20px;
++}
++
++.dot {
++  border-radius: 50%;
++  height: 24px;
++  width: 24px;
++}
++
++.actions {
++  gap: 8px;
++}
++
++.editor .actions {
++  margin-top: 16px;
++}
++
++.danger {
++  background-color: light-dark(#b3261e, #f2b8b5);
++  border-color: transparent;
++  color: light-dark(#fff, #4a1010);
++}
++
++.message {
++  min-height: 20px;
++  padding: 0 var(--cr-section-padding) 12px;
++}
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+new file mode 100644
+index 0000000..83fdda3
+--- /dev/null
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+@@ -0,0 +1,115 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++import {html} from '//resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsElvindContainersPageElement} from './elvind_containers_page.js';
++
++export function getHtml(this: SettingsElvindContainersPageElement) {
++  return html`<!--_html_template_start_-->
++<settings-section page-title="$i18n{elvindContainers}"
++    class="cr-centered-card-container">
++  <div class="cr-row first intro">$i18n{elvindContainersIntro}</div>
++  ${this.state_ ? html`
++    <div class="cr-row">
++      <div class="flex cr-padded-text" id="useLabel">
++        $i18n{elvindContainersUse}
++      </div>
++      <cr-toggle id="use" aria-labelledby="useLabel"
++          ?checked="${this.state_.enabled}" @change="${this.onEnabledChange_}">
++      </cr-toggle>
++    </div>
++    ${this.confirmOff_ ? html`
++      <div class="cr-row continuation actions">
++        <cr-button id="offConfirm" class="danger"
++            @click="${this.onOffConfirmClick_}">
++          ${this.state_.offLabel}
++        </cr-button>
++        <cr-button id="offCancel" @click="${this.onOffCancelClick_}">
++          $i18n{elvindContainersCancel}
++        </cr-button>
++      </div>
++    ` : ''}
++    ${this.state_.enabled ? html`
++      ${this.state_.containers.map(container => html`
++        <button class="cr-row container" data-id="${container.id}"
++            aria-expanded="${container.id === this.openId_}"
++            @click="${this.onRowClick_}">
++          <span class="badge"
++              style="background-color: ${this.colorValue_(container.color)}">
++            <svg viewBox="0 0 24 24" aria-hidden="true">
++              <path d="${this.iconPath_(container.icon)}"></path>
++            </svg>
++          </span>
++          <span class="name">${container.name}</span>
++          <span class="secondary">${container.tabsLabel}</span>
++        </button>
++        ${container.id === this.openId_ ? html`
++          <div class="editor">
++            <cr-input id="name" label="$i18n{elvindContainersName}" maxlength="30"
++                .value="${this.nameDraft_}" @input="${this.onNameInput_}">
++            </cr-input>
++            <div class="label" aria-hidden="true">$i18n{elvindContainersColor}</div>
++            <div class="choices" role="group" aria-label="$i18n{elvindContainersColor}">
++              ${this.state_!.colors.map((color, index) => html`
++                <button data-value="${color.id}" @click="${this.onColorClick_}"
++                    aria-label="${this.i18n('elvindContainersColorN', index + 1)}"
++                    aria-pressed="${color.id === container.color}">
++                  <span class="dot" style="background-color: ${color.value}"></span>
++                </button>
++              `)}
++            </div>
++            <div class="label" aria-hidden="true">$i18n{elvindContainersIcon}</div>
++            <div class="choices" role="group" aria-label="$i18n{elvindContainersIcon}">
++              ${this.state_!.icons.map((icon, index) => html`
++                <button data-value="${icon}" @click="${this.onIconClick_}"
++                    aria-label="${this.i18n('elvindContainersIconN', index + 1)}"
++                    aria-pressed="${icon === container.icon}">
++                  <svg viewBox="0 0 24 24" aria-hidden="true">
++              <path d="${this.iconPath_(icon)}"></path>
++            </svg>
++                </button>
++              `)}
++            </div>
++            <div class="actions">
++              ${this.confirmDelete_ ? html`
++                <cr-button id="deleteConfirm" class="danger"
++                    @click="${this.onDeleteConfirmClick_}">
++                  ${container.deleteLabel}
++                </cr-button>
++                <cr-button id="deleteCancel" @click="${this.onDeleteCancelClick_}">
++                  $i18n{elvindContainersCancel}
++                </cr-button>
++              ` : html`
++                <cr-button id="empty" @click="${this.onEmptyClick_}">
++                  $i18n{elvindContainersEmpty}
++                </cr-button>
++                <cr-button id="delete" @click="${this.onDeleteClick_}">
++                  $i18n{elvindContainersDelete}
++                </cr-button>
++              `}
++            </div>
++          </div>
++        ` : ''}
++      `)}
++      <div class="cr-row">
++        <cr-button id="new" ?disabled="${this.state_.full}"
++            @click="${this.onNewClick_}">
++          $i18n{elvindContainersNew}
++        </cr-button>
++      </div>
++      <div class="cr-row">
++        <div class="flex cr-padded-text" id="clearLabel">
++          $i18n{elvindContainersClear}
++        </div>
++        <cr-toggle id="clear" aria-labelledby="clearLabel"
++            ?checked="${this.state_.clear}" @change="${this.onClearChange_}">
++        </cr-toggle>
++      </div>
++    ` : ''}
++  ` : ''}
++  <div class="message cr-secondary-text" role="status">${this.message_}</div>
++</settings-section>
++<!--_html_template_end_-->`;
++}
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+new file mode 100644
+index 0000000..2b33947
+--- /dev/null
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+@@ -0,0 +1,247 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++/**
++ * @fileoverview 'settings-elvind-containers-page': the containers of Elvind
++ * (ADR 16). Turn them on and off, name them, choose colour and icon, clear
++ * their data, delete them. Talks to elvind/containers/containers_handler.cc.
++ */
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_input/cr_input.js';
++import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
++import '../settings_page/settings_section.js';
++
++import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
++import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
++import {sendWithPromise} from 'chrome://resources/js/cr.js';
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {getSearchManager} from '../search_settings.js';
++import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
++
++import {getCss} from './elvind_containers_page.css.js';
++import {getHtml} from './elvind_containers_page.html.js';
++
++export interface ElvindContainer {
++  id: string;
++  name: string;
++  color: string;
++  icon: string;
++  tabsLabel: string;
++  deleteLabel: string;
++}
++
++export interface ElvindContainersState {
++  enabled: boolean;
++  clear: boolean;
++  full: boolean;
++  tabs: number;
++  offLabel: string;
++  containers: ElvindContainer[];
++  colors: Array<{id: string, value: string}>;
++  icons: string[];
++}
++
++// The same drawings as browser/containers/icons, on a 24 px grid.
++const ICON_PATHS: {[id: string]: string} = {
++  person: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M4 21a8 8 0 0 1 16 0',
++  work: 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 ' +
++      '2-2zM16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2',
++  bank: 'M3 10 12 4l9 6M5 10v9M10 10v9M14 10v9M19 10v9M3 20h18',
++  shopping: 'M8 20a1 1 0 1 1 0 2 1 1 0 0 1 0-2M19 20a1 1 0 1 1 0 2 1 1 0 0 1 ' +
++      '0-2M2 2h2l3 12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2l2-7H5',
++  home: 'M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-8h6v8',
++  study: 'm22 10-10-5L2 10l10 5zM6 12v5c3 2 9 2 12 0v-5',
++  music: 'M9 18V5l12-2v13M6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6M18 13a3 3 0 1 1 0 ' +
++      '6 3 3 0 0 1 0-6',
++  places: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0M12 7a3 3 0 1 1 0 6 3 ' +
++      '3 0 0 1 0-6',
++};
++
++const SettingsElvindContainersPageElementBase =
++    WebUiListenerMixinLit(I18nMixinLit(CrLitElement));
++
++export class SettingsElvindContainersPageElement extends
++    SettingsElvindContainersPageElementBase implements SettingsPlugin {
++  static get is() {
++    return 'settings-elvind-containers-page';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      state_: {type: Object},
++      openId_: {type: String},
++      nameDraft_: {type: String},
++      confirmDelete_: {type: Boolean},
++      confirmOff_: {type: Boolean},
++      message_: {type: String},
++    };
++  }
++
++  protected accessor state_: ElvindContainersState|null = null;
++  // The container being edited, and its name as it is being typed.
++  protected accessor openId_: string = '';
++  protected accessor nameDraft_: string = '';
++  protected accessor confirmDelete_: boolean = false;
++  protected accessor confirmOff_: boolean = false;
++  protected accessor message_: string = '';
++
++  override connectedCallback() {
++    super.connectedCallback();
++    this.addWebUiListener(
++        'elvind-containers-changed', (state: ElvindContainersState) => {
++          this.state_ = state;
++        });
++    sendWithPromise<ElvindContainersState>('getElvindContainers')
++        .then(state => {
++          this.state_ = state;
++        });
++  }
++
++  protected iconPath_(icon: string): string {
++    return ICON_PATHS[icon] || ICON_PATHS['person'];
++  }
++
++  protected colorValue_(color: string): string {
++    return this.state_?.colors.find(c => c.id === color)?.value || '';
++  }
++
++  private open_(id: string, name: string) {
++    this.openId_ = id;
++    this.nameDraft_ = name;
++    this.confirmDelete_ = false;
++  }
++
++  protected onEnabledChange_(e: Event) {
++    const toggle = e.target as HTMLElement & {checked: boolean};
++    this.message_ = '';
++    if (toggle.checked) {
++      this.confirmOff_ = false;
++      chrome.send('setElvindContainersEnabled', [true]);
++      return;
++    }
++    if (this.state_ && this.state_.tabs > 0) {
++      // First it says how many tabs it closes; the switch stays on meanwhile.
++      toggle.checked = true;
++      this.confirmOff_ = true;
++      return;
++    }
++    this.turnOff_();
++  }
++
++  private turnOff_() {
++    this.confirmOff_ = false;
++    this.open_('', '');
++    chrome.send('setElvindContainersEnabled', [false]);
++    this.message_ = this.i18n('elvindContainersTurnedOff');
++  }
++
++  protected onOffConfirmClick_() {
++    this.turnOff_();
++  }
++
++  protected onOffCancelClick_() {
++    this.confirmOff_ = false;
++  }
++
++  protected onClearChange_(e: Event) {
++    chrome.send(
++        'setElvindContainersClear',
++        [(e.target as HTMLElement & {checked: boolean}).checked]);
++  }
++
++  protected onRowClick_(e: Event) {
++    const id = (e.currentTarget as HTMLElement).dataset['id']!;
++    this.message_ = '';
++    if (id === this.openId_) {
++      this.open_('', '');
++      return;
++    }
++    const container = this.state_!.containers.find(c => c.id === id);
++    this.open_(id, container ? container.name : '');
++  }
++
++  protected async onNewClick_() {
++    this.message_ = '';
++    const added =
++        await sendWithPromise<{id: string, name: string}>('addElvindContainer');
++    if (added.id) {
++      this.open_(added.id, added.name);
++    }
++  }
++
++  protected onNameInput_(e: Event) {
++    this.nameDraft_ = (e.target as HTMLElement & {value: string}).value;
++    chrome.send('setElvindContainerName', [this.openId_, this.nameDraft_]);
++  }
++
++  protected onColorClick_(e: Event) {
++    chrome.send('setElvindContainerColor', [
++      this.openId_,
++      (e.currentTarget as HTMLElement).dataset['value']!,
++    ]);
++  }
++
++  protected onIconClick_(e: Event) {
++    chrome.send('setElvindContainerIcon', [
++      this.openId_,
++      (e.currentTarget as HTMLElement).dataset['value']!,
++    ]);
++  }
++
++  private openName_(): string {
++    return this.state_!.containers.find(c => c.id === this.openId_)?.name || '';
++  }
++
++  // The names go in the page as text, never through i18n() with HTML.
++  private format_(message: string, name: string): string {
++    return this.i18n(message).replace('$1', () => name);
++  }
++
++  protected async onEmptyClick_() {
++    const name = this.openName_();
++    this.message_ = '';
++    await sendWithPromise<void>('emptyElvindContainer', this.openId_);
++    this.message_ = this.format_('elvindContainersEmptied', name);
++  }
++
++  protected onDeleteClick_() {
++    this.confirmDelete_ = true;
++  }
++
++  protected onDeleteCancelClick_() {
++    this.confirmDelete_ = false;
++  }
++
++  protected onDeleteConfirmClick_() {
++    const name = this.openName_();
++    chrome.send('deleteElvindContainer', [this.openId_]);
++    this.open_('', '');
++    this.message_ = this.format_('elvindContainersDeleted', name);
++  }
++
++  // SettingsPlugin implementation
++  async searchContents(query: string) {
++    const searchRequest = await getSearchManager().search(query, this);
++    return searchRequest.getSearchResult();
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-elvind-containers-page': SettingsElvindContainersPageElement;
++  }
++}
++
++customElements.define(
++    SettingsElvindContainersPageElement.is,
++    SettingsElvindContainersPageElement);
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+index 257eee5..52496d0 100644
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -258,6 +258,13 @@ function createRoutes(): SettingsRoutes {
+         '/onStartup', 'onStartup', loadTimeData.getString('onStartup'));
+   }
+ 
++  // Elvind: the containers (ADR 16).
++  if (loadTimeData.getBoolean('elvindContainersAvailable')) {
++    r.ELVIND_CONTAINERS = r.BASIC.createSection(
++        '/containers', 'elvindContainers',
++        loadTimeData.getString('elvindContainers'));
++  }
++
+   // Advanced Routes
+   r.ADVANCED = new Route('/advanced');
+ 
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+index 47b4a04..245329d 100644
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -44,6 +44,7 @@ export interface SettingsRoutes {
+   LANGUAGES: Route;
+   MANAGE_PROFILE: Route;
+   OFFER_WRITING_HELP: Route;
++  ELVIND_CONTAINERS: Route;
+   ON_STARTUP: Route;
+   PASSKEYS: Route;
+   PAYMENTS: Route;
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+index a7e073c..1dabb08 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -91,6 +91,14 @@ ${this.showResetProfileBanner_ ? html`
+     </div>
+   ` : ''}
+ 
++  ${this.routes_.ELVIND_CONTAINERS ? html`
++    <div slot="view" id="elvindContainers">
++      ${this.renderPlugin_(this.routes_.ELVIND_CONTAINERS) ? html`
++        <settings-elvind-containers-page></settings-elvind-containers-page>
++      ` : ''}
++    </div>
++  ` : ''}
++
+   ${this.showPage_(this.pageVisibility_?.languages) ? html`
+     <div slot="view" id="languages">
+       ${this.renderPlugin_(this.routes_.LANGUAGES) ? html`
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+index 924de63..175debd 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -13,6 +13,7 @@ import '../about_page/about_page.js';
+ import '../ai_page/ai_page_index.js';
+ import '../appearance_page/appearance_page_index.js';
+ import '../autofill_page/autofill_page_index.js';
++import '../elvind_containers_page/elvind_containers_page.js';
+ import '../on_startup_page/on_startup_page.js';
+ import '../people_page/people_page_index.js';
+ import '../performance_page/performance_page_index.js';
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+index c35c985..4bd4ed5 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -72,6 +72,12 @@
+           <span class="menu-label">$i18n{onStartup}</span>
+           <cr-ripple></cr-ripple>
+         </a>
++        <a role="menuitem" id="elvindContainers" href="/containers"
++            class="cr-nav-menu-item" ?hidden="${!this.elvindContainers_}">
++          <cr-icon icon="settings20:id-card"></cr-icon>
++          <span class="menu-label">$i18n{elvindContainers}</span>
++          <cr-ripple></cr-ripple>
++        </a>
+         <div class="menu-separator"></div>
+         <a role="menuitem" id="languages" href="/languages"
+             class="cr-nav-menu-item"
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+index 931eefe..7cc58df 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -49,6 +49,7 @@ const pathToActionMap: Map<string, string> = new Map([
+   ['/search', 'SettingsMenu_SearchClicked'],
+   ['/defaultBrowser', 'SettingsMenu_DefaultBrowserClicked'],
+   ['/onStartup', 'SettingsMenu_OnStartupClicked'],
++  ['/containers', 'SettingsMenu_ElvindContainersClicked'],
+   ['/languages', 'SettingsMenu_LanguagesClicked'],
+   ['/downloads', 'SettingsMenu_DownloadsClicked'],
+   ['/accessibility', 'SettingsMenu_AccessibilityClicked'],
+@@ -85,12 +86,16 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
+       pageVisibility_: {type: Object},
+ 
+       showAiPage_: {type: Boolean},
++
++      elvindContainers_: {type: Boolean},
+     };
+   }
+ 
+   accessor collapsed: boolean = false;
+   protected accessor pageVisibility_: PageVisibility|undefined = pageVisibility;
+   private accessor showAiPage_: boolean = loadTimeData.getBoolean('showAiPage');
++  protected accessor elvindContainers_: boolean =
++      loadTimeData.getBoolean('elvindContainersAvailable');
+ 
+   private metricsBrowserProxy_: MetricsBrowserProxy =
+       MetricsBrowserProxyImpl.getInstance();
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+index bd2ad91..0517ed4 100644
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -157,6 +157,10 @@ source_set("impl") {
+     "import_data_handler.cc",
+     "languages_handler.cc",
+ 
++    # Elvind: the containers (ADR 16).
++    "//elvind/containers/containers_handler.cc",
++    "//elvind/containers/containers_handler.h",
++
+     # Elvind: sync with a 24-word code (ADR 7).
+     "//elvind/sync/elvind_sync_handler.cc",
+     "//elvind/sync/elvind_sync_handler.h",
+@@ -268,6 +272,8 @@ source_set("impl") {
+     "//components/qr_code_generator",
+     "//components/version_info",
+     "//content/public/browser",
++    "//elvind/containers",
++    "//elvind/containers:container_actions",
+     "//elvind/sync:sync_code",
+     "//net",
+     "//services/network/public/cpp",
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index ff1a241..684f231 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -327,6 +327,29 @@ void AddA11yStrings(content::WebUIDataSource* html_source) {
+   AddCaptionSubpageStrings(html_source);
+ }
+ 
++// Elvind: Settings > Containers (ADR 16).
++void AddElvindContainersStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      {"elvindContainers", IDS_ELVIND_CONTAINER_SETTINGS_TITLE},
++      {"elvindContainersIntro", IDS_ELVIND_CONTAINER_SETTINGS_INTRO},
++      {"elvindContainersUse", IDS_ELVIND_CONTAINER_SETTINGS_USE},
++      {"elvindContainersClear", IDS_ELVIND_CONTAINER_SETTINGS_CLEAR},
++      {"elvindContainersName", IDS_ELVIND_CONTAINER_SETTINGS_NAME},
++      {"elvindContainersColor", IDS_ELVIND_CONTAINER_SETTINGS_COLOR},
++      {"elvindContainersIcon", IDS_ELVIND_CONTAINER_SETTINGS_ICON},
++      {"elvindContainersColorN", IDS_ELVIND_CONTAINER_SETTINGS_COLOR_N},
++      {"elvindContainersIconN", IDS_ELVIND_CONTAINER_SETTINGS_ICON_N},
++      {"elvindContainersEmpty", IDS_ELVIND_CONTAINER_SETTINGS_EMPTY},
++      {"elvindContainersDelete", IDS_ELVIND_CONTAINER_SETTINGS_DELETE},
++      {"elvindContainersCancel", IDS_ELVIND_CONTAINER_SETTINGS_CANCEL},
++      {"elvindContainersNew", IDS_ELVIND_CONTAINER_NEW},
++      {"elvindContainersEmptied", IDS_ELVIND_CONTAINER_SETTINGS_EMPTIED},
++      {"elvindContainersDeleted", IDS_ELVIND_CONTAINER_SETTINGS_DELETED},
++      {"elvindContainersTurnedOff", IDS_ELVIND_CONTAINER_SETTINGS_TURNED_OFF},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ void AddAboutStrings(content::WebUIDataSource* html_source, Profile* profile) {
+   // Top level About Page strings.
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+@@ -4697,6 +4720,7 @@ void AddLocalizedStrings(content::WebUIDataSource* html_source,
+                          content::WebContents* web_contents) {
+   AddA11yStrings(html_source);
+   AddAboutStrings(html_source, profile);
++  AddElvindContainersStrings(html_source);
+   AddAiStrings(html_source);
+   AddAutofillStrings(html_source, profile, web_contents);
+   AddAppearanceStrings(html_source, profile);
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+index cb7e79d..d11c09d 100644
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -73,6 +73,8 @@
+ #include "chrome/browser/ui/webui/settings/glic_handler.h"
+ #include "chrome/browser/ui/webui/settings/hats_handler.h"
+ #include "chrome/browser/ui/webui/settings/import_data_handler.h"
++#include "elvind/containers/container_store.h"
++#include "elvind/containers/containers_handler.h"
+ #include "elvind/sync/elvind_sync_handler.h"
+ #include "chrome/browser/ui/webui/settings/metrics_reporting_handler.h"
+ #include "chrome/browser/ui/webui/settings/omnibox_everywhere_settings_handler.h"
+@@ -293,6 +295,13 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+   AddSettingsPageUIHandler(std::make_unique<ExtensionControlHandler>());
+   AddSettingsPageUIHandler(std::make_unique<FontHandler>(profile));
+   AddSettingsPageUIHandler(std::make_unique<ImportDataHandler>());
++  // Elvind: the containers (ADR 16).
++  const bool has_containers = elvind::containers::ContainerStore::From(profile);
++  html_source->AddBoolean("elvindContainersAvailable", has_containers);
++  if (has_containers) {
++    AddSettingsPageUIHandler(
++        std::make_unique<elvind::containers::ContainersHandler>(profile));
++  }
+   // Elvind: sync with a 24-word code (ADR 7).
+   AddSettingsPageUIHandler(
+       std::make_unique<elvind::sync::ElvindSyncHandler>(profile));
