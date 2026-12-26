@@ -219,6 +219,7 @@ source_set("container_chip") {
     ":container_menu_model",
     ":containers",
     "//chrome/app:generated_resources_grit",
+    "//chrome/browser/profiles:profile",
     "//components/tabs:public",
     "//content/public/browser",
     "//skia",

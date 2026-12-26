@@ -148,6 +148,9 @@ class ContainerStore : public base::SupportsUserData::Data,
   // Runs when the list, or the switch, has changed.
   base::CallbackListSubscription RegisterOnChanged(
       base::RepeatingClosure callback);
+  // Runs when what changed came from another device, after the above.
+  base::CallbackListSubscription RegisterOnSynced(
+      base::RepeatingClosure callback);
   // Runs when a tab in a container has opened or closed.
   base::CallbackListSubscription RegisterOnTabsChanged(
       base::RepeatingClosure callback);
@@ -194,6 +197,7 @@ class ContainerStore : public base::SupportsUserData::Data,
   std::map<content::WebContents*, std::unique_ptr<Tracker>> trackers_;
   std::vector<ClosedTab> closed_tabs_;
   base::RepeatingClosureList changed_;
+  base::RepeatingClosureList synced_;
   base::RepeatingClosureList tabs_changed_;
   base::WeakPtrFactory<ContainerStore> weak_factory_{this};
 };

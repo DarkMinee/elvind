@@ -65,6 +65,10 @@ void TurnOff(Profile* profile);
 // The tabs TurnOff() closed open again.
 void TurnOn(Profile* profile);
 
+// Opens the tabs of the open saved groups that could not open before, because
+// their container was off or not here yet.
+void OpenMissingTabs(Profile* profile);
+
 // Loads again the tabs of the container `id`, whose data is gone.
 void ReloadTabs(Profile* profile, const std::string& id);
 

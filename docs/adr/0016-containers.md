@@ -219,7 +219,8 @@ change: it sees what it saw before, encrypted.
   here: two devices with the same tab in two containers would correct each
   other forever. A closed one opens in the last container any device used.
 - A tab of another device whose container cannot be used here opens without one.
-- Temporary containers are never sent.
+- Temporary containers are never sent. A tab of a saved group only says that it
+  is in one, so that no other device opens it outside.
 
 ## Not done yet
 

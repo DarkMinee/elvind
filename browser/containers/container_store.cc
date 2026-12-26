@@ -394,6 +394,11 @@ base::CallbackListSubscription ContainerStore::RegisterOnChanged(
   return changed_.Add(std::move(callback));
 }
 
+base::CallbackListSubscription ContainerStore::RegisterOnSynced(
+    base::RepeatingClosure callback) {
+  return synced_.Add(std::move(callback));
+}
+
 base::CallbackListSubscription ContainerStore::RegisterOnTabsChanged(
     base::RepeatingClosure callback) {
   return tabs_changed_.Add(std::move(callback));
@@ -498,6 +503,7 @@ void ContainerStore::ApplySyncState() {
   }
   if (changed) {
     changed_.Notify();
+    synced_.Notify();
   }
   for (const std::string& id : removed) {
     DeleteIfUnused(id);
