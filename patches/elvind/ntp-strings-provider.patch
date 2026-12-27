@@ -1,0 +1,26 @@
+Elvind (ADR 14): texts of the new tab page settings and of "Rifai la
+configurazione iniziale" for the Settings page.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index d5d631c..2ae741a 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -630,6 +630,18 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+       {"showEverythingMenuButton", IDS_SETTINGS_SHOW_EVERYTHING_MENU_BUTTON},
+       {"tabStripPosition", IDS_SETTINGS_TAB_STRIP_POSITION},
+       // Elvind: how tabs look.
++      // Elvind: the new tab page.
++      {"elvindNtpBackground", IDS_SETTINGS_ELVIND_NTP_BACKGROUND},
++      {"elvindNtpAurora", IDS_SETTINGS_ELVIND_NTP_AURORA},
++      {"elvindNtpSeta", IDS_SETTINGS_ELVIND_NTP_SETA},
++      {"elvindNtpVariant", IDS_SETTINGS_ELVIND_NTP_VARIANT},
++      {"elvindNtpFollowTheme", IDS_SETTINGS_ELVIND_NTP_FOLLOW_THEME},
++      {"elvindNtpNight", IDS_SETTINGS_ELVIND_NTP_NIGHT},
++      {"elvindNtpDay", IDS_SETTINGS_ELVIND_NTP_DAY},
++      {"elvindNtpShortcuts", IDS_SETTINGS_ELVIND_NTP_SHORTCUTS},
++      {"elvindWelcomeRedo", IDS_ELVIND_WELCOME_REDO},
++      {"elvindWelcomeRedoSub", IDS_ELVIND_WELCOME_REDO_SUB},
++      {"elvindWelcomeRedoButton", IDS_ELVIND_WELCOME_REDO_BUTTON},
+       {"elvindTabWidth", IDS_SETTINGS_ELVIND_TAB_WIDTH},
+       {"elvindTabWidthDefault", IDS_SETTINGS_ELVIND_TAB_WIDTH_DEFAULT},
+       {"elvindTabWidthAdaptive", IDS_SETTINGS_ELVIND_TAB_WIDTH_ADAPTIVE},

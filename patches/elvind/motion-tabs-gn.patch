@@ -1,0 +1,39 @@
+Elvind: the tab strip uses //elvind/motion and //elvind/tabs:tab_motion
+(ADR 10).
+
+diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/BUILD.gn
+@@ -87,6 +87,7 @@
+   ]
+ 
+   deps = [
++    "//elvind/motion",
+     ":base",
+     ":tab",
+     ":tab_group",
+@@ -219,6 +220,8 @@
+     "//chrome/browser/ui/views/tabs/shared",
+     "//components/split_tabs",
+     "//components/tab_groups",
++    "//elvind/motion",
++    "//elvind/tabs:tab_motion",
+     "//ui/base/metadata",
+     "//ui/base/mojom:ui_base_types",
+     "//ui/display",
+@@ -287,6 +290,7 @@
+     "//chrome/common:chrome_features",
+     "//components/contextual_tasks/public:feature_list",
+     "//components/tabs:public",
++    "//elvind/motion",
+     "//skia",
+     "//ui/accessibility:ax_enums_mojo",
+     "//ui/base",
+@@ -403,6 +407,7 @@
+   ]
+ 
+   deps = [
++    "//elvind/tabs:tab_motion",
+     ":tab",
+     ":tab_strip",
+     "//base",

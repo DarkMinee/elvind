@@ -1,0 +1,19 @@
+Elvind: the line under a tab group ends with its last tab even when that tab is
+active: Elvind's active tab is flat and has no corners to reach.
+
+diff --git a/chrome/browser/ui/views/tabs/tab_group_underline.cc b/chrome/browser/ui/views/tabs/tab_group_underline.cc
+--- a/chrome/browser/ui/views/tabs/tab_group_underline.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_underline.cc
+@@ -83,10 +83,8 @@
+   const Tab* const tab = views::AsViewClass<Tab>(sibling_view);
+   CHECK(tab, base::NotFatalUntil::M162);
+ 
+-  // Active tabs need the rounded bits of the underline poking out the sides.
+-  if (tab->IsActive()) {
+-    return gfx::Insets::TLBR(0, -kStrokeThickness, 0, -kStrokeThickness);
+-  }
++  // Elvind: the active tab has the shape of the others (flat-active-tab), so
++  // the underline ends inside it too.
+ 
+   // Inactive tabs are inset like group headers.
+   const int left_inset = TabGroupUnderline::GetStrokeInset();

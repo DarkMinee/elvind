@@ -1,0 +1,334 @@
+Elvind: the fill of the active tab flows from one tab to the other ("Liquido",
+ADR 10; the effect is in elvind/tabs/liquid.cc), in the strip and in the column.
+Tabs that have the colour of the row are no longer painted: the look is the
+same, and they would hide what flows behind them.
+
+diff --git a/chrome/browser/ui/views/tabs/browser_tab_strip_controller.cc b/chrome/browser/ui/views/tabs/browser_tab_strip_controller.cc
+--- a/chrome/browser/ui/views/tabs/browser_tab_strip_controller.cc
++++ b/chrome/browser/ui/views/tabs/browser_tab_strip_controller.cc
+@@ -584,6 +584,12 @@ void BrowserTabStripController::OnTabStripModelChanged(
+     TabStripModel* tab_strip_model,
+     const TabStripModelChange& change,
+     const TabStripSelectionChange& selection) {
++  // Elvind (ADR 10, "Liquido"): only when nothing but the active tab changes.
++  const bool elvind_pour = change.type() == TabStripModelChange::kSelectionOnly;
++  if (!elvind_pour && (selection.active_tab_changed() ||
++                       change.type() != TabStripModelChange::kInserted)) {
++    tabstrip_->ElvindStopPouring();
++  }
+   switch (change.type()) {
+     case TabStripModelChange::kInserted: {
+       std::vector<TabStrip::AddTabData> tabs_to_add;
+@@ -645,6 +651,11 @@ void BrowserTabStripController::OnTabStripModelChanged(
+ 
+   if (selection.selection_changed()) {
+     tabstrip_->SetSelection(selection.new_model);
++    if (elvind_pour && selection.active_tab_changed() &&
++        selection.old_model.active() && selection.new_model.active()) {
++      tabstrip_->ElvindPour(*selection.old_model.active(),
++                            *selection.new_model.active());
++    }
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -33,6 +33,8 @@
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+@@ -41,6 +43,7 @@
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/widget/widget.h"
++#include "elvind/tabs/liquid.h"
+ #include "elvind/tabs/tab_appearance.h"
+ 
+ namespace {
+@@ -749,6 +752,17 @@ bool HorizontalTabStyleViews::ShouldPaintTabBackgroundColor(
+     return false;
+   }
+ 
++  // Elvind (ADR 10, "Liquido"): a tab with the colour of the row it is on is
++  // not painted, or it would hide the fill that flows behind it.
++  const ui::ColorProvider* const colors =
++      delegate_->GetView()->GetColorProvider();
++  if (colors) {
++    const SkColor color = GetCurrentTabBackgroundColor(selection_state, false);
++    if (color == colors->GetColor(ui::kColorFrameActive) ||
++        color == colors->GetColor(ui::kColorFrameInactive)) {
++      return false;
++    }
++  }
+   return delegate_->ShouldPaintTabBackgroundColor();
+ }
+ 
+@@ -815,6 +829,10 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+     gfx::Canvas* canvas,
+     bool hovered,
+     std::optional<int> fill_id) const {
++  // Elvind (ADR 10, "Liquido"): the fill is still on its way here.
++  if (elvind::tabs::IsLiquidComing(delegate_->GetView())) {
++    return;
++  }
+   const TabStyle::TabSelectionState selection_state = GetSelectionState();
+   const SkPath fill_path =
+       GetPath(selection_state == TabStyle::TabSelectionState::kActive
+diff --git a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
+--- a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
++++ b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.cc
+@@ -23,7 +23,14 @@
+ #include "content/public/browser/navigation_controller.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/tabs/tab_appearance.h"
++#include "elvind/tabs/liquid.h"
+ #include "elvind/tabs/tab_motion.h"
++#include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
++#include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
++#include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
++#include "chrome/grit/theme_resources.h"
++#include "ui/base/theme_provider.h"
+ #include "ui/views/view_tracker.h"
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
+@@ -278,6 +285,44 @@ void RootTabCollectionNode::OnChildMoved(
+   on_child_moved_callback_list_.Notify(final_moved_node);
+ }
+ 
++void RootTabCollectionNode::ElvindPour(tabs::TabInterface* from,
++                                       tabs::TabInterface* to) {
++  if (orientation() != TabStripOrientation::kVertical) {
++    return;
++  }
++  const auto view_of = [this](tabs::TabInterface* tab) -> TabView* {
++    TabCollectionNode* const node =
++        tab ? GetNodeForHandle(tab->GetHandle()) : nullptr;
++    return node ? views::AsViewClass<TabView>(node->view()) : nullptr;
++  };
++  TabView* const old_view = view_of(from);
++  TabView* const new_view = view_of(to);
++  if (!old_view || !new_view) {
++    return;
++  }
++  views::View* const strip = GetTabStripView(new_view);
++  const ui::ThemeProvider* const theme = new_view->GetThemeProvider();
++  if (!strip || from->IsSplit() || to->IsSplit() ||
++      GetController()->GetDragHandler().IsDragging() || !theme ||
++      theme->HasCustomImage(IDR_THEME_TOOLBAR) ||
++      theme->HasCustomImage(IDR_THEME_FRAME)) {
++    elvind::tabs::StopLiquid(strip);
++    return;
++  }
++  elvind::tabs::LiquidLook look;
++  look.fill = base::BindRepeating([](const views::View* view) {
++    return static_cast<const TabView*>(view)->ElvindFill();
++  });
++  look.color = base::BindRepeating(
++      [](const TabView* view) {
++        return view->tab_styling()->CalculateTargetColors().background_color;
++      },
++      base::Unretained(new_view));
++  look.radius = GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius);
++  elvind::tabs::PourLiquid(strip, old_view, new_view, std::move(look),
++                           /*on_layer=*/true);
++}
++
+ void RootTabCollectionNode::OnTabStripModelChanged(
+     TabStripModel* tab_strip_model,
+     const TabStripModelChange& change,
+@@ -296,6 +341,9 @@ void RootTabCollectionNode::OnTabStripModelChanged(
+     if (selection.new_tab) {
+       changed_tabs.insert(selection.new_tab);
+     }
++    if (change.type() == TabStripModelChange::kSelectionOnly) {
++      ElvindPour(selection.old_tab, selection.new_tab);
++    }
+     on_active_tab_changed_callback_list_.Notify(selection.new_tab);
+   }
+ 
+diff --git a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
+--- a/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
++++ b/chrome/browser/ui/views/tabs/common/root_tab_collection_node.h
+@@ -66,6 +66,9 @@ class RootTabCollectionNode : public TabCollectionNode,
+                     const NodeData& node_data) override;
+ 
+   // TabStripModelObserver:
++  // Elvind (ADR 10, "Liquido"): the fill of the active tab flows from one tab
++  // to the other.
++  void ElvindPour(tabs::TabInterface* from, tabs::TabInterface* to);
+   void OnTabStripModelChanged(
+       TabStripModel* tab_strip_model,
+       const TabStripModelChange& change,
+diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+@@ -16,9 +16,12 @@
+ #include "chrome/browser/ui/views/tabs/tab.h"
+ #include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
+ #include "chrome/grit/theme_resources.h"
++#include "elvind/tabs/liquid.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
+@@ -150,6 +153,10 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
+     TabStyle::TabSelectionState selection_state,
+     bool hovered,
+     std::optional<int> fill_id) const {
++  // Elvind (ADR 10, "Liquido"): the fill is still on its way here.
++  if (elvind::tabs::IsLiquidComing(delegate_->GetView())) {
++    return;
++  }
+   const SkPath fill_path =
+       GetPath(TabStyle::PathType::kHighlight, canvas->image_scale(), {});
+ 
+@@ -199,6 +206,17 @@ bool VerticalTabStyleViews::ShouldPaintTabBackgroundColor(
+     return true;
+   }
+ 
++  // Elvind (ADR 10, "Liquido"): a tab with the colour of the row it is on is
++  // not painted, or it would hide the fill that flows behind it.
++  const ui::ColorProvider* const colors =
++      delegate_->GetView()->GetColorProvider();
++  if (colors) {
++    const SkColor color = GetCurrentTabBackgroundColor(selection_state);
++    if (color == colors->GetColor(ui::kColorFrameActive) ||
++        color == colors->GetColor(ui::kColorFrameInactive)) {
++      return false;
++    }
++  }
+   return delegate_->ShouldPaintTabBackgroundColor();
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/tab_container.cc b/chrome/browser/ui/views/tabs/tab_container.cc
+--- a/chrome/browser/ui/views/tabs/tab_container.cc
++++ b/chrome/browser/ui/views/tabs/tab_container.cc
+@@ -42,6 +42,7 @@
+ #include "ui/views/widget/widget.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/liquid.h"
+ #include "elvind/tabs/tab_appearance.h"
+ #include "elvind/tabs/tab_motion.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -1051,6 +1052,12 @@ void TabContainer::Layout(PassKey) {
+   UpdateAccessibleTabIndicesIfNeeded();
+ }
+ 
++// Elvind (ADR 10, "Liquido"): behind the tabs.
++void TabContainer::OnPaint(gfx::Canvas* canvas) {
++  views::View::OnPaint(canvas);
++  elvind::tabs::PaintLiquid(this, canvas);
++}
++
+ void TabContainer::PaintChildren(const views::PaintInfo& paint_info) {
+   // N.B. We override PaintChildren only to define paint order for our children.
+   // We do this instead of GetChildrenInZOrder because GetChildrenInZOrder is
+diff --git a/chrome/browser/ui/views/tabs/tab_container.h b/chrome/browser/ui/views/tabs/tab_container.h
+--- a/chrome/browser/ui/views/tabs/tab_container.h
++++ b/chrome/browser/ui/views/tabs/tab_container.h
+@@ -204,6 +204,7 @@ class TabContainer : public views::View,
+ 
+   // views::View
+   void Layout(PassKey) override;
++  void OnPaint(gfx::Canvas* canvas) override;
+   void PaintChildren(const views::PaintInfo& paint_info) override;
+   gfx::Size GetMinimumSize() const override;
+   gfx::Size CalculatePreferredSize(
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views/tabs/tab_strip.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -66,6 +66,7 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "components/crash/core/common/crash_key.h"
+ #include "elvind/motion/motion.h"
++#include "elvind/tabs/liquid.h"
+ #include "elvind/tabs/tab_appearance.h"
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/tab_groups/tab_group_color.h"
+@@ -75,6 +76,10 @@
+ #include "components/tabs/public/tab_group.h"
+ #include "content/public/browser/web_contents.h"
+ #include "elvind/tabs/tab_motion.h"
++#include "chrome/grit/theme_resources.h"
++#include "ui/base/theme_provider.h"
++#include "ui/compositor/compositor.h"
++#include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/accessibility/platform/assistive_tech.h"
+ #include "ui/accessibility/platform/ax_platform.h"
+ #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
+@@ -1571,6 +1576,47 @@ void TabStrip::OnSplitContentsChanged(const std::vector<int>& split_indices) {
+   tab_container_->OnSplitContentsChanged(split_indices);
+ }
+ 
++void TabStrip::ElvindPour(size_t from, size_t to) {
++  if (!IsValidModelIndex(from) || !IsValidModelIndex(to)) {
++    return;
++  }
++  Tab* const old_tab = tab_at(from);
++  Tab* const new_tab = tab_at(to);
++  const ui::ThemeProvider* const theme = GetThemeProvider();
++  if (old_tab->split() || new_tab->split() || old_tab->closing() ||
++      new_tab->closing() || drag_context_->GetDragController() || !theme ||
++      theme->HasCustomImage(IDR_THEME_TOOLBAR) ||
++      theme->HasCustomImage(IDR_THEME_FRAME)) {
++    ElvindStopPouring();
++    return;
++  }
++  elvind::tabs::LiquidLook look;
++  look.fill = base::BindRepeating([](const views::View* view) {
++    const Tab* const tab = static_cast<const Tab*>(view);
++    return gfx::SkRectToRectF(
++        tab->tab_style_views()
++            ->GetPath(TabStyle::PathType::kHighlight,
++                      view->GetWidget()->GetCompositor()->device_scale_factor(),
++                      {.render_units = TabStyle::RenderUnits::kDips})
++            .getBounds());
++  });
++  look.color = base::BindRepeating(
++      [](const Tab* tab) {
++        return tab->tab_style_views()->CalculateTargetColors().background_color;
++      },
++      base::Unretained(new_tab));
++  look.radius =
++      elvind::tabs::GetAppearance(
++          controller_->GetBrowserWindowInterface()->GetProfile()->GetPrefs())
++          .corner_radius;
++  elvind::tabs::PourLiquid(base::to_address(tab_container_), old_tab, new_tab,
++                           std::move(look), /*on_layer=*/false);
++}
++
++void TabStrip::ElvindStopPouring() {
++  elvind::tabs::StopLiquid(base::to_address(tab_container_));
++}
++
+ void TabStrip::SetSelection(const ui::ListSelectionModel& new_selection) {
+   // This CHECK ensures there is always an active tab to maintain UI
+   // consistency.
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.h b/chrome/browser/ui/views/tabs/tab_strip.h
+--- a/chrome/browser/ui/views/tabs/tab_strip.h
++++ b/chrome/browser/ui/views/tabs/tab_strip.h
+@@ -197,6 +197,12 @@ class TabStrip : public views::View,
+   // Invoked when the selection is updated.
+   void SetSelection(const ui::ListSelectionModel& new_selection);
+ 
++  // Elvind (ADR 10, "Liquido"): the fill of the active tab flows from the tab
++  // at `from` to the one at `to`.
++  void ElvindPour(size_t from, size_t to);
++  // It is there at once: the tabs change for another reason.
++  void ElvindStopPouring();
++
+   // Returns the TabGroupHeader with ID `id`.
+   TabGroupHeader* group_header(const tab_groups::TabGroupId& id) const {
+     return tab_container_->GetGroupViews(id)->header();

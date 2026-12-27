@@ -1,0 +1,185 @@
+Elvind (ADR 16): in Settings > Contenitori, a container that was deleted on
+another device and still has data here can be deleted or kept.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index eb59fe3..cc46a0f 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -13241,6 +13241,12 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
+       <message name="IDS_ELVIND_CONTAINER_SETTINGS_SITE_REMOVE" desc="Button that removes a site from those that always open in a container." meaning="Elvind container">
+         Remove <ph name="SITE">$1<ex>example.com</ex></ph>
+       </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_REMOVED" desc="Under a container that the user deleted on another of their synced devices, next to the buttons to keep it or to delete it here too." meaning="Elvind container">
++        Deleted on another device. Its sites and sign-ins are still on this one.
++      </message>
++      <message name="IDS_ELVIND_CONTAINER_SETTINGS_REMOVED_KEEP" desc="Button that keeps a container the user deleted on another of their synced devices: it comes back on all of them." meaning="Elvind container">
++        Keep on all devices
++      </message>
+       <message name="IDS_ELVIND_CONTAINER_SETTINGS_CLEAR" desc="Switch: the &quot;Delete browsing data&quot; dialog deletes the data of the containers too." meaning="Elvind container">
+         Include containers in "Delete browsing data"
+       </message>
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+index 48393ea..41fa960 100644
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -11296,6 +11296,8 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="1101831224399812329">Container</translation>
+ <translation id="8647602413098084778">Jeder Container hält Anmeldungen und Websitedaten von den anderen getrennt. Verlauf, Lesezeichen, Passwörter, Erweiterungen und Websiteberechtigungen bleiben gemeinsam. Er trennt deine Konten, er verbirgt nicht, wer du bist.</translation>
+ <translation id="6224052118739445505">Container verwenden</translation>
++<translation id="242560338642084723">Auf einem anderen Gerät gelöscht. Seine Websites und Anmeldungen sind hier noch vorhanden.</translation>
++<translation id="6128334188614096469">Auf allen Geräten behalten</translation>
+ <translation id="256639105305803731"><ph name="SITE"/> immer in <ph name="NAME"/> öffnen</translation>
+ <translation id="8907628359727019251">Zugewiesene Websites</translation>
+ <translation id="7814277293130948542"><ph name="SITE"/> entfernen</translation>
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+index 095d2cf..24e56c1 100644
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -11301,6 +11301,8 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="1101831224399812329">Contenedores</translation>
+ <translation id="8647602413098084778">Cada contenedor mantiene los inicios de sesión y los datos de los sitios separados de los demás. El historial, los marcadores, las contraseñas, las extensiones y los permisos de los sitios siguen siendo comunes. Separa tus cuentas, no oculta quién eres.</translation>
+ <translation id="6224052118739445505">Usar contenedores</translation>
++<translation id="242560338642084723">Eliminado en otro dispositivo. Aquí siguen sus sitios y sus sesiones.</translation>
++<translation id="6128334188614096469">Conservar en todos los dispositivos</translation>
+ <translation id="256639105305803731">Abrir siempre <ph name="SITE"/> en <ph name="NAME"/></translation>
+ <translation id="8907628359727019251">Sitios asignados</translation>
+ <translation id="7814277293130948542">Quitar <ph name="SITE"/></translation>
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+index 46e3985..8a1644e 100644
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -11302,6 +11302,8 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="1101831224399812329">Conteneurs</translation>
+ <translation id="8647602413098084778">Chaque conteneur garde les connexions et les données des sites à part des autres. L'historique, les favoris, les mots de passe, les extensions et les autorisations des sites restent communs. Il sépare vos comptes, il ne cache pas qui vous êtes.</translation>
+ <translation id="6224052118739445505">Utiliser les conteneurs</translation>
++<translation id="242560338642084723">Supprimé sur un autre appareil. Ses sites et ses connexions sont encore ici.</translation>
++<translation id="6128334188614096469">Garder sur tous les appareils</translation>
+ <translation id="256639105305803731">Toujours ouvrir <ph name="SITE"/> dans <ph name="NAME"/></translation>
+ <translation id="8907628359727019251">Sites attribués</translation>
+ <translation id="7814277293130948542">Supprimer <ph name="SITE"/></translation>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+index 1712a55..2f48809 100644
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11406,6 +11406,8 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="1101831224399812329">Contenitori</translation>
+ <translation id="8647602413098084778">Ogni contenitore tiene accessi e dati dei siti separati dagli altri. Cronologia, preferiti, password, estensioni e permessi dei siti restano in comune. Separa gli account, non nasconde chi sei.</translation>
+ <translation id="6224052118739445505">Usa i contenitori</translation>
++<translation id="242560338642084723">Eliminato su un altro dispositivo. Qui ci sono ancora i suoi siti e i suoi accessi.</translation>
++<translation id="6128334188614096469">Tieni su tutti i dispositivi</translation>
+ <translation id="256639105305803731">Apri sempre <ph name="SITE"/> in <ph name="NAME"/></translation>
+ <translation id="8907628359727019251">Siti assegnati</translation>
+ <translation id="7814277293130948542">Rimuovi <ph name="SITE"/></translation>
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index 528bc49..aca5387 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -11319,6 +11319,8 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="1101831224399812329">Contêineres</translation>
+ <translation id="8647602413098084778">Cada contêiner mantém os logins e os dados dos sites separados dos outros. Histórico, favoritos, senhas, extensões e permissões dos sites continuam em comum. Ele separa suas contas, não esconde quem você é.</translation>
+ <translation id="6224052118739445505">Usar contêineres</translation>
++<translation id="242560338642084723">Excluído em outro dispositivo. Os sites e os logins dele ainda estão aqui.</translation>
++<translation id="6128334188614096469">Manter em todos os dispositivos</translation>
+ <translation id="256639105305803731">Sempre abrir <ph name="SITE"/> em <ph name="NAME"/></translation>
+ <translation id="8907628359727019251">Sites atribuídos</translation>
+ <translation id="7814277293130948542">Remover <ph name="SITE"/></translation>
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+index 68b5d23..3a0aefe 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.css
+@@ -70,6 +70,16 @@ button:focus-visible {
+   white-space: nowrap;
+ }
+ 
++.removed {
++  flex-wrap: wrap;
++  gap: 8px 16px;
++  padding-bottom: 12px;
++}
++
++.removed > span {
++  flex: 1 1 260px;
++}
++
+ .editor {
+   max-width: 560px;
+   padding: 4px var(--cr-section-padding) 18px;
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+index 4595ffa..9a41be8 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.html.ts
+@@ -45,6 +45,23 @@ export function getHtml(this: SettingsElvindContainersPageElement) {
+           <span class="name">${container.name}</span>
+           <span class="secondary">${container.tabsLabel}</span>
+         </button>
++        ${container.removedElsewhere ? html`
++          <div class="cr-row continuation removed">
++            <span class="cr-secondary-text">
++              $i18n{elvindContainersRemoved}
++            </span>
++            <div class="actions">
++              <cr-button data-id="${container.id}"
++                  @click="${this.onRemovedKeepClick_}">
++                $i18n{elvindContainersRemovedKeep}
++              </cr-button>
++              <cr-button class="danger" data-id="${container.id}"
++                  @click="${this.onRemovedDeleteClick_}">
++                ${container.deleteLabel}
++              </cr-button>
++            </div>
++          </div>
++        ` : ''}
+         ${container.id === this.openId_ ? html`
+           <div class="editor">
+             <cr-input id="name" label="$i18n{elvindContainersName}" maxlength="30"
+diff --git a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+index cee56d6..37b1159 100644
+--- a/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
++++ b/chrome/browser/resources/settings/elvind_containers_page/elvind_containers_page.ts
+@@ -31,6 +31,8 @@ export interface ElvindContainer {
+   icon: string;
+   tabsLabel: string;
+   deleteLabel: string;
++  // Another device of the sync chain deleted it.
++  removedElsewhere: boolean;
+ }
+ 
+ export interface ElvindContainerSite {
+@@ -229,6 +231,23 @@ export class SettingsElvindContainersPageElement extends
+     this.confirmDelete_ = true;
+   }
+ 
++  protected onRemovedDeleteClick_(e: Event) {
++    const id = (e.currentTarget as HTMLElement).dataset['id']!;
++    const name = this.state_!.containers.find(c => c.id === id)?.name || '';
++    chrome.send('deleteElvindContainer', [id]);
++    if (id === this.openId_) {
++      this.open_('', '');
++    }
++    this.message_ = this.format_('elvindContainersDeleted', name);
++  }
++
++  protected onRemovedKeepClick_(e: Event) {
++    this.message_ = '';
++    chrome.send(
++        'keepElvindContainer',
++        [(e.currentTarget as HTMLElement).dataset['id']!]);
++  }
++
+   protected onDeleteCancelClick_() {
+     this.confirmDelete_ = false;
+   }
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index 4a5bd97..c736160 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -341,6 +341,9 @@ void AddElvindContainersStrings(content::WebUIDataSource* html_source) {
+       {"elvindContainersIntro", IDS_ELVIND_CONTAINER_SETTINGS_INTRO},
+       {"elvindContainersUse", IDS_ELVIND_CONTAINER_SETTINGS_USE},
+       {"elvindContainersClear", IDS_ELVIND_CONTAINER_SETTINGS_CLEAR},
++      {"elvindContainersRemoved", IDS_ELVIND_CONTAINER_SETTINGS_REMOVED},
++      {"elvindContainersRemovedKeep",
++       IDS_ELVIND_CONTAINER_SETTINGS_REMOVED_KEEP},
+       {"elvindContainersSites", IDS_ELVIND_CONTAINER_SETTINGS_SITES},
+       {"elvindContainersSiteRemove", IDS_ELVIND_CONTAINER_SETTINGS_SITE_REMOVE},
+       {"elvindContainersName", IDS_ELVIND_CONTAINER_SETTINGS_NAME},

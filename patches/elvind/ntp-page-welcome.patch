@@ -1,0 +1,1023 @@
+Elvind (ADR 14): the first run, shown by the new tab page until it is over:
+welcome, import, theme and background, search engine and shield, done.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/welcome.ts b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+new file mode 100644
+index 0000000..58219b0
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/welcome.ts
+@@ -0,0 +1,1014 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Elvind (ADR 14): the first run. Short steps in a card over the background
++// of the new tab page: welcome, import, theme and background, search engine
++// and shield, done. The step that ends slides away and fades (the wind takes
++// it away), the next one comes "A fuoco" (from blurred to sharp, ADR 10).
++// The choices apply at once: the background behind the card follows them.
++
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
++
++import type {PageHandlerInterface, WelcomeBrowser, WelcomeEngine} from './new_tab_page_third_party.mojom-webui.js';
++import {drawSeta} from './seta.js';
++
++type Theme = 'auto'|'light'|'dark'|'custom';
++// Background and version of "Custom": 'aurora-n', 'aurora-d', 'seta-n',
++// 'seta-d'.
++type Custom = string;
++
++interface Choices {
++  theme: Theme;
++  background: number;
++  custom: Custom;
++  engine: bigint;
++  aggressive: boolean;
++  imported: string;
++  setDefault: boolean;
++  // The password manager extensions to install, by Chrome Web Store id.
++  passwordManagers: string[];
++  stopSaving: boolean;
++}
++
++// The password managers the first run offers: Chrome Web Store id, name, and
++// the colour and letter of the tile (no icon is fetched from the store before
++// the user installs one).
++const PASSWORD_MANAGERS: Array<[string, string, string, string]> = [
++  ['nngceckbapebfimnlniiiahkandclblb', 'Bitwarden', '#175DDC', 'B'],
++  ['ghmbeldphafepmbegfdlkpapadhbakde', 'Proton Pass', '#6D4AFF', 'P'],
++  ['aeblfdkhhhdcdjpifhhbdiojplfjncoa', '1Password', '#0572EC', '1'],
++  ['fdjamakpfbbddfjaooikfcpapjohcfmg', 'Dashlane', '#0E353D', 'D'],
++  ['oboonakemofpalcgghocfoadofidjkkk', 'KeePassXC', '#5C9E3A', 'K'],
++];
++
++// What to import.
++interface What {
++  favorites: boolean;
++  passwords: boolean;
++  history: boolean;
++  autofill: boolean;
++}
++
++const STEPS = 3;
++
++function text(id: string): string {
++  return loadTimeData.getString(id);
++}
++
++const THEMES: Theme[] = ['auto', 'light', 'dark', 'custom'];
++
++// The steps are built from templates whose every piece of text goes through
++// escape(); the page allows this one Trusted Types policy for them.
++const policy = window.trustedTypes ?
++    window.trustedTypes.createPolicy(
++        'elvind-welcome', {createHTML: (html: string) => html}) :
++    null;
++
++function trusted(html: string): string {
++  return policy ? policy.createHTML(html) as unknown as string : html;
++}
++
++function escape(s: string): string {
++  return s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
++}
++
++// One line per sentence, so a sentence breaks only when it does not fit.
++function lines(s: string): string {
++  return s.split(/(?<=[.!?])\s+/)
++      .map(sentence => `<span class="line">${escape(sentence)}</span>`)
++      .join(' ');
++}
++
++// Resolves once three frames in a row came on time (or after 1.5 s): the
++// page has finished its heavy start and an animation will be seen whole.
++function calmFrames(): Promise<void> {
++  return new Promise(resolve => {
++    const start = performance.now();
++    let last = start;
++    let calm = 0;
++    const tick = (time: number) => {
++      calm = time - last < 34 ? calm + 1 : 0;
++      last = time;
++      if (calm >= 3 || time - start > 1500) {
++        resolve();
++      } else {
++        requestAnimationFrame(tick);
++      }
++    };
++    requestAnimationFrame(tick);
++  });
++}
++
++export class Welcome {
++  private handler_: PageHandlerInterface;
++  // Called with the name of the search engine chosen.
++  private onDone_: (engine: string) => void;
++  private root_: HTMLElement;
++  private line_: HTMLElement;
++  private step_ = -1;
++  // The card stays for the whole first run: the steps slide inside it, under
++  // the dots, which move along with them.
++  private card_: HTMLElement|null = null;
++  private dots_: HTMLElement|null = null;
++  // The content of the current step (already there while the old one leaves).
++  private body_: HTMLElement|null = null;
++  private choices_: Choices;
++  private engines_: WelcomeEngine[] = [];
++  private recommended_: bigint = 0n;
++  private browsers_: WelcomeBrowser[]|null = null;
++  private browser_ = 0;
++  private what_: What =
++      {favorites: true, passwords: true, history: true, autofill: false};
++  private animate_: boolean;
++  private minis_: Array<{canvas: HTMLCanvasElement, day: boolean}> = [];
++  private frame_ = 0;
++  private lastMini_ = 0;
++  private lookTimer_ = 0;
++  private stepChanged_ = 0;
++  // When "Elvind" has finished coming in, letter by letter.
++  private nameDone_: Promise<unknown> = Promise.resolve();
++
++  constructor(handler: PageHandlerInterface, animate: boolean,
++              onDone: (engine: string) => void) {
++    this.handler_ = handler;
++    this.onDone_ = onDone;
++    this.animate_ = animate;
++    const html = document.documentElement;
++    this.choices_ = {
++      theme: 'auto',
++      background: html.hasAttribute('seta') ? 1 : 0,
++      custom: 'aurora-n',
++      engine: 0n,
++      aggressive: false,
++      imported: '',
++      setDefault: true,
++      passwordManagers: [],
++      stopSaving: true,
++    };
++    this.root_ = document.createElement('div');
++    this.root_.id = 'welcome';
++    this.line_ = document.createElement('div');
++    this.line_.id = 'welcomeLine';
++    document.body.append(this.line_, this.root_);
++    this.root_.addEventListener('click', e => this.onClick_(e));
++    this.root_.addEventListener('change', e => this.onChange_(e));
++  }
++
++  async start() {
++    const {state} = await this.handler_.getWelcomeState();
++    // DuckDuckGo is the one recommended, and comes first, whatever engine
++    // is in use (another one if the first run is done again). The engine in
++    // use stays selected.
++    const ddg = state.engines.find(e => /duckduckgo/i.test(e.name));
++    this.engines_ =
++        ddg ? [ddg, ...state.engines.filter(e => e !== ddg)] : state.engines;
++    this.recommended_ = this.engines_[0]?.id ?? 0n;
++    this.choices_.engine =
++        state.engines.find(e => e.isDefault)?.id ?? this.recommended_;
++    this.choices_.aggressive = state.aggressiveBlocking;
++    this.choices_.theme =
++        (['auto', 'light', 'dark'] as Theme[])[state.colorScheme] ?? 'auto';
++    this.show_(0, 0);
++    this.warmUp_();
++  }
++
++  // The first time a step or a preview is painted the GPU compiles what it
++  // needs, and the first click stutters. Painting them once, nearly
++  // invisible and moving as they will, while the welcome is read does that
++  // work in advance: one piece at a time, each when the frames are calm, so
++  // no pause is long.
++  private async warmUp_() {
++    if (!this.animate_) {
++      return;
++    }
++    await this.nameDone_;
++    await this.loadBrowsers_();
++    const theme = this.choices_.theme;
++    this.choices_.theme = 'custom';
++    // The theme step first without its previews, then each preview alone:
++    // together they would be one long pause.
++    const step2 = document.createElement('div');
++    step2.innerHTML = trusted(this.render_(2));
++    step2.querySelector('.below')?.replaceChildren();
++    // Each piece is prepared one step ahead, while the step before it is
++    // read: the welcome only pays for the import, the import step for the
++    // theme, and so on. The background pauses less on any one page.
++    const pieces: Array<[string, string, number]> = [
++      [this.render_(1), '', 0],
++      [this.importing_(''), '', 0],
++      [this.importing_(''), ' imported', 0],
++      [step2.innerHTML, '', 1],
++      ...(['seta-n', 'seta-d', 'aurora-n', 'aurora-d'] as Custom[])
++          .map((v): [string, string, number] => [
++                 `<div class="tiles">${
++                     this.tile_('custom', v, this.customName_(v),
++                                v.split('-')[0]!, v.endsWith('-d'),
++                                false)}</div>`,
++                 '',
++                 1,
++               ]),
++    ];
++    // The last step with a password manager chosen (its tiles, the gradient
++    // tick, the switch that comes in), after the new tab's entrance.
++    const last = this.withPasswordManager_(() => this.render_(4));
++    this.choices_.theme = theme;
++    for (const [html, extra, from] of pieces) {
++      if (!await this.warmPiece_(html, extra, from)) {
++        return;
++      }
++    }
++    await this.warmEntrance_();
++    await this.warmPiece_(last, '', 2);
++  }
++
++  // Shows `html` unseen in a card, as a step coming in, on step `from` or
++  // later; false once the welcome is gone.
++  private async warmPiece_(html: string, extra: string, from: number):
++      Promise<boolean> {
++    await this.quietMoment_(from);
++    if (!this.root_.isConnected) {
++      return false;
++    }
++    const layer = document.createElement('div');
++    layer.className = 'warm';
++    layer.setAttribute('aria-hidden', 'true');
++    layer.inert = true;
++    // The dots of the steps too: the long one is a gradient.
++    layer.innerHTML = trusted(
++        `<div class="card steps"><div class="dots"><i class="past"></i>` +
++        `<i class="on"></i><i></i></div><div class="body${extra}">${
++            html}</div></div>`);
++    this.root_.append(layer);
++    const minis = this.minis_;
++    this.afterRender_(layer);
++    // The step's own previews keep moving meanwhile.
++    this.minis_ = minis.concat(this.minis_);
++    layer.querySelector('.body')?.animate(
++        [
++          {opacity: 0, transform: 'translateX(48px)'},
++          {opacity: 1, transform: 'none'},
++        ],
++        {duration: 320, iterations: Infinity});
++    await new Promise(resolve => setTimeout(resolve, 320));
++    layer.remove();
++    this.minis_ =
++        minis.concat(this.minis_.filter(m => m.canvas.isConnected));
++    return true;
++  }
++
++  // The new tab's entrance blurs as it moves (letters 12 px, the search box
++  // "Condensa" from 16 px), and every radius on the way needs its own
++  // shader: they are prepared by running the same animations, unseen.
++  private async warmEntrance_() {
++    await this.quietMoment_(2);
++    if (!this.root_.isConnected) {
++      return;
++    }
++    const layer = document.createElement('div');
++    layer.className = 'warm';
++    layer.setAttribute('aria-hidden', 'true');
++    layer.inert = true;
++    const letters = document.createElement('h1');
++    letters.className = 'warmName';
++    const box = document.createElement('div');
++    box.className = 'warmBox';
++    layer.append(letters, box);
++    const animations = [...'Elvind'].map(letter => {
++      const span = document.createElement('span');
++      span.textContent = letter;
++      letters.append(span);
++      return span.animate(
++          [
++            {transform: 'translateY(34px) rotate(8deg)', filter: 'blur(12px)'},
++            {transform: 'none', filter: 'blur(0)'},
++          ],
++          {duration: 900});
++    });
++    animations.push(box.animate(
++        [
++          {transform: 'scale(1.25)', filter: 'blur(16px)'},
++          {filter: 'blur(6px)', offset: .5},
++          {transform: 'none', filter: 'blur(0)'},
++        ],
++        {duration: 1100}));
++    this.root_.append(layer);
++    const done = (list: Animation[]) =>
++        Promise.all(list.map(a => a.finished.catch(() => {})));
++    await done(animations);
++    // The end of a blur, under a pixel, uses other shaders again: the real
++    // entrance eases out and lingers there.
++    await done([...letters.children, box].map(
++        element => element.animate(
++            [{filter: 'blur(1px)'}, {filter: 'blur(.05px)'}],
++            {duration: 1000, iterations: 2})));
++    layer.remove();
++  }
++
++  // Calm frames, on step `from` or later, and not right after a step
++  // changed: the warm-up never lands on a step that is moving.
++  private async quietMoment_(from: number) {
++    for (;;) {
++      await calmFrames();
++      const step = this.step_ === -2 ? 1 : this.step_;
++      const wait = step < from ? 300 :
++                                 this.stepChanged_ + 600 - performance.now();
++      if (wait <= 0 || !this.root_.isConnected) {
++        return;
++      }
++      await new Promise(resolve => setTimeout(resolve, wait));
++    }
++  }
++
++  // --- Steps ---------------------------------------------------------------
++
++  // A dot for each step and one for the end; the current one is long, and
++  // grows or shrinks smoothly, so the long dot slides along with the steps.
++  private updateDots_(step: number) {
++    const dots = this.dots_!;
++    const n = step === -2 ? 1 : step;
++    dots.hidden = n < 1;
++    if (!dots.children.length) {
++      for (let i = 0; i <= STEPS; i++) {
++        dots.append(document.createElement('i'));
++      }
++    }
++    [...dots.children].forEach((dot, i) => {
++      dot.className = i + 1 === n ? 'on' : i + 1 < n ? 'past' : '';
++    });
++    dots.setAttribute(
++        'aria-label',
++        n > STEPS ? text('elvindWelcomeDoneStep') :
++                    loadTimeData.getStringF('elvindWelcomeStep', n, STEPS));
++  }
++
++  private head_(title: string, sub: string): string {
++    return `<h2>${escape(text(title))}</h2>` +
++        `<p class="sub">${escape(text(sub))}</p>`;
++  }
++
++  private option_(group: string, value: string, label: string,
++                  pressed: boolean, sub = '', badge = ''): string {
++    const name = badge ?
++        `<span class="name">${escape(label)}<span class="badge">${
++            escape(badge)}</span></span>` :
++        escape(label);
++    // A badge or a long name takes two cells instead of wrapping.
++    const wide = badge || label.length > 14;
++    return `<button type="button" class="opt${wide ? ' wide' : ''}" ` +
++        `data-group="${group}" ` +
++        `data-value="${escape(value)}" aria-pressed="${pressed}">` +
++        `${name}${sub ? `<small>${escape(sub)}</small>` : ''}` +
++        `</button>`;
++  }
++
++  // Back on the left, the way forward on the right, always at the bottom.
++  private buttons_(back: boolean, next: string, extra = ''): string {
++    return `<div class="foot">${
++               back ? `<button type="button" class="btn secondary" ` +
++                       `data-act="back">${escape(text('elvindWelcomeBack'))}` +
++                       `</button>` :
++                      ''}<div class="end">${extra}${next}</div></div>`;
++  }
++
++  private next_(label = 'elvindWelcomeContinue'): string {
++    return `<button type="button" class="btn primary" data-act="next">${
++        escape(text(label))}</button>`;
++  }
++
++  // Under the themes: the two backgrounds, or the four fixed ones of Custom.
++  private below_(): string {
++    const c = this.choices_;
++    let below: string;
++    if (c.theme === 'custom') {
++      below = `<h3>${escape(text('elvindWelcomePick'))}</h3>` +
++          `<div class="tiles">${
++                  ['aurora-n', 'aurora-d', 'seta-n', 'seta-d']
++                      .map(v => this.tile_(
++                               'custom', v, this.customName_(v),
++                               v.split('-')[0]!, v.endsWith('-d'),
++                               c.custom === v))
++                      .join('')}</div>` +
++          `<p class="note">${escape(text('elvindWelcomeNoteCustom'))}</p>`;
++    } else {
++      const day = document.documentElement.hasAttribute('day');
++      const note = {
++        auto: 'elvindWelcomeNoteAuto',
++        light: 'elvindWelcomeNoteLight',
++        dark: 'elvindWelcomeNoteDark',
++      }[c.theme];
++      below = `<h3>${escape(text('elvindNtpBackground'))}</h3>` +
++          `<div class="tiles">${
++                  [0, 1].map(v => this.tile_(
++                                 'background', String(v),
++                                 this.backgroundName_(v),
++                                 v === 1 ? 'seta' : 'aurora', day,
++                                 c.background === v))
++                      .join('')}</div>` +
++          `<p class="note">${escape(text(note))}</p>`;
++    }
++    return below;
++  }
++
++  private backgroundName_(value: number): string {
++    return text(value === 1 ? 'elvindNtpSeta' : 'elvindNtpAurora');
++  }
++
++  private customName_(custom: Custom): string {
++    const [kind, version] = custom.split('-');
++    return loadTimeData.getStringF(
++        version === 'd' ? 'elvindWelcomeDayOf' : 'elvindWelcomeNightOf',
++        this.backgroundName_(kind === 'seta' ? 1 : 0));
++  }
++
++  private tile_(group: string, value: string, label: string, kind: string,
++                day: boolean, pressed: boolean): string {
++    const preview = kind === 'seta' ?
++        `<canvas data-day="${day}"></canvas>` :
++        `<div class="aurora mini${day ? ' day' : ''}"><div class="curtains">` +
++            `<i></i><i></i><i></i><i></i></div></div>`;
++    return `<button type="button" class="tile${day ? ' day' : ''}" ` +
++        `data-group="${group}" data-value="${value}" ` +
++        `aria-pressed="${pressed}">${preview}<b>${escape(label)}</b></button>`;
++  }
++
++  private render_(step: number): string {
++    const c = this.choices_;
++    switch (step) {
++      case 0:
++        return `<div class="center"><h1 class="welcomeName" ` +
++            `aria-label="Elvind"></h1><p class="sub story">${
++                   lines(text('elvindWelcomeStory'))}</p>` +
++            `<p class="note">${escape(text('elvindWelcomeTime'))}</p>` +
++            `<div class="row center"><button type="button" class="link" ` +
++            `data-act="skip">${escape(text('elvindWelcomeSkip'))}</button>` +
++            `<button type="button" class="btn primary" data-act="next">${
++                   escape(text('elvindWelcomeStart'))}</button></div></div>`;
++      case 1: {
++        const head = this.head_('elvindWelcomeImportTitle',
++                                'elvindWelcomeImportText');
++        if (this.browsers_ === null) {
++          return head + `<div class="list loading"></div>`;
++        }
++        if (this.browsers_.length === 0) {
++          return this.head_('elvindWelcomeImportTitle',
++                            'elvindWelcomeImportNone') +
++              this.buttons_(true, this.next_());
++        }
++        const b = this.browsers_[this.browser_]!;
++        const checks = [
++          ['favorites', 'elvindWelcomeFavorites', b.favorites],
++          ['passwords', 'elvindWelcomePasswords', b.passwords],
++          ['history', 'elvindWelcomeHistory', b.history],
++          ['autofill', 'elvindWelcomeAutofill', b.autofill],
++        ] as Array<[keyof What, string, boolean]>;
++        return head + `<div class="list">${
++                   this.browsers_
++                       .map((x, i) => this.option_(
++                                'browser', String(i), x.name,
++                                i === this.browser_, x.profile))
++                       .join('')}</div>` +
++            `<div class="checks">${
++                   checks.filter(([, , ok]) => ok)
++                       .map(([key, label]) => `<label><input type="checkbox" ` +
++                                `data-what="${key}"${
++                                    this.what_[key] ? ' checked' : ''}>${
++                                    escape(text(label))}</label>`)
++                       .join('')}</div>` +
++            this.buttons_(
++                true,
++                `<button type="button" class="btn primary" ` +
++                    `data-act="import">${
++                        escape(text('elvindWelcomeImport'))}</button>`,
++                `<button type="button" class="link" data-act="next">${
++                    escape(text('elvindWelcomeNotNow'))}</button>`);
++      }
++      case 2: {
++        const themes = this.option_('theme', 'auto', text('elvindWelcomeAuto'),
++                                    c.theme === 'auto') +
++            this.option_('theme', 'light', text('elvindWelcomeLight'),
++                         c.theme === 'light') +
++            this.option_('theme', 'dark', text('elvindWelcomeDark'),
++                         c.theme === 'dark') +
++            this.option_('theme', 'custom', text('elvindWelcomeCustom'),
++                         c.theme === 'custom');
++        return this.head_('elvindWelcomeLookTitle',
++                          'elvindWelcomeLookText') +
++            `<h3>${escape(text('elvindWelcomeSumTheme'))}</h3>` +
++            `<div class="segmented" style="--i: ${
++                   THEMES.indexOf(c.theme)}"><span class="thumb" ` +
++            `aria-hidden="true"></span>${themes}</div>` +
++            `<div class="below">${this.below_()}</div>` +
++            this.buttons_(true, this.next_());
++      }
++      case 3:
++        return this.head_('elvindWelcomeSearchTitle',
++                          'elvindWelcomeSearchText') +
++            `<h3>${escape(text('elvindWelcomeSumSearch'))}</h3>` +
++            `<div class="grid engines">${
++                   this.engines_
++                       .map(e => this.option_(
++                                'engine', String(e.id), e.name,
++                                e.id === c.engine, '',
++                                e.id === this.recommended_ ?
++                                    text('elvindWelcomeRecommended') :
++                                    ''))
++                       .join('')}</div>` +
++            `<h3>${escape(text('elvindWelcomeShield'))}</h3><div class="grid">${
++                   this.option_('shield', 'standard',
++                                text('elvindWelcomeStandard'), !c.aggressive,
++                                text('elvindWelcomeStandardSub')) +
++                this.option_('shield', 'aggressive',
++                             text('elvindWelcomeAggressive'), c.aggressive,
++                             text('elvindWelcomeAggressiveSub'))}</div>` +
++            `<p class="note">${escape(text('elvindWelcomeCookies'))}</p>` +
++            this.buttons_(true, this.next_());
++      case 4:
++        return this.head_('elvindWelcomeDoneTitle', 'elvindWelcomeDoneText') +
++            `<h3>${escape(text('elvindWelcomePasswordManagers'))}</h3>` +
++            `<div class="pms">${
++                   PASSWORD_MANAGERS
++                       .map(([id, name, color, letter]) =>
++                                `<button type="button" class="pm" ` +
++                                `data-pm="${id}" aria-pressed="${
++                                    c.passwordManagers.includes(id)}">` +
++                                `<span class="pmi" style="background:${
++                                    color}">${letter}</span>` +
++                                `<span class="pmn">${escape(name)}</span>` +
++                                `</button>`)
++                       .join('')}</div>` +
++            `<p class="note pmNote">${escape(this.pmNote_())}</p>` +
++            `<label class="switch pmOff"${
++                   c.passwordManagers.length ? '' : ' hidden'}><span>${
++                   escape(text('elvindWelcomePasswordManagersOff'))}<small>${
++                   escape(text('elvindWelcomePasswordManagersOffSub'))}` +
++            `</small></span><input type="checkbox" data-what="stopSaving"${
++                   c.stopSaving ? ' checked' : ''}></label>` +
++            `<label class="switch"><span>${
++                   escape(text('elvindWelcomeDefault'))}<small>${
++                   escape(text('elvindWelcomeDefaultSub'))}</small></span>` +
++            `<input type="checkbox" data-what="default"${
++                   c.setDefault ? ' checked' : ''}></label>` +
++            this.buttons_(
++                true,
++                `<button type="button" class="btn primary" ` +
++                    `data-act="finish">${
++                        escape(text('elvindWelcomeGo'))}</button>`);
++    }
++    return '';
++  }
++
++  // `render` as if a password manager were chosen, for the warm-up.
++  private withPasswordManager_(render: () => string): string {
++    const chosen = this.choices_.passwordManagers;
++    this.choices_.passwordManagers = [PASSWORD_MANAGERS[0]![0]];
++    const html = render();
++    this.choices_.passwordManagers = chosen;
++    return html;
++  }
++
++  private pmNote_(): string {
++    return text(this.choices_.passwordManagers.length ?
++                    'elvindWelcomePasswordManagersSome' :
++                    'elvindWelcomePasswordManagersNone');
++  }
++
++  // A password manager tile: chosen or not, any number of them.
++  private togglePasswordManager_(button: HTMLElement) {
++    const id = button.dataset['pm'] ?? '';
++    const c = this.choices_;
++    c.passwordManagers = c.passwordManagers.includes(id) ?
++        c.passwordManagers.filter(x => x !== id) :
++        [...c.passwordManagers, id];
++    button.setAttribute('aria-pressed',
++                        String(c.passwordManagers.includes(id)));
++    const note = this.body_?.querySelector('.pmNote');
++    if (note) {
++      note.textContent = this.pmNote_();
++    }
++    const off = this.body_?.querySelector<HTMLElement>('.pmOff');
++    const hide = !c.passwordManagers.length;
++    if (off && off.hidden !== hide) {
++      const card = this.card_;
++      const from = card?.offsetHeight ?? 0;
++      off.hidden = hide;
++      const to = card?.offsetHeight ?? 0;
++      if (card && to !== from && this.animate_) {
++        card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                     {duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++      if (!hide && this.animate_) {
++        off.animate(
++            [
++              {opacity: 0, transform: 'translateY(-6px)'},
++              {opacity: 1, transform: 'none'},
++            ],
++            {duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++    }
++  }
++
++  private importing_(name: string): string {
++    return `<div class="center"><svg class="ring" viewBox="0 0 64 64" ` +
++        `aria-hidden="true"><defs><linearGradient id="elio" x1="0" x2="1">` +
++        `<stop offset="0" stop-color="#8B5CF6"/>` +
++        `<stop offset="1" stop-color="#FFA985"/></linearGradient></defs>` +
++        `<circle cx="32" cy="32" r="24" class="track"/>` +
++        `<circle cx="32" cy="32" r="24" class="arc"/>` +
++        `<path d="M22 33l7 7 13-15" class="tick"/></svg>` +
++        `<h2 class="importTitle">${
++               escape(loadTimeData.getStringF('elvindWelcomeImporting',
++                                              name))}</h2>` +
++        `<p class="sub importText"></p><div class="row center importRow" ` +
++        `hidden>${this.next_()}</div></div>`;
++  }
++
++  // --- Moving between steps --------------------------------------------------
++
++  // Shows `step` (or the import in progress, -2); `direction` 1 forward,
++  // -1 back, 0 without the step animation. The card stays: the old content
++  // slides out, the new one slides in, and the card takes its new height.
++  private show_(step: number, direction: number, content?: string) {
++    this.step_ = step;
++    this.stepChanged_ = performance.now();
++    let card = this.card_;
++    if (!card) {
++      card = document.createElement('div');
++      card.className = 'card';
++      card.setAttribute('role', 'dialog');
++      card.setAttribute('aria-modal', 'false');
++      this.dots_ = document.createElement('div');
++      this.dots_.className = 'dots';
++      this.dots_.setAttribute('role', 'img');
++      card.append(this.dots_);
++      this.card_ = card;
++      this.root_.append(card);
++    }
++    const progress = step === -2 ? 26 : [0, 18, 40, 70, 96][step] ?? 0;
++    this.line_.style.width = `${progress}%`;
++    const body = document.createElement('div');
++    body.className = 'body';
++    body.innerHTML = trusted(content ?? this.render_(step));
++    const old = this.body_;
++    this.body_ = body;
++    // A step left halfway: only the one leaving now stays to animate.
++    card.querySelectorAll('.body').forEach(b => b !== old && b.remove());
++    const from = card.offsetHeight;
++    // The long dot starts sliding as the old step leaves.
++    this.updateDots_(step);
++    const put = () => {
++      if (this.body_ !== body) {
++        return;  // A newer step came meanwhile.
++      }
++      old?.remove();
++      // Steps keep one height, so the buttons stay put from one to the next.
++      card.classList.toggle('steps', step !== 0);
++      card.append(body);
++      this.afterRender_(body);
++      if (this.animate_ && direction !== 0) {
++        // Only opacity and movement: a blur over the blurred card costs
++        // frames even on a fast PC.
++        const to = card.offsetHeight;
++        if (to !== from) {
++          card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                       {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++        }
++        body.animate(
++            [
++              {opacity: 0,
++               transform: `translateX(${direction > 0 ? 48 : -48}px)`},
++              {opacity: 1, transform: 'none'},
++            ],
++            {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++      }
++      body.querySelector<HTMLElement>('.btn.primary, .opt')?.focus(
++          {preventScroll: true});
++    };
++    if (old && this.animate_ && direction !== 0) {
++      old.animate(
++             [
++               {opacity: 1, transform: 'none'},
++               {opacity: 0,
++                transform: `translateX(${direction > 0 ? -48 : 48}px)`},
++             ],
++             {duration: 200, easing: 'cubic-bezier(.4, 0, 1, 1)',
++              fill: 'forwards'})
++          .finished.then(put);
++    } else {
++      put();
++    }
++  }
++
++  // Redraws the current step in place (a choice changed what it shows).
++  private refresh_() {
++    const card = this.card_;
++    const body = this.body_;
++    if (!card || !body) {
++      return;
++    }
++    const scroll = card.scrollTop;
++    body.innerHTML = trusted(this.render_(this.step_));
++    card.scrollTop = scroll;
++    this.afterRender_(body);
++  }
++
++  // The theme choice moved: its highlight slides to the new one, the
++  // backgrounds below cross over and the card takes its new height.
++  private changeTheme_() {
++    const card = this.card_;
++    const body = this.body_;
++    const segmented = body?.querySelector<HTMLElement>('.segmented');
++    const below = body?.querySelector<HTMLElement>('.below');
++    if (!card || !body || !segmented || !below) {
++      this.refresh_();
++      return;
++    }
++    const theme = this.choices_.theme;
++    segmented.style.setProperty('--i', String(THEMES.indexOf(theme)));
++    segmented.querySelectorAll('[data-group="theme"]').forEach(
++        x => x.setAttribute('aria-pressed',
++                            String((x as HTMLElement).dataset['value'] ===
++                                   theme)));
++    const from = card.offsetHeight;
++    below.innerHTML = trusted(this.below_());
++    this.afterRender_(body);
++    if (!this.animate_) {
++      return;
++    }
++    const to = card.offsetHeight;
++    if (to !== from) {
++      card.animate([{height: `${from}px`}, {height: `${to}px`}],
++                   {duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++    }
++    below.animate(
++        [
++          {opacity: 0, transform: 'translateY(8px)'},
++          {opacity: 1, transform: 'none'},
++        ],
++        {duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)'});
++  }
++
++  private afterRender_(card: HTMLElement) {
++    const name = card.querySelector('.welcomeName');
++    if (name) {
++      const spans = [...'Elvind'].map(letter => {
++        const span = document.createElement('span');
++        span.textContent = letter;
++        span.setAttribute('aria-hidden', 'true');
++        name.appendChild(span);
++        return span;
++      });
++      if (this.animate_) {
++        // A new profile starts heavy: the letters wait for steady frames,
++        // or most of their entrance would be lost. No blur here: each blur
++        // radius would cost the GPU a new shader, on its very first page.
++        spans.forEach(span => span.style.opacity = '0');
++        this.nameDone_ = calmFrames().then(
++            () => Promise.all(spans.map((span, i) => {
++              span.style.removeProperty('opacity');
++              return span
++                  .animate(
++                      [
++                        {opacity: 0,
++                         transform: 'translateY(34px) rotate(8deg)'},
++                        {opacity: 1, transform: 'none'},
++                      ],
++                      {duration: 900, delay: 150 + i * 75,
++                       easing: 'cubic-bezier(.2, .9, .2, 1.15)',
++                       fill: 'backwards'})
++                  .finished.catch(() => {});
++            })));
++      }
++    }
++    this.minis_ = [...card.querySelectorAll<HTMLCanvasElement>('canvas')].map(
++        canvas => ({canvas, day: canvas.dataset['day'] === 'true'}));
++    if (this.minis_.length && !this.frame_) {
++      this.frame_ = requestAnimationFrame(t => this.drawMinis_(t));
++    }
++  }
++
++  private drawMinis_(time: number) {
++    this.frame_ = 0;
++    const live = this.minis_.filter(m => m.canvas.isConnected);
++    // Small previews: half the frames look the same and cost half.
++    const draw = time - this.lastMini_ > 30;
++    if (draw) {
++      this.lastMini_ = time;
++    }
++    for (const {canvas, day} of draw ? live : []) {
++      const w = canvas.clientWidth;
++      const h = canvas.clientHeight;
++      if (!w || !h) {
++        continue;
++      }
++      if (canvas.width !== w * 2) {
++        canvas.width = w * 2;
++        canvas.height = h * 2;
++      }
++      const context = canvas.getContext('2d');
++      if (context) {
++        context.setTransform(2, 0, 0, 2, 0, 0);
++        drawSeta(context, w, h, day, time, -999, -999);
++      }
++    }
++    if (live.length && this.animate_ && !document.hidden) {
++      this.frame_ = requestAnimationFrame(t => this.drawMinis_(t));
++    }
++  }
++
++  private async loadBrowsers_() {
++    if (this.browsers_ !== null) {
++      return;
++    }
++    const {browsers} = await this.handler_.getImportSources();
++    this.browsers_ = browsers;
++    if (this.step_ === 1) {
++      this.refresh_();
++    }
++  }
++
++  private async import_() {
++    const b = this.browsers_?.[this.browser_];
++    if (!b) {
++      return;
++    }
++    const w = this.what_;
++    this.show_(-2, 1, this.importing_(b.name));
++    // A small profile imports in an instant: the ring still turns a moment,
++    // so the step is seen.
++    const [{success}] = await Promise.all([
++      this.handler_.import(b.index, w.favorites && b.favorites,
++                           w.passwords && b.passwords, w.history && b.history,
++                           w.autofill && b.autofill),
++      new Promise(resolve => setTimeout(resolve, this.animate_ ? 1400 : 0)),
++    ]);
++    const card = this.body_;
++    if (!card || this.step_ !== -2) {
++      return;
++    }
++    card.classList.add(success ? 'imported' : 'failed');
++    card.querySelector('.importTitle')!.textContent = text(
++        success ? 'elvindWelcomeImported' : 'elvindWelcomeSumNothing');
++    card.querySelector('.importText')!.textContent = text(
++        success ? 'elvindWelcomeImportedText' : 'elvindWelcomeImportFailed');
++    if (success) {
++      this.choices_.imported = b.name;
++    }
++    // It goes on when the person says so, never by itself.
++    const row = card.querySelector<HTMLElement>('.importRow')!;
++    row.hidden = false;
++    row.querySelector<HTMLElement>('.btn.primary')?.focus({preventScroll: true});
++  }
++
++  // --- Choices -----------------------------------------------------------------
++
++  private applyLook_() {
++    const c = this.choices_;
++    if (c.theme === 'custom') {
++      const [kind, version] = c.custom.split('-');
++      const day = version === 'd';
++      this.handler_.setColorScheme(day ? 1 : 2);
++      this.handler_.setNewTabLook(kind === 'seta' ? 1 : 0, day ? 2 : 1);
++    } else {
++      this.handler_.setColorScheme({auto: 0, light: 1, dark: 2}[c.theme]);
++      this.handler_.setNewTabLook(c.background, 0);
++    }
++  }
++
++  // The background behind the card changed (night or day): the previews of
++  // the theme step follow it.
++  onLookChanged() {
++    const below = this.body_?.querySelector<HTMLElement>('.below');
++    if (this.step_ !== 2 || this.choices_.theme === 'custom' || !below) {
++      return;
++    }
++    // In place: rebuilding the previews would cut short their animation.
++    const day = document.documentElement.hasAttribute('day');
++    below.querySelectorAll<HTMLElement>('.tile').forEach(tile => {
++      tile.classList.toggle('day', day);
++      tile.querySelector('.aurora')?.classList.toggle('day', day);
++      tile.querySelector('canvas')?.setAttribute('data-day', String(day));
++    });
++    this.minis_.forEach(mini => mini.day = day);
++  }
++
++  private onClick_(e: Event) {
++    const button = (e.target as HTMLElement).closest<HTMLElement>('button');
++    if (!button || !this.root_.contains(button)) {
++      return;
++    }
++    if (button.dataset['pm']) {
++      this.togglePasswordManager_(button);
++      return;
++    }
++    const group = button.dataset['group'];
++    const value = button.dataset['value'] ?? '';
++    const c = this.choices_;
++    if (group) {
++      switch (group) {
++        case 'browser':
++          this.browser_ = Number(value);
++          this.refresh_();
++          return;
++        case 'theme':
++          if (c.theme === value) {
++            return;
++          }
++          c.theme = value as Theme;
++          this.changeTheme_();
++          // The whole browser repaints when the theme changes: let the
++          // highlight and the previews finish moving first.
++          clearTimeout(this.lookTimer_);
++          this.lookTimer_ = setTimeout(() => this.applyLook_(),
++                                       this.animate_ ? 340 : 0);
++          return;
++        case 'background':
++          c.background = Number(value);
++          this.applyLook_();
++          break;
++        case 'custom':
++          c.custom = value;
++          this.applyLook_();
++          break;
++        case 'engine':
++          c.engine = BigInt(value);
++          this.handler_.setSearchEngine(c.engine);
++          break;
++        case 'shield':
++          c.aggressive = value === 'aggressive';
++          this.handler_.setAggressiveBlocking(c.aggressive);
++          break;
++      }
++      button.parentElement?.querySelectorAll(`[data-group="${group}"]`)
++          .forEach(x => x.setAttribute('aria-pressed', String(x === button)));
++      return;
++    }
++    const step = this.step_ === -2 ? 1 : this.step_;
++    switch (button.dataset['act']) {
++      case 'next':
++        this.show_(step + 1, 1);
++        if (step + 1 === 1) {
++          this.loadBrowsers_();
++        }
++        break;
++      case 'back':
++        this.show_(step - 1, -1);
++        break;
++      case 'import':
++        this.import_();
++        break;
++      case 'skip':
++        this.finish_();
++        break;
++      case 'finish':
++        // Each one asks for confirmation over the browser window.
++        if (c.passwordManagers.length) {
++          this.handler_.installPasswordManagers(c.passwordManagers,
++                                                c.stopSaving);
++        }
++        if (c.setDefault) {
++          this.handler_.setAsDefaultBrowser();
++        }
++        this.finish_();
++        break;
++    }
++  }
++
++  private onChange_(e: Event) {
++    const input = e.target as HTMLInputElement;
++    const what = input.dataset['what'];
++    if (what === 'default') {
++      this.choices_.setDefault = input.checked;
++    } else if (what === 'stopSaving') {
++      this.choices_.stopSaving = input.checked;
++    } else if (what && what in this.what_) {
++      this.what_[what as keyof What] = input.checked;
++    }
++  }
++
++  // The card dissolves and the new tab page comes in.
++  private finish_() {
++    this.handler_.finishWelcome();
++    this.line_.style.width = '100%';
++    const card = this.card_;
++    const done = () => {
++      this.root_.remove();
++      this.line_.animate([{opacity: 1}, {opacity: 0}], {duration: 300})
++          .finished.then(() => this.line_.remove());
++      this.onDone_(
++          this.engines_.find(e => e.id === this.choices_.engine)?.name ?? '');
++    };
++    if (card && this.animate_) {
++      card.animate(
++             [
++               {opacity: 1, transform: 'none'},
++               {opacity: 0, transform: 'scale(.92)'},
++             ],
++             {duration: 420, easing: 'cubic-bezier(.4, 0, .2, 1)',
++              fill: 'forwards'})
++          .finished.then(done);
++    } else {
++      done();
++    }
++  }
++}

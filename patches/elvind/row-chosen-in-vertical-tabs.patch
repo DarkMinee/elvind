@@ -1,0 +1,87 @@
+The tabs come back from the column to the row chosen last.
+
+Choosing "two rows" in Settings while the tabs are vertical changes two
+preferences, first the layout of the bar and then the vertical tabs. Each had an
+animation of its own, so the tabs unrolled in the row they had before and only
+then moved to the new one, and the same from two rows to one. With vertical tabs
+no row is seen, so now it changes at once. A layout chosen while the tabs move
+comes when they have arrived.
+
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index 1497797..64d17f3 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1669,9 +1669,17 @@ const elvind::tabs::LayoutSwitch* BrowserView::elvind_layout_switch() const {
+              : nullptr;
+ }
+ 
++bool BrowserView::ElvindRowCanChange() const {
++  return elvind_layout_switch() && elvind_layout_switch()->row_can_change();
++}
++
+ void BrowserView::ElvindOnLayoutSwitchMoved() {
+   if (toolbar_ && elvind_layout_switch_) {
+     toolbar_->SetElvindVerticalTabsAmount(elvind_layout_switch_->open());
++    if (!elvind_layout_switch()) {
++      // It is over: a layout chosen on the way comes now.
++      toolbar_->OnElvindTopBarLayoutChanged();
++    }
+   }
+   InvalidateLayout();
+ }
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+index 8b0f1d8..a233904 100644
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -287,6 +287,8 @@ class BrowserView : public BrowserWindow,
+   // Elvind: the tabs on their way from the row to the column or back; null if
+   // they are not.
+   const elvind::tabs::LayoutSwitch* elvind_layout_switch() const;
++  // Elvind: whether the row they move to may still become another one at once.
++  bool ElvindRowCanChange() const;
+   VerticalTabStripRegionView* vertical_tab_strip_region_view_for_testing()
+       const {
+     return vertical_tab_strip_region_view_.get();
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index a100538..cde44b3 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1785,7 +1785,15 @@ void ToolbarView::OnElvindTopBarLayoutChanged() {
+       elvind_alignment_animation_.Show();
+     }
+   }
+-  if (!animate) {
++  // With vertical tabs the row is not seen: it changes at once, or it would
++  // come back as it was and become the other one only then. While the tabs
++  // move the change waits; BrowserView calls again when they have arrived.
++  const bool tabs_move = browser_view_->elvind_layout_switch();
++  if (tabs_move && !browser_view_->ElvindRowCanChange()) {
++    InvalidateLayout();
++    return;
++  }
++  if (!animate || tabs_move || browser_view_->ShouldDrawVerticalTabStrip()) {
+     elvind_tabs_below_animation_.Reset(below ? 1 : 0);
+   } else if (below) {
+     elvind_tabs_below_animation_.Show();
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+index a8fac22..bac35b7 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -195,6 +195,9 @@ class ToolbarView : public views::AccessiblePaneView,
+   // Elvind: the same while the tabs move from the row to the column (1) or
+   // back (0), at their pace.
+   void SetElvindVerticalTabsAmount(double amount);
++  // Elvind: goes to the layout chosen in Settings, tabs in the row of the
++  // address bar or under it.
++  void OnElvindTopBarLayoutChanged();
+   bool IsPositionInWindowCaption(const gfx::Point& test_point) const;
+ 
+   // Records user metrics based on hit test results within the toolbar view.
+@@ -441,7 +444,6 @@ class ToolbarView : public views::AccessiblePaneView,
+   // of their own, which puts it at the left, at the centre or at the right.
+   gfx::Size GetElvindLeadGapSize(const views::View* view,
+                                  const views::SizeBounds& bounds) const;
+-  void OnElvindTopBarLayoutChanged();
+   gfx::SlideAnimation elvind_tabs_below_animation_{this};
+   gfx::SlideAnimation elvind_alignment_animation_{this};
+   gfx::SlideAnimation elvind_vertical_tabs_animation_{this};

@@ -1,0 +1,286 @@
+Elvind (ADR 10, "Cometa, numero nell'icona"): the ring of the download
+icon is open at the bottom, in the Elio gradient, never goes back when a
+file is added and has a sheen (elvind/toolbar/download_ring.h).
+
+diff --git a/chrome/browser/ui/views/toolbar/download_button_views.cc b/chrome/browser/ui/views/toolbar/download_button_views.cc
+--- a/chrome/browser/ui/views/toolbar/download_button_views.cc
++++ b/chrome/browser/ui/views/toolbar/download_button_views.cc
+@@ -46,6 +46,22 @@
+ #include "ui/views/controls/progress_ring_utils.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
++#include "elvind/motion/motion.h"
++#include "base/strings/utf_string_conversions.h"
++#include "third_party/skia/include/core/SkFont.h"
++#include "third_party/skia/include/core/SkTextBlob.h"
++#include "ui/gfx/font.h"
++#include "ui/gfx/platform_font.h"
++#include "elvind/toolbar/download_ring.h"
++#include "elvind/motion/motion_tokens.h"
++#include "base/strings/string_number_conversions.h"
++#include "cc/paint/paint_shader.h"
++#include "third_party/skia/include/core/SkPath.h"
++#include "third_party/skia/include/core/SkPathBuilder.h"
++#include "third_party/skia/include/core/SkPathMeasure.h"
++#include "ui/gfx/animation/linear_animation.h"
++#include "ui/gfx/font_list.h"
++#include "ui/gfx/geometry/rect_conversions.h"
+ 
+ namespace {
+ 
+@@ -53,7 +69,7 @@
+ 
+ constexpr int kProgressRingRadius = 9;
+ constexpr int kProgressRingRadiusTouchMode = 12;
+-constexpr float kProgressRingStrokeWidth = 2.0f;
++constexpr float kProgressRingStrokeWidth = 3.4f;  // Elvind: thicker (David, 2026-12-12).
+ 
+ class DownloadProgressRing : public views::View, gfx::AnimationDelegate {
+   METADATA_HEADER(DownloadProgressRing, views::View)
+@@ -76,13 +92,17 @@
+   }
+ 
+   void SetIdle() {
++    ElvindMaybeDone();
+     status_ = ActionItemProgressRingStatus::kIdle;
++    elvind_ring_.Reset();
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+ 
+   void SetDormant() {
++    ElvindMaybeDone();
+     status_ = ActionItemProgressRingStatus::kDormant;
++    elvind_ring_.Rest();
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+@@ -96,12 +116,22 @@
+   void SetDownloading(int progress_percentage) {
+     status_ = ActionItemProgressRingStatus::kDownloading;
+     download_progress_percentage_ = progress_percentage;
++    elvind_ring_.SetProgress(progress_percentage);
+     scanning_animation_.End();
+     SchedulePaint();
+   }
+ 
+   ActionItemProgressRingStatus GetStatus() const { return status_; }
+ 
++  // Elvind (ADR 10): the number of downloads in progress, shown inside the
++  // ring in place of the arrow.
++  void SetElvindCount(int count) {
++    if (count != elvind_count_) {
++      elvind_count_ = count;
++      SchedulePaint();
++    }
++  }
++
+   void UpdateColors(SkColor background_color, SkColor progress_color) {
+     background_color_ = background_color;
+     progress_color_ = progress_color;
+@@ -122,6 +152,109 @@
+   void AnimationProgressed(const gfx::Animation* animation) override {
+     SchedulePaint();
+   }
++  void AnimationEnded(const gfx::Animation* animation) override {
++    SchedulePaint();
++  }
++
++  // All downloads are done: the number becomes a tick that fades.
++  void ElvindMaybeDone() {
++    if (status_ == ActionItemProgressRingStatus::kDownloading &&
++        elvind::motion::ShouldAnimate()) {
++      elvind_done_.SetDuration(base::Milliseconds(1400));
++      elvind_done_.Start();
++    }
++    elvind_count_ = 0;
++  }
++
++  void ElvindSetArrowOpacity(float opacity) {
++    // The button's image is its ImageView child.
++    views::View* image = nullptr;
++    if (parent()) {
++      for (views::View* child : parent()->children()) {
++        if (views::IsViewClass<views::ImageView>(child)) {
++          image = child;
++          break;
++        }
++      }
++    }
++    if (!image || opacity == elvind_arrow_opacity_) {
++      return;
++    }
++    elvind_arrow_opacity_ = opacity;
++    if (!image->layer()) {
++      image->SetPaintToLayer();
++      image->layer()->SetFillsBoundsOpaquely(false);
++    }
++    image->layer()->SetOpacity(opacity);
++  }
++
++  void ElvindPaintNumber(gfx::Canvas* canvas, const gfx::RectF& ring) {
++    const std::u16string text =
++        elvind_count_ > 9 ? u"9+" : base::NumberToString16(elvind_count_);
++    const gfx::Font font =
++        gfx::FontList()
++            .DeriveWithSizeDelta(elvind_count_ > 9 ? -2 : 0)
++            .DeriveWithWeight(gfx::Font::Weight::BOLD)
++            .GetPrimaryFont();
++    const SkColor color =
++        GetColorProvider()
++            ? GetColorProvider()->GetColor(kColorToolbarButtonIcon)
++            : SK_ColorBLACK;
++    // Centred on what is drawn of the digits: laid out as text they would sit
++    // by the line's height and whole pixels, off the middle of the ring.
++    SkFont sk_font(font.platform_font()->GetNativeSkTypeface(),
++                   font.GetFontSize());
++    sk_font.setSubpixel(true);
++    sk_font.setEdging(SkFont::Edging::kAntiAlias);
++    sk_font.setHinting(SkFontHinting::kNone);
++    const std::string digits = base::UTF16ToUTF8(text);
++    SkRect ink;
++    sk_font.measureText(digits.data(), digits.size(), SkTextEncoding::kUTF8,
++                        &ink);
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    flags.setColor(color);
++    canvas->sk_canvas()->drawTextBlob(
++        SkTextBlob::MakeFromString(digits.c_str(), sk_font),
++        ring.CenterPoint().x() - ink.centerX(),
++        ring.CenterPoint().y() - ink.centerY(), flags);
++  }
++
++  void ElvindPaintTick(gfx::Canvas* canvas, const gfx::RectF& ring) {
++    // 0-0.25: the tick draws; 0.25-0.6: it holds; 0.6-0.8: it fades (then
++    // the arrow comes back).
++    const double t = elvind_done_.GetCurrentValue();
++    const float draw = static_cast<float>(std::min(1.0, t / 0.25));
++    const float alpha =
++        t < 0.6 ? 1.0f
++                : static_cast<float>(std::max(0.0, 1 - (t - 0.6) / 0.2));
++    const gfx::PointF c = ring.CenterPoint();
++    const float u = ring.width() / 2 * 0.42f;
++    SkPathBuilder builder;
++    builder.moveTo(c.x() - u, c.y());
++    builder.lineTo(c.x() - u * 0.25f, c.y() + u * 0.7f);
++    builder.lineTo(c.x() + u, c.y() - u * 0.65f);
++    const SkPath path = builder.detach();
++    SkPathBuilder part_builder;
++    SkPathMeasure measure(path, false);
++    measure.getSegment(0, measure.getLength() * draw, &part_builder, true);
++    const SkPath part = part_builder.detach();
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    flags.setStyle(cc::PaintFlags::kStroke_Style);
++    flags.setStrokeWidth(2.2f);
++    flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
++    flags.setStrokeJoin(cc::PaintFlags::kRound_Join);
++    const SkPoint points[] = {SkPoint::Make(c.x() - u, c.y()),
++                              SkPoint::Make(c.x() + u, c.y())};
++    const SkColor4f colors[] = {
++        SkColor4f::FromColor(elvind::motion::kElioViolet),
++        SkColor4f::FromColor(elvind::motion::kElioPeach)};
++    flags.setShader(cc::PaintShader::MakeLinearGradient(
++        points, colors, nullptr, 2, SkTileMode::kClamp));
++    flags.setAlphaf(alpha);
++    canvas->DrawPath(part, flags);
++  }
+ 
+   // View:
+   void Layout(PassKey) override {
+@@ -131,11 +264,6 @@
+   }
+ 
+   void OnPaint(gfx::Canvas* canvas) override {
+-    // Do not show the progress ring when there is no in progress download.
+-    if (status_ == ActionItemProgressRingStatus::kIdle) {
+-      return;
+-    }
+-
+     int ring_radius = ui::TouchUiController::Get()->touch_ui()
+                           ? kProgressRingRadiusTouchMode
+                           : kProgressRingRadius;
+@@ -144,6 +272,39 @@
+     int diameter = 2 * ring_radius;
+     gfx::RectF ring_bounds(x, y, /*width=*/diameter, /*height=*/diameter);
+ 
++    // Elvind: while the number or the tick is shown, the button's arrow is
++    // hidden (its tray would show under the opening of the ring).
++    {
++      const bool tick = elvind_done_.is_animating() &&
++                        status_ != ActionItemProgressRingStatus::kDownloading;
++      const bool number =
++          status_ == ActionItemProgressRingStatus::kDownloading &&
++          elvind_count_ > 0 && elvind::motion::ShouldAnimate();
++      float arrow = 1.0f;
++      if (number) {
++        arrow = 0.0f;
++      } else if (tick) {
++        // The arrow comes back once the tick has faded (never both).
++        const double t = elvind_done_.GetCurrentValue();
++        arrow = t < 0.82 ? 0.0f : static_cast<float>((t - 0.82) / 0.18);
++      }
++      ElvindSetArrowOpacity(arrow);
++    }
++
++    // Elvind: the tick of the finished downloads, fading.
++    if (elvind_done_.is_animating() &&
++        status_ != ActionItemProgressRingStatus::kDownloading) {
++      ElvindPaintTick(canvas, ring_bounds);
++      if (status_ == ActionItemProgressRingStatus::kIdle) {
++        return;
++      }
++    }
++
++    // Do not show the progress ring when there is no in progress download.
++    if (status_ == ActionItemProgressRingStatus::kIdle) {
++      return;
++    }
++
+     if (status_ == ActionItemProgressRingStatus::kDormant) {
+       // Draw a static solid ring.
+       views::DrawProgressRing(canvas, gfx::RectFToSkRect(ring_bounds),
+@@ -167,6 +328,18 @@
+       return;
+     }
+ 
++    // Elvind (ADR 10): an Elio ring open at the bottom, that never goes back
++    // and has a sheen.
++    if (status_ == ActionItemProgressRingStatus::kDownloading &&
++        elvind::motion::ShouldAnimate()) {
++      elvind_ring_.Paint(canvas, ring_bounds, kProgressRingStrokeWidth,
++                         background_color_);
++      if (elvind_count_ > 0) {
++        ElvindPaintNumber(canvas, ring_bounds);
++      }
++      return;
++    }
++
+     if (status_ == ActionItemProgressRingStatus::kDownloading) {
+       views::DrawProgressRing(
+           canvas, gfx::RectFToSkRect(ring_bounds), background_color_,
+@@ -180,6 +353,11 @@
+   SkColor background_color_ = SK_ColorBLACK;
+   SkColor progress_color_ = SK_ColorBLACK;
+   gfx::SlideAnimation scanning_animation_{this};
++  int elvind_count_ = 0;
++  float elvind_arrow_opacity_ = 1.0f;
++  gfx::LinearAnimation elvind_done_{this};
++  elvind::toolbar::DownloadRing elvind_ring_{base::BindRepeating(
++      &DownloadProgressRing::SchedulePaint, base::Unretained(this))};
+ };
+ BEGIN_METADATA(DownloadProgressRing)
+ END_METADATA
+@@ -401,6 +579,12 @@
+                                       int progress_download_count,
+                                       SkColor text_color,
+                                       SkColor background_color) {
++  // Elvind (ADR 10): the number is inside the ring, not in a badge.
++  if (elvind::motion::ShouldAnimate()) {
++    DownloadProgressRing::GetOrInstall(GetButton())
++        .SetElvindCount(is_active ? progress_download_count : 0);
++    progress_download_count = 0;
++  }
+   DownloadsImageBadge::GetOrInstall(GetButton())
+       .UpdateImage(is_active, progress_download_count, text_color,
+                    background_color);

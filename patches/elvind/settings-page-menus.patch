@@ -1,0 +1,30 @@
+Elvind (ADR 17): the menus of the new pages look like the rest of
+them.
+
+diff --git a/chrome/browser/resources/settings/controls/settings_dropdown_menu.css b/chrome/browser/resources/settings/controls/settings_dropdown_menu.css
+--- a/chrome/browser/resources/settings/controls/settings_dropdown_menu.css
++++ b/chrome/browser/resources/settings/controls/settings_dropdown_menu.css
+@@ -24,6 +24,23 @@
+   width: var(--iron-icon-width, 24px);
+ }
+ 
++/* Elvind: the look of its own settings pages. */
++:host-context(elvind-settings-row) .md-select {
++  --color-combobox-container-outline: transparent;
++  --md-select-bg-color: var(--elvind-rest);
++  --md-select-option-bg-color: var(--elvind-card);
++  --md-select-width: auto;
++  border-radius: 7px;
++  font-size: 15px;
++  height: 34px;
++}
++
++@media (max-width: 560px) {
++  :host-context(elvind-settings-row) .md-select {
++    max-width: 170px;
++  }
++}
++
+ /* Hide "Custom" value when unselectable. */
+ option:disabled {
+   display: none;

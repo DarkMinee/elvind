@@ -1,0 +1,90 @@
+Elvind: the check box fills with the Elio gradient, has 4 px corners and a
+tick drawn as a stroke; its own outline only where the shared focus ring
+cannot go (dialogs).
+
+diff --git a/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.css b/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.css
+index 2dc1a9bb3f..c4def8d0be 100644
+--- a/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.css
++++ b/ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.css
+@@ -69,7 +69,7 @@
+   background: none;
+   border: var(--cr-checkbox-border-size) solid
+       var(--cr-checkbox-unchecked-box-color);
+-  border-radius: 2px;
++  border-radius: 4px;
+   box-sizing: border-box;
+   cursor: pointer;
+   display: block;
+@@ -113,12 +113,32 @@
+   }
+ }
+ 
+-#checkbox:focus-visible {
++/* The shared ring (elvind_focus_ring.ts) glides between controls; this
++   outline is only for check boxes in dialogs, where the ring cannot go. */
++:host(:not([elvind-ring])) #checkbox:focus-visible {
+   outline: var(--cr-checkbox-focus-outline,
+       2px solid var(--cr-focus-outline-color));
+   outline-offset: 2px;
+ }
+ 
++/* Elvind (ADR 10): checked, the box fills with the Elio gradient, which
++   falls in like a drop (cr_checkbox.ts), and the tick draws itself. */
++#fill {
++  background: linear-gradient(135deg, #8B5CF6, #FFA985);
++  border-radius: 4px;
++  inset: calc(-1 * var(--cr-checkbox-border-size));
++  opacity: 0;
++  position: absolute;
++}
++
++:host([checked]) #fill {
++  opacity: 1;
++}
++
++:host([disabled]) #fill {
++  background: var(--cr-checkbox-checked-box-color);
++}
++
+ #checkmark {
+   display: block;
+   /* Automatically adjust color of the checkmark SVG in forced colors mode.
+@@ -126,24 +146,29 @@
+    * https://www.w3.org/TR/css-color-adjust-1/#forced-color-adjust-prop */
+   forced-color-adjust: auto;
+   position: relative;
+-  transform: scale(0);
+   z-index: 1;
+ }
+ 
+ #checkmark path {
+-  fill: var(--cr-checkbox-mark-color);
++  fill: none;
++  stroke: #fff;
++  stroke-dasharray: 11;
++  stroke-dashoffset: 11;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.8;
+ }
+ 
+-:host([checked]) #checkmark {
+-  transform: scale(1);
+-  /* Only animate when showing checkmark. */
+-  transition: transform 140ms ease-out;
++:host([checked]) #checkmark path {
++  stroke-dashoffset: 0;
++}
++
++:host([disabled]) #checkmark path {
++  stroke: var(--cr-checkbox-mark-color);
+ }
+ 
+ :host([checked]) #checkbox {
+-  background: var(--cr-checkbox-checked-box-background-color,
+-      var(--cr-checkbox-checked-box-color));
+-  border-color: var(--cr-checkbox-checked-box-color);
++  border-color: transparent;
+ }
+ 
+ #ink {

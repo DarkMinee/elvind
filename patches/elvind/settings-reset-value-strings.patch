@@ -1,0 +1,70 @@
+Elvind: text of the button that puts one setting back to its default value.
+
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10957,6 +10957,7 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="8156703502069041926">Essen</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Natur</translation>
++<translation id="4840967881619955767">Auf den Anfangswert zurücksetzen</translation>
+ <translation id="5542032613887477877">Abstand zum Lösen eines Tabs</translation>
+ <translation id="6065701026983762731">Kurz</translation>
+ <translation id="191428617286245680">Mittel</translation>
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10962,6 +10962,7 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="8156703502069041926">Comida</translation>
+ <translation id="771778114467564423">Deporte</translation>
+ <translation id="64806647005040617">Naturaleza</translation>
++<translation id="4840967881619955767">Volver al valor inicial</translation>
+ <translation id="5542032613887477877">Distancia para separar una pestaña</translation>
+ <translation id="6065701026983762731">Corta</translation>
+ <translation id="191428617286245680">Media</translation>
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10963,6 +10963,7 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="8156703502069041926">Cuisine</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Nature</translation>
++<translation id="4840967881619955767">Revenir à la valeur initiale</translation>
+ <translation id="5542032613887477877">Distance pour détacher un onglet</translation>
+ <translation id="6065701026983762731">Courte</translation>
+ <translation id="191428617286245680">Moyenne</translation>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11067,6 +11067,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="8156703502069041926">Cucina</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Natura</translation>
++<translation id="4840967881619955767">Torna al valore iniziale</translation>
+ <translation id="5542032613887477877">Distanza per staccare una scheda</translation>
+ <translation id="6065701026983762731">Corta</translation>
+ <translation id="191428617286245680">Media</translation>
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10980,6 +10980,7 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="8156703502069041926">Comida</translation>
+ <translation id="771778114467564423">Esporte</translation>
+ <translation id="64806647005040617">Natureza</translation>
++<translation id="4840967881619955767">Voltar ao valor inicial</translation>
+ <translation id="5542032613887477877">Distância para soltar uma guia</translation>
+ <translation id="6065701026983762731">Curta</translation>
+ <translation id="191428617286245680">Média</translation>
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -611,6 +611,9 @@
+     <message name="IDS_SETTINGS_ELVIND_VERTICAL_SIDE" desc="Label of the dropdown menu that puts the vertical tabs column on the left or on the right of the window.">
+       Side of the tabs column
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_RESET_VALUE" desc="Tooltip and accessible name of the button beside a setting that puts it back to its default value." meaning="Elvind reset one setting">
++      Back to the default value
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_DETACH_DISTANCE" desc="Label of the dropdown menu that says how far a tab has to be dragged from the tab strip to become a window." meaning="Elvind tab detach distance">
+       Distance to detach a tab
+     </message>

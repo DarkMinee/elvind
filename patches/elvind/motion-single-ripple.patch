@@ -1,0 +1,28 @@
+Elvind: one click, one ripple. A toolbar button that opens a bubble (shield,
+profile, downloads) kept starting a second ripple when the bubble
+highlighted it, as if it had been clicked twice.
+
+diff --git a/ui/views/animation/ink_drop_impl.cc b/ui/views/animation/ink_drop_impl.cc
+--- a/ui/views/animation/ink_drop_impl.cc
++++ b/ui/views/animation/ink_drop_impl.cc
+@@ -637,7 +637,19 @@
+     return;
+   }
+ 
+-  DestroyHiddenTargetedAnimations();
++  // Elvind: a click that opens a bubble goes ACTION_PENDING, ACTION_TRIGGERED,
++  // ACTIVATED (the bubble highlights its button). Starting over with a new
++  // ripple for the last one looked like a second click: the ripple of the
++  // click stays instead. The same for the press that closes the bubble, which
++  // comes right after DEACTIVATED.
++  const InkDropState old_state = GetTargetInkDropState();
++  const bool same_click = (old_state == InkDropState::ACTION_TRIGGERED &&
++                           ink_drop_state == InkDropState::ACTIVATED) ||
++                          (old_state == InkDropState::DEACTIVATED &&
++                           ink_drop_state == InkDropState::ACTION_PENDING);
++  if (!same_click) {
++    DestroyHiddenTargetedAnimations();
++  }
+   if (!ink_drop_ripple_) {
+     CreateInkDropRipple();
+   }

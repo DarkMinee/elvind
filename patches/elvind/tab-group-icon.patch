@@ -1,0 +1,246 @@
+Elvind: a tab group can have an icon (elvind/tabs/group_icons.h), chosen in its
+editor under the colours. In the horizontal tab strip it comes before the name,
+in the place of the mark of a shared group; without an icon nothing changes.
+
+diff --git a/chrome/browser/ui/views/tabs/BUILD.gn b/chrome/browser/ui/views/tabs/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/BUILD.gn
+@@ -88,6 +88,7 @@ source_set("tab_group_impl") {
+ 
+   deps = [
+     "//elvind/motion",
++    "//elvind/tabs:group_icons",
+     ":base",
+     ":tab",
+     ":tab_group",
+diff --git a/chrome/browser/ui/views/tabs/groups/BUILD.gn b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/groups/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+@@ -96,6 +96,8 @@ source_set("impl") {
+     "//components/strings",
+     "//components/tabs:public",
+     "//components/vector_icons",
++    "//elvind/tabs:group_icon_picker",
++    "//elvind/tabs:group_icons",
+     "//skia",
+     "//third_party/icu",
+     "//ui/accessibility:ax_enums_mojo",
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+@@ -79,6 +79,8 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "elvind/tabs/group_icon_picker.h"
++#include "elvind/tabs/group_icons.h"
+ #include "tab_group_editor_bubble_view.h"
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/accelerators/accelerator.h"
+@@ -448,6 +450,9 @@ void TabGroupEditorBubbleView::OnTabGroupChanged(const TabGroupChange& change) {
+ 
+   if (text_changed) {
+     title_field_->SetText(new_visuals->title());
++    if (elvind_icon_picker_) {
++      elvind_icon_picker_->SetGroupName(new_visuals->title());
++    }
+   }
+ }
+ 
+@@ -480,6 +485,10 @@ void TabGroupEditorBubbleView::UpdateGroup() {
+         shared_tab_group_metrics::TabGroupEditorBubbleAction::kColorChanged);
+   }
+ 
++  if (elvind_icon_picker_) {
++    elvind_icon_picker_->SetGroupName(title_field_->GetText());
++  }
++
+   // If the old close button is being displayed, then update it's text.
+   views::LabelButton* const close_or_delete_button =
+       views::AsViewClass<views::LabelButton>(
+@@ -626,6 +635,7 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
+   }
+   manage_shared_group_button_ = nullptr;
+   color_selector_ = nullptr;
++  elvind_icon_picker_ = nullptr;
+   save_group_icon_ = nullptr;
+   save_group_label_ = nullptr;
+   footer_ = nullptr;
+@@ -643,6 +653,7 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
+     AddChildView(BuildEphemeralGroupButtons());
+     return;
+   }
++  elvind_icon_picker_ = AddChildView(ElvindBuildIconPicker());
+   AddChildView(BuildSeparator());
+ 
+   if (!CanSaveGroups()) {
+@@ -774,6 +785,26 @@ std::unique_ptr<ColorPickerView> TabGroupEditorBubbleView::BuildColorPicker() {
+   return color_selector;
+ }
+ 
++std::unique_ptr<elvind::tabs::GroupIconPicker>
++TabGroupEditorBubbleView::ElvindBuildIconPicker() {
++  const elvind::tabs::GroupIcon* const icon =
++      elvind::tabs::GroupIconStore::From(browser_->GetProfile())->Get(group_);
++  auto picker = std::make_unique<elvind::tabs::GroupIconPicker>(
++      title_field_->GetText(), icon ? icon->id : std::string_view(),
++      base::BindRepeating(&TabGroupEditorBubbleView::ElvindIconPicked,
++                          base::Unretained(this)));
++  const gfx::Insets control_insets = GetControlInsets();
++  picker->SetProperty(views::kMarginsKey,
++                      gfx::Insets::TLBR(control_insets.top(),
++                                        control_insets.left(), 0,
++                                        control_insets.right()));
++  return picker;
++}
++
++void TabGroupEditorBubbleView::ElvindIconPicked(std::string_view id) {
++  elvind::tabs::GroupIconStore::From(browser_->GetProfile())->Set(group_, id);
++}
++
+ std::unique_ptr<views::Label>
+ TabGroupEditorBubbleView::BuildEphemeralGroupTitle() {
+   auto title_label = std::make_unique<views::Label>(
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+@@ -38,6 +38,10 @@ class Separator;
+ }  // namespace views
+ 
+ class ColorPickerView;
++
++namespace elvind::tabs {
++class GroupIconPicker;
++}
+ class ManageSharingRow;
+ 
+ // A dialog for changing a tab group's visual parameters.
+@@ -132,6 +136,8 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+ 
+   std::unique_ptr<views::Separator> BuildSeparator();
+   std::unique_ptr<ColorPickerView> BuildColorPicker();
++  std::unique_ptr<elvind::tabs::GroupIconPicker> ElvindBuildIconPicker();
++  void ElvindIconPicked(std::string_view id);
+   std::unique_ptr<views::Label> BuildEphemeralGroupTitle();
+   std::unique_ptr<views::View> BuildEphemeralGroupButtons();
+   std::unique_ptr<views::LabelButton> BuildNewTabInGroupButton();
+@@ -247,6 +253,7 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+   // RebuildMenuContents.
+   raw_ptr<TitleField> title_field_ = nullptr;
+   raw_ptr<ColorPickerView> color_selector_ = nullptr;
++  raw_ptr<elvind::tabs::GroupIconPicker> elvind_icon_picker_ = nullptr;
+   raw_ptr<Footer> footer_ = nullptr;
+   raw_ptr<ManageSharingRow> manage_shared_group_button_ = nullptr;
+   raw_ptr<views::ImageView> save_group_icon_ = nullptr;
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.cc b/chrome/browser/ui/views/tabs/tab_group_header.cc
+--- a/chrome/browser/ui/views/tabs/tab_group_header.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
+@@ -53,6 +53,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "elvind/motion/motion.h"
+ #include "elvind/motion/motion_tokens.h"
++#include "elvind/tabs/group_icons.h"
+ #include "elvind/tabs/tab_motion.h"
+ #include "base/i18n/rtl.h"
+ #include "ui/compositor/layer.h"
+@@ -322,6 +323,13 @@ void TabGroupHeader::Init(const tab_groups::TabGroupId& group) {
+         *GetIndexOf(title_chip_));
+   }
+   SetGroup(group);
++  if (auto* const browser = tab_slot_controller_->GetBrowserWindowInterface();
++      browser && !elvind_icons_subscription_) {
++    elvind_icons_subscription_ =
++        elvind::tabs::GroupIconStore::From(browser->GetProfile())
++            ->RegisterOnChanged(base::BindRepeating(
++                &TabGroupHeader::ElvindIconsChanged, base::Unretained(this)));
++  }
+   set_context_menu_controller(this);
+   title_chip_->set_context_menu_controller(this);
+ 
+@@ -664,6 +672,14 @@ void TabGroupHeader::VisualsChanged() {
+         tab_slot_controller_->GetGroupColorId(tab_group_id));
+   }
+   should_show_header_icon_ = ShouldShowHeaderIcon();
++  // Elvind: the chosen icon has the place of the mark of a shared group, that
++  // comes first.
++  auto* const browser = tab_slot_controller_->GetBrowserWindowInterface();
++  elvind_icon_ = browser && !is_ephemeral_ && !should_show_header_icon_
++                     ? elvind::tabs::GroupIconStore::From(browser->GetProfile())
++                           ->Get(tab_group_id)
++                     : nullptr;
++  should_show_header_icon_ = should_show_header_icon_ || elvind_icon_;
+ 
+   // Update collapsed state before changing any UI.
+   SetCollapsedState();
+@@ -717,6 +733,26 @@ void TabGroupHeader::VisualsChanged() {
+   }
+ }
+ 
++void TabGroupHeader::ElvindIconsChanged() {
++  const TabGroup* const tab_group =
++      group() ? tab_slot_controller_->GetTabGroup(*group()) : nullptr;
++  if (!tab_group || !tab_group->visual_data() ||
++      elvind::tabs::GroupIconStore::From(
++          tab_slot_controller_->GetBrowserWindowInterface()->GetProfile())
++              ->Get(*group()) == elvind_icon_) {
++    return;
++  }
++  // The chip changes width, so the tabs after it move.
++  for (views::View* view = parent(); view; view = view->parent()) {
++    if (auto* const tab_strip = views::AsViewClass<TabStrip>(view)) {
++      tab_strip->OnGroupVisualsChanged(*group(), tab_group->visual_data(),
++                                       tab_group->visual_data());
++      return;
++    }
++  }
++  VisualsChanged();
++}
++
+ std::u16string TabGroupHeader::ElvindTitleWithCount(int count) const {
+   if (count == 0) {
+     return elvind_base_title_;
+@@ -922,7 +958,11 @@ void TabGroupHeader::UpdateTitleView() {
+ 
+ void TabGroupHeader::UpdateSyncIconView() {
+   sync_icon_->SetVisible(should_show_header_icon_);
+-  if (should_show_header_icon_) {
++  if (elvind_icon_) {
++    sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
++        *elvind_icon_->icon, color_utils::GetColorWithMaxContrast(color_),
++        group_style_->GetSyncIconWidth()));
++  } else if (should_show_header_icon_) {
+     bool use_share_icon = SupportsDataSharing();
+     sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
+         use_share_icon ? features::IsRoundedIconsEnabled() ? kGroupCustomIcon
+diff --git a/chrome/browser/ui/views/tabs/tab_group_header.h b/chrome/browser/ui/views/tabs/tab_group_header.h
+--- a/chrome/browser/ui/views/tabs/tab_group_header.h
++++ b/chrome/browser/ui/views/tabs/tab_group_header.h
+@@ -45,6 +45,10 @@ class View;
+ 
+ class TabGroupUnfocusButton;
+ 
++namespace elvind::tabs {
++struct GroupIcon;
++}
++
+ // View for tab group headers in the tab strip, which are markers of group
+ // boundaries. There is one header for each group, which is included in the tab
+ // strip flow and positioned left of the leftmost tab in the group.
+@@ -148,6 +152,7 @@ class TabGroupHeader : public TabSlotView,
+   // how many tabs it holds; collapsing, the number counts up one tab at a
+   // time.
+   void ElvindUpdateCount(const TabGroup* tab_group);
++  void ElvindIconsChanged();
+   void ElvindCountStep();
+   // The chip swells a little for each tab it takes in, then eases back to its
+   // size. Only a copy of its background, behind it, is scaled: the name and
+@@ -216,6 +221,9 @@ class TabGroupHeader : public TabSlotView,
+   // Elvind: the group's title without the count, the count and the number
+   // shown while it counts up.
+   std::u16string elvind_base_title_;
++  // The icon of the group, before its name; null for none.
++  raw_ptr<const elvind::tabs::GroupIcon> elvind_icon_ = nullptr;
++  base::CallbackListSubscription elvind_icons_subscription_;
+   int elvind_count_ = 0;
+   int elvind_shown_ = 0;
+   base::RepeatingTimer elvind_count_timer_;

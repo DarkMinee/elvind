@@ -1,0 +1,271 @@
+Elvind (ADR 12): the icon of a tab group is a field of the saved group, so it
+is synced with its name and colour. The last change wins; a group that comes
+from a device without this field keeps the icon it has here.
+
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_model.cc b/components/saved_tab_groups/internal/saved_tab_group_model.cc
+index 8194ab45..6c966157 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_model.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_model.cc
+@@ -1120,6 +1120,26 @@ void SavedTabGroupModel::UpdateBookmarkNodeId(
+   }
+ }
+ 
++void SavedTabGroupModel::UpdateElvindIcon(const base::Uuid& id,
++                                          const std::string& icon) {
++  SavedTabGroup* const group = GetMutableGroup(id);
++  CHECK(group);
++  group->SetElvindIcon(icon);
++  // The last change wins between devices.
++  group->SetUpdateTime(base::Time::Now());
++
++  for (auto& observer : observers_) {
++    observer.SavedTabGroupUpdatedLocally(id, /*tab_guid=*/std::nullopt);
++  }
++}
++
++void SavedTabGroupModel::MergeRemoteElvindIcon(const base::Uuid& id,
++                                               const std::string& icon) {
++  SavedTabGroup* const group = GetMutableGroup(id);
++  CHECK(group);
++  group->SetElvindIcon(icon);
++}
++
+ void SavedTabGroupModel::HandleTabGroupRemovedFromSync(int index) {
+   // If this is a shared group that is transitioning to saved, make the
+   // transition complete and that will delete the shared group during the
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_model.h b/components/saved_tab_groups/internal/saved_tab_group_model.h
+index cc1c8707..3a46b4f2 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_model.h
++++ b/components/saved_tab_groups/internal/saved_tab_group_model.h
+@@ -273,6 +273,11 @@ class SavedTabGroupModel {
+   void UpdateBookmarkNodeId(const base::Uuid& id,
+                             const std::optional<base::Uuid>& bookmark_node_id);
+ 
++  // Elvind: the icon of the group (ADR 12), chosen on this device or on
++  // another one. The second does not notify: MergeRemoteGroupMetadata() does.
++  void UpdateElvindIcon(const base::Uuid& id, const std::string& icon);
++  void MergeRemoteElvindIcon(const base::Uuid& id, const std::string& icon);
++
+  private:
+   // Returns mutable group containing tab with ID `saved_tab_guid`, otherwise
+   // returns null.
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc b/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
+index d1144d68..d2b0da9a 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_proto_conversions.cc
+@@ -204,6 +204,11 @@ SavedTabGroup DataToSavedTabGroup(const proto::SavedTabGroupData& data) {
+         base::Uuid::ParseLowercase(specific.group().bookmark_node_id()));
+   }
+ 
++  // Elvind: the icon of the group (ADR 12).
++  if (specific.group().has_elvind_icon()) {
++    group.SetElvindIcon(specific.group().elvind_icon());
++  }
++
+   return group;
+ }
+ 
+@@ -272,6 +277,13 @@ proto::SavedTabGroupData SavedTabGroupToData(
+     pb_group->clear_bookmark_node_id();
+   }
+ 
++  // Elvind: the icon of the group (ADR 12).
++  if (group.elvind_icon().has_value()) {
++    pb_group->set_elvind_icon(group.elvind_icon().value());
++  } else {
++    pb_group->clear_elvind_icon();
++  }
++
+   // Local only fields.
+   if (AreLocalIdsPersisted()) {
+     const auto& local_group_id = group.local_group_id();
+diff --git a/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc b/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
+index 9bd5ed6e..c3af0c92 100644
+--- a/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
++++ b/components/saved_tab_groups/internal/saved_tab_group_sync_bridge.cc
+@@ -430,6 +430,7 @@ SavedTabGroupSyncBridge::TrimAllSupportedFieldsFromRemoteSpecifics(
+     tab_group->clear_pinned_position();
+     tab_group->clear_bookmark_node_id();
+     tab_group->clear_projects_position();
++    tab_group->clear_elvind_icon();
+ 
+     if (tab_group->ByteSizeLong() == 0) {
+       trimmed_specifics.clear_group();
+@@ -798,6 +799,12 @@ void SavedTabGroupSyncBridge::AddDataToLocalStorage(
+       // Resolve the conflict by merging the sync and local data. Once
+       // finished, write the result to the store and update sync with the new
+       // merged result if appropriate.
++      // Elvind: first, so that the update below tells about the icon too. A
++      // device that knows no icons leaves the one of this device (ADR 12).
++      if (specifics.group().has_elvind_icon()) {
++        model_wrapper_->MergeRemoteElvindIcon(group_guid,
++                                              specifics.group().elvind_icon());
++      }
+       existing_group = model_wrapper_->MergeRemoteGroupMetadata(
+           group_guid, base::UTF8ToUTF16(specifics.group().title()),
+           SyncColorToTabGroupColor(specifics.group().color()),
+diff --git a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
+index 7f2509e3..42a18caf 100644
+--- a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
++++ b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.cc
+@@ -98,6 +98,12 @@ const SavedTabGroup* SyncBridgeTabGroupModelWrapper::MergeRemoteGroupMetadata(
+       std::move(last_updater_cache_guid), update_time, updated_by);
+ }
+ 
++void SyncBridgeTabGroupModelWrapper::MergeRemoteElvindIcon(
++    const base::Uuid& group_id,
++    const std::string& icon) {
++  model_->MergeRemoteElvindIcon(group_id, icon);
++}
++
+ const SavedTabGroupTab* SyncBridgeTabGroupModelWrapper::MergeRemoteTab(
+     const SavedTabGroupTab& remote_tab) {
+   return model_->MergeRemoteTab(remote_tab);
+diff --git a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
+index a13ab4fb..70854d03 100644
+--- a/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
++++ b/components/saved_tab_groups/internal/sync_bridge_tab_group_model_wrapper.h
+@@ -78,6 +78,10 @@ class SyncBridgeTabGroupModelWrapper {
+       base::Time update_time,
+       GaiaId updated_by);
+ 
++  // Elvind: updates the icon of the group (ADR 12), without notifying.
++  void MergeRemoteElvindIcon(const base::Uuid& group_id,
++                             const std::string& icon);
++
+   // Updates the tab with the given remote data.
+   const SavedTabGroupTab* MergeRemoteTab(const SavedTabGroupTab& remote_tab);
+ 
+diff --git a/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc b/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
+index b86cb48d..968f561d 100644
+--- a/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
++++ b/components/saved_tab_groups/internal/tab_group_sync_service_impl.cc
+@@ -532,6 +532,15 @@ void TabGroupSyncServiceImpl::UpdateBookmarkNodeId(
+   }
+ }
+ 
++void TabGroupSyncServiceImpl::UpdateElvindIcon(const base::Uuid& sync_id,
++                                               const std::string& icon) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  const SavedTabGroup* tab_group = model_->Get(sync_id);
++  if (tab_group && tab_group->elvind_icon() != icon) {
++    model_->UpdateElvindIcon(sync_id, icon);
++  }
++}
++
+ void TabGroupSyncServiceImpl::AddTab(const LocalTabGroupID& group_id,
+                                      const LocalTabID& tab_id,
+                                      const std::u16string& title,
+diff --git a/components/saved_tab_groups/internal/tab_group_sync_service_impl.h b/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
+index 49102e4a..dc35ca4a 100644
+--- a/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
++++ b/components/saved_tab_groups/internal/tab_group_sync_service_impl.h
+@@ -98,6 +98,8 @@ class TabGroupSyncServiceImpl : public TabGroupSyncService,
+   void UpdateBookmarkNodeId(
+       const base::Uuid& sync_id,
+       std::optional<base::Uuid> bookmark_node_id) override;
++  void UpdateElvindIcon(const base::Uuid& sync_id,
++                        const std::string& icon) override;
+ 
+   void AddTab(const LocalTabGroupID& group_id,
+               const LocalTabID& tab_id,
+diff --git a/components/saved_tab_groups/public/saved_tab_group.cc b/components/saved_tab_groups/public/saved_tab_group.cc
+index 8d2c9222..a484ad49 100644
+--- a/components/saved_tab_groups/public/saved_tab_group.cc
++++ b/components/saved_tab_groups/public/saved_tab_group.cc
+@@ -232,6 +232,11 @@ SavedTabGroup& SavedTabGroup::SetBookmarkNodeId(
+   return *this;
+ }
+ 
++SavedTabGroup& SavedTabGroup::SetElvindIcon(std::optional<std::string> icon) {
++  elvind_icon_ = std::move(icon);
++  return *this;
++}
++
+ SavedTabGroup& SavedTabGroup::SetCollaborationId(
+     std::optional<syncer::CollaborationId> collaboration_id) {
+   collaboration_id_ = std::move(collaboration_id);
+@@ -503,6 +508,7 @@ void SavedTabGroup::RemoveTabImpl(const base::Uuid& saved_tab_guid,
+ 
+ SavedTabGroup SavedTabGroup::CopyBaseFieldsWithTabs() const {
+   SavedTabGroup cloned_group(title(), color(), /*urls=*/{}, position_);
++  cloned_group.SetElvindIcon(elvind_icon_);
+ 
+   for (size_t i = 0; i < saved_tabs().size(); ++i) {
+     const SavedTabGroupTab& tab = saved_tabs()[i];
+diff --git a/components/saved_tab_groups/public/saved_tab_group.h b/components/saved_tab_groups/public/saved_tab_group.h
+index 62e6ecd0..252a2364 100644
+--- a/components/saved_tab_groups/public/saved_tab_group.h
++++ b/components/saved_tab_groups/public/saved_tab_group.h
+@@ -103,6 +103,11 @@ class SavedTabGroup {
+   const std::optional<base::Uuid>& bookmark_node_id() const {
+     return bookmark_node_id_;
+   }
++  // Elvind: the id of the icon of the group (ADR 12, elvind/tabs/group_icons.h):
++  // empty for the first letter of the name, no value if never chosen.
++  const std::optional<std::string>& elvind_icon() const {
++    return elvind_icon_;
++  }
+ 
+   bool is_pinned() const { return position_.has_value(); }
+   bool is_shared_tab_group() const { return collaboration_id_.has_value(); }
+@@ -164,6 +169,7 @@ class SavedTabGroup {
+   SavedTabGroup& SetPosition(size_t position);
+   SavedTabGroup& SetPinned(bool pinned);
+   SavedTabGroup& SetBookmarkNodeId(std::optional<base::Uuid> bookmark_node_id);
++  SavedTabGroup& SetElvindIcon(std::optional<std::string> icon);
+   SavedTabGroup& SetCollaborationId(
+       std::optional<syncer::CollaborationId> collaboration_id);
+   SavedTabGroup& SetSharedGroupStatus(SharedGroupStatus shared_group_status);
+@@ -380,6 +386,9 @@ class SavedTabGroup {
+   // The ID of the bookmark node this group is associated with, if any.
+   // Only used in saved tab group, not shared tab group.
+   std::optional<base::Uuid> bookmark_node_id_;
++
++  // Elvind: see elvind_icon().
++  std::optional<std::string> elvind_icon_;
+ };
+ 
+ }  // namespace tab_groups
+diff --git a/components/saved_tab_groups/public/tab_group_sync_service.h b/components/saved_tab_groups/public/tab_group_sync_service.h
+index 3f55d362..f9649519 100644
+--- a/components/saved_tab_groups/public/tab_group_sync_service.h
++++ b/components/saved_tab_groups/public/tab_group_sync_service.h
+@@ -195,6 +195,10 @@ class TabGroupSyncService : public KeyedService, public base::SupportsUserData {
+       const base::Uuid& sync_id,
+       std::optional<base::Uuid> bookmark_node_id) = 0;
+ 
++  // Elvind: the icon of the group (ADR 12), synced with it.
++  virtual void UpdateElvindIcon(const base::Uuid& sync_id,
++                                const std::string& icon) {}
++
+   // Mutator methods that result in tab metadata mutation.
+   virtual void AddTab(const LocalTabGroupID& group_id,
+                       const LocalTabID& tab_id,
+diff --git a/components/sync/protocol/proto_visitors.h b/components/sync/protocol/proto_visitors.h
+index db77a64d..1d4ca614 100644
+--- a/components/sync/protocol/proto_visitors.h
++++ b/components/sync/protocol/proto_visitors.h
+@@ -1335,6 +1335,7 @@ VISIT_PROTO_FIELDS(const sync_pb::SavedTabGroup& proto) {
+   VISIT(pinned_position);
+   VISIT(bookmark_node_id);
+   VISIT(projects_position);
++  VISIT(elvind_icon);
+ }
+ 
+ VISIT_PROTO_FIELDS(const sync_pb::SavedTabGroupTab& proto) {
+diff --git a/components/sync/protocol/saved_tab_group_specifics.proto b/components/sync/protocol/saved_tab_group_specifics.proto
+index ba9c2daf..2a3d21d5 100644
+--- a/components/sync/protocol/saved_tab_group_specifics.proto
++++ b/components/sync/protocol/saved_tab_group_specifics.proto
+@@ -65,6 +65,10 @@ message SavedTabGroup {
+   // Position of the tab group in the projects panel on Desktop. This will
+   // replace the pinned_position field when the projects panel is launched.
+   optional int64 projects_position = 7;
++
++  // Elvind: the icon the group shows instead of the first letter of its name
++  // (ADR 12). Empty for the letter; missing if it was never chosen.
++  optional string elvind_icon = 1001;
+ }
+ 
+ // Sync protocol datatype extension for saved tab group tabs. SavedTabGroupTab

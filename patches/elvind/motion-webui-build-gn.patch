@@ -1,0 +1,16 @@
+Elvind: builds the two motion files added to cr_elements (tokens and the
+shared focus ring).
+
+diff --git a/ui/webui/resources/cr_elements/BUILD.gn b/ui/webui/resources/cr_elements/BUILD.gn
+index 8ccdda495c..bcd3dcccf6 100644
+--- a/ui/webui/resources/cr_elements/BUILD.gn
++++ b/ui/webui/resources/cr_elements/BUILD.gn
+@@ -19,6 +19,8 @@ build_webui("build") {
+     "cr_button/cr_button.ts",
+     "cr_checkbox/cr_checkbox.html.ts",
+     "cr_checkbox/cr_checkbox.ts",
++    "elvind_focus_ring.ts",
++    "elvind_motion.ts",
+     "cr_icon/cr_icon.ts",
+     "cr_icon/cr_iconset.html.ts",
+     "cr_icon/cr_iconset.ts",

@@ -1,0 +1,20 @@
+Elvind: when the drag of an open group closes it, its tabs go away at once, as
+the group does. They stayed until the end of the animation: in the wide column
+the X of the active tab floated below the chip, with a thin line of its shape.
+
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+@@ -515,7 +515,11 @@ void TabGroupView::OnDataChanged() {
+ 
+   // If the tab group is not collapsed (or if we are not animating the collapse)
+   // update child visibility immediately.
+-  if (!tab_group_visual_data_.is_collapsed() || !ShouldAnimateLayout()) {
++  // Elvind: a group closes at once as its drag starts, so its tabs go at once
++  // too. Left to the end of the animation, the X of the active one floated below
++  // the chip, with a thin line of its shape.
++  if (!tab_group_visual_data_.is_collapsed() || !ShouldAnimateLayout() ||
++      IsDragging()) {
+     UpdateChildVisibilityForCollapseState(
+         tab_group_visual_data_.is_collapsed());
+   }

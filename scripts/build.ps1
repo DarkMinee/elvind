@@ -11,14 +11,17 @@
   checks (DCHECKs) on, which non-official builds enable by default: they catch
   mistakes early and make pages several times slower (Speedometer about 7x).
   Official: built like the public versions of Chrome and Brave (no DCHECKs,
-  link-time optimization). Slower to build; use it for benchmarks and the
-  installer.
+  link-time optimization). Slower to build; use it for benchmarks.
+  Beta: the build that is published, an official build with profile-guided
+  optimization (PGO) from Google's published profiles, plus the installer
+  (ADR 13). Downloads the profiles with fetch-pgo-profiles.ps1 and takes a
+  few hours.
   Debug: for investigating problems.
 #>
 [CmdletBinding()]
 param(
     [string]$WorkDir,
-    [ValidateSet('Release', 'Official', 'Debug')]
+    [ValidateSet('Release', 'Official', 'Debug', 'Beta')]
     [string]$Config = 'Release'
 )
 
@@ -39,14 +42,20 @@ $env:PATH = "$depotTools;$env:PATH"
 # Local Visual Studio and Windows SDK, also when installed outside C:.
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 
-if ($Config -eq 'Release') {
+if ($Config -eq 'Beta') {
+    & (Join-Path $PSScriptRoot 'fetch-pgo-profiles.ps1') -WorkDir $WorkDir
+    $gnArgs = @('is_official_build = true', 'is_debug = false',
+        'is_component_build = false', 'chrome_pgo_phase = 2',
+        'symbol_level = 0', 'blink_symbol_level = 0')
+}
+elseif ($Config -eq 'Release') {
     # Faster builds: no debug symbols, one big chrome.dll.
     $gnArgs = @('is_debug = false', 'is_component_build = false',
         'symbol_level = 0', 'blink_symbol_level = 0')
 }
 elseif ($Config -eq 'Official') {
     # As the public builds of Chrome, without profile-guided optimization
-    # (its profiles are downloaded from Google: not used for now).
+    # (only Beta uses the profiles, which are downloaded from Google).
     $gnArgs = @('is_official_build = true', 'is_debug = false',
         'is_component_build = false', 'chrome_pgo_phase = 0',
         'symbol_level = 0', 'blink_symbol_level = 0')
@@ -88,7 +97,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "gn gen failed ($LASTEXITCODE)" }
 
     Write-Host 'Building chrome (the first build takes hours)...'
-    autoninja -C $outDir chrome
+    $targets = @('chrome')
+    if ($Config -eq 'Beta') { $targets += 'mini_installer' }
+    autoninja -C $outDir @targets
     if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 }
 finally {
@@ -96,4 +107,4 @@ finally {
 }
 
 Write-Host ''
-Write-Host "Done. Start the browser with: $src\$outDir\chrome.exe"
+Write-Host "Done. Start the browser with: $src\$outDir\elvind.exe"

@@ -1,0 +1,173 @@
+Elvind: in a column of icons the tabs of a split view have the same square of
+28 px as the others, and a pinned pair one outline as wide around both.
+
+diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.cc b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+@@ -22,6 +22,9 @@
+ #include "components/tabs/public/tab_collection_types.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/tabs/group_chip.h"
++#include "ui/gfx/geometry/insets_f.h"
++#include "ui/gfx/geometry/rect_f.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/views/border.h"
+@@ -32,6 +35,40 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
+ 
++namespace {
++
++// Elvind: the outline goes around the fill, not around the view.
++class ElvindPairBorder : public views::Border {
++ public:
++  ElvindPairBorder(int thickness, float corner_radius, ui::ColorId color)
++      : thickness_(thickness), corner_radius_(corner_radius) {
++    set_color(color);
++  }
++
++  // views::Border:
++  void Paint(const views::View& view, gfx::Canvas* canvas) override {
++    cc::PaintFlags flags;
++    flags.setStrokeWidth(thickness_);
++    flags.setColor(color().ResolveToSkColor(view.GetColorProvider()));
++    flags.setStyle(cc::PaintFlags::kStroke_Style);
++    flags.setAntiAlias(true);
++    const float half = thickness_ / 2.0f;
++    gfx::RectF bounds = views::AsViewClass<SplitTabView>(&view)->ElvindFill();
++    bounds.Inset(half);
++    canvas->DrawRoundRect(bounds, corner_radius_ - half, flags);
++  }
++  gfx::Insets GetInsets() const override { return gfx::Insets(thickness_); }
++  gfx::Size GetMinimumSize() const override {
++    return gfx::Size(thickness_ * 2, thickness_ * 2);
++  }
++
++ private:
++  const int thickness_;
++  const float corner_radius_;
++};
++
++}  // namespace
++
+ SplitTabView::SplitTabView(TabCollectionNode* collection_node)
+     : orientation_(collection_node->orientation()),
+       collection_node_(collection_node),
+@@ -66,6 +103,16 @@ SplitTabView::SplitTabView(TabCollectionNode* collection_node)
+ 
+ SplitTabView::~SplitTabView() = default;
+ 
++gfx::RectF SplitTabView::ElvindFill() const {
++  gfx::RectF fill(GetLocalBounds());
++  if (orientation_ == TabStripOrientation::kVertical) {
++    const float inset =
++        (TabView::CollapsedWidth() - elvind::tabs::GroupChip::kSize) / 2.0f;
++    fill.Inset(inset * TabView::ElvindClosed(this));
++  }
++  return fill;
++}
++
+ void SplitTabView::OnThemeChanged() {
+   views::View::OnThemeChanged();
+   UpdateBorder();
+@@ -114,7 +161,9 @@ void SplitTabView::OnPaint(gfx::Canvas* canvas) {
+       const float corner_radius =
+           GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) -
+           GetInsets().top() / 2.0;
+-      canvas->DrawRoundRect(GetContentsBounds(), corner_radius, flags);
++      gfx::RectF fill = ElvindFill();
++      fill.Inset(gfx::InsetsF(GetInsets()));
++      canvas->DrawRoundRect(fill, corner_radius, flags);
+     }
+   }
+ 
+@@ -211,7 +260,7 @@ void SplitTabView::UpdateBorder() {
+   if (pinned_) {
+     const bool is_frame_active =
+         GetWidget() ? GetWidget()->ShouldPaintAsActive() : true;
+-    SetBorder(views::CreateRoundedRectBorder(
++    SetBorder(std::make_unique<ElvindPairBorder>(
+         GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness),
+         GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
+         is_frame_active ? kColorTabDividerFrameActive
+diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.h b/chrome/browser/ui/views/tabs/common/split_tab_view.h
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.h
+@@ -66,6 +66,10 @@ class SplitTabView : public TabCollectionZOrderManager,
+ 
+   const TabCollectionNode* collection_node() const { return collection_node_; }
+ 
++  // Elvind: the outline of a pinned pair. In a column of icons it is as wide as
++  // the squares of the other tabs.
++  gfx::RectF ElvindFill() const;
++
+  private:
+   void ResetCollectionNode();
+   void OnDataChanged();
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -574,23 +574,28 @@ std::optional<SkColor> TabView::GetBackgroundColor() {
+   return std::nullopt;
+ }
+ 
+-gfx::RectF TabView::ElvindFill() const {
+-  gfx::RectF fill(GetLocalBounds());
+-  if (orientation_ != TabStripOrientation::kVertical || split_) {
+-    return fill;
+-  }
++// static
++float TabView::ElvindClosed(const views::View* view) {
+   const views::View* const strip =
+-      GetTabStripView(const_cast<TabView*>(this));
++      GetTabStripView(const_cast<views::View*>(view));
+   if (!strip) {
+-    return fill;
++    return 0;
+   }
+-  constexpr float kSquare = elvind::tabs::GroupChip::kSize;
+   // The fill is as big as the tab once the column is this much wider.
+   constexpr float kGrows = 48;
+-  const float closed =
+-      1 - std::clamp(
+-              (strip->width() - tabs::kVerticalTabStripCollapsedWidth) / kGrows,
+-              0.0f, 1.0f);
++  return 1 - std::clamp((strip->width() -
++                         tabs::kVerticalTabStripCollapsedWidth) /
++                            kGrows,
++                        0.0f, 1.0f);
++}
++
++gfx::RectF TabView::ElvindFill() const {
++  gfx::RectF fill(GetLocalBounds());
++  if (orientation_ != TabStripOrientation::kVertical || (split_ && pinned_)) {
++    return fill;
++  }
++  constexpr float kSquare = elvind::tabs::GroupChip::kSize;
++  const float closed = ElvindClosed(this);
+   fill.Inset(gfx::InsetsF::VH((height() - kSquare) / 2 * closed,
+                               (CollapsedWidth() - kSquare) / 2 * closed));
+   return fill;
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.h b/chrome/browser/ui/views/tabs/common/tab_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_view.h
+@@ -101,6 +101,9 @@ class TabView : public views::View,
+   // square as big as the chip of a group, around the icon; it grows to the
+   // whole tab while the column opens.
+   gfx::RectF ElvindFill() const;
++  // From 1 in a column of icons to 0 in an open one, for a view in the column.
++  static float ElvindClosed(const views::View* view);
++  static int CollapsedWidth();
+   // Elvind (ADR 10, "Si stacca un pezzo"): the slot of a copy stays closed
+   // until its piece has swollen out of the tab above.
+   void ElvindHoldSlot(bool held);
+@@ -214,7 +217,6 @@ class TabView : public views::View,
+   bool IsDragging() const;
+ 
+   static int UncollapsedMinWidth();
+-  static int CollapsedWidth();
+ 
+   bool IsInExpandOnHover(int width) const;
+ 

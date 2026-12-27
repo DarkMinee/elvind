@@ -1,0 +1,15 @@
+Elvind: at startup, continue where the user left off by default.
+
+diff --git a/chrome/browser/prefs/session_startup_pref.cc b/chrome/browser/prefs/session_startup_pref.cc
+--- a/chrome/browser/prefs/session_startup_pref.cc
++++ b/chrome/browser/prefs/session_startup_pref.cc
+@@ -70,7 +70,8 @@
+   return SessionStartupPref::LAST;
+ #else
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+-  if (features::kSetDefaultToContinueSession.Get()) {
++  // Elvind: it continues where it was left (David, 2026-12-12).
++  if ((true)) {
+     return SessionStartupPref::LAST;
+   }
+ #elif BUILDFLAG(IS_ANDROID)

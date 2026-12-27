@@ -1,0 +1,167 @@
+Elvind: the look of the switch (ADR 10): a 36 x 20 track, a white 16 px
+knob, the Elio gradient when on (#fill), no ripple, its own outline only
+where the shared focus ring cannot go (dialogs).
+
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+index 81d33bf3c3..370bae51d5 100644
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+@@ -85,107 +85,78 @@
+   --cr-toggle-bar-border: none;
+ }
+ 
+-#bar {
+-  background-color: var(--cr-toggle-unchecked-bar-color);
+-  border: var(--cr-toggle-bar-border);
+-  border-radius: 50px;
+-  box-sizing: border-box;
++/* Elvind (ADR 10, "Switches and check boxes"): a 36 x 20 track with a white
++   16 px knob shaped like a drop; when on, the Elio gradient (violet to peach)
++   fills the track. The knob's movement is in cr_toggle.ts. Positions are
++   left to right; #track is mirrored in right-to-left pages. */
++#track {
+   display: block;
+-  height: 16px;
+-  left: 3px;
+-  opacity: 1;
+-  position: initial;
+-  top: 2px;
+-  transition: background-color linear 80ms;
+-  width: var(--cr-toggle-bar-width);
+-  z-index: 0;
++  height: 20px;
++  position: relative;
++  width: 36px;
+ }
+ 
+-:host([checked]) #bar {
+-  background-color: var(--cr-toggle-checked-bar-color);
+-  opacity: 1;
++:host-context([dir=rtl]) #track {
++  transform: scaleX(-1);
+ }
+ 
+-:host(:focus-visible) #bar {
+-  outline: 2px solid var(--cr-toggle-checked-bar-color);
+-  outline-offset: 2px;
++:host([disabled]) #track {
++  opacity: .45;
+ }
+ 
+-#knob {
+-  /* Distance between knob center to the edge of the control is the same
+-     for both checked and unchecked. */
+-  --cr-toggle-knob-center-edge-distance_: 8px;
+-
+-  /* Direction for on/off states
+-      - +1 means 'off' to the left, 'on' to the right, used in LTR.
+-      - -1 means 'off' to the right, 'on' to the left, used in RTL. */
+-  --cr-toggle-knob-direction_: 1;
+-
+-  /* Absolute distance from the center position to either left or
+-     right. */
+-  --cr-toggle-knob-travel-distance_: calc(
+-      0.5 * var(--cr-toggle-bar-width) -
+-      var(--cr-toggle-knob-center-edge-distance_));
+-
+-  /* Positions in the horizontal (x-axis) dimension that the knob can be
+-    in. The center position is only used for calculations, and is never
+-    presented to the user. */
+-  --cr-toggle-knob-position-center_: calc(
+-      0.5 * var(--cr-toggle-bar-width) + -50%);
+-  --cr-toggle-knob-position-start_: calc(
+-      var(--cr-toggle-knob-position-center_) -
+-      var(--cr-toggle-knob-direction_) *
+-      var(--cr-toggle-knob-travel-distance_));
+-  --cr-toggle-knob-position-end_: calc(
+-      var(--cr-toggle-knob-position-center_) +
+-      var(--cr-toggle-knob-direction_) *
+-      var(--cr-toggle-knob-travel-distance_));
+-
+-  background-color: var(--cr-toggle-unchecked-button-color);
+-  border-radius: 50%;
+-  box-shadow: none;
++#bar {
++  background-color: var(--cr-toggle-unchecked-bar-color);
++  border-radius: 10px;
+   display: block;
+-  height: var(--cr-toggle-knob-diameter);
++  height: 100%;
++  overflow: hidden;
++  position: relative;
++  width: 100%;
++}
++
++#fill {
++  background: linear-gradient(90deg, #8B5CF6, #FFA985);
++  border-radius: 10px;
++  clip-path: inset(0 100% 0 0 round 10px);
++  inset: 0;
+   position: absolute;
+-  top: 50%;
+-  transform: translate(var(--cr-toggle-knob-position-start_), -50%);
+-  transition: transform linear 80ms, background-color linear 80ms,
+-      width linear 80ms, height linear 80ms;
+-  width: var(--cr-toggle-knob-diameter);
+-  z-index: 1;
+ }
+ 
+-:host([checked]) #knob {
+-  background-color: var(--cr-toggle-checked-button-color);
+-  transform: translate(var(--cr-toggle-knob-position-end_), -50%);
++:host([checked]) #fill {
++  clip-path: inset(0 0 0 0 round 10px);
+ }
+ 
+-:host-context([dir=rtl]) #knob {
+-  left: 0;
+-  /* Flip the knob's on/off direction for RTL */
+-  --cr-toggle-knob-direction_: -1;
++:host(:hover) #bar {
++  filter: brightness(1.06);
+ }
+ 
+-:host([checked]:active) #knob,
+-:host([checked]:hover) #knob {
+-  --cr-toggle-checked-button-color:
+-      var(--color-toggle-button-thumb-on-hover,
+-          var(--cr-fallback-color-primary-container));
++/* The shared ring (elvind_focus_ring.ts) glides between controls; this
++   outline is only for switches in dialogs, where the ring cannot go. */
++:host(:focus-visible:not([elvind-ring])) #bar {
++  outline: 2px solid #8B5CF6;
++  outline-offset: 2px;
+ }
+ 
+-:host(:hover) #knob::before {
+-  background-color: var(--cr-hover-on-subtle-background-color);
+-  border-radius: 50%;
+-  content: '';
+-  height: var(--cr-toggle-ripple-diameter);
+-  left: 50%;
++#knob {
++  background-color: #fff;
++  border-radius: 8px;
++  box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
++  display: block;
++  height: 16px;
++  left: 2px;
+   position: absolute;
+-  top: 50%;
+-  transform: translate(-50%, -50%);
+-  width: var(--cr-toggle-ripple-diameter);
++  top: 2px;
++  width: 16px;
++  z-index: 1;
++}
++
++:host([checked]) #knob {
++  left: 18px;
+ }
+ 
++/* The press feedback is the drop flattening (cr_toggle.ts), not a ripple. */
+ #ink {
++  display: none;
+   --paper-ripple-opacity: 1;
+   color: var(--cr-toggle-unchecked-ripple-color);
+   height: var(--cr-toggle-ripple-diameter);

@@ -1,0 +1,18 @@
+// Lucide 0.460.0, icons/shopping-cart.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+CIRCLE, 8, 21, 1,
+CIRCLE, 19, 21, 1,
+MOVE_TO, 2.05f, 2.05f,
+LINE_TO, 4.05f, 2.05f,
+MOVE_TO, 4.05f, 2.05f,
+LINE_TO, 6.71f, 14.47f,
+ARC_TO, 2, 2, 0, 0, 0, 8.71f, 16.05f,
+LINE_TO, 18.49f, 16.05f,
+ARC_TO, 2, 2, 0, 0, 0, 20.44f, 14.48f,
+LINE_TO, 22.09f, 7.05f,
+MOVE_TO, 22.09f, 7.05f,
+LINE_TO, 5.12f, 7.05f,

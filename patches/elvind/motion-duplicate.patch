@@ -1,0 +1,41 @@
+Elvind: a duplicated tab comes out of its source as a drop (ADR 10).
+
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -206,6 +206,7 @@
+ #include "content/public/common/content_switches.h"
+ #include "content/public/common/url_constants.h"
+ #include "content/public/common/url_utils.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "pdf/buildflags.h"
+ #include "printing/buildflags/buildflags.h"
+@@ -404,8 +405,16 @@
+     int add_types = AddTabTypes::ADD_ACTIVE | AddTabTypes::ADD_INHERIT_OPENER |
+                     (pinned ? AddTabTypes::ADD_PINNED : 0);
+     const auto old_group = tab_strip_model->GetTabGroupForTab(index);
++    // Elvind (ADR 10, "Si stacca un pezzo"): the tab strip shows the copy
++    // coming off the tab beside it.
++    if (dst_index == index + 1) {
++      elvind::tabs::SetDuplicating(index == tab_strip_model->active_index()
++                                       ? elvind::tabs::Duplicated::kActiveTab
++                                       : elvind::tabs::Duplicated::kOtherTab);
++    }
+     tab_strip_model->InsertWebContentsAt(dst_index, std::move(contents_dupe),
+                                          add_types, old_group);
++    elvind::tabs::SetDuplicating(elvind::tabs::Duplicated::kNone);
+   } else {
+     CreateAndShowNewWindowWithContents(std::move(contents_dupe), browser);
+   }
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -852,6 +852,7 @@
+       ":tab_dialogs",
+       ":ui_features",
+       ":url_identity",
++      "//elvind/tabs:tab_motion",
+       "//base",
+       "//build:branding_buildflags",
+       "//chrome/app:command_ids",

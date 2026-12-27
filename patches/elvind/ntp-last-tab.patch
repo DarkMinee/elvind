@@ -1,0 +1,17 @@
+Elvind (ADR 11, 14): Elvind's new tab page is a new tab page also for the
+rule of the last tab (it cannot be closed when it is the only tab left).
+
+diff --git a/chrome/browser/ui/browser_tab_strip_model_delegate.cc b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+index 5fed3bf..3b45e69 100644
+--- a/chrome/browser/ui/browser_tab_strip_model_delegate.cc
++++ b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+@@ -392,7 +392,8 @@ bool BrowserTabStripModelDelegate::ElvindIsNewTabPage(
+        {contents->GetLastCommittedURL(), contents->GetVisibleURL()}) {
+     if (url.SchemeIs(content::kChromeUIScheme) &&
+         (url.host() == chrome::kChromeUINewTabHost ||
+-         url.host() == chrome::kChromeUINewTabPageHost)) {
++         url.host() == chrome::kChromeUINewTabPageHost ||
++         url.host() == chrome::kChromeUINewTabPageThirdPartyHost)) {
+       continue;
+     }
+     if (url.is_empty() || url == GURL(url::kAboutBlankURL)) {

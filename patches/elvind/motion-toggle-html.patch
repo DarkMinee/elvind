@@ -1,0 +1,18 @@
+Elvind: the switch gets a #track, mirrored in right-to-left pages, and a
+#fill for the gradient.
+
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.html.ts b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.html.ts
+index 9d3b414ffd..bdd0331dee 100644
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.html.ts
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.html.ts
+@@ -8,6 +8,8 @@ import type {CrToggleElement} from './cr_toggle.js';
+ 
+ export function getHtml(this: CrToggleElement) {
+   return html`
+-<span id="bar"></span>
+-<span id="knob"></span>`;
++<span id="track">
++  <span id="bar"><span id="fill"></span></span>
++  <span id="knob"></span>
++</span>`;
+ }

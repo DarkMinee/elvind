@@ -1,0 +1,186 @@
+Elvind (sync, ADR 7): in History, "Tabs from other devices" says that sync is
+off and leads to Settings > Sync. With a sync code the tabs of the other
+devices stay in the page, though nobody is signed in to a Google account.
+
+diff --git a/chrome/browser/resources/history/browser_proxy.ts b/chrome/browser/resources/history/browser_proxy.ts
+index 75b5896e..92ea9ac1 100644
+--- a/chrome/browser/resources/history/browser_proxy.ts
++++ b/chrome/browser/resources/history/browser_proxy.ts
+@@ -22,6 +22,8 @@ export interface HistoryIdentityState {
+   signIn: HistorySignInState;
+   tabsSync: SyncState;
+   historySync: SyncState;
++  // Elvind: whether this device has a sync code (ADR 7).
++  elvindSync?: boolean;
+ }
+ // LINT.ThenChange(/chrome/browser/ui/webui/history/history_login_handler.cc:GetHistoryIdentityStateDict)
+ 
+diff --git a/chrome/browser/resources/history/synced_device_manager.css b/chrome/browser/resources/history/synced_device_manager.css
+index 5dfce3df..a007e366 100644
+--- a/chrome/browser/resources/history/synced_device_manager.css
++++ b/chrome/browser/resources/history/synced_device_manager.css
+@@ -170,3 +170,13 @@ history-synced-device-card {
+ #history-sync-optin {
+   display: none !important;
+ }
++
++/* Elvind: the line shown while sync is off. */
++#elvindSyncOff {
++  flex-direction: column;
++  gap: 8px;
++}
++
++#elvindSyncOff a {
++  color: var(--cr-link-color);
++}
+diff --git a/chrome/browser/resources/history/synced_device_manager.html.ts b/chrome/browser/resources/history/synced_device_manager.html.ts
+index b4d4a81b..ad6c897b 100644
+--- a/chrome/browser/resources/history/synced_device_manager.html.ts
++++ b/chrome/browser/resources/history/synced_device_manager.html.ts
+@@ -31,6 +31,14 @@ export function getHtml(this: HistorySyncedDeviceManagerElement) {
+   ${this.noSyncedTabsMessage_()}
+ </div>
+ 
++${this.showElvindSyncOff_() ? html`
++  <!-- Elvind: sync is off (ADR 7). -->
++  <div id="elvindSyncOff" class="centered-message">
++    <div>$i18n{elvindHistorySyncOff}</div>
++    <a href="chrome://settings/people">$i18n{elvindHistorySyncOffLink}</a>
++  </div>
++` : ''}
++
+ <div id="signInGuide"
+     ?hidden="${
+         !this.showSignInGuide_() || this.replaceSyncPromosWithSignInPromos_}">
+diff --git a/chrome/browser/resources/history/synced_device_manager.ts b/chrome/browser/resources/history/synced_device_manager.ts
+index 90a83fd9..d1ff028e 100644
+--- a/chrome/browser/resources/history/synced_device_manager.ts
++++ b/chrome/browser/resources/history/synced_device_manager.ts
+@@ -354,6 +354,13 @@ export class HistorySyncedDeviceManagerElement extends
+    * Decide whether or not should display no synced tabs message.
+    */
+   protected showNoSyncedMessage_(): boolean {
++    // Elvind: nobody signs in; what counts is the sync code (ADR 7).
++    if (this.historyIdentityState_.elvindSync !== undefined &&
++        !this.guestSession_) {
++      return this.historyIdentityState_.elvindSync &&
++          this.syncedDevices_.length === 0;
++    }
++
+     if (this.guestSession_ || this.isTabsSyncDisabled_()) {
+       return true;
+     }
+@@ -362,6 +369,14 @@ export class HistorySyncedDeviceManagerElement extends
+         this.isTabsSyncTurnedOn_() && this.syncedDevices_.length === 0;
+   }
+ 
++  /**
++   * Elvind: with sync off, a line that leads to Settings > Sync (ADR 7).
++   */
++  protected showElvindSyncOff_(): boolean {
++    return this.historyIdentityState_.elvindSync === false &&
++        !this.guestSession_;
++  }
++
+   /**
+    * Shows the signin guide when the user is not signed in, signin is allowed
+    * and not in a guest session.
+@@ -437,6 +452,13 @@ export class HistorySyncedDeviceManagerElement extends
+ 
+     this.fire('history-view-changed');
+ 
++    // Elvind: with a sync code the tabs of the other devices stay, though
++    // nobody is signed in (ADR 7).
++    if (this.historyIdentityState_.elvindSync) {
++      this.updateSyncedDevices_();
++      return;
++    }
++
+     if (this.replaceSyncPromosWithSignInPromos_) {
+       // User signed out, syncing without tabs, or disabled sync in general =>
+       // clear synced device list.
+diff --git a/chrome/browser/ui/webui/history/BUILD.gn b/chrome/browser/ui/webui/history/BUILD.gn
+index 17c9e830..1239eb97 100644
+--- a/chrome/browser/ui/webui/history/BUILD.gn
++++ b/chrome/browser/ui/webui/history/BUILD.gn
+@@ -73,6 +73,7 @@ source_set("history") {
+     "//components/user_education/webui",
+     "//components/user_education/webui:mojo_bindings",
+     "//content/public/browser",
++    "//elvind/sync:sync_code",
+     "//mojo/public/cpp/bindings",
+     "//net",
+     "//ui/base",
+diff --git a/chrome/browser/ui/webui/history/history_identity_state_watcher.cc b/chrome/browser/ui/webui/history/history_identity_state_watcher.cc
+index 1ec051ae..a0b35558 100644
+--- a/chrome/browser/ui/webui/history/history_identity_state_watcher.cc
++++ b/chrome/browser/ui/webui/history/history_identity_state_watcher.cc
+@@ -42,6 +42,11 @@ HistoryIdentityState HistoryIdentityStateWatcher::GetHistoryIdentityState()
+       GetSyncStateForType(syncer::UserSelectableType::kTabs);
+   identity_state.history_sync =
+       GetSyncStateForType(syncer::UserSelectableType::kHistory);
++  // Elvind: the sync account is the chain (ADR 7, SyncAuthManager).
++  identity_state.elvind_sync =
++      sync_service_ &&
++      sync_service_->GetAccountInfo().account_id.ToString().starts_with(
++          "elvind-chain-");
+   return identity_state;
+ }
+ 
+diff --git a/chrome/browser/ui/webui/history/history_identity_state_watcher.h b/chrome/browser/ui/webui/history/history_identity_state_watcher.h
+index 1e8b018c..0ce34f97 100644
+--- a/chrome/browser/ui/webui/history/history_identity_state_watcher.h
++++ b/chrome/browser/ui/webui/history/history_identity_state_watcher.h
+@@ -45,6 +45,8 @@ struct HistoryIdentityState {
+   SignIn sign_in = SignIn::kSignedOut;
+   SyncState tab_sync = SyncState::kTurnedOff;
+   SyncState history_sync = SyncState::kTurnedOff;
++  // Elvind: whether sync runs with a sync code (ADR 7).
++  bool elvind_sync = false;
+ 
+   bool operator==(const HistoryIdentityState& other) const = default;
+ };
+diff --git a/chrome/browser/ui/webui/history/history_login_handler.cc b/chrome/browser/ui/webui/history/history_login_handler.cc
+index a1901b34..bd866af5 100644
+--- a/chrome/browser/ui/webui/history/history_login_handler.cc
++++ b/chrome/browser/ui/webui/history/history_login_handler.cc
+@@ -17,8 +17,10 @@
+ #include "components/signin/public/base/signin_switches.h"
+ #include "components/signin/public/identity_manager/account_info.h"
+ #include "components/signin/public/identity_manager/identity_manager.h"
++#include "components/prefs/pref_service.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_ui.h"
++#include "elvind/sync/sync_code.h"
+ #include "ui/webui/resources/cr_components/history/history.mojom.h"
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -147,6 +149,12 @@ base::DictValue HistoryLoginHandler::GetHistoryIdentityStateDict() {
+   dict.Set("tabsSync", static_cast<int>(history_identity_state.tab_sync));
+   dict.Set("historySync",
+            static_cast<int>(history_identity_state.history_sync));
++  // Elvind: from the stored code, which is there before the chain is loaded
++  // at start (ADR 7).
++  dict.Set("elvindSync", !Profile::FromWebUI(web_ui())
++                              ->GetPrefs()
++                              ->GetString(elvind::sync::kSyncCodePref)
++                              .empty());
+   return dict;
+ }
+ // LINT.ThenChange(/chrome/browser/resources/history/browser_proxy.ts:HistoryIdentityState)
+diff --git a/chrome/browser/ui/webui/history/history_ui.cc b/chrome/browser/ui/webui/history/history_ui.cc
+index a13fbd2e..31820401 100644
+--- a/chrome/browser/ui/webui/history/history_ui.cc
++++ b/chrome/browser/ui/webui/history/history_ui.cc
+@@ -94,7 +94,10 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
+        IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_PENDING_SIGN_IN},
+       {"syncHistoryPromoBodyPendingSignInSyncHistoryOn",
+        IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_PENDING_SIGN_IN_SYNC_HISTORY_ON},
+-      {"verifyItsYou", IDS_VERIFY_IT_IS_YOU}};
++      {"verifyItsYou", IDS_VERIFY_IT_IS_YOU},
++      // Elvind: the line shown while sync is off (ADR 7).
++      {"elvindHistorySyncOff", IDS_ELVIND_HISTORY_SYNC_OFF},
++      {"elvindHistorySyncOffLink", IDS_ELVIND_HISTORY_SYNC_OFF_LINK}};
+   source->AddLocalizedStrings(kStrings);
+ 
+   source->AddLocalizedString("turnOnSyncHistoryButton",

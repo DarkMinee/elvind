@@ -1,0 +1,14 @@
+Elvind: the tab preview uses //elvind/motion:flight (ADR 10).
+
+diff --git a/chrome/browser/ui/views/tabs/hovercard/BUILD.gn b/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
+@@ -77,6 +77,8 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    "//elvind/motion",
++    "//elvind/motion:flight",
+     ":hovercard",
+     ":hovercard_helpers",
+     "//base",

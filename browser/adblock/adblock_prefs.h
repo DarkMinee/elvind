@@ -33,6 +33,9 @@ inline constexpr char kAllowedSitesPref[] = "elvind.adblock.allowed_sites";
 inline constexpr char kCustomListsPref[] = "elvind.adblock.custom_lists";
 // The user's own rules, in Adblock Plus syntax.
 inline constexpr char kCustomRulesPref[] = "elvind.adblock.custom_rules";
+// "Aggressive" blocking level: adds the lists against cookie banners and
+// other annoyances. Off ("Standard") by default.
+inline constexpr char kAggressivePref[] = "elvind.adblock.aggressive";
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry);

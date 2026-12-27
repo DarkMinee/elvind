@@ -1,0 +1,151 @@
+Elvind: closing the last tab of the browser opens a new tab in its place instead
+of closing the window, and a lone new tab cannot be closed (Ctrl+W does nothing,
+its close button is faded): the browser closes with the X of its window. Only
+for the last normal window; other windows and incognito close as usual. A
+setting turns it off (elvind::tabs::kKeepWindowOpenPref).
+
+diff --git a/chrome/browser/ui/tabs/tab_strip_model_delegate.h b/chrome/browser/ui/tabs/tab_strip_model_delegate.h
+--- a/chrome/browser/ui/tabs/tab_strip_model_delegate.h
++++ b/chrome/browser/ui/tabs/tab_strip_model_delegate.h
+@@ -193,6 +193,14 @@
+   // Returns whether this tab strip model is for a web app.
+   virtual bool IsForWebApp() = 0;
+ 
++  // Elvind: whether closing all the tabs of this strip, one by one, would close
++  // the browser and the user does not want that: a new tab then takes the
++  // place of the last one.
++  virtual bool ElvindKeepWindowOpen();
++  // Whether `contents` is a new tab page, which then cannot be closed when it
++  // is the last tab.
++  virtual bool ElvindIsNewTabPage(content::WebContents* contents);
++
+   // Copies the URL of the given WebContents.
+   virtual void CopyURL(content::WebContents* web_contents) = 0;
+ 
+diff --git a/chrome/browser/ui/tabs/tab_strip_model_delegate.cc b/chrome/browser/ui/tabs/tab_strip_model_delegate.cc
+--- a/chrome/browser/ui/tabs/tab_strip_model_delegate.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model_delegate.cc
+@@ -14,3 +14,12 @@
+ 
+ void TabStripModelDelegate::GlicUnpinTabsFromAllConversations(
+     base::span<const tabs::TabHandle> tab_handles) {}
++
++bool TabStripModelDelegate::ElvindKeepWindowOpen() {
++  return false;
++}
++
++bool TabStripModelDelegate::ElvindIsNewTabPage(
++    content::WebContents* contents) {
++  return false;
++}
+diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -4099,6 +4099,18 @@
+     return;
+   }
+ 
++  // Elvind: a new tab takes the place of the last tab, unless the window
++  // itself is closing.
++  if (!closing_all_ && static_cast<int>(filtered_items.size()) == count() &&
++      delegate()->ElvindKeepWindowOpen()) {
++    // The model is not being changed yet: the callers of CloseTabs() only
++    // hold the guard against reentrant changes from observers.
++    const bool guard = std::exchange(reentrancy_guard_, false);
++    delegate()->AddTabAt(GURL(), -1, /*foreground=*/true, std::nullopt,
++                         /*pinned=*/false);
++    reentrancy_guard_ = guard;
++  }
++
+   const bool closing_all = static_cast<int>(filtered_items.size()) == count();
+   base::WeakPtr<TabStripModel> ref = weak_factory_.GetWeakPtr();
+   if (closing_all) {
+@@ -5851,6 +5863,13 @@
+     return true;
+   }
+ 
++  // Elvind: a lone new tab stays, unless its window is closing.
++  if (!closing_all_ && count() == 1 &&
++      delegate()->ElvindIsNewTabPage(tab->GetContents()) &&
++      delegate()->ElvindKeepWindowOpen()) {
++    return false;
++  }
++
+   web_app::WebAppProvider* provider =
+       web_app::WebAppProvider::GetForWebContents(tab->GetContents());
+   // Can be null if there is no tab helper or app id.
+diff --git a/chrome/browser/ui/browser_tab_strip_model_delegate.h b/chrome/browser/ui/browser_tab_strip_model_delegate.h
+--- a/chrome/browser/ui/browser_tab_strip_model_delegate.h
++++ b/chrome/browser/ui/browser_tab_strip_model_delegate.h
+@@ -77,6 +77,8 @@
+       std::vector<content::WebContents*> web_contentses) override;
+   bool SupportsReadLater() override;
+   bool IsForWebApp() override;
++  bool ElvindKeepWindowOpen() override;
++  bool ElvindIsNewTabPage(content::WebContents* contents) override;
+   void CopyURL(content::WebContents* web_contents) override;
+   void GoBack(content::WebContents* web_contents) override;
+   bool CanGoBack(content::WebContents* web_contents) override;
+diff --git a/chrome/browser/ui/browser_tab_strip_model_delegate.cc b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+--- a/chrome/browser/ui/browser_tab_strip_model_delegate.cc
++++ b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+@@ -44,6 +44,12 @@
+ #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+ #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
+ #include "chrome/common/chrome_switches.h"
++#include "chrome/common/webui_url_constants.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
++#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
++#include "content/public/common/url_constants.h"
++#include "elvind/tabs/tab_appearance.h"
++#include "url/url_constants.h"
+ #include "components/contextual_tasks/public/features.h"
+ #include "components/feature_engagement/public/feature_constants.h"
+ #include "components/reading_list/core/reading_list_model.h"
+@@ -357,6 +363,46 @@
+   return web_app::AppBrowserController::IsWebApp(browser_);
+ }
+ 
++bool BrowserTabStripModelDelegate::ElvindKeepWindowOpen() {
++  Profile* const profile = browser_->GetProfile();
++  if (profile->IsOffTheRecord() ||
++      browser_->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
++      !profile->GetPrefs()->GetBoolean(elvind::tabs::kKeepWindowOpenPref)) {
++    return false;
++  }
++  // Only for the last window of the browser: closing the last tab of one of
++  // several windows closes that window.
++  for (BrowserWindowInterface* other : GetAllBrowserWindowInterfaces()) {
++    if (other != browser_ &&
++        other->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
++        !other->GetProfile()->IsOffTheRecord() &&
++        !other->capabilities()->IsAttemptingToCloseBrowser()) {
++      return false;
++    }
++  }
++  return true;
++}
++
++bool BrowserTabStripModelDelegate::ElvindIsNewTabPage(
++    content::WebContents* contents) {
++  if (!contents) {
++    return false;
++  }
++  for (const GURL& url :
++       {contents->GetLastCommittedURL(), contents->GetVisibleURL()}) {
++    if (url.SchemeIs(content::kChromeUIScheme) &&
++        (url.host() == chrome::kChromeUINewTabHost ||
++         url.host() == chrome::kChromeUINewTabPageHost)) {
++      continue;
++    }
++    if (url.is_empty() || url == GURL(url::kAboutBlankURL)) {
++      continue;
++    }
++    return false;
++  }
++  return true;
++}
++
+ void BrowserTabStripModelDelegate::CopyURL(content::WebContents* web_contents) {
+   chrome::CopyURL(browser_, web_contents);
+ }

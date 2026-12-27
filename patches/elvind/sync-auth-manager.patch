@@ -1,0 +1,120 @@
+Elvind (sync, ADR 7): with a 24-word code the sync account is the chain
+(its public key) and access tokens are signed on the device in the format
+of Elvind's sync server; no Google sign-in, no account check.
+
+diff --git a/components/sync/service/sync_auth_manager.cc b/components/sync/service/sync_auth_manager.cc
+--- a/components/sync/service/sync_auth_manager.cc
++++ b/components/sync/service/sync_auth_manager.cc
+@@ -89,6 +89,15 @@ SyncAuthManager::ActiveAccount::~ActiveAccount() = default;
+ 
+ void SyncAuthManager::ActiveAccount::Set(const SyncAccountInfo& new_account) {
+   account_info_ = new_account;
++  // Elvind: a sync chain is not a Google account; there is nothing to ask
++  // about it (ADR 7).
++  if (account_info_.account_info.account_id.ToString().starts_with(
++          "elvind-chain-")) {
++    managed_status_finder_.reset();
++    account_info_.managed_status =
++        signin::AccountManagedStatusFinderOutcome::kConsumerNotWellKnown;
++    return;
++  }
+   StartDeterminingAccountType();
+ }
+ 
+@@ -170,7 +179,7 @@ void SyncAuthManager::RegisterForAuthNotifications() {
+   // Initialize the sync account, without (immediately) notifying the delegate
+   // aka the SyncService. (If the account's managed-ness isn't known yet and
+   // gets determined later, that should and will notify the delegate.)
+-  sync_account_.Set(DetermineAccountToUse(identity_manager_));
++  sync_account_.Set(DetermineAccount());
+ 
+   // If there's already a persistent auth error, also propagate that into our
+   // local state. Note that (as of 2021-01) this shouldn't happen in practice:
+@@ -273,6 +282,17 @@ void SyncAuthManager::ConnectionOpened() {
+   DCHECK(!ongoing_access_token_fetch_);
+   DCHECK(!request_access_token_retry_timer_.IsRunning());
+ 
++  // Elvind: the token is signed on this device, so it would be ready at once,
++  // before the sync engine has initialized, and the engine would drop it.
++  // Hand it over on the next task instead, as a network fetch would.
++  if (elvind_keys_) {
++    request_access_token_retry_timer_.Start(
++        FROM_HERE, base::TimeDelta(),
++        base::BindOnce(&SyncAuthManager::RequestAccessToken,
++                       weak_ptr_factory_.GetWeakPtr()));
++    return;
++  }
++
+   RequestAccessToken();
+ }
+ 
+@@ -505,7 +525,7 @@ void SyncAuthManager::ResetRequestAccessTokenBackoffForTest() {
+ bool SyncAuthManager::UpdateSyncAccountIfNecessary() {
+   DCHECK(registered_for_auth_notifications_);
+ 
+-  const SyncAccountInfo new_account = DetermineAccountToUse(identity_manager_);
++  const SyncAccountInfo new_account = DetermineAccount();
+ 
+   if (sync_account_.Get().account_info.account_id !=
+       new_account.account_info.account_id) {
+@@ -555,6 +575,26 @@ void SyncAuthManager::RequestAccessToken() {
+   DCHECK(registered_for_auth_notifications_);
+   DCHECK(connection_open_);
+ 
++  // Elvind: sign the token on the device; it is valid for a day either side
++  // of now on Elvind's sync server (ADR 7).
++  if (elvind_keys_) {
++    request_access_token_retry_timer_.Stop();
++    ongoing_access_token_fetch_.reset();
++    partial_token_status_.token_request_time = base::Time::Now();
++    partial_token_status_.token_response_time = base::Time::Now();
++    partial_token_status_.last_get_token_error =
++        GoogleServiceAuthError::AuthErrorNone();
++    access_token_info_ = signin::AccessTokenInfo(
++        elvind::sync::MakeAccessToken(
++            *elvind_keys_,
++            base::Time::Now().InMillisecondsSinceUnixEpoch()),
++        base::Time::Now() + base::Hours(12), /*id_token=*/std::string());
++    SetLastAuthError(GoogleServiceAuthError::AuthErrorNone());
++    NotifyAccessTokenCallbacks(access_token_info_);
++    delegate_->SyncAuthCredentialsChanged();
++    return;
++  }
++
+   // Only one active request at a time.
+   if (ongoing_access_token_fetch_) {
+     DCHECK(access_token_info_.token.empty());
+@@ -641,4 +681,33 @@ void SyncAuthManager::NotifyAccessTokenCallbacks(
+   access_token_callbacks_.clear();
+ }
+ 
++SyncAccountInfo SyncAuthManager::DetermineAccount() const {
++  if (!elvind_keys_) {
++    return DetermineAccountToUse(identity_manager_);
++  }
++  const std::string chain_id = elvind::sync::ChainId(*elvind_keys_);
++  CoreAccountInfo account;
++  account.account_id = CoreAccountId::FromString("elvind-chain-" + chain_id);
++  account.gaia = GaiaId("elvind-chain-" + chain_id);
++  // Shown in elvind://sync-internals; split so that the table keeps its width.
++  account.email = chain_id.substr(0, 32) + " " + chain_id.substr(32) +
++                  "@sync.elvind";
++  return {.account_info = account, .is_sync_consented = true};
++}
++
++void SyncAuthManager::SetElvindSyncCode(const std::string& words) {
++  std::optional<elvind::sync::AuthKeys> keys;
++  if (std::optional<elvind::sync::Seed> seed =
++          elvind::sync::WordsToSeed(words)) {
++    keys = elvind::sync::DeriveAuthKeys(*seed);
++  }
++  const bool changed =
++      keys.has_value() != elvind_keys_.has_value() ||
++      (keys && keys->public_key != elvind_keys_->public_key);
++  elvind_keys_ = keys;
++  if (changed && registered_for_auth_notifications_) {
++    UpdateSyncAccountIfNecessary();
++  }
++}
++
+ }  // namespace syncer

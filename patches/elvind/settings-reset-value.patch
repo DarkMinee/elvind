@@ -1,0 +1,455 @@
+Elvind: a small arrow before a control of Settings > Appearance puts that value
+back to its default; it shows only while the value is another one. The defaults
+come from the prefs, so they are written in one place.
+
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -273,6 +273,8 @@ build_webui("build") {
+     "clear_browsing_data_dialog/other_google_data_dialog.ts",
+     "controls/controlled_button.html.ts",
+     "controls/controlled_button.ts",
++    "controls/elvind_reset_button.html.ts",
++    "controls/elvind_reset_button.ts",
+     "controls/settings_boolean_control_mixin.ts",
+     "controls/settings_dropdown_menu.html.ts",
+     "controls/settings_dropdown_menu.ts",
+@@ -628,6 +630,7 @@ build_webui("build") {
+     "controls/collapse_radio_button.css",
+     "controls/controlled_button.css",
+     "controls/controlled_radio_button.css",
++    "controls/elvind_reset_button.css",
+     "controls/settings_checkbox.css",
+     "controls/settings_dropdown_menu.css",
+     "controls/settings_radio_group.css",
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -210,6 +210,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindTopBar}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.layout">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="elvindTopBar"
+           label="$i18n{elvindTopBar}" pref-key="elvind.toolbar.layout"
+           .menuOptions="${this.elvindTopBarOptions_}">
+@@ -221,6 +223,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarAlignment}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.address_bar_alignment">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="elvindAddressBarAlignment"
+           label="$i18n{elvindAddressBarAlignment}"
+           pref-key="elvind.toolbar.address_bar_alignment"
+@@ -233,6 +237,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         <div class="flex cr-padded-text" aria-hidden="true">
+           $i18n{elvindVerticalMode}
+         </div>
++        <elvind-reset-button pref-key="elvind.tabs.vertical_mode">
++        </elvind-reset-button>
+         <settings-dropdown-menu id="elvindVerticalMode"
+             label="$i18n{elvindVerticalMode}"
+             pref-key="elvind.tabs.vertical_mode"
+@@ -243,6 +249,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         <div class="flex cr-padded-text" aria-hidden="true">
+           $i18n{elvindVerticalSide}
+         </div>
++        <elvind-reset-button pref-key="elvind.tabs.vertical_side">
++        </elvind-reset-button>
+         <settings-dropdown-menu id="elvindVerticalSide"
+             label="$i18n{elvindVerticalSide}"
+             pref-key="elvind.tabs.vertical_side"
+@@ -289,6 +297,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindDetachDistance}
+       </div>
++      <elvind-reset-button pref-key="elvind.tabs.detach_distance">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="elvindDetachDistance"
+           label="$i18n{elvindDetachDistance}"
+           pref-key="elvind.tabs.detach_distance"
+@@ -301,6 +311,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindTabWidth}
+       </div>
++      <elvind-reset-button pref-key="elvind.tabs.width_mode">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="elvindTabWidth"
+           label="$i18n{elvindTabWidth}" pref-key="elvind.tabs.width_mode"
+           .menuOptions="${this.elvindTabWidthOptions_}">
+@@ -312,6 +324,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindTabCustomWidth}
+       </div>
++      <elvind-reset-button pref-key="elvind.tabs.custom_width">
++      </elvind-reset-button>
+       <settings-slider id="elvindTabCustomWidth"
+           pref-key="elvind.tabs.custom_width"
+           .ticks="${this.elvindTabCustomWidthTicks_}"
+@@ -325,6 +339,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindTabCloseButton}
+       </div>
++      <elvind-reset-button pref-key="elvind.tabs.close_button">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="elvindTabCloseButton"
+           label="$i18n{elvindTabCloseButton}" pref-key="elvind.tabs.close_button"
+           .menuOptions="${this.elvindTabCloseOptions_}">
+@@ -334,6 +350,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindTabCornerRadius}
+       </div>
++      <elvind-reset-button pref-key="elvind.tabs.corner_radius">
++      </elvind-reset-button>
+       <settings-slider id="elvindTabCornerRadius"
+           pref-key="elvind.tabs.corner_radius"
+           .ticks="${this.elvindTabCornerRadiusTicks_}"
+@@ -345,6 +363,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarWidth}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.address_bar_width">
++      </elvind-reset-button>
+       <settings-slider id="elvindAddressBarWidth"
+           pref-key="elvind.toolbar.address_bar_width"
+           .ticks="${this.elvindAddressBarWidthTicks_}"
+@@ -356,6 +376,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarFocusedWidth}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.address_bar_focused_width">
++      </elvind-reset-button>
+       <settings-slider id="elvindAddressBarFocusedWidth"
+           pref-key="elvind.toolbar.address_bar_focused_width"
+           .ticks="${this.elvindAddressBarWidthTicks_}"
+@@ -367,6 +389,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindAddressBarCornerRadius}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.address_bar_corner_radius">
++      </elvind-reset-button>
+       <settings-slider id="elvindAddressBarCornerRadius"
+           pref-key="elvind.toolbar.address_bar_corner_radius"
+           .ticks="${this.elvindAddressBarCornerRadiusTicks_}"
+@@ -378,6 +402,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindIconCornerRadius}
+       </div>
++      <elvind-reset-button pref-key="elvind.toolbar.icon_corner_radius">
++      </elvind-reset-button>
+       <settings-slider id="elvindIconCornerRadius"
+           pref-key="elvind.toolbar.icon_corner_radius"
+           .ticks="${this.elvindAddressBarCornerRadiusTicks_}"
+@@ -389,6 +415,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{elvindBookmarkCornerRadius}
+       </div>
++      <elvind-reset-button pref-key="elvind.bookmarks.corner_radius">
++      </elvind-reset-button>
+       <settings-slider id="elvindBookmarkCornerRadius"
+           pref-key="elvind.bookmarks.corner_radius"
+           .ticks="${this.elvindTabCornerRadiusTicks_}"
+@@ -499,6 +527,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{fontSize}
+       </div>
++      <elvind-reset-button pref-key="webkit.webprefs.default_font_size">
++      </elvind-reset-button>
+       <settings-dropdown-menu id="defaultFontSize" label="$i18n{fontSize}"
+           pref-key="webkit.webprefs.default_font_size"
+           .menuOptions="${this.fontSizeOptions_}">
+@@ -512,6 +542,10 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       <div id="pageZoom" class="flex cr-padded-text" aria-hidden="true">
+         $i18n{pageZoom}
+       </div>
++      <elvind-reset-button default-key="partition.default_zoom_level"
++          .value="${this.defaultZoom_}"
++          @elvind-reset="${this.onZoomElvindReset_}">
++      </elvind-reset-button>
+       <select id="zoomLevel" class="md-select" aria-labelledby="pageZoom"
+           @change="${this.onZoomLevelChange_}">
+         ${this.pageZoomLevels_.map(item => html`
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -11,6 +11,7 @@ import '../controls/settings_radio_group.js';
+ import '../controls/settings_toggle_button.js';
+ import '../settings_page/settings_section.js';
+ import './home_url_input.js';
++import '../controls/elvind_reset_button.js';
+ import '../controls/settings_dropdown_menu.js';
+ import '../controls/settings_slider.js';
+ 
+@@ -730,7 +731,14 @@ export class SettingsAppearancePageElement extends
+   }
+ 
+   protected onZoomLevelChange_() {
+-    chrome.settingsPrivate.setDefaultZoom(parseFloat(this.$.zoomLevel.value));
++    // Elvind: also here, for the button that puts it back.
++    this.defaultZoom_ = parseFloat(this.$.zoomLevel.value);
++    chrome.settingsPrivate.setDefaultZoom(this.defaultZoom_);
++  }
++
++  protected onZoomElvindReset_(e: CustomEvent<number>) {
++    this.defaultZoom_ = e.detail;
++    chrome.settingsPrivate.setDefaultZoom(e.detail);
+   }
+ 
+   /** @see blink::ZoomValuesEqual(). */
+diff --git a/chrome/browser/resources/settings/controls/elvind_reset_button.css b/chrome/browser/resources/settings/controls/elvind_reset_button.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/controls/elvind_reset_button.css
+@@ -0,0 +1,31 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #css_wrapper_metadata_end */
++
++/* The place is kept while it is hidden. visibility: neither clicks nor focus.
++ * The transition is set in the .ts, with the motion tokens. */
++:host {
++  display: inline-flex;
++  flex: none;
++  margin-inline: 8px 4px;
++  opacity: 0;
++  pointer-events: none;
++  visibility: hidden;
++}
++
++:host([shown]) {
++  opacity: 1;
++  pointer-events: auto;
++  visibility: visible;
++}
++
++cr-icon-button {
++  --cr-icon-button-icon-size: 20px;
++  --cr-icon-button-margin-end: 0;
++  --cr-icon-button-margin-start: 0;
++  --cr-icon-button-size: 32px;
++}
+diff --git a/chrome/browser/resources/settings/controls/elvind_reset_button.html.ts b/chrome/browser/resources/settings/controls/elvind_reset_button.html.ts
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/controls/elvind_reset_button.html.ts
+@@ -0,0 +1,21 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++import {html} from '//resources/lit/v3_0/lit.rollup.js';
++
++import {loadTimeData} from '../i18n_setup.js';
++
++import type {ElvindResetButtonElement} from './elvind_reset_button.js';
++
++export function getHtml(this: ElvindResetButtonElement) {
++  // clang-format off
++  return html`<!--_html_template_start_-->
++<cr-icon-button id="button" iron-icon="settings20:undo"
++    title="${loadTimeData.getString('elvindResetValue')}"
++    aria-label="${loadTimeData.getString('elvindResetValue')}"
++    @click="${this.onClick_}">
++</cr-icon-button>
++<!--_html_template_end_-->`;
++  // clang-format on
++}
+diff --git a/chrome/browser/resources/settings/controls/elvind_reset_button.ts b/chrome/browser/resources/settings/controls/elvind_reset_button.ts
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/controls/elvind_reset_button.ts
+@@ -0,0 +1,119 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++/**
++ * @fileoverview
++ * 'elvind-reset-button' puts one setting back to its default value. It goes
++ * just before the control of the setting, and shows only while the value is
++ * another one; its place is always kept, so nothing moves.
++ *
++ *   <elvind-reset-button pref-key="foo.bar"></elvind-reset-button>
++ *
++ * The default values come from the browser (`elvindPrefDefaults`, made with
++ * PrefService::GetDefaultPrefValue). For a value that is not a pref of
++ * settingsPrivate, set `default-key` and `value` instead, and listen to
++ * `elvind-reset`, whose detail is the default value.
++ */
++import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
++import '../icons.html.js';
++
++import {kShort, kSoft, prefersReducedMotion} from '//resources/cr_elements/elvind_motion.js';
++import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
++import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
++import {PrefKeyObserverMixinLit} from '/shared/settings/prefs2/pref_key_observer_mixin_lit.js';
++import {PrefService} from '/shared/settings/prefs2/pref_service.js';
++
++import {loadTimeData} from '../i18n_setup.js';
++
++import {getCss} from './elvind_reset_button.css.js';
++import {getHtml} from './elvind_reset_button.html.js';
++
++const ElvindResetButtonElementBase = PrefKeyObserverMixinLit(CrLitElement);
++
++export class ElvindResetButtonElement extends ElvindResetButtonElementBase {
++  static get is() {
++    return 'elvind-reset-button';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      defaultKey: {type: String},
++      value: {type: Number},
++      shown: {type: Boolean, reflect: true},
++    };
++  }
++
++  accessor defaultKey: string = '';
++  accessor value: number|undefined = undefined;
++  accessor shown: boolean = false;
++
++  override willUpdate(changedProperties: PropertyValues<this>) {
++    super.willUpdate(changedProperties);
++    this.shown = this.computeShown_();
++  }
++
++  override updated(changedProperties: PropertyValues<this>) {
++    super.updated(changedProperties);
++    if (changedProperties.has('shown')) {
++      // Not on the first value: the page opens as it is.
++      this.style.transition =
++          changedProperties.get('shown') === undefined ||
++              prefersReducedMotion() ?
++          'none' :
++          `opacity ${kShort}ms ${kSoft}, visibility ${kShort}ms`;
++    }
++  }
++
++  private getDefault_(): unknown {
++    const defaults =
++        loadTimeData.getValue<Record<string, unknown>>('elvindPrefDefaults');
++    return defaults[this.prefKey || this.defaultKey];
++  }
++
++  private computeShown_(): boolean {
++    const defaultValue = this.getDefault_();
++    if (defaultValue === undefined) {
++      return false;
++    }
++    if (!this.prefKey) {
++      return this.value !== undefined &&
++          Math.abs(this.value - (defaultValue as number)) > 0.001;
++    }
++    // A value set by a policy or by an extension cannot be changed here.
++    return this.pref !== undefined && !this.pref.controlledBy &&
++        !this.pref.enforcement && this.pref.value !== defaultValue;
++  }
++
++  protected onClick_(e: MouseEvent) {
++    if (!this.shown) {
++      return;
++    }
++    // With the keyboard the focus goes on to the control, as the button goes
++    // away.
++    if (e.detail === 0 && this.nextElementSibling instanceof HTMLElement) {
++      this.nextElementSibling.focus();
++    }
++    if (this.prefKey) {
++      PrefService.getInstance().setPrefValue(this.prefKey, this.getDefault_());
++    } else {
++      this.fire('elvind-reset', this.getDefault_());
++    }
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'elvind-reset-button': ElvindResetButtonElement;
++  }
++}
++
++customElements.define(ElvindResetButtonElement.is, ElvindResetButtonElement);
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -125,11 +125,17 @@
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/content_switches.h"
+ #include "crypto/crypto_buildflags.h"
++#include "elvind/tabs/tab_appearance.h"
++#include "elvind/toolbar/address_bar_width.h"
++#include "elvind/toolbar/bookmark_bar_prefs.h"
++#include "elvind/toolbar/icon_corner_radius.h"
++#include "elvind/toolbar/top_bar_layout.h"
+ #include "media/base/media_switches.h"
+ #include "net/base/url_util.h"
+ #include "net/net_buildflags.h"
+ #include "services/device/public/cpp/device_features.h"
+ #include "third_party/blink/public/common/features_generated.h"
++#include "third_party/blink/public/common/page/page_zoom.h"
+ #include "ui/accessibility/accessibility_features.h"
+ #include "ui/accessibility/accessibility_switches.h"
+ #include "ui/base/accelerators/accelerator.h"
+@@ -624,6 +630,30 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
+                          "https://myactivity.9oo91e.qjz9zk/myactivity");
+ }
+ 
++// Elvind: the default values of the settings that <elvind-reset-button> puts
++// back, by pref.
++base::DictValue GetElvindPrefDefaults(PrefService* prefs) {
++  base::DictValue defaults;
++  for (const char* pref :
++       {elvind::tabs::kWidthModePref, elvind::tabs::kCustomWidthPref,
++        elvind::tabs::kCloseButtonPref, elvind::tabs::kCornerRadiusPref,
++        elvind::tabs::kVerticalModePref, elvind::tabs::kVerticalSidePref,
++        elvind::tabs::kDetachDistancePref, elvind::toolbar::kTopBarLayoutPref,
++        elvind::toolbar::kAddressBarAlignmentPref,
++        elvind::toolbar::kAddressBarWidthPref,
++        elvind::toolbar::kAddressBarFocusedWidthPref,
++        elvind::toolbar::kAddressBarCornerRadiusPref,
++        elvind::toolbar::kIconCornerRadiusPref,
++        elvind::toolbar::kBookmarkCornerRadiusPref,
++        prefs::kWebKitDefaultFontSize}) {
++    defaults.Set(pref, prefs->GetDefaultPrefValue(pref)->Clone());
++  }
++  // The zoom is kept by site storage, as a level: 0 when it was never chosen.
++  defaults.Set("partition.default_zoom_level",
++               blink::ZoomLevelToZoomFactor(0));
++  return defaults;
++}
++
+ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+                           Profile* profile) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+@@ -665,6 +695,7 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+       {"elvindWelcomeRedo", IDS_ELVIND_WELCOME_REDO},
+       {"elvindWelcomeRedoSub", IDS_ELVIND_WELCOME_REDO_SUB},
+       {"elvindWelcomeRedoButton", IDS_ELVIND_WELCOME_REDO_BUTTON},
++      {"elvindResetValue", IDS_SETTINGS_ELVIND_RESET_VALUE},
+       {"elvindTabWidth", IDS_SETTINGS_ELVIND_TAB_WIDTH},
+       {"elvindTabWidthDefault", IDS_SETTINGS_ELVIND_TAB_WIDTH_DEFAULT},
+       {"elvindTabWidthAdaptive", IDS_SETTINGS_ELVIND_TAB_WIDTH_ADAPTIVE},
+@@ -767,6 +798,8 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
+       {"themeManagedDialogBody", IDS_NTP_THEME_MANAGED_DIALOG_BODY},
+   };
+   html_source->AddLocalizedStrings(kLocalizedStrings);
++  html_source->AddLocalizedStrings(base::DictValue().Set(
++      "elvindPrefDefaults", GetElvindPrefDefaults(profile->GetPrefs())));
+ 
+   html_source->AddBoolean("ntpSimplificationBookmarksBarEnabled",
+                           base::FeatureList::IsEnabled(

@@ -1,0 +1,229 @@
+Elvind (sync, ADR 7): the Sync panel in Settings > You and Elvind (logic):
+create or join a group with the 24-word code, devices, data types (history
+"Coming soon"), leave the group. New file.
+
+diff --git a/chrome/browser/resources/settings/people_page/elvind_sync_panel.ts b/chrome/browser/resources/settings/people_page/elvind_sync_panel.ts
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/people_page/elvind_sync_panel.ts
+@@ -0,0 +1,220 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++/**
++ * @fileoverview 'settings-elvind-sync-panel': Elvind's sync (ADR 7). Create
++ * or join a sync group with a 24-word code, see its devices, choose what
++ * syncs (history: "Coming soon"), leave the group. Talks to
++ * elvind/sync/elvind_sync_handler.cc.
++ */
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_textarea/cr_textarea.js';
++import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
++
++import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
++import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
++import {sendWithPromise} from 'chrome://resources/js/cr.js';
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {getCss} from './elvind_sync_panel.css.js';
++import {getHtml} from './elvind_sync_panel.html.js';
++
++export interface ElvindSyncDevice {
++  name: string;
++  isThisDevice: boolean;
++  formFactor: number;
++  lastUpdated: number;
++}
++
++export interface ElvindSyncType {
++  id: string;
++  selected: boolean;
++  comingSoon: boolean;
++}
++
++export interface ElvindSyncStatus {
++  inChain: boolean;
++  state?: 'off'|'paused'|'starting'|'active';
++  lastSynced?: number;
++  devices?: ElvindSyncDevice[];
++  types?: ElvindSyncType[];
++}
++
++export interface ElvindSyncCode {
++  words?: string;
++  qrDataUrl?: string;
++}
++
++// What the panel shows when the device is not in a group yet.
++export enum PanelStep {
++  START = 'start',
++  NEW_CODE = 'new-code',
++  JOIN = 'join',
++}
++
++const ElvindSyncPanelElementBase =
++    WebUiListenerMixinLit(I18nMixinLit(CrLitElement));
++
++export class ElvindSyncPanelElement extends ElvindSyncPanelElementBase {
++  static get is() {
++    return 'settings-elvind-sync-panel';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      status_: {type: Object},
++      step_: {type: String},
++      code_: {type: Object},
++      joinWords_: {type: String},
++      joinInvalid_: {type: Boolean},
++      showCode_: {type: Boolean},
++      confirmLeave_: {type: Boolean},
++      serverBusy_: {type: Boolean},
++    };
++  }
++
++  protected accessor status_: ElvindSyncStatus = {inChain: false};
++  protected accessor step_: PanelStep = PanelStep.START;
++  protected accessor code_: ElvindSyncCode = {};
++  protected accessor joinWords_: string = '';
++  protected accessor joinInvalid_: boolean = false;
++  protected accessor showCode_: boolean = false;
++  protected accessor confirmLeave_: boolean = false;
++  // Today's usage of the sync server passed 80% of its free plan: show a
++  // discreet notice (decision of 2026-12-18).
++  protected accessor serverBusy_: boolean = false;
++
++  override connectedCallback() {
++    super.connectedCallback();
++    this.addWebUiListener(
++        'elvind-sync-status-changed',
++        (status: ElvindSyncStatus) => this.onStatus_(status));
++    sendWithPromise<ElvindSyncStatus>('elvindSyncGetStatus')
++        .then((status: ElvindSyncStatus) => this.onStatus_(status));
++    sendWithPromise<boolean>('elvindSyncGetServerBusy')
++        .then((busy: boolean) => this.serverBusy_ = busy);
++  }
++
++  private onStatus_(status: ElvindSyncStatus) {
++    this.status_ = status;
++    if (status.inChain) {
++      this.step_ = PanelStep.START;
++      this.joinWords_ = '';
++      this.joinInvalid_ = false;
++    } else {
++      this.showCode_ = false;
++      this.confirmLeave_ = false;
++    }
++  }
++
++  protected onCreateClick_() {
++    sendWithPromise<ElvindSyncCode>('elvindSyncNewCode').then((code: ElvindSyncCode) => {
++      this.code_ = code;
++      this.step_ = PanelStep.NEW_CODE;
++    });
++  }
++
++  protected onStartWithNewCodeClick_() {
++    sendWithPromise<boolean>('elvindSyncJoin', this.code_.words || '');
++  }
++
++  protected onJoinClick_() {
++    this.joinInvalid_ = false;
++    this.step_ = PanelStep.JOIN;
++  }
++
++  protected onJoinWordsInput_(e: Event) {
++    this.joinWords_ = (e.target as HTMLTextAreaElement).value;
++    this.joinInvalid_ = false;
++  }
++
++  protected onJoinConfirmClick_() {
++    sendWithPromise<boolean>('elvindSyncJoin', this.joinWords_)
++        .then((valid: boolean) => this.joinInvalid_ = !valid);
++  }
++
++  protected onBackClick_() {
++    this.step_ = PanelStep.START;
++    this.code_ = {};
++  }
++
++  protected onShowCodeClick_() {
++    if (this.showCode_) {
++      this.showCode_ = false;
++      this.code_ = {};
++      return;
++    }
++    sendWithPromise<ElvindSyncCode>('elvindSyncGetCode').then((code: ElvindSyncCode) => {
++      this.code_ = code;
++      this.showCode_ = true;
++    });
++  }
++
++  protected onTypeChange_(e: Event) {
++    const toggle = e.target as HTMLElement & {checked: boolean};
++    chrome.send('elvindSyncSetType', [toggle.dataset['type'], toggle.checked]);
++  }
++
++  protected onLeaveClick_() {
++    this.confirmLeave_ = true;
++  }
++
++  protected onLeaveConfirmClick_() {
++    chrome.send('elvindSyncLeave');
++    this.confirmLeave_ = false;
++  }
++
++  protected onLeaveCancelClick_() {
++    this.confirmLeave_ = false;
++  }
++
++  protected words_(): string[] {
++    return (this.code_.words || '').split(' ').filter(w => w.length > 0);
++  }
++
++  protected stateLabel_(): string {
++    switch (this.status_.state) {
++      case 'active':
++        return this.i18n('elvindSyncStateActive');
++      case 'starting':
++        return this.i18n('elvindSyncStateStarting');
++      case 'paused':
++        return this.i18n('elvindSyncStatePaused');
++      default:
++        return this.i18n('elvindSyncStateOff');
++    }
++  }
++
++  protected typeLabel_(id: string): string {
++    const labels: Record<string, string> = {
++      bookmarks: 'elvindSyncTypeBookmarks',
++      passwords: 'elvindSyncTypePasswords',
++      preferences: 'elvindSyncTypePreferences',
++      extensions: 'elvindSyncTypeExtensions',
++      themes: 'elvindSyncTypeThemes',
++      readingList: 'elvindSyncTypeReadingList',
++      tabs: 'elvindSyncTypeTabs',
++      savedTabGroups: 'elvindSyncTypeTabGroups',
++      autofill: 'elvindSyncTypeAutofill',
++      typedUrls: 'elvindSyncTypeHistory',
++    };
++    return labels[id] ? this.i18n(labels[id]) : id;
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-elvind-sync-panel': ElvindSyncPanelElement;
++  }
++}
++
++customElements.define(ElvindSyncPanelElement.is, ElvindSyncPanelElement);

@@ -1,0 +1,338 @@
+# The texts of Elvind's settings (ADR 17), one per line:
+# name|English|Italian|Spanish|French|German|Portuguese (Brazil)
+# The page uses them as elvindSet<name>. After a change run
+# scripts/make-settings-strings.py. Names with "Words" are not shown: they are
+# other words the search finds a setting by.
+General|General|Generale|General|Général|Allgemein|Geral
+Appearance|Appearance|Aspetto|Apariencia|Apparence|Darstellung|Aparência
+TabsAndBars|Tabs and bars|Schede e barre|Pestañas y barras|Onglets et barres|Tabs und Leisten|Guias e barras
+PrivacyAndShield|Privacy and shield|Privacy e scudo|Privacidad y escudo|Confidentialité et bouclier|Datenschutz und Schild|Privacidade e escudo
+DataAndDevices|Data and devices|Dati e dispositivi|Datos y dispositivos|Données et appareils|Daten und Geräte|Dados e dispositivos
+Containers|Containers|Contenitori|Contenedores|Conteneurs|Container|Contêineres
+System|System|Sistema|Sistema|Système|System|Sistema
+About|About Elvind|Info su Elvind|Información de Elvind|À propos d'Elvind|Über Elvind|Sobre o Elvind
+MoreOptions|More options|Altre opzioni|Más opciones|Autres options|Weitere Optionen|Mais opções
+ChangedOne|1 changed|1 modificata|1 modificada|1 modifiée|1 geändert|1 alterada
+ChangedMany|$1 changed|$1 modificate|$1 modificadas|$1 modifiées|$1 geändert|$1 alteradas
+NothingFound|No settings found|Nessuna impostazione trovata|No se ha encontrado ningún ajuste|Aucun paramètre trouvé|Keine Einstellung gefunden|Nenhuma configuração encontrada
+NothingFoundHelp|Try another word, for example "corners" or "startup".|Prova con un'altra parola, per esempio "angoli" o "avvio".|Prueba con otra palabra, por ejemplo "esquinas" o "inicio".|Essayez un autre mot, par exemple « angles » ou « démarrage ».|Versuche ein anderes Wort, zum Beispiel „Ecken“ oder „Start“.|Tente outra palavra, por exemplo "cantos" ou "inicialização".
+SearchHint|Search for a setting|Cerca un'impostazione|Buscar un ajuste|Rechercher un paramètre|Einstellung suchen|Pesquisar uma configuração
+Mixed|Different|Diversi|Distintos|Différents|Verschieden|Diferentes
+Restart|Restart|Riavvia|Reiniciar|Redémarrer|Neu starten|Reiniciar
+Save|Save|Salva|Guardar|Enregistrer|Speichern|Salvar
+Change|Change|Cambia|Cambiar|Modifier|Ändern|Alterar
+Clear|Clear|Cancella|Borrar|Effacer|Löschen|Limpar
+Restore|Restore|Ripristina|Restaurar|Rétablir|Wiederherstellen|Restaurar
+Never|Never|Mai|Nunca|Jamais|Nie|Nunca
+Always|Always|Sempre|Siempre|Toujours|Immer|Sempre
+Off|Off|Spento|Desactivado|Désactivé|Aus|Desativado
+Left|Left|Sinistra|Izquierda|Gauche|Links|Esquerda
+Center|Center|Centro|Centro|Centre|Mitte|Centro
+Right|Right|Destra|Derecha|Droite|Rechts|Direita
+Asks|Asks|Chiede|Pregunta|Demande|Fragt nach|Pergunta
+Blocked|Blocked|Bloccato|Bloqueado|Bloqué|Blockiert|Bloqueado
+Allowed|Allowed|Consentito|Permitido|Autorisé|Erlaubt|Permitido
+BlockedPlural|Blocked|Bloccati|Bloqueadas|Bloqués|Blockiert|Bloqueados
+AllowedPlural|Allowed|Consentiti|Permitidas|Autorisés|Erlaubt|Permitidos
+UntilClosed|Until you close Elvind|Fino alla chiusura di Elvind|Hasta cerrar Elvind|Jusqu'à la fermeture d'Elvind|Bis Elvind geschlossen wird|Até fechar o Elvind
+BlockedUnfamiliar|Blocked on unfamiliar sites|Bloccato sui siti poco noti|Bloqueado en sitios poco conocidos|Bloqué sur les sites peu connus|Auf unbekannten Websites blockiert|Bloqueado em sites pouco conhecidos
+GroupStartup|Startup|Avvio|Inicio|Démarrage|Start|Inicialização
+DefaultBrowser|Default browser|Browser predefinito|Navegador predeterminado|Navigateur par défaut|Standardbrowser|Navegador padrão
+DefaultBrowserButton|Use Elvind|Usa Elvind|Usar Elvind|Utiliser Elvind|Elvind verwenden|Usar o Elvind
+DefaultBrowserYes|Elvind is your default browser|Elvind è il tuo browser predefinito|Elvind es tu navegador predeterminado|Elvind est votre navigateur par défaut|Elvind ist dein Standardbrowser|O Elvind é seu navegador padrão
+OnStartup|When you open Elvind|Quando apri Elvind|Al abrir Elvind|À l'ouverture d'Elvind|Beim Öffnen von Elvind|Ao abrir o Elvind
+OnStartupContinue|Continue where you left off|Continua da dove eri|Continuar donde lo dejaste|Reprendre là où vous étiez|Dort weitermachen, wo du warst|Continuar de onde você parou
+OnStartupNewTab|Open a new tab|Apri una nuova scheda|Abrir una pestaña nueva|Ouvrir un nouvel onglet|Neuen Tab öffnen|Abrir uma nova guia
+OnStartupPages|Open pages you choose|Apri pagine scelte da te|Abrir páginas elegidas por ti|Ouvrir des pages choisies par vous|Von dir gewählte Seiten öffnen|Abrir páginas escolhidas por você
+OnStartupContinueAndPages|Continue and open your pages|Continua e apri le tue pagine|Continuar y abrir tus páginas|Reprendre et ouvrir vos pages|Weitermachen und deine Seiten öffnen|Continuar e abrir suas páginas
+StartupPages|Pages to open|Pagine da aprire|Páginas que abrir|Pages à ouvrir|Zu öffnende Seiten|Páginas para abrir
+StartupPagesWhy|Applies if you choose "Open pages you choose"|Vale se scegli "Apri pagine scelte da te"|Se aplica si eliges "Abrir páginas elegidas por ti"|Valable si vous choisissez « Ouvrir des pages choisies par vous »|Gilt, wenn du „Von dir gewählte Seiten öffnen“ wählst|Vale se você escolher "Abrir páginas escolhidas por você"
+ForegroundLaunch|Open Elvind when you sign in to Windows|Apri Elvind quando accedi a Windows|Abrir Elvind al iniciar sesión en Windows|Ouvrir Elvind à la connexion à Windows|Elvind bei der Windows-Anmeldung öffnen|Abrir o Elvind ao entrar no Windows
+ForegroundLaunchSub|The window opens by itself.|La finestra si apre da sola.|La ventana se abre sola.|La fenêtre s'ouvre toute seule.|Das Fenster öffnet sich von selbst.|A janela abre sozinha.
+StartWithWindows|Start Elvind with Windows|Avvia Elvind con Windows|Iniciar Elvind con Windows|Démarrer Elvind avec Windows|Elvind mit Windows starten|Iniciar o Elvind com o Windows
+StartWithWindowsSub|The window opens sooner, but Elvind stays in memory even after you close it.|La finestra si apre prima, ma Elvind resta in memoria anche dopo che lo chiudi.|La ventana se abre antes, pero Elvind sigue en la memoria incluso después de cerrarlo.|La fenêtre s'ouvre plus vite, mais Elvind reste en mémoire même après sa fermeture.|Das Fenster öffnet sich schneller, aber Elvind bleibt auch nach dem Schließen im Speicher.|A janela abre mais rápido, mas o Elvind continua na memória mesmo depois de fechado.
+GroupSearch|Search|Ricerca|Búsqueda|Recherche|Suche|Pesquisa
+SearchEngine|Search engine|Motore di ricerca|Buscador|Moteur de recherche|Suchmaschine|Mecanismo de pesquisa
+MoreSearchEngines|Other search engines…|Altri motori di ricerca…|Otros buscadores…|Autres moteurs de recherche…|Weitere Suchmaschinen…|Outros mecanismos de pesquisa…
+SearchSuggestions|Suggestions while you type|Suggerimenti mentre scrivi|Sugerencias mientras escribes|Suggestions pendant la saisie|Vorschläge beim Tippen|Sugestões enquanto você digita
+SearchSuggestionsSub|What you type goes to the search engine.|Quello che scrivi arriva al motore di ricerca.|Lo que escribes llega al buscador.|Ce que vous tapez est envoyé au moteur de recherche.|Was du tippst, geht an die Suchmaschine.|O que você digita chega ao mecanismo de pesquisa.
+SiteSearch|Search shortcuts|Scorciatoie di ricerca|Accesos directos de búsqueda|Raccourcis de recherche|Suchkürzel|Atalhos de pesquisa
+SiteSearchNote|Search a site from the bar|Cerca in un sito dalla barra|Busca en un sitio desde la barra|Chercher sur un site depuis la barre|Eine Website über die Leiste durchsuchen|Pesquise em um site pela barra
+GroupDownloads|Downloads|Download|Descargas|Téléchargements|Downloads|Downloads
+DownloadFolder|Folder|Cartella|Carpeta|Dossier|Ordner|Pasta
+DownloadAsk|Ask where to save each file|Chiedi dove salvare ogni file|Preguntar dónde guardar cada archivo|Demander où enregistrer chaque fichier|Bei jeder Datei nach dem Speicherort fragen|Perguntar onde salvar cada arquivo
+DownloadNotify|Tell me when a download is finished|Avvisa quando un download è finito|Avisar cuando termine una descarga|Prévenir quand un téléchargement est terminé|Benachrichtigen, wenn ein Download fertig ist|Avisar quando um download terminar
+DownloadAutoOpen|File types that open by themselves|Tipi di file che si aprono da soli|Tipos de archivo que se abren solos|Types de fichiers qui s'ouvrent tout seuls|Dateitypen, die sich von selbst öffnen|Tipos de arquivo que abrem sozinhos
+GroupLanguage|Language|Lingua|Idioma|Langue|Sprache|Idioma
+UiLanguage|Language of Elvind|Lingua di Elvind|Idioma de Elvind|Langue d'Elvind|Sprache von Elvind|Idioma do Elvind
+SiteLanguages|Preferred languages for sites|Lingue preferite per i siti|Idiomas preferidos para los sitios|Langues préférées pour les sites|Bevorzugte Sprachen für Websites|Idiomas preferidos para os sites
+SpellCheck|Spell check|Controllo ortografico|Corrector ortográfico|Correcteur orthographique|Rechtschreibprüfung|Verificação ortográfica
+SpellCheckLanguages|Languages and words of the spell checker|Lingue e parole del correttore|Idiomas y palabras del corrector|Langues et mots du correcteur|Sprachen und Wörter der Prüfung|Idiomas e palavras do corretor
+SpellCheckLanguagesWhy|Applies with the spell check on|Vale con il controllo ortografico acceso|Se aplica con el corrector activado|Valable avec le correcteur activé|Gilt bei eingeschalteter Rechtschreibprüfung|Vale com a verificação ortográfica ativada
+GroupTheme|Theme|Tema|Tema|Thème|Design|Tema
+Colors|Colors|Colori|Colores|Couleurs|Farben|Cores
+ColorsAuto|Automatic|Automatico|Automático|Automatique|Automatisch|Automático
+ColorsLight|Light|Chiaro|Claro|Clair|Hell|Claro
+ColorsDark|Dark|Scuro|Oscuro|Sombre|Dunkel|Escuro
+OtherThemes|Other themes|Altri temi|Otros temas|Autres thèmes|Andere Designs|Outros temas
+NoTheme|None|Nessuno|Ninguno|Aucun|Keines|Nenhum
+Glass|Transparent window frame|Bordo trasparente della finestra|Borde transparente de la ventana|Cadre transparent de la fenêtre|Transparenter Fensterrahmen|Borda transparente da janela
+GroupNewTab|New tab|Nuova scheda|Pestaña nueva|Nouvel onglet|Neuer Tab|Nova guia
+Background|Background|Sfondo|Fondo|Arrière-plan|Hintergrund|Plano de fundo
+BackgroundAurora|Northern lights|Aurora boreale|Aurora boreal|Aurore boréale|Nordlicht|Aurora boreal
+BackgroundSeta|Silk|Seta|Seda|Soie|Seide|Seda
+BackgroundVersion|Version of the background|Versione dello sfondo|Versión del fondo|Version de l'arrière-plan|Version des Hintergrunds|Versão do plano de fundo
+FollowsTheme|Follows the theme|Segue il tema|Sigue el tema|Suit le thème|Folgt dem Design|Segue o tema
+Night|Night|Notte|Noche|Nuit|Nacht|Noite
+Day|Day|Giorno|Día|Jour|Tag|Dia
+Shortcuts|Show shortcuts to sites|Mostra le scorciatoie ai siti|Mostrar accesos directos a sitios|Afficher les raccourcis vers les sites|Verknüpfungen zu Websites anzeigen|Mostrar atalhos para sites
+GroupRounding|Rounding of the corners|Arrotondamento degli angoli|Redondeo de las esquinas|Arrondi des angles|Abrundung der Ecken|Arredondamento dos cantos
+OneByOne|Adjust one by one|Regola uno per uno|Ajustar una por una|Régler un par un|Einzeln anpassen|Ajustar um por um
+AllCorners|All corners|Tutti gli angoli|Todas las esquinas|Tous les angles|Alle Ecken|Todos os cantos
+Tabs|Tabs|Schede|Pestañas|Onglets|Tabs|Guias
+AddressBar|Address bar|Barra degli indirizzi|Barra de direcciones|Barre d'adresse|Adressleiste|Barra de endereço
+Icons|Icons|Icone|Iconos|Icônes|Symbole|Ícones
+Bookmarks|Bookmarks|Preferiti|Marcadores|Favoris|Lesezeichen|Favoritos
+GroupSiteText|Text of the sites|Testo dei siti|Texto de los sitios|Texte des sites|Text der Websites|Texto dos sites
+Zoom|Page zoom|Zoom delle pagine|Zoom de las páginas|Zoom des pages|Seitenzoom|Zoom das páginas
+FontSize|Font size|Dimensione dei caratteri|Tamaño de letra|Taille des caractères|Schriftgröße|Tamanho da fonte
+VerySmall|Very small|Molto piccola|Muy pequeño|Très petite|Sehr klein|Muito pequeno
+Small|Small|Piccola|Pequeño|Petite|Klein|Pequeno
+Medium|Medium|Media|Mediano|Moyenne|Mittel|Médio
+Large|Large|Grande|Grande|Grande|Groß|Grande
+VeryLarge|Very large|Molto grande|Muy grande|Très grande|Sehr groß|Muito grande
+Fonts|Fonts|Caratteri|Tipos de letra|Polices|Schriftarten|Fontes
+GroupLayout|Layout|Disposizione|Disposición|Disposition|Anordnung|Disposição
+Layout|Where tabs and search are|Dove stanno schede e ricerca|Dónde están las pestañas y la búsqueda|Où se trouvent les onglets et la recherche|Wo Tabs und Suche sind|Onde ficam as guias e a pesquisa
+LayoutOneRow|On one row|Su una riga|En una fila|Sur une ligne|In einer Zeile|Em uma linha
+LayoutTwoRows|On two rows|Su due righe|En dos filas|Sur deux lignes|In zwei Zeilen|Em duas linhas
+LayoutVertical|Vertical tabs|Schede in verticale|Pestañas en vertical|Onglets verticaux|Vertikale Tabs|Guias na vertical
+Column|Column|Colonna|Columna|Colonne|Spalte|Coluna
+ColumnIconsOpen|Icons only, opens on hover|Solo icone, si apre al passaggio|Solo iconos, se abre al pasar el ratón|Icônes seules, s'ouvre au survol|Nur Symbole, öffnet sich beim Überfahren|Só ícones, abre ao passar o mouse
+ColumnIcons|Icons only|Solo icone|Solo iconos|Icônes seules|Nur Symbole|Só ícones
+ColumnFit|Fits the titles|Su misura dei titoli|A la medida de los títulos|À la mesure des titres|Passend zu den Titeln|Na medida dos títulos
+ColumnFixed|Fixed, drag the edge|Fissa, trascina il bordo|Fija, arrastra el borde|Fixe, faites glisser le bord|Fest, am Rand ziehen|Fixa, arraste a borda
+ColumnSide|Side of the column|Lato della colonna|Lado de la columna|Côté de la colonne|Seite der Spalte|Lado da coluna
+VerticalWhy|Applies with vertical tabs|Vale con le schede in verticale|Se aplica con las pestañas en vertical|Valable avec les onglets verticaux|Gilt bei vertikalen Tabs|Vale com as guias na vertical
+SearchBarPosition|Position of the search bar|Posizione della barra di ricerca|Posición de la barra de búsqueda|Position de la barre de recherche|Position der Suchleiste|Posição da barra de pesquisa
+SearchBarPositionWhy|Applies on two rows or with vertical tabs|Vale su due righe o con le schede in verticale|Se aplica en dos filas o con las pestañas en vertical|Valable sur deux lignes ou avec les onglets verticaux|Gilt in zwei Zeilen oder bei vertikalen Tabs|Vale em duas linhas ou com as guias na vertical
+TabShow|Show|Mostra|Mostrar|Afficher|Anzeigen|Mostrar
+TabIconAndTitle|Icon and title|Icona e titolo|Icono y título|Icône et titre|Symbol und Titel|Ícone e título
+TabTitle|Title|Titolo|Título|Titre|Titel|Título
+TabIcon|Icon|Icona|Icono|Icône|Symbol|Ícone
+HorizontalWhy|Applies with horizontal tabs|Vale con le schede orizzontali|Se aplica con las pestañas horizontales|Valable avec les onglets horizontaux|Gilt bei horizontalen Tabs|Vale com as guias na horizontal
+Width|Width|Larghezza|Ancho|Largeur|Breite|Largura
+WidthStandard|Standard|Standard|Estándar|Standard|Standard|Padrão
+WidthTitle|Based on the title|In base al titolo|Según el título|Selon le titre|Nach dem Titel|De acordo com o título
+WidthCustom|Chosen by you|Scelta da te|Elegido por ti|Choisie par vous|Von dir gewählt|Escolhida por você
+WithTitleWhy|Applies with horizontal tabs that show the title|Vale con le schede orizzontali che mostrano il titolo|Se aplica con las pestañas horizontales que muestran el título|Valable avec les onglets horizontaux qui affichent le titre|Gilt bei horizontalen Tabs mit Titel|Vale com as guias na horizontal que mostram o título
+CustomWidth|Chosen width|Larghezza scelta|Ancho elegido|Largeur choisie|Gewählte Breite|Largura escolhida
+CustomWidthWhy|Applies with the width "Chosen by you"|Vale con la larghezza "Scelta da te"|Se aplica con el ancho "Elegido por ti"|Valable avec la largeur « Choisie par vous »|Gilt bei der Breite „Von dir gewählt“|Vale com a largura "Escolhida por você"
+CloseButton|Close button|Pulsante per chiudere|Botón de cerrar|Bouton de fermeture|Schaltfläche zum Schließen|Botão de fechar
+OnHover|On hover|Al passaggio|Al pasar|Au survol|Beim Überfahren|Ao passar
+KeepWindow|Keep the window open when you close the last tab|Tieni aperta la finestra quando chiudi l'ultima scheda|Mantener la ventana abierta al cerrar la última pestaña|Garder la fenêtre ouverte quand vous fermez le dernier onglet|Fenster offen lassen, wenn du den letzten Tab schließt|Manter a janela aberta ao fechar a última guia
+DetachDistance|Distance to detach a tab|Distanza per staccare una scheda|Distancia para separar una pestaña|Distance pour détacher un onglet|Abstand zum Ablösen eines Tabs|Distância para separar uma guia
+DetachShort|Short|Corta|Corta|Courte|Kurz|Curta
+DetachMedium|Medium|Media|Media|Moyenne|Mittel|Média
+DetachLong|Long|Lunga|Larga|Longue|Lang|Longa
+HoverImage|Picture of the page in the preview|Immagine della pagina nell'anteprima|Imagen de la página en la vista previa|Image de la page dans l'aperçu|Bild der Seite in der Vorschau|Imagem da página na prévia
+HoverMemory|Memory used in the preview|Memoria usata nell'anteprima|Memoria usada en la vista previa|Mémoire utilisée dans l'aperçu|Speichernutzung in der Vorschau|Memória usada na prévia
+SplitView|Drag a link to the edge to split the view|Trascina un link sul bordo per dividere la vista|Arrastra un enlace al borde para dividir la vista|Faire glisser un lien vers le bord pour diviser la vue|Link an den Rand ziehen, um die Ansicht zu teilen|Arraste um link até a borda para dividir a tela
+CtrlTab|Ctrl+Tab goes through the tabs in the order you used them|Ctrl+Tab scorre le schede nell'ordine in cui le hai usate|Ctrl+Tab recorre las pestañas en el orden en que las usaste|Ctrl+Tab parcourt les onglets dans l'ordre d'utilisation|Strg+Tab wechselt die Tabs in der Reihenfolge der Nutzung|Ctrl+Tab percorre as guias na ordem em que você as usou
+TabScroll|Buttons to scroll the tabs|Pulsanti per scorrere le schede|Botones para desplazar las pestañas|Boutons pour faire défiler les onglets|Schaltflächen zum Scrollen der Tabs|Botões para rolar as guias
+EverythingMenu|Button with all the tab groups|Pulsante con tutti i gruppi di schede|Botón con todos los grupos de pestañas|Bouton avec tous les groupes d'onglets|Schaltfläche mit allen Tabgruppen|Botão com todos os grupos de guias
+WidthInUse|Width while you use it|Larghezza quando la usi|Ancho cuando la usas|Largeur quand vous l'utilisez|Breite während der Nutzung|Largura durante o uso
+GroupButtons|Bookmarks and buttons|Preferiti e pulsanti|Marcadores y botones|Favoris et boutons|Lesezeichen und Schaltflächen|Favoritos e botões
+BookmarksBar|Bookmarks bar|Barra dei preferiti|Barra de marcadores|Barre de favoris|Lesezeichenleiste|Barra de favoritos
+BookmarksAlways|Always visible|Sempre visibile|Siempre visible|Toujours visible|Immer sichtbar|Sempre visível
+BookmarksOnHover|On mouse hover|Al passaggio del mouse|Al pasar el ratón|Au survol de la souris|Beim Überfahren mit der Maus|Ao passar o mouse
+BookmarksNewTab|Only in the new tab|Solo nella nuova scheda|Solo en la pestaña nueva|Seulement dans le nouvel onglet|Nur im neuen Tab|Só na nova guia
+BookmarksHidden|Hidden|Nascosta|Oculta|Masquée|Ausgeblendet|Oculta
+ToolbarButtons|Buttons in the bar|Pulsanti nella barra|Botones de la barra|Boutons dans la barre|Schaltflächen in der Leiste|Botões na barra
+ButtonHome|Home|Home|Inicio|Accueil|Startseite|Página inicial
+ButtonTabSearch|Search tabs|Cerca schede|Buscar pestañas|Rechercher des onglets|Tabs suchen|Pesquisar guias
+ButtonSidePanel|Side panel|Pannello laterale|Panel lateral|Panneau latéral|Seitenleiste|Painel lateral
+ButtonShield|Shield|Scudo|Escudo|Bouclier|Schild|Escudo
+HomeOpens|The Home button opens|Il pulsante Home apre|El botón Inicio abre|Le bouton Accueil ouvre|Die Schaltfläche „Startseite“ öffnet|O botão Página inicial abre
+HomeNewTab|New tab|Nuova scheda|Pestaña nueva|Nouvel onglet|Neuer Tab|Nova guia
+HomeCustom|A page you choose|Una pagina scelta da te|Una página elegida por ti|Une page choisie par vous|Eine von dir gewählte Seite|Uma página escolhida por você
+HomeWhy|Applies with the Home button|Vale con il pulsante Home|Se aplica con el botón Inicio|Valable avec le bouton Accueil|Gilt mit der Schaltfläche „Startseite“|Vale com o botão Página inicial
+HomeAddress|Address of the home page|Indirizzo della pagina iniziale|Dirección de la página de inicio|Adresse de la page d'accueil|Adresse der Startseite|Endereço da página inicial
+HomeAddressWhy|Applies if the Home button opens a page you choose|Vale se il pulsante Home apre una pagina scelta da te|Se aplica si el botón Inicio abre una página elegida por ti|Valable si le bouton Accueil ouvre une page choisie par vous|Gilt, wenn „Startseite“ eine von dir gewählte Seite öffnet|Vale se o botão Página inicial abrir uma página escolhida por você
+SavedGroups|Saved tab groups in the bookmarks bar|Gruppi di schede salvati nella barra dei preferiti|Grupos de pestañas guardados en la barra de marcadores|Groupes d'onglets enregistrés dans la barre de favoris|Gespeicherte Tabgruppen in der Lesezeichenleiste|Grupos de guias salvos na barra de favoritos
+PinGroups|Add every new group to the bar|Aggiungi alla barra ogni nuovo gruppo|Añadir a la barra cada grupo nuevo|Ajouter chaque nouveau groupe à la barre|Jede neue Gruppe zur Leiste hinzufügen|Adicionar cada novo grupo à barra
+PinGroupsWhy|Applies with the groups in the bookmarks bar|Vale con i gruppi nella barra dei preferiti|Se aplica con los grupos en la barra de marcadores|Valable avec les groupes dans la barre de favoris|Gilt mit den Gruppen in der Lesezeichenleiste|Vale com os grupos na barra de favoritos
+SidePanelSide|Side of the side panel|Lato del pannello laterale|Lado del panel lateral|Côté du panneau latéral|Seite der Seitenleiste|Lado do painel lateral
+CustomizeToolbar|Reorder the buttons of the bar|Riordina i pulsanti della barra|Reordenar los botones de la barra|Réorganiser les boutons de la barre|Schaltflächen der Leiste neu anordnen|Reordenar os botões da barra
+ResetToolbar|Put the buttons of the bar back as they were|Rimetti i pulsanti della barra com'erano|Dejar los botones de la barra como estaban|Remettre les boutons de la barre comme avant|Schaltflächen der Leiste zurücksetzen|Deixar os botões da barra como eram
+GroupShield|Shield|Scudo|Escudo|Bouclier|Schild|Escudo
+SitesListsRules|Sites, lists and rules|Siti, liste e regole|Sitios, listas y reglas|Sites, listes et règles|Websites, Listen und Regeln|Sites, listas e regras
+Adblock|Block ads and trackers|Blocca pubblicità e tracker|Bloquear anuncios y rastreadores|Bloquer les publicités et les traqueurs|Werbung und Tracker blockieren|Bloquear anúncios e rastreadores
+Level|Level|Livello|Nivel|Niveau|Stufe|Nível
+LevelStandard|Standard|Standard|Estándar|Standard|Standard|Padrão
+LevelAggressive|Aggressive|Aggressivo|Agresivo|Agressif|Aggressiv|Agressivo
+BlockingWhy|Applies with blocking on|Vale con il blocco acceso|Se aplica con el bloqueo activado|Valable avec le blocage activé|Gilt bei eingeschalteter Blockierung|Vale com o bloqueio ativado
+AdblockCount|Show how many items it blocked|Mostra quanti elementi ha bloccato|Mostrar cuántos elementos ha bloqueado|Afficher le nombre d'éléments bloqués|Anzahl der blockierten Elemente anzeigen|Mostrar quantos itens bloqueou
+AdblockCountWhy|Applies with blocking on and the shield in the bar|Vale con il blocco acceso e lo scudo nella barra|Se aplica con el bloqueo activado y el escudo en la barra|Valable avec le blocage activé et le bouclier dans la barre|Gilt bei eingeschalteter Blockierung und Schild in der Leiste|Vale com o bloqueio ativado e o escudo na barra
+ThirdPartyCookies|Third-party cookies|Cookie di terze parti|Cookies de terceros|Cookies tiers|Drittanbieter-Cookies|Cookies de terceiros
+ProtectedSites|Sites with different protections|Siti con protezioni diverse|Sitios con protecciones distintas|Sites avec des protections différentes|Websites mit anderem Schutz|Sites com proteções diferentes
+ProtectedSitesNone|None|Nessuno|Ninguno|Aucun|Keine|Nenhum
+ProtectAgain|Protect again|Proteggi di nuovo|Volver a proteger|Protéger à nouveau|Wieder schützen|Proteger de novo
+FilterLists|Lists and rules|Liste e regole|Listas y reglas|Listes et règles|Listen und Regeln|Listas e regras
+FilterListsLabel|Additional filter lists, one address per line|Liste di filtri aggiuntive, un indirizzo per riga|Listas de filtros adicionales, una dirección por línea|Listes de filtres supplémentaires, une adresse par ligne|Zusätzliche Filterlisten, eine Adresse pro Zeile|Listas de filtros adicionais, um endereço por linha
+FilterRulesLabel|My rules, one per line|Le mie regole, una per riga|Mis reglas, una por línea|Mes règles, une par ligne|Meine Regeln, eine pro Zeile|Minhas regras, uma por linha
+SitesWithRules|Sites with their own rule|Siti con una regola propria|Sitios con una regla propia|Sites avec leur propre règle|Websites mit eigener Regel|Sites com uma regra própria
+GroupBrowsingData|Browsing data|Dati di navigazione|Datos de navegación|Données de navigation|Browserdaten|Dados de navegação
+ClearData|Delete browsing data|Elimina dati di navigazione|Eliminar datos de navegación|Supprimer les données de navigation|Browserdaten löschen|Excluir dados de navegação
+ChooseWhat|Choose what|Scegli cosa|Elegir qué|Choisir quoi|Auswählen|Escolher o quê
+GroupPermissions|Permissions of the sites|Permessi dei siti|Permisos de los sitios|Autorisations des sites|Berechtigungen der Websites|Permissões dos sites
+OtherPermissions|All the other permissions|Tutti gli altri permessi|Todos los demás permisos|Toutes les autres autorisations|Alle anderen Berechtigungen|Todas as outras permissões
+AllSites|All sites|Tutti i siti|Todos los sitios|Tous les sites|Alle Websites|Todos os sites
+ZoomLevels|Zoom levels|Livelli di zoom|Niveles de zoom|Niveaux de zoom|Zoomstufen|Níveis de zoom
+PdfDocuments|PDF documents|Documenti PDF|Documentos PDF|Documents PDF|PDF-Dokumente|Documentos PDF
+RecentPermissions|Recently used permissions|Permessi usati di recente|Permisos usados recientemente|Autorisations utilisées récemment|Zuletzt verwendete Berechtigungen|Permissões usadas recentemente
+UnusedPermissions|Remove permissions from sites you no longer use|Togli i permessi ai siti che non usi più|Quitar permisos a los sitios que ya no usas|Retirer les autorisations des sites que vous n'utilisez plus|Nicht mehr genutzten Websites die Berechtigungen entziehen|Remover permissões de sites que você não usa mais
+PermCamera|Camera|Fotocamera|Cámara|Caméra|Kamera|Câmera
+PermMic|Microphone|Microfono|Micrófono|Micro|Mikrofon|Microfone
+PermLocation|Location|Posizione|Ubicación|Position|Standort|Localização
+PermNotifications|Notifications|Notifiche|Notificaciones|Notifications|Benachrichtigungen|Notificações
+PermPopups|Pop-ups and redirects|Popup e reindirizzamenti|Ventanas emergentes y redirecciones|Pop-up et redirections|Pop-ups und Weiterleitungen|Pop-ups e redirecionamentos
+PermDownloads|Automatic downloads|Download automatici|Descargas automáticas|Téléchargements automatiques|Automatische Downloads|Downloads automáticos
+PermSound|Sound|Audio|Sonido|Son|Ton|Som
+PermImages|Images|Immagini|Imágenes|Images|Bilder|Imagens
+PermJavascript|JavaScript|JavaScript|JavaScript|JavaScript|JavaScript|JavaScript
+PermSiteData|Data saved by sites|Dati salvati dai siti|Datos guardados por los sitios|Données enregistrées par les sites|Von Websites gespeicherte Daten|Dados salvos pelos sites
+PermClipboard|Clipboard|Appunti|Portapapeles|Presse-papiers|Zwischenablage|Área de transferência
+PermFiles|File editing|Modifica dei file|Edición de archivos|Modification de fichiers|Dateibearbeitung|Edição de arquivos
+PermLocalNetwork|Local network|Rete locale|Red local|Réseau local|Lokales Netzwerk|Rede local
+PermLoopback|Apps and services on this device|App e servizi su questo dispositivo|Aplicaciones y servicios de este dispositivo|Applis et services sur cet appareil|Apps und Dienste auf diesem Gerät|Apps e serviços neste dispositivo
+PermUsb|USB devices|Dispositivi USB|Dispositivos USB|Appareils USB|USB-Geräte|Dispositivos USB
+PermBluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth
+PermBluetoothScan|Search for Bluetooth devices|Ricerca di dispositivi Bluetooth|Búsqueda de dispositivos Bluetooth|Recherche d'appareils Bluetooth|Suche nach Bluetooth-Geräten|Busca de dispositivos Bluetooth
+PermSerial|Serial ports|Porte seriali|Puertos serie|Ports série|Serielle Anschlüsse|Portas seriais
+PermHid|HID devices|Dispositivi HID|Dispositivos HID|Appareils HID|HID-Geräte|Dispositivos HID
+PermMidi|MIDI devices|Dispositivi MIDI|Dispositivos MIDI|Appareils MIDI|MIDI-Geräte|Dispositivos MIDI
+PermSensors|Motion sensors|Sensori di movimento|Sensores de movimiento|Capteurs de mouvement|Bewegungssensoren|Sensores de movimento
+PermVr|Virtual reality|Realtà virtuale|Realidad virtual|Réalité virtuelle|Virtual Reality|Realidade virtual
+PermAr|Augmented reality|Realtà aumentata|Realidad aumentada|Réalité augmentée|Augmented Reality|Realidade aumentada
+PermHands|Hand tracking|Tracciamento delle mani|Seguimiento de manos|Suivi des mains|Handtracking|Rastreamento das mãos
+PermIdle|Device use|Uso del dispositivo|Uso del dispositivo|Utilisation de l'appareil|Gerätenutzung|Uso do dispositivo
+PermWindows|Window management|Gestione delle finestre|Gestión de ventanas|Gestion des fenêtres|Fensterverwaltung|Gerenciamento de janelas
+PermFonts|Installed fonts|Caratteri installati|Tipos de letra instalados|Polices installées|Installierte Schriftarten|Fontes instaladas
+PermFullscreen|Automatic full screen|Schermo intero automatico|Pantalla completa automática|Plein écran automatique|Automatischer Vollbildmodus|Tela cheia automática
+PermPictureInPicture|Automatic picture-in-picture|Picture in picture automatico|Imagen en imagen automática|Picture-in-picture automatique|Automatisches Bild im Bild|Picture-in-picture automático
+PermFederated|Sign-in with other accounts|Accesso con altri account|Inicio de sesión con otras cuentas|Connexion avec d'autres comptes|Anmeldung mit anderen Konten|Login com outras contas
+PermPayment|Payment handlers|Gestori di pagamento|Gestores de pago|Gestionnaires de paiement|Zahlungs-Handler|Gerenciadores de pagamento
+PermBackgroundSync|Background sync|Sincronizzazione in background|Sincronización en segundo plano|Synchronisation en arrière-plan|Hintergrundsynchronisierung|Sincronização em segundo plano
+PermProtected|Protected content|Contenuti protetti|Contenido protegido|Contenus protégés|Geschützte Inhalte|Conteúdo protegido
+PermInsecure|Insecure content|Contenuti non sicuri|Contenido no seguro|Contenus non sécurisés|Unsichere Inhalte|Conteúdo não seguro
+PermWebApps|Web apps|App web|Aplicaciones web|Applis Web|Web-Apps|Apps da Web
+PermHandlers|Protocols|Protocolli|Protocolos|Protocoles|Protokolle|Protocolos
+PermKeyboard|Keyboard lock|Blocco della tastiera|Bloqueo del teclado|Verrouillage du clavier|Tastatursperre|Bloqueio do teclado
+PermSharedTabs|Control of shared tabs|Controllo delle schede condivise|Control de las pestañas compartidas|Contrôle des onglets partagés|Steuerung geteilter Tabs|Controle das guias compartilhadas
+PermStorage|Data of a site inside another|Dati di un sito dentro un altro|Datos de un sitio dentro de otro|Données d'un site dans un autre|Daten einer Website in einer anderen|Dados de um site dentro de outro
+PermVerify|Automatic verification|Verifica automatica|Verificación automática|Vérification automatique|Automatische Überprüfung|Verificação automática
+PermAds|Intrusive ads|Annunci invasivi|Anuncios invasivos|Annonces intrusives|Aufdringliche Werbung|Anúncios invasivos
+GroupSecurity|Security|Sicurezza|Seguridad|Sécurité|Sicherheit|Segurança
+SecureConnections|Warn if a site does not use a secure connection|Avvisa se un sito non usa una connessione sicura|Avisar si un sitio no usa una conexión segura|Avertir si un site n'utilise pas de connexion sécurisée|Warnen, wenn eine Website keine sichere Verbindung nutzt|Avisar se um site não usa uma conexão segura
+PublicSites|Public sites|Siti pubblici|Sitios públicos|Sites publics|Öffentliche Websites|Sites públicos
+AllSitesShort|All|Tutti|Todos|Tous|Alle|Todos
+SecureDns|Secure DNS|DNS sicuro|DNS seguro|DNS sécurisé|Sicheres DNS|DNS seguro
+DoNotTrack|Ask sites not to track you|Chiedi ai siti di non tracciarti|Pedir a los sitios que no te rastreen|Demander aux sites de ne pas vous suivre|Websites bitten, dich nicht zu verfolgen|Pedir aos sites para não rastrear você
+UniversalOptOut|Tell sites not to sell or share your data|Chiedi ai siti di non vendere o condividere i tuoi dati|Pedir a los sitios que no vendan ni compartan tus datos|Demander aux sites de ne pas vendre ni partager vos données|Websites bitten, deine Daten nicht zu verkaufen oder zu teilen|Pedir aos sites para não vender nem compartilhar seus dados
+JavascriptOptimizer|JavaScript optimization|Ottimizzazione di JavaScript|Optimización de JavaScript|Optimisation de JavaScript|JavaScript-Optimierung|Otimização de JavaScript
+PrivacyGuide|Privacy guide|Guida alla privacy|Guía de privacidad|Guide de confidentialité|Datenschutz-Leitfaden|Guia de privacidade
+SafetyCheck|Safety check|Controllo di sicurezza|Comprobación de seguridad|Contrôle de sécurité|Sicherheitscheck|Verificação de segurança
+SecurityKeys|Security keys|Token di sicurezza|Llaves de seguridad|Clés de sécurité|Sicherheitsschlüssel|Chaves de segurança
+Certificates|Certificates|Certificati|Certificados|Certificats|Zertifikate|Certificados
+GroupProfile|Profile|Profilo|Perfil|Profil|Profil|Perfil
+ProfileName|Name and picture|Nome e immagine|Nombre e imagen|Nom et image|Name und Bild|Nome e imagem
+Import|Import from another browser|Importa da un altro browser|Importar desde otro navegador|Importer depuis un autre navigateur|Aus einem anderen Browser importieren|Importar de outro navegador
+ImportButton|Import|Importa|Importar|Importer|Importieren|Importar
+GroupSync|Sync|Sincronizzazione|Sincronización|Synchronisation|Synchronisierung|Sincronização
+Sync|Sync between devices|Sincronizzazione tra dispositivi|Sincronización entre dispositivos|Synchronisation entre appareils|Synchronisierung zwischen Geräten|Sincronização entre dispositivos
+GroupSavedData|Saved data|Dati salvati|Datos guardados|Données enregistrées|Gespeicherte Daten|Dados salvos
+Passwords|Passwords|Password|Contraseñas|Mots de passe|Passwörter|Senhas
+Payments|Payment methods|Metodi di pagamento|Métodos de pago|Modes de paiement|Zahlungsmethoden|Formas de pagamento
+Passkeys|Passkeys|Passkey|Llaves de acceso|Clés d'accès|Passkeys|Chaves de acesso
+Contacts|Addresses and contacts|Indirizzi e contatti|Direcciones y contactos|Adresses et contacts|Adressen und Kontakte|Endereços e contatos
+Documents|Documents|Documenti|Documentos|Documents|Dokumente|Documentos
+Travel|Travel|Viaggi|Viajes|Voyages|Reisen|Viagens
+Shopping|Shopping|Acquisti|Compras|Achats|Einkäufe|Compras
+AutofillSettings|Filling in forms|Compilazione dei moduli|Rellenado de formularios|Remplissage des formulaires|Ausfüllen von Formularen|Preenchimento de formulários
+GroupPerformance|Performance|Prestazioni|Rendimiento|Performances|Leistung|Desempenho
+MemorySaver|Memory saver|Risparmio memoria|Ahorro de memoria|Économiseur de mémoire|Arbeitsspeicher sparen|Economia de memória
+MemorySaverSub|Puts to rest the tabs you are not using.|Mette a riposo le schede che non usi.|Pone en reposo las pestañas que no usas.|Met au repos les onglets que vous n'utilisez pas.|Versetzt Tabs, die du nicht nutzt, in den Ruhezustand.|Coloca em repouso as guias que você não usa.
+MemoryModerate|Moderate|Moderato|Moderado|Modéré|Moderat|Moderado
+MemoryBalanced|Balanced|Bilanciato|Equilibrado|Équilibré|Ausgewogen|Equilibrado
+MemoryMaximum|Maximum|Massimo|Máximo|Maximal|Maximal|Máximo
+EnergySaver|Energy saver|Risparmio energetico|Ahorro de energía|Économiseur d'énergie|Energie sparen|Economia de energia
+EnergyLow|With battery below 20%|Con batteria sotto il 20%|Con la batería por debajo del 20 %|Avec une batterie sous 20 %|Bei Akku unter 20 %|Com bateria abaixo de 20%
+EnergyOnBattery|Always on battery|Sempre a batteria|Siempre con batería|Toujours sur batterie|Immer im Akkubetrieb|Sempre na bateria
+Preload|Preload pages you might open|Precarica le pagine che potresti aprire|Precargar las páginas que podrías abrir|Précharger les pages que vous pourriez ouvrir|Seiten vorab laden, die du öffnen könntest|Pré-carregar páginas que você pode abrir
+Graphics|Graphics acceleration|Accelerazione grafica|Aceleración gráfica|Accélération graphique|Grafikbeschleunigung|Aceleração gráfica
+AlwaysActive|Sites always active|Siti sempre attivi|Sitios siempre activos|Sites toujours actifs|Immer aktive Websites|Sites sempre ativos
+PerformanceAlerts|Tell me when a tab slows down the computer|Avvisa quando una scheda rallenta il computer|Avisar cuando una pestaña ralentice el ordenador|Prévenir quand un onglet ralentit l'ordinateur|Benachrichtigen, wenn ein Tab den Computer bremst|Avisar quando uma guia deixar o computador lento
+InactiveRing|Mark the icon of the tabs at rest|Segna l'icona delle schede a riposo|Marcar el icono de las pestañas en reposo|Marquer l'icône des onglets au repos|Symbol ruhender Tabs markieren|Marcar o ícone das guias em repouso
+CpuTier|Performance level given to sites|Livello di prestazioni indicato ai siti|Nivel de rendimiento indicado a los sitios|Niveau de performances indiqué aux sites|Leistungsstufe, die Websites sehen|Nível de desempenho informado aos sites
+BackgroundApps|Leave background apps running when you close Elvind|Lascia attive le app in background quando chiudi Elvind|Dejar activas las aplicaciones en segundo plano al cerrar Elvind|Laisser les applis actives en arrière-plan quand vous fermez Elvind|Hintergrund-Apps weiterlaufen lassen, wenn du Elvind schließt|Deixar apps em segundo plano ativos ao fechar o Elvind
+BackgroundAppsWhy|Already part of "Start Elvind with Windows"|Già compreso in "Avvia Elvind con Windows"|Ya incluido en "Iniciar Elvind con Windows"|Déjà compris dans « Démarrer Elvind avec Windows »|Schon in „Elvind mit Windows starten“ enthalten|Já incluído em "Iniciar o Elvind com o Windows"
+Isolation|Protect Elvind from other programs|Proteggi Elvind dagli altri programmi|Proteger Elvind de otros programas|Protéger Elvind des autres programmes|Elvind vor anderen Programmen schützen|Proteger o Elvind de outros programas
+IsolationSub|Other programs cannot read its memory.|Gli altri programmi non possono leggere la sua memoria.|Los demás programas no pueden leer su memoria.|Les autres programmes ne peuvent pas lire sa mémoire.|Andere Programme können seinen Speicher nicht lesen.|Outros programas não podem ler a memória dele.
+Proxy|Proxy|Proxy|Proxy|Proxy|Proxy|Proxy
+GroupAccessibility|Accessibility|Accessibilità|Accesibilidad|Accessibilité|Bedienungshilfen|Acessibilidade
+LiveCaption|Live captions|Sottotitoli in tempo reale|Subtítulos instantáneos|Sous-titres instantanés|Automatische Untertitel|Legendas instantâneas
+Captions|Captions|Sottotitoli|Subtítulos|Sous-titres|Untertitel|Legendas
+PageColors|Colors of the pages|Colori delle pagine|Colores de las páginas|Couleurs des pages|Farben der Seiten|Cores das páginas
+PageColorsContrast|Use those colors only with the high contrast of Windows|Usa quei colori solo con il contrasto elevato di Windows|Usar esos colores solo con el contraste alto de Windows|Utiliser ces couleurs seulement avec le contraste élevé de Windows|Diese Farben nur bei hohem Kontrast von Windows verwenden|Usar essas cores só com o alto contraste do Windows
+PageColorsContrastWhy|Applies if you choose the colors of the pages|Vale se scegli i colori delle pagine|Se aplica si eliges los colores de las páginas|Valable si vous choisissez les couleurs des pages|Gilt, wenn du die Farben der Seiten wählst|Vale se você escolher as cores das páginas
+FocusHighlight|Highlight the selected item|Evidenzia l'elemento selezionato|Resaltar el elemento seleccionado|Mettre en évidence l'élément sélectionné|Ausgewähltes Element hervorheben|Destacar o item selecionado
+CaretBrowsing|Move through the text with the cursor|Naviga nel testo con il cursore|Navegar por el texto con el cursor|Parcourir le texte avec le curseur|Mit dem Cursor durch den Text gehen|Navegar pelo texto com o cursor
+CaretBrowsingSub|F7 turns it on and off too.|Si accende e si spegne anche con F7.|También se activa y se desactiva con F7.|S'active et se désactive aussi avec F7.|Lässt sich auch mit F7 ein- und ausschalten.|Também liga e desliga com F7.
+Overscroll|Back and forward by swiping sideways|Indietro e avanti scorrendo di lato|Atrás y adelante deslizando de lado|Précédent et suivant en balayant sur le côté|Vor und zurück durch seitliches Wischen|Voltar e avançar deslizando para o lado
+Toasts|Short messages|Messaggi brevi|Mensajes breves|Messages courts|Kurze Meldungen|Mensagens curtas
+ToastsAll|All|Tutti|Todos|Tous|Alle|Todas
+ToastsImportant|Only the important ones|Solo quelli importanti|Solo los importantes|Seulement les importants|Nur wichtige|Só as importantes
+AxTreeFixing|Improve pages for screen readers|Migliora le pagine per gli screen reader|Mejorar las páginas para los lectores de pantalla|Améliorer les pages pour les lecteurs d'écran|Seiten für Screenreader verbessern|Melhorar as páginas para leitores de tela
+AxAnnotations|Parts of the page for screen readers|Parti della pagina per gli screen reader|Partes de la página para los lectores de pantalla|Parties de la page pour les lecteurs d'écran|Seitenbereiche für Screenreader|Partes da página para leitores de tela
+MoreAccessibility|Other accessibility features|Altre funzioni di accessibilità|Otras funciones de accesibilidad|Autres fonctions d'accessibilité|Weitere Bedienungshilfen|Outros recursos de acessibilidade
+GroupRestart|Start over|Ricomincia|Empezar de nuevo|Recommencer|Neu beginnen|Recomeçar
+Welcome|Redo the initial setup|Rifai la configurazione iniziale|Repetir la configuración inicial|Refaire la configuration initiale|Ersteinrichtung wiederholen|Refazer a configuração inicial
+WelcomeButton|Redo|Rifai|Repetir|Refaire|Wiederholen|Refazer
+Reset|Put the settings back to their initial values|Riporta le impostazioni ai valori iniziali|Devolver los ajustes a sus valores iniciales|Remettre les paramètres à leurs valeurs initiales|Einstellungen auf die Anfangswerte zurücksetzen|Voltar as configurações aos valores iniciais
+ResetSub|Bookmarks, history and passwords stay.|Preferiti, cronologia e password restano.|Los marcadores, el historial y las contraseñas se conservan.|Les favoris, l'historique et les mots de passe restent.|Lesezeichen, Verlauf und Passwörter bleiben erhalten.|Favoritos, histórico e senhas são mantidos.
+Window|Preview of the window: choose a part to go to its settings|Anteprima della finestra: scegli una parte per andare alle sue impostazioni|Vista previa de la ventana: elige una parte para ir a sus ajustes|Aperçu de la fenêtre : choisissez une partie pour aller à ses paramètres|Vorschau des Fensters: Teil auswählen, um zu dessen Einstellungen zu gehen|Prévia da janela: escolha uma parte para ir às configurações dela
+WindowAddress|Search or type an address|Cerca o scrivi un indirizzo|Busca o escribe una dirección|Rechercher ou saisir une adresse|Suchen oder Adresse eingeben|Pesquise ou digite um endereço
+WindowTabMail|Mail|Posta|Correo|Messagerie|E-Mail|E-mail
+WindowTabDocuments|Documents|Documenti|Documentos|Documents|Dokumente|Documentos
+WindowTabNews|News|Notizie|Noticias|Actualités|Nachrichten|Notícias
+WindowTabMusic|Music|Musica|Música|Musique|Musik|Música
+WindowBookmark1|Recipes|Ricette|Recetas|Recettes|Rezepte|Receitas
+WindowBookmark2|Travel|Viaggi|Viajes|Voyages|Reisen|Viagens
+WindowBookmark3|Work|Lavoro|Trabajo|Travail|Arbeit|Trabalho
+WordsRounding|rounding corners edges round radius buttons|arrotondamento angoli bordi tondi pulsanti|redondeo esquinas bordes redondos botones|arrondi angles bords ronds boutons|abrundung ecken kanten rund schaltflächen|arredondamento cantos bordas redondas botões
+WordsPermission|permissions sites authorizations|permessi siti autorizzazioni|permisos sitios autorizaciones|autorisations sites permissions|berechtigungen websites erlaubnis|permissões sites autorizações
+WordsStartup|on startup restore session start power on system|all'avvio ripristina sessione startup sistema accensione|al iniciar restaurar sesión arranque encendido sistema|au démarrage restaurer session lancement allumage système|beim start sitzung wiederherstellen systemstart einschalten|ao iniciar restaurar sessão inicialização ligar sistema
+WordsAddressBar|address bar default|barra degli indirizzi predefinito|barra de direcciones predeterminado|barre d'adresse par défaut|adressleiste standard|barra de endereço padrão
+WordsSpellCheck|corrector dictionary spelling|correttore dizionario ortografia|corrector diccionario ortografía|correcteur dictionnaire orthographe|korrektur wörterbuch rechtschreibung|corretor dicionário ortografia
+WordsColors|mode theme dark light night day|modalità tema notte giorno|modo tema noche día|mode thème nuit jour|modus design nacht tag|modo tema noite dia
+WordsLayout|position horizontal vertical bar on top column|posizione orizzontali verticali barra in alto colonna|posición horizontales verticales barra arriba columna|position horizontaux verticaux barre en haut colonne|position horizontal vertikal leiste oben spalte|posição horizontais verticais barra no alto coluna
+WordsColumn|column of the tabs width|colonna delle schede larghezza|columna de las pestañas ancho|colonne des onglets largeur|spalte der tabs breite|coluna das guias largura
+WordsSplitView|split view side by side|split view affiancate|vista dividida en paralelo|vue partagée côte à côte|geteilte ansicht nebeneinander|tela dividida lado a lado
+WordsToolbar|customize toolbar|personalizza toolbar barra degli strumenti|personalizar barra de herramientas|personnaliser barre d'outils|symbolleiste anpassen|personalizar barra de ferramentas
+WordsAdblock|adblock ads filters shield easylist ublock number counter|adblock annunci filtri scudo easylist ublock numero contatore|adblock anuncios filtros escudo easylist ublock número contador|adblock annonces filtres bouclier easylist ublock nombre compteur|adblock anzeigen filter schild easylist ublock anzahl zähler|adblock anúncios filtros escudo easylist ublock número contador
+WordsCookies|tracking|tracciamento|rastreo|suivi pistage|verfolgung tracking|rastreamento
+WordsExceptions|exceptions allowed blocking off cookies|eccezioni consentiti blocco disattivato cookie|excepciones permitidos bloqueo desactivado cookies|exceptions autorisés blocage désactivé cookies|ausnahmen erlaubt blockierung aus cookies|exceções permitidos bloqueio desativado cookies
+WordsClearData|clear history cache cookies|cancella cronologia cache cookie|borrar historial caché cookies|effacer historique cache cookies|verlauf cache cookies leeren|limpar histórico cache cookies
+WordsDoNotTrack|do not track tracking|do not track tracciamento|do not track rastreo|do not track suivi pistage|do not track verfolgung|do not track rastreamento
+WordsSync|sync 24 words code devices|sync 24 parole codice dispositivi|sync 24 palabras código dispositivos|sync 24 mots code appareils|sync 24 wörter code geräte|sync 24 palavras código dispositivos
+WordsPayments|cards credit autofill|carte credito compilazione automatica|tarjetas crédito autocompletar|cartes crédit saisie automatique|karten kreditkarte autofill|cartões crédito preenchimento automático
+WordsPasskeys|windows hello sign in|windows hello accesso|windows hello acceso|windows hello connexion|windows hello anmeldung|windows hello login
+WordsMemory|ram inactive tabs|ram schede inattive|ram pestañas inactivas|ram onglets inactifs|ram inaktive tabs|ram guias inativas
+WordsGraphics|hardware gpu|hardware gpu|hardware gpu|matériel gpu|hardware gpu|hardware gpu
+WordsNetwork|network connection|rete connessione|red conexión|réseau connexion|netzwerk verbindung|rede conexão
+WordsContrast|contrast|contrasto|contraste|contraste|kontrast|contraste
+WordsTouchpad|touchpad gesture swipe|touchpad gesto swipe|panel táctil gesto|pavé tactile geste|touchpad geste|touchpad gesto
+WordsWelcome|first run|primo avvio|primer inicio|premier lancement|erster start|primeira execução
+WordsContainers|separate accounts container sites websites|account separati container siti web|cuentas separadas container sitios web|comptes séparés container sites web|getrennte konten container websites seiten|contas separadas container sites web
+WordsAbout|version update help|versione informazioni aggiornamenti aiuto problema|versión actualización ayuda problema|version mise à jour aide problème|version update hilfe problem|versão atualização ajuda problema

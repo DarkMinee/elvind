@@ -1,0 +1,207 @@
+Elvind: with vertical tabs the menu of a group opens beside the column, level
+with its chip, at the distance of the preview of a tab. Both take their place
+from elvind/tabs/beside_column.h, so that the distance is one. Before, the menu
+touched a column of icons, and went over the tabs of an open one.
+
+diff --git a/chrome/browser/ui/views/tabs/common/tab_group_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_group_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_view.cc
+@@ -307,8 +307,8 @@ std::unique_ptr<views::Widget> TabGroupView::ShowGroupEditorBubble(
+           ? views::AsViewClass<views::View>(group_header_)
+           : views::AsViewClass<views::View>(
+                 group_header_->editor_bubble_button());
+-  // Elvind: from the square the bubble opens beside the column.
+-  if (ElvindShowsChip() && ElvindOpenness(width()) == 0) {
++  // Elvind: the bubble opens beside the column, level with the chip.
++  if (ElvindShowsChip()) {
+     anchor_view = group_header_->elvind_chip();
+   }
+   return collection_node_->GetController()->ShowGroupEditorBubble(
+diff --git a/chrome/browser/ui/views/tabs/groups/BUILD.gn b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/groups/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/groups/BUILD.gn
+@@ -96,6 +96,7 @@ source_set("impl") {
+     "//components/strings",
+     "//components/tabs:public",
+     "//components/vector_icons",
++    "//elvind/tabs:beside_column",
+     "//elvind/tabs:group_chip",
+     "//elvind/tabs:group_icon_picker",
+     "//elvind/tabs:group_icons",
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+@@ -79,6 +79,7 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "elvind/tabs/beside_column.h"
+ #include "elvind/tabs/group_chip.h"
+ #include "elvind/tabs/group_icon_picker.h"
+ #include "elvind/tabs/group_icons.h"
+@@ -233,12 +234,17 @@ std::unique_ptr<views::Widget> TabGroupEditorBubbleView::Show(
+       new TabGroupEditorBubbleView(browser, group, anchor_view, anchor_rect,
+                                    stop_context_menu_propagation);
+ 
+-  // Elvind: beside the column of icons, never over its tabs.
++  // Elvind: beside the column of vertical tabs, never over them.
+   if (views::IsViewClass<elvind::tabs::GroupChip>(anchor_view)) {
+     tab_group_editor_bubble_view->SetArrow(
+         elvind::tabs::IsVerticalOnRight(browser->GetProfile()->GetPrefs())
+             ? views::BubbleBorder::Arrow::RIGHT_TOP
+             : views::BubbleBorder::Arrow::LEFT_TOP);
++    if (BrowserView* const browser_view =
++            BrowserView::GetBrowserViewForBrowser(browser)) {
++      tab_group_editor_bubble_view->elvind_column_.SetView(
++          browser_view->tab_strip_view());
++    }
+   }
+ 
+   // In ozone/wayland platforms, BubbleDialogDelegateView ignores calls to
+@@ -297,6 +303,15 @@ views::View* TabGroupEditorBubbleView::GetInitiallyFocusedView() {
+   return title_field_;
+ }
+ 
++gfx::Rect TabGroupEditorBubbleView::GetBubbleBounds() {
++  const gfx::Rect bounds = BubbleDialogDelegateView::GetBubbleBounds();
++  const views::View* const column = elvind_column_.view();
++  // Elvind: as far from the column as the preview of a tab.
++  return column ? elvind::tabs::BoundsBesideColumn(
++                      *this, *column, bounds.size(), GetAnchorRect().y())
++                : bounds;
++}
++
+ gfx::Rect TabGroupEditorBubbleView::GetAnchorRect() const {
+   // We want to avoid calling BubbleDialogDelegateView::GetAnchorRect() if
+   // `anchor_rect_` has been set. This is because the default behavior uses the
+diff --git a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h
+@@ -21,6 +21,7 @@
+ #include "ui/views/controls/button/label_button.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/textfield/textfield_controller.h"
++#include "ui/views/view_tracker.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "base/memory/raw_ref.h"
+@@ -89,6 +90,7 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+   // views::BubbleDialogDelegateView:
+   views::View* GetInitiallyFocusedView() override;
+   gfx::Rect GetAnchorRect() const override;
++  gfx::Rect GetBubbleBounds() override;
+   // This needs to be added as it does not know the correct theme color until it
+   // is added to widget.
+   void AddedToWidget() override;
+@@ -254,6 +256,8 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
+   raw_ptr<TitleField> title_field_ = nullptr;
+   raw_ptr<ColorPickerView> color_selector_ = nullptr;
+   raw_ptr<elvind::tabs::GroupIconPicker> elvind_icon_picker_ = nullptr;
++  // Set with vertical tabs only.
++  views::ViewTracker elvind_column_;
+   raw_ptr<Footer> footer_ = nullptr;
+   raw_ptr<ManageSharingRow> manage_shared_group_button_ = nullptr;
+   raw_ptr<views::ImageView> save_group_icon_ = nullptr;
+diff --git a/chrome/browser/ui/views/tabs/hovercard/BUILD.gn b/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/hovercard/BUILD.gn
+@@ -79,6 +79,7 @@ source_set("impl") {
+   deps = [
+     "//elvind/motion",
+     "//elvind/motion:flight",
++    "//elvind/tabs:beside_column",
+     ":hovercard",
+     ":hovercard_helpers",
+     "//base",
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+@@ -28,14 +28,13 @@
+ #include "chrome/browser/ui/views/tabs/hovercard/fade_label_view.h"
+ #include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
+ #include "ui/accessibility/ax_enums.mojom.h"
++#include "elvind/tabs/beside_column.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
+-#include "ui/display/display.h"
+-#include "ui/display/screen.h"
+ #include "ui/gfx/animation/linear_animation.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+@@ -46,7 +45,6 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+-#include "ui/views/bubble/bubble_border.h"
+ #include "ui/views/bubble/bubble_frame_view.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/layout/fill_layout.h"
+@@ -860,45 +858,15 @@ void TabHoverCardBubbleView::ElvindSetColumn(views::View* column) {
+   elvind_column_.SetView(column);
+ }
+ 
+-gfx::Rect TabHoverCardBubbleView::ElvindBoundsBeside(const views::View& column,
+-                                                     const gfx::Size& size) {
+-  constexpr int kGap = 6;
+-  // The shadow is part of the bounds, but not of the card.
+-  const gfx::Insets shadow =
+-      GetBubbleFrameView()->bubble_border()->GetInsets();
+-  gfx::Rect card(size);
+-  card.Inset(shadow);
+-
+-  const gfx::Rect edge = column.GetBoundsInScreen();
+-  const gfx::Rect tab = GetAnchorRect();
+-  gfx::Rect area =
+-      display::Screen::Get()->GetDisplayMatching(edge).work_area();
+-  bool on_right = false;
+-  if (views::Widget* parent = GetWidget()->parent()) {
+-    const gfx::Rect window = parent->GetWindowBoundsInScreen();
+-    on_right = edge.CenterPoint().x() > window.CenterPoint().x();
+-    // Inside the window too, if it is tall enough.
+-    const gfx::Rect inside = gfx::IntersectRects(area, window);
+-    if (inside.height() >= card.height()) {
+-      area = inside;
+-    }
+-  }
+-  const int y = elvind_center_ ? base::ClampRound(*elvind_center_ -
+-                                                  tab.height() / 2.0f)
+-                               : tab.y();
+-  card.set_origin(
+-      {on_right ? edge.x() - kGap - card.width() : edge.right() + kGap,
+-       std::clamp(y, area.y(),
+-                  std::max(area.y(), area.bottom() - card.height()))});
+-  card.Outset(gfx::Outsets::TLBR(shadow.top(), shadow.left(), shadow.bottom(),
+-                                 shadow.right()));
+-  return card;
+-}
+-
+ gfx::Rect TabHoverCardBubbleView::GetBubbleBounds() {
+   gfx::Rect bounds = BubbleDialogDelegateView::GetBubbleBounds();
+   if (const views::View* const column = elvind_column_.view()) {
+-    return ElvindBoundsBeside(*column, bounds.size());
++    const gfx::Rect tab = GetAnchorRect();
++    return elvind::tabs::BoundsBesideColumn(
++        *this, *column, bounds.size(),
++        elvind_center_
++            ? base::ClampRound(*elvind_center_ - tab.height() / 2.0f)
++            : tab.y());
+   }
+   if (!elvind_center_) {
+     return bounds;
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+@@ -137,9 +137,6 @@ class TabHoverCardBubbleView : public views::BubbleDialogDelegateView {
+   // BubbleDialogDelegate:
+   void OnAnchorBoundsChanged() override;
+ 
+-  gfx::Rect ElvindBoundsBeside(const views::View& column,
+-                               const gfx::Size& size);
+-
+   std::optional<float> elvind_center_;
+   views::ViewTracker elvind_column_;
+   // The width of the label of a group, 0 for the other cards.

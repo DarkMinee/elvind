@@ -1,0 +1,163 @@
+Elvind: in a column of icons the fill of a tab is a square of 28 px around the
+icon, as big as the chip of a group. It was the whole tab, 32 x 30, or 32 x 32
+if pinned. The tab keeps its size, for the pointer and for the place of the
+rows; the fill grows to all of it while the column opens.
+
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_view.h"
+ 
++#include <algorithm>
++#include <memory>
+ #include <optional>
+ #include <string>
+ 
+@@ -65,6 +67,8 @@
+ #include "components/tabs/public/tab_collection_types.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "elvind/tabs/group_chip.h"
++#include "cc/paint/paint_flags.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+@@ -79,8 +83,11 @@
+ #include "ui/compositor/layer.h"
+ #include "ui/events/keycodes/keyboard_codes.h"
+ #include "ui/events/types/event_type.h"
++#include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/insets_f.h"
+ #include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/rect_f.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -101,6 +108,36 @@
+ namespace {
+ constexpr int kFocusRingInset = 0.0f;
+ 
++// Elvind: the outline of a pinned tab goes around its fill.
++class ElvindPinnedBorder : public views::Border {
++ public:
++  ElvindPinnedBorder(int thickness, float corner_radius, ui::ColorId color)
++      : thickness_(thickness), corner_radius_(corner_radius) {
++    set_color(color);
++  }
++
++  // views::Border:
++  void Paint(const views::View& view, gfx::Canvas* canvas) override {
++    cc::PaintFlags flags;
++    flags.setStrokeWidth(thickness_);
++    flags.setColor(color().ResolveToSkColor(view.GetColorProvider()));
++    flags.setStyle(cc::PaintFlags::kStroke_Style);
++    flags.setAntiAlias(true);
++    const float half_thickness = thickness_ / 2.0f;
++    gfx::RectF bounds = views::AsViewClass<TabView>(&view)->ElvindFill();
++    bounds.Inset(half_thickness);
++    canvas->DrawRoundRect(bounds, corner_radius_ - half_thickness, flags);
++  }
++  gfx::Insets GetInsets() const override { return gfx::Insets(thickness_); }
++  gfx::Size GetMinimumSize() const override {
++    return gfx::Size(thickness_ * 2, thickness_ * 2);
++  }
++
++ private:
++  const int thickness_;
++  const float corner_radius_;
++};
++
+ class TabHighlightPathGenerator : public views::HighlightPathGenerator {
+  public:
+   explicit TabHighlightPathGenerator(TabView* tab_view) : tab_view_(tab_view) {}
+@@ -530,6 +567,28 @@ std::optional<SkColor> TabView::GetBackgroundColor() {
+   return std::nullopt;
+ }
+ 
++gfx::RectF TabView::ElvindFill() const {
++  gfx::RectF fill(GetLocalBounds());
++  if (orientation_ != TabStripOrientation::kVertical || split_) {
++    return fill;
++  }
++  const views::View* const strip =
++      GetTabStripView(const_cast<TabView*>(this));
++  if (!strip) {
++    return fill;
++  }
++  constexpr float kSquare = elvind::tabs::GroupChip::kSize;
++  // The fill is as big as the tab once the column is this much wider.
++  constexpr float kGrows = 48;
++  const float closed =
++      1 - std::clamp(
++              (strip->width() - tabs::kVerticalTabStripCollapsedWidth) / kGrows,
++              0.0f, 1.0f);
++  fill.Inset(gfx::InsetsF::VH((height() - kSquare) / 2 * closed,
++                              (CollapsedWidth() - kSquare) / 2 * closed));
++  return fill;
++}
++
+ SkPath TabView::GetPath() const {
+   return tab_styling()->GetPath(TabStyle::PathType::kHighlight, 1.0f,
+                                 {.render_units = TabStyle::RenderUnits::kDips});
+@@ -917,7 +976,7 @@ gfx::Size TabView::GetMinimumSize() const {
+ 
+ void TabView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
+   if (orientation_ == TabStripOrientation::kVertical) {
+-    SetClipPath(GetPath());
++    SetClipPath(tab_styling()->GetPath(TabStyle::PathType::kHitTest, 1.0f, {}));
+   }
+ }
+ 
+@@ -942,7 +1001,7 @@ void TabView::OnViewBlurred(views::View* observed_view) {
+ 
+ void TabView::UpdateClipPathAndRoundedCorners() {
+   if (orientation_ == TabStripOrientation::kVertical) {
+-    SetClipPath(GetPath());
++    SetClipPath(tab_styling()->GetPath(TabStyle::PathType::kHitTest, 1.0f, {}));
+     if (layer()) {
+       UpdateLayerRoundedCorners();
+     }
+@@ -1241,7 +1300,7 @@ void TabView::UpdateBorder() {
+       SetBorder(views::CreateEmptyBorder(gfx::Insets(GetLayoutConstant(
+           LayoutConstant::kVerticalTabPinnedBorderThickness))));
+     } else {
+-      SetBorder(views::CreateRoundedRectBorder(
++      SetBorder(std::make_unique<ElvindPinnedBorder>(
+           GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness),
+           GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
+           IsFrameActive() ? kColorVerticalTabPinnedOutline
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.h b/chrome/browser/ui/views/tabs/common/tab_view.h
+--- a/chrome/browser/ui/views/tabs/common/tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_view.h
+@@ -97,6 +97,10 @@ class TabView : public views::View,
+ 
+   std::optional<SkColor> GetBackgroundColor();
+   SkPath GetPath() const;
++  // Elvind: the part of the tab that has a fill. In a column of icons it is a
++  // square as big as the chip of a group, around the icon; it grows to the
++  // whole tab while the column opens.
++  gfx::RectF ElvindFill() const;
+ 
+   const TabCollectionNode* collection_node() const { return collection_node_; }
+   TabStyleViews* tab_styling() { return tab_styling_.get(); }
+diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+@@ -55,6 +55,14 @@ SkPath VerticalTabStyleViews::GetPath(TabStyle::PathType path_type,
+                                       const TabPathFlags& flags) const {
+   const SkScalar corner_radius = GetCornerRadius();
+   gfx::RectF bounds(delegate_->GetView()->GetLocalBounds());
++  // Elvind: the whole tab can still be clicked.
++  const TabView* const tab =
++      path_type == TabStyle::PathType::kHitTest
++          ? nullptr
++          : views::AsViewClass<TabView>(delegate_->GetView());
++  if (tab) {
++    bounds = tab->ElvindFill();
++  }
+ 
+   if (flags.render_units == TabStyle::RenderUnits::kPixels) {
+     bounds.Scale(scale);

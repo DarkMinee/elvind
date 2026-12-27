@@ -1,0 +1,28 @@
+// Lucide 0.460.0, icons/star.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 11.525f, 2.295f,
+ARC_TO, 0.53f, 0.53f, 0, 0, 1, 12.475f, 2.295f,
+LINE_TO, 14.785f, 6.974f,
+ARC_TO, 2.123f, 2.123f, 0, 0, 0, 16.38f, 8.134f,
+LINE_TO, 21.546f, 8.89f,
+ARC_TO, 0.53f, 0.53f, 0, 0, 1, 21.84f, 9.794f,
+LINE_TO, 18.104f, 13.432f,
+ARC_TO, 2.123f, 2.123f, 0, 0, 0, 17.493f, 15.31f,
+LINE_TO, 18.375f, 20.45f,
+ARC_TO, 0.53f, 0.53f, 0, 0, 1, 17.604f, 21.01f,
+LINE_TO, 12.986f, 18.582f,
+ARC_TO, 2.122f, 2.122f, 0, 0, 0, 11.013f, 18.582f,
+LINE_TO, 6.396f, 21.01f,
+ARC_TO, 0.53f, 0.53f, 0, 0, 1, 5.626f, 20.45f,
+LINE_TO, 6.507f, 15.311f,
+ARC_TO, 2.122f, 2.122f, 0, 0, 0, 5.896f, 13.432f,
+LINE_TO, 2.16f, 9.795f,
+ARC_TO, 0.53f, 0.53f, 0, 0, 1, 2.454f, 8.889f,
+LINE_TO, 7.619f, 8.134f,
+ARC_TO, 2.122f, 2.122f, 0, 0, 0, 9.216f, 6.974f,
+LINE_TO, 11.525f, 2.295f,
+CLOSE,

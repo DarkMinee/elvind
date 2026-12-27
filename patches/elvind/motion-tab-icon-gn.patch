@@ -1,0 +1,15 @@
+Elvind: the tab icon uses //elvind/tabs:throbber (ADR 10).
+
+diff --git a/chrome/browser/ui/views/tabs/tab/BUILD.gn b/chrome/browser/ui/views/tabs/tab/BUILD.gn
+index 01edc184da..108e7d4f5c 100644
+--- a/chrome/browser/ui/views/tabs/tab/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/tab/BUILD.gn
+@@ -77,6 +77,8 @@ source_set("impl") {
+     "//chrome/common",
+     "//components/feature_engagement/public",
+     "//content/public/browser",
++    "//elvind/motion",
++    "//elvind/tabs:throbber",
+     "//ui/base",
+     "//ui/views",
+   ]

@@ -101,6 +101,25 @@ foreach ($e in $entries) {
     if ($e.StartsWith('new:')) { [void]$delete.Add($e.Substring(4)) }
     else { [void]$restore.Add($e) }
 }
+# A file a patch creates is deleted, never restored (git has no copy of it),
+# even when the state file also lists it as changed.
+foreach ($f in $delete) { [void]$restore.Remove($f) }
+
+# What every file looks like now. At the end a file that comes out identical
+# gets its old date back: restoring and patching again touches thousands of
+# files, and with new dates the build would redo almost everything.
+$before = @{}
+if (-not $Revert) {
+    foreach ($f in (@($restore) + @($delete))) {
+        $full = Join-Path $src $f
+        if (Test-Path -LiteralPath $full -PathType Leaf) {
+            $before[$f] = @(
+                (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash,
+                (Get-Item -LiteralPath $full).LastWriteTimeUtc)
+        }
+    }
+}
+
 foreach ($f in $delete) { Remove-Item (Join-Path $src $f) -ErrorAction SilentlyContinue }
 
 # Files of the main Chromium repository in batches (Windows command line
@@ -155,6 +174,21 @@ foreach ($name in $series) {
     Invoke-Git apply --whitespace=nowarn $patch
 }
 
+# The pages of the settings (ADR 17): Chromium builds its settings from one
+# folder, so ours are copied in it. Edit them in browser/settings/page.
+$pages = 'chrome/browser/resources/settings/elvind_page'
+New-Item -ItemType Directory -Force (Join-Path $src $pages) | Out-Null
+foreach ($file in (Get-ChildItem -File (Join-Path $browserDir 'settings\page'))) {
+    $touched.Add("new:$pages/$($file.Name)")
+    Set-Content -Path $stateFile -Value $touched -Encoding UTF8
+    $dest = Join-Path $src "$pages/$($file.Name)"
+    Copy-Item -Force $file.FullName $dest
+    # A new date only when the content is new, see $before above.
+    $old = $before["$pages/$($file.Name)"]
+    $same = $old -and $old[0] -eq (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash
+    (Get-Item -LiteralPath $dest).LastWriteTimeUtc = $(if ($same) { $old[1] } else { [DateTime]::UtcNow })
+}
+
 # Rust crates the patches add to chromium_crates_io (ADR 9). Kept between
 # runs: a crate already in place at the listed version is not downloaded.
 & $python (Join-Path $PSScriptRoot 'fetch-rust-crates.py') $src (Join-Path $repoRoot 'rust-crates.txt') (Join-Path $WorkDir 'downloads\crates')
@@ -204,6 +238,19 @@ Set-Content -Path $restoredFile -Value $restoreList -Encoding UTF8
 $domainsExit = $LASTEXITCODE
 Remove-Item $restoredFile -ErrorAction SilentlyContinue
 if ($domainsExit -ne 0) { throw "substitute-domains.py failed ($domainsExit)" }
+
+# 6. Files that came out as they were keep their old date (see step 1).
+$kept = 0
+foreach ($f in $before.Keys) {
+    $full = Join-Path $src $f
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+    $hash, $time = $before[$f]
+    if ((Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -eq $hash) {
+        (Get-Item -LiteralPath $full).LastWriteTimeUtc = $time
+        $kept++
+    }
+}
+Write-Host "$kept unchanged files keep their date (no rebuild for them)."
 
 Write-Host ''
 Write-Host "Elvind changes applied to $($touched.Count) Chromium files."

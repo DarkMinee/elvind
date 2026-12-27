@@ -1,0 +1,524 @@
+Elvind (ADR 10, "opzioni sul posto"): in the list of a site's permissions,
+each permission opens in place with its real choices (Consenti, Solo
+questa volta, Chiedi ogni volta, Blocca) and, for the camera and the
+microphone, the device to use, instead of a switch and a second page.
+
+diff --git a/chrome/browser/ui/views/page_info/permission_toggle_row_view.cc b/chrome/browser/ui/views/page_info/permission_toggle_row_view.cc
+--- a/chrome/browser/ui/views/page_info/permission_toggle_row_view.cc
++++ b/chrome/browser/ui/views/page_info/permission_toggle_row_view.cc
+@@ -37,6 +37,29 @@
+ #include "ui/views/style/typography.h"
+ #include "ui/views/view_class_properties.h"
+ 
++#include <variant>
++#include <vector>
++
++#include "chrome/grit/generated_resources.h"
++#include "elvind/motion/motion.h"
++#include "base/numerics/safe_conversions.h"
++#include "ui/compositor/layer.h"
++#include "ui/compositor/scoped_layer_animation_settings.h"
++#include "ui/gfx/geometry/transform.h"
++#include "ui/color/color_provider.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/slide_animation.h"
++#include "ui/gfx/color_utils.h"
++#include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/controls/button/radio_button.h"
++#include "ui/views/widget/widget.h"
++#include "ui/views/widget/widget_delegate.h"
++#include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/box_layout_view.h"
++#if !BUILDFLAG(IS_CHROMEOS)
++#include "chrome/browser/ui/views/media_preview/page_info_previews_coordinator.h"
++#endif
++
+ namespace {
+ 
+ const ui::ImageModel GetManagedPermissionIcon(
+@@ -51,6 +74,182 @@ const ui::ImageModel GetManagedPermissionIcon(
+   return PageInfoViewFactory::GetImageModel(managed_vector_icon);
+ }
+ 
++// Elvind: the choices a permission can have, in the order they are shown.
++enum ElvindChoice { kElvindAllow, kElvindOnce, kElvindAsk, kElvindBlock };
++
++ContentSetting ElvindDefault(const PageInfo::PermissionInfo& permission) {
++  return std::holds_alternative<ContentSetting>(permission.default_setting)
++             ? std::get<ContentSetting>(permission.default_setting)
++             : CONTENT_SETTING_DEFAULT;
++}
++
++// Only the permissions that are simply allowed, asked or blocked open in
++// place; the others keep Chromium's switch and page.
++bool ElvindOpensInPlace(const PageInfo::PermissionInfo& permission) {
++  if (!std::holds_alternative<ContentSetting>(permission.default_setting) ||
++      (permission.setting &&
++       !std::holds_alternative<ContentSetting>(*permission.setting)) ||
++      permission.requesting_origin.has_value()) {
++    return false;
++  }
++  switch (permission.type) {
++    case ContentSettingsType::CAPTURED_SURFACE_CONTROL:
++    case ContentSettingsType::FILE_SYSTEM_WRITE_GUARD:
++    case ContentSettingsType::AUTO_PICTURE_IN_PICTURE:
++      return false;
++    default:
++      return true;
++  }
++}
++
++std::vector<ElvindChoice> ElvindChoices(
++    const PageInfo::PermissionInfo& permission) {
++  const bool guard =
++      permissions::PermissionUtil::IsGuardContentSetting(permission.type);
++  std::vector<ElvindChoice> choices;
++  if (!guard) {
++    choices.push_back(kElvindAllow);
++    if (permissions::PermissionUtil::DoesSupportTemporaryGrants(
++            permission.type)) {
++      choices.push_back(kElvindOnce);
++    }
++  }
++  if (guard || ElvindDefault(permission) == CONTENT_SETTING_ASK) {
++    choices.push_back(kElvindAsk);
++  }
++  choices.push_back(kElvindBlock);
++  return choices;
++}
++
++ElvindChoice ElvindCurrent(const PageInfo::PermissionInfo& permission) {
++  const ContentSetting setting =
++      permission.setting ? std::get<ContentSetting>(*permission.setting)
++                         : ElvindDefault(permission);
++  switch (setting) {
++    case CONTENT_SETTING_ALLOW:
++      return permission.is_one_time ? kElvindOnce : kElvindAllow;
++    case CONTENT_SETTING_BLOCK:
++      return kElvindBlock;
++    default:
++      return kElvindAsk;
++  }
++}
++
++int ElvindChoiceText(ElvindChoice choice) {
++  switch (choice) {
++    case kElvindAllow:
++      return IDS_ELVIND_PERMISSION_ALLOW;
++    case kElvindOnce:
++      return IDS_ELVIND_PERMISSION_ONCE;
++    case kElvindAsk:
++      return IDS_ELVIND_PERMISSION_ASK;
++    case kElvindBlock:
++      return IDS_ELVIND_PERMISSION_BLOCK;
++  }
++}
++
++int ElvindStateText(ElvindChoice choice) {
++  switch (choice) {
++    case kElvindAllow:
++      return IDS_ELVIND_PERMISSION_ALLOWED;
++    case kElvindOnce:
++      return IDS_ELVIND_PERMISSION_ONCE;
++    case kElvindAsk:
++      return IDS_ELVIND_PERMISSION_ASK;
++    case kElvindBlock:
++      return IDS_ELVIND_PERMISSION_BLOCKED;
++  }
++}
++
++constexpr int kElvindRadioGroup = 4242;
++
++// The choices of one permission, under its row. It unrolls from the top
++// (its height grows with the soft curve, 300 ms) and folds back up (260 ms).
++class ElvindPermissionOptions : public views::View,
++                                public gfx::AnimationDelegate {
++  METADATA_HEADER(ElvindPermissionOptions, views::View)
++
++ public:
++  ElvindPermissionOptions() {
++    SetVisible(false);
++    content_ = AddChildView(std::make_unique<views::BoxLayoutView>());
++    content_->SetOrientation(views::BoxLayout::Orientation::kVertical);
++    content_->SetCrossAxisAlignment(
++        views::BoxLayout::CrossAxisAlignment::kStretch);
++    animation_.SetTweenType(elvind::motion::kSoftTween);
++    // What is not unrolled yet stays hidden, controls' own layers too.
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
++    layer()->SetMasksToBounds(true);
++  }
++
++  views::BoxLayoutView* content() { return content_; }
++  bool is_open() const { return animation_.IsShowing(); }
++
++  void SetOpen(bool open) {
++    if (open) {
++      SetVisible(true);
++    }
++    animation_.SetSlideDuration(base::Milliseconds(open ? 300 : 260));
++    if (!elvind::motion::ShouldAnimate()) {
++      animation_.Reset(open ? 1 : 0);
++      SetVisible(open);
++      Grow();
++      return;
++    }
++    if (open) {
++      animation_.Show();
++    } else {
++      animation_.Hide();
++    }
++  }
++
++  // views::View:
++  gfx::Size CalculatePreferredSize(
++      const views::SizeBounds& available_size) const override {
++    gfx::Size size = content_->GetPreferredSize(available_size);
++    if (available_size.width().is_bounded()) {
++      size.set_height(
++          content_->GetHeightForWidth(available_size.width().value()));
++    }
++    size.set_height(base::ClampRound(size.height() *
++                                     animation_.GetCurrentValue()));
++    return size;
++  }
++  void Layout(PassKey) override {
++    content_->SetBounds(0, 0, width(), content_->GetHeightForWidth(width()));
++  }
++
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    Grow();
++  }
++  void AnimationEnded(const gfx::Animation* animation) override {
++    if (!animation_.IsShowing()) {
++      SetVisible(false);
++    }
++    Grow();
++  }
++
++ private:
++  // The rows sit in a scroll view, which does not pass a new size up: the
++  // bubble is resized here, frame by frame.
++  void Grow() {
++    PreferredSizeChanged();
++    if (GetWidget() && GetWidget()->widget_delegate() &&
++        GetWidget()->widget_delegate()->AsBubbleDialogDelegate()) {
++      GetWidget()->widget_delegate()->AsBubbleDialogDelegate()->SizeToContents();
++    }
++  }
++
++ private:
++  raw_ptr<views::BoxLayoutView> content_ = nullptr;
++  gfx::SlideAnimation animation_{this};
++};
++
++BEGIN_METADATA(ElvindPermissionOptions)
++END_METADATA
++
+ }  // namespace
+ 
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PermissionToggleRowView,
+@@ -148,6 +347,8 @@ PermissionToggleRowView::PermissionToggleRowView(
+               delegate->GetAutomaticallyBlockedReason(permission_.type),
+               views::style::CONTEXT_LABEL, views::style::STYLE_BODY_4));
+       label->SetEnabledColor(kColorPageInfoSubtitleForeground);
++    } else if (ElvindOpensInPlace(permission_)) {
++      ElvindInit();
+     } else {
+       InitForUserSource(should_show_spacer_view, toggle_accessible_name);
+     }
+@@ -160,10 +361,33 @@ PermissionToggleRowView::PermissionToggleRowView(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(base::BindRepeating(
+           &RichControlsContainerView::FlexRule, base::Unretained(row_view_))));
++  if (elvind_options_) {
++    // The row's line, plus its choices as far as they are unrolled.
++    SetProperty(views::kFlexBehaviorKey,
++                views::FlexSpecification(base::BindRepeating(
++                    [](PermissionToggleRowView* row, const views::View* view,
++                       const views::SizeBounds& maximum_size) {
++                      gfx::Size size =
++                          row->row_view_->FlexRule(view, maximum_size);
++                      size.Enlarge(
++                          0, row->elvind_options_
++                                 ->GetPreferredSize(views::SizeBounds(
++                                     size.width(), views::SizeBound()))
++                                 .height());
++                      return size;
++                    },
++                    base::Unretained(this))));
++  }
+   UpdateUiOnPermissionChanged();
+ }
+ 
+-PermissionToggleRowView::~PermissionToggleRowView() = default;
++PermissionToggleRowView::~PermissionToggleRowView() {
++#if !BUILDFLAG(IS_CHROMEOS)
++  if (elvind_previews_) {
++    elvind_previews_->UpdateDevicePreferenceRanking();
++  }
++#endif
++}
+ 
+ void PermissionToggleRowView::AddObserver(
+     PermissionToggleRowViewObserver* observer) {
+@@ -183,6 +407,183 @@ void PermissionToggleRowView::UpdatePermission(
+   UpdateUiOnPermissionChanged();
+ }
+ 
++void PermissionToggleRowView::ElvindInit() {
++  SetUseDefaultFillLayout(false);
++  SetLayoutManager(std::make_unique<views::BoxLayout>(
++      views::BoxLayout::Orientation::kVertical));
++  const int spacing = ChromeLayoutProvider::Get()->GetDistanceMetric(
++      views::DISTANCE_RELATED_LABEL_HORIZONTAL);
++
++  auto state = std::make_unique<views::Label>(
++      std::u16string(), views::style::CONTEXT_LABEL,
++      views::style::STYLE_BODY_4);
++  state->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, spacing));
++  elvind_state_ = row_view_->AddControl(std::move(state));
++
++  const int icon_size = GetLayoutConstant(LayoutConstant::kPageInfoIconSize);
++  auto chevron = views::CreateVectorImageButtonWithNativeTheme(
++      base::BindRepeating(&PermissionToggleRowView::ElvindToggleOpen,
++                          base::Unretained(this)),
++      vector_icons::kKeyboardArrowDownIcon, icon_size);
++  chevron->SetTooltipText(
++      PageInfoUI::PermissionTypeToUIString(permission_.type));
++  chevron->GetViewAccessibility().SetName(
++      PageInfoUI::PermissionTypeToUIString(permission_.type));
++  views::InstallCircleHighlightPathGenerator(chevron.get());
++  chevron->SetMinimumImageSize({icon_size, icon_size});
++  chevron->SetPaintToLayer();
++  chevron->layer()->SetFillsBoundsOpaquely(false);
++  elvind_chevron_ = row_view_->AddControl(std::move(chevron));
++
++  auto options = std::make_unique<ElvindPermissionOptions>();
++  auto* content = options->content();
++  // Under the title, past the icon, as in the preview.
++  content->SetInsideBorderInsets(gfx::Insets::TLBR(
++      0,
++      ChromeLayoutProvider::Get()
++              ->GetInsetsMetric(INSETS_PAGE_INFO_HOVER_BUTTON)
++              .left() +
++          icon_size + spacing,
++      8, ChromeLayoutProvider::Get()
++             ->GetInsetsMetric(INSETS_PAGE_INFO_HOVER_BUTTON)
++             .right()));
++  for (ElvindChoice choice : ElvindChoices(permission_)) {
++    auto* radio = content->AddChildView(std::make_unique<views::RadioButton>(
++        l10n_util::GetStringUTF16(ElvindChoiceText(choice)),
++        kElvindRadioGroup));
++    radio->SetID(1000 + choice);
++    radio->SetCallback(base::BindRepeating(
++        &PermissionToggleRowView::ElvindChoose, base::Unretained(this),
++        static_cast<int>(choice)));
++  }
++  elvind_options_ = AddChildView(std::move(options));
++}
++
++void PermissionToggleRowView::ElvindToggleOpen() {
++  elvind_close_timer_.Stop();
++  auto* options = static_cast<ElvindPermissionOptions*>(elvind_options_.get());
++  const bool open = !options->is_open();
++#if !BUILDFLAG(IS_CHROMEOS)
++  // The camera and the microphone: the device to use, with its preview, as
++  // on Chromium's page of the permission. Only once opened, so that the
++  // camera does not turn on with the site's list.
++  if (open && !elvind_previews_ &&
++      (permission_.type == ContentSettingsType::MEDIASTREAM_CAMERA ||
++       permission_.type == ContentSettingsType::MEDIASTREAM_MIC) &&
++      delegate_->GetWebContents()) {
++    elvind_previews_ = std::make_unique<PageInfoPreviewsCoordinator>(
++        delegate_->GetWebContents(), permission_.type, options->content());
++    elvind_previews_->OnPermissionChange(PageInfoUI::IsToggleOn(permission_));
++  }
++#endif
++  options->SetOpen(open);
++  // The arrow turns to point up while the choices are open.
++  if (elvind_chevron_->layer()) {
++    gfx::Transform turn;
++    if (open) {
++      const gfx::PointF c(elvind_chevron_->width() / 2.0f,
++                          elvind_chevron_->height() / 2.0f);
++      turn.Translate(c.x(), c.y());
++      turn.Rotate(180);
++      turn.Translate(-c.x(), -c.y());
++    }
++    ui::ScopedLayerAnimationSettings settings(
++        elvind_chevron_->layer()->GetAnimator());
++    settings.SetTransitionDuration(base::Milliseconds(
++        elvind::motion::ShouldAnimate() ? 260 : 0));
++    settings.SetTweenType(elvind::motion::kSoftTween);
++    elvind_chevron_->layer()->SetTransform(turn);
++  }
++}
++
++void PermissionToggleRowView::ElvindChoose(int choice) {
++  switch (static_cast<ElvindChoice>(choice)) {
++    case kElvindAllow:
++    case kElvindOnce:
++      permission_.setting = CONTENT_SETTING_ALLOW;
++      break;
++    case kElvindAsk:
++      if (ElvindDefault(permission_) == CONTENT_SETTING_ASK) {
++        permission_.setting.reset();
++      } else {
++        permission_.setting = CONTENT_SETTING_ASK;
++      }
++      break;
++    case kElvindBlock:
++      permission_.setting = CONTENT_SETTING_BLOCK;
++      break;
++  }
++  permission_.is_one_time = choice == kElvindOnce;
++  permission_.is_in_use = false;
++  PermissionChanged();
++  // As in the preview: the choice shows for a moment, then the row closes.
++  elvind_close_timer_.Start(
++      FROM_HERE, base::Milliseconds(550),
++      base::BindOnce(
++          [](PermissionToggleRowView* row) {
++            if (static_cast<ElvindPermissionOptions*>(
++                    row->elvind_options_.get())
++                    ->is_open()) {
++              row->ElvindToggleOpen();
++            }
++          },
++          base::Unretained(this)));
++#if !BUILDFLAG(IS_CHROMEOS)
++  if (elvind_previews_) {
++    elvind_previews_->OnPermissionChange(PageInfoUI::IsToggleOn(permission_));
++  }
++#endif
++}
++
++void PermissionToggleRowView::ElvindUpdate() {
++  if (!elvind_state_) {
++    return;
++  }
++  const ElvindChoice current = ElvindCurrent(permission_);
++  elvind_state_->SetText(l10n_util::GetStringUTF16(ElvindStateText(current)));
++  if (const ui::ColorProvider* colors = GetColorProvider()) {
++    const bool dark = color_utils::IsDark(
++        colors->GetColor(ui::kColorBubbleBackground));
++    SkColor color;
++    switch (current) {
++      case kElvindAllow:
++        color = dark ? SkColorSetRGB(0x9b, 0xe3, 0xb5)
++                     : SkColorSetRGB(0x1e, 0x7e, 0x46);
++        break;
++      case kElvindBlock:
++        color = dark ? SkColorSetRGB(0x8d, 0x8d, 0x9a)
++                     : SkColorSetRGB(0x6b, 0x6b, 0x76);
++        break;
++      default:
++        color = dark ? SkColorSetRGB(0xff, 0xa9, 0x85)
++                     : SkColorSetRGB(0xb4, 0x50, 0x1a);
++        break;
++    }
++    elvind_state_->SetEnabledColor(color);
++  }
++  if (auto* radio = static_cast<views::RadioButton*>(
++          elvind_options_->GetViewByID(1000 + current))) {
++    radio->SetChecked(true);
++  }
++}
++
++void PermissionToggleRowView::OnThemeChanged() {
++  views::View::OnThemeChanged();
++  ElvindUpdate();
++}
++
++bool PermissionToggleRowView::OnMousePressed(const ui::MouseEvent& event) {
++  // A click anywhere on the row's own line opens or closes its choices.
++  return elvind_options_ && event.IsOnlyLeftMouseButton() &&
++         row_view_->bounds().Contains(event.location());
++}
++
++void PermissionToggleRowView::OnMouseReleased(const ui::MouseEvent& event) {
++  if (elvind_options_ && row_view_->bounds().Contains(event.location())) {
++    ElvindToggleOpen();
++  }
++}
++
+ void PermissionToggleRowView::OnToggleButtonPressed() {
+   PageInfoUI::ToggleBetweenAllowAndBlock(permission_);
+   PermissionChanged();
+@@ -302,6 +703,8 @@ void PermissionToggleRowView::UpdateUiOnPermissionChanged() {
+     }
+   }
+ 
++  ElvindUpdate();
++
+   // Change the permission icon to reflect the selected setting.
+   row_view_->SetIcon(PageInfoViewFactory::GetPermissionIcon(
+       permission_, permission_blocked_on_system_level_));
+@@ -320,7 +723,7 @@ void PermissionToggleRowView::UpdateUiOnPermissionChanged() {
+   // Add explanation for the user-managed permission state if needed. This would
+   // be shown if permission is in allowed once or default states or if it is
+   // automatically blocked.
+-  if (permission_.source == SettingSource::kUser &&
++  if (!elvind_options_ && permission_.source == SettingSource::kUser &&
+       (delegate_->ShouldShowAllow(permission_.type) ||
+        delegate_->ShouldShowAsk(permission_.type))) {
+     std::u16string state_text =
+diff --git a/chrome/browser/ui/views/page_info/permission_toggle_row_view.h b/chrome/browser/ui/views/page_info/permission_toggle_row_view.h
+--- a/chrome/browser/ui/views/page_info/permission_toggle_row_view.h
++++ b/chrome/browser/ui/views/page_info/permission_toggle_row_view.h
+@@ -5,11 +5,15 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PERMISSION_TOGGLE_ROW_VIEW_H_
+ #define CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PERMISSION_TOGGLE_ROW_VIEW_H_
+ 
++#include <memory>
+ #include <string>
+ #include <string_view>
+ 
++#include "build/build_config.h"
++
+ #include "base/memory/raw_ptr.h"
+ #include "base/observer_list.h"
++#include "base/timer/timer.h"
+ #include "chrome/browser/ui/views/controls/rich_controls_container_view.h"
+ #include "chrome/browser/ui/views/page_info/permission_toggle_row_view_observer.h"
+ #include "components/page_info/page_info_ui.h"
+@@ -18,9 +22,11 @@
+ #include "ui/views/view.h"
+ 
+ class ChromePageInfoUiDelegate;
++class PageInfoPreviewsCoordinator;
+ class PageInfoNavigationHandler;
+ 
+ namespace views {
++class ImageButton;
+ class ToggleButton;
+ class StyledLabel;
+ }  // namespace views
+@@ -78,6 +84,25 @@ class PermissionToggleRowView : public views::View {
+   void InitForManagedSource(ChromePageInfoUiDelegate* delegate);
+   void UpdateUiOnPermissionChanged();
+ 
++  // Elvind (ADR 10, "opzioni sul posto"): instead of a switch and a second
++  // page, the row opens in place with the permission's real choices (and,
++  // for the camera and the microphone, the device to use).
++  void ElvindInit();
++  void ElvindToggleOpen();
++  void ElvindChoose(int choice);
++  void ElvindUpdate();
++  void OnThemeChanged() override;
++  bool OnMousePressed(const ui::MouseEvent& event) override;
++  void OnMouseReleased(const ui::MouseEvent& event) override;
++  raw_ptr<views::View> elvind_options_ = nullptr;
++  raw_ptr<views::Label> elvind_state_ = nullptr;
++  raw_ptr<views::ImageButton> elvind_chevron_ = nullptr;
++  // After a choice, the choices fold back up on their own.
++  base::OneShotTimer elvind_close_timer_;
++#if !BUILDFLAG(IS_CHROMEOS)
++  std::unique_ptr<PageInfoPreviewsCoordinator> elvind_previews_;
++#endif
++
+   PageInfo::PermissionInfo permission_;
+   bool permission_blocked_on_system_level_ = false;
+ 

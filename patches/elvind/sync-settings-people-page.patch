@@ -1,0 +1,13 @@
+Elvind (sync, ADR 7): load the Sync panel in Settings > You and Elvind.
+
+diff --git a/chrome/browser/resources/settings/people_page/people_page.ts b/chrome/browser/resources/settings/people_page/people_page.ts
+--- a/chrome/browser/resources/settings/people_page/people_page.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.ts
+@@ -16,6 +16,7 @@ import 'chrome://resources/cr_elements/policy/cr_policy_indicator.js';
+ import '../controls/settings_toggle_button.js';
+ // <if expr="not is_chromeos">
+ import './sync_account_control.js';
++import './elvind_sync_panel.js';
+ // </if>
+ import '../icons.html.js';
+ import '../settings_page/settings_section.js';

@@ -1,0 +1,684 @@
+Elvind (ADR 10, "Nebbia"): its own first page of an incognito window. The
+mist that opens the window stays behind short texts and makes room around
+the mouse.
+
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
+@@ -5,7 +5,7 @@
+       class="md">
+ <head>
+ <meta charset="utf-8">
+-<meta name="color-scheme" content="light dark">
++<meta name="color-scheme" content="dark">
+ <title>$i18n{title}</title>
+ <link rel="icon" type="image/svg+xml" href="../../../../ui/webui/resources/images/incognito_icon.svg">
+ <meta name="viewport" content="width=device-width">
+@@ -19,36 +19,50 @@
+ <link rel="stylesheet" href="incognito_tab.css">
+ </head>
+ <body>
+-<div class="content">
+-  <div class="icon" role="presentation" alt=""></div>
+-  <h1>$i18n{incognitoTabHeading}</h1>
+-  <p id="subtitle">
+-    <span>$i18n{incognitoTabDescription}</span>
+-    <a class="learn-more-button"
+-        href="$i18n{learnMoreLink}"
+-        aria-label="$i18nPolymer{learnMoreA11yLabel}">$i18n{learnMore}</a>
+-  </p>
+-  <div id="bulletpoints-wrapper">
+-    <div class="bulletpoints first">$i18nRaw{incognitoTabFeatures}</div>
+-    <div class="bulletpoints">$i18nRaw{incognitoTabWarning}</div>
+-  </div>
+-  <div id="cookie-controls">
+-    <div id="cookie-controls-description">
+-      <div id="cookie-controls-header">
+-        <svg viewBox="0 -960 960 960" aria-hidden="true">
+-          <path d="m637-425-62-62q4-38-23-65.5T487-576l-62-62q13-5 27-7.5t28-2.5q70 0 119 49t49 119q0 14-2.5 28t-8.5 27Zm133 133-52-52q36-28 65.5-61.5T833-480q-49-101-144.5-158.5T480-696q-26 0-51 3t-49 10l-58-58q38-15 77.5-21t80.5-6q143 0 261.5 77.5T912-480q-22 57-58.5 103.5T770-292Zm-2 202L638-220q-38 14-77.5 21t-80.5 7q-143 0-261.5-77.5T48-480q22-57 58-104t84-85L90-769l51-51 678 679-51 51ZM241-617q-35 28-65 61.5T127-480q49 101 144.5 158.5T480-264q26 0 51-3.5t50-9.5l-45-45q-14 5-28 7.5t-28 2.5q-70 0-119-49t-49-119q0-14 3.5-28t6.5-28l-81-81Zm287 89Zm-96 96Z"/>
+-        </svg>
+-        <em>$i18n{cookieControlsTitle}</em>
+-      </div>
+-      <span>$i18nRaw{cookieControlsDescription}</span>
+-    </div>
++<canvas id="mist" aria-hidden="true"></canvas>
++<main>
++  <h1>$i18n{incognitoHeading}</h1>
++  <p id="subtitle">$i18n{incognitoSubtitle}</p>
++  <div id="lists">
++    <section class="saved">
++      <h2>$i18n{incognitoNotSaved}</h2>
++      <ul>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>
++          <span>$i18n{incognitoHistory}</span>
++        </li>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-8.5-8.5 4 4 0 0 0 4.5 4.5 4 4 0 0 0 4 4z"/><path d="M9 10h.01M9 15.5h.01M14.5 15h.01"/></svg>
++          <span>$i18n{incognitoCookies}</span>
++        </li>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M7 12h5M15.5 9.5v5"/></svg>
++          <span>$i18n{incognitoForms}</span>
++        </li>
++      </ul>
++    </section>
++    <section class="visible">
++      <h2>$i18n{incognitoVisible}</h2>
++      <ul>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>
++          <span>$i18n{incognitoSites}</span>
++        </li>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7.5" width="16" height="12" rx="2"/><path d="M9 7.5V5h6v2.5M4 12.5h16"/></svg>
++          <span>$i18n{incognitoWork}</span>
++        </li>
++        <li>
++          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5a12 12 0 0 1 16 0M7 14a7.5 7.5 0 0 1 10 0M12 18h.01"/></svg>
++          <span>$i18n{incognitoProvider}</span>
++        </li>
++      </ul>
++    </section>
+   </div>
+-  <a class="learn-more-button" href="$i18n{learnMoreLink}"
+-      aria-label="$i18nPolymer{learnMoreA11yLabel}">$i18n{learnMore}</a>
+-</div>
++  <p id="kept">
++    $i18n{incognitoKept} <strong>$i18n{incognitoThirdParty}</strong>
++  </p>
++</main>
+ <script type="module" src="incognito_tab.js"></script>
+-<!-- Lazy-load cr_elements to avoid performance penalty introduced by loading Polymer -->
+-<script type="module" src="chrome://resources/cr_elements/cr_toggle/cr_toggle.js" async></script>
+-<script type="module" src="chrome://resources/cr_elements/policy/cr_tooltip_icon.js" async></script>
+ </body>
+ </html>
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+@@ -2,323 +2,185 @@
+  * Use of this source code is governed by a BSD-style license that can be
+  * found in the LICENSE file. */
+ 
++/* Elvind (ADR 10, "Nebbia"): the mist that opens the incognito window stays
++ * behind the page, which is dark with every theme. The texts are short and
++ * sit on a glass panel. */
++
++html:not([hascustombackground='true']) {
++  background: rgb(22, 13, 43);
++}
++
+ body {
+   -webkit-font-smoothing: antialiased;
++  color: rgb(239, 234, 249);
++  display: grid;
+   font-size: 100%;
++  line-height: 1.55;
+   margin: 0;
++  min-height: 100vh;
+ }
+ 
+-[hidden] {
+-  display: none !important;
++#mist {
++  /* Drawn small and stretched: the blur hides the steps, its faded edge is
++   * outside the window. */
++  filter: blur(7px);
++  height: calc(100% + 48px);
++  inset: -24px;
++  pointer-events: none;
++  position: fixed;
++  width: calc(100% + 48px);
++  z-index: -1;
+ }
+ 
+-/** Typography -------------------------------------------------------------- */
+-
+-.content {
+-  color: rgb(232, 234, 237);  /* --google-grey-200 */
+-  font-size: calc(100% - 2px);
+-  line-height: calc(100% + 6px);
+-  min-width: 240px;
++html[hascustombackground='true'] #mist {
++  display: none;
+ }
+ 
+-h1 {
+-  font-size: calc(100% + 8px);
+-  font-weight: 400;
+-  line-height: calc(100% + 8px);
++main {
++  box-sizing: border-box;
++  max-width: 760px;
++  padding: clamp(28px, 6vw, 64px) clamp(20px, 6vw, 72px);
++  place-self: center;
++  text-align: center;
++  width: 100%;
+ }
+ 
+-em {
++h1,
++h2 {
+   color: white;
+-  font-style: normal;
++  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+ }
+ 
+-/* Small font on small screens. */
+-@media (max-width: 240px),
+-       (max-height: 320px) {
+-  .content {
+-    font-size: calc(100% - 4px);
+-    line-height: calc(100% + 6px);
+-  }
+-
+-  h1 {
+-    font-size: calc(100% + 4px);
+-    line-height: calc(100% + 4px);
+-  }
++h1 {
++  font-size: clamp(32px, 6vw, 58px);
++  font-weight: 700;
++  letter-spacing: -0.02em;
++  line-height: 1.05;
++  margin: 0;
++  text-wrap: balance;
+ }
+ 
+-/** Icon -------------------------------------------------------------------- */
+-
+-.icon {
+-  content: url(../../../../ui/webui/resources/images/incognito_splash.svg);
+-  height: 120px;
+-  width: 120px;
++h2 {
++  font-size: 16px;
++  font-weight: 600;
++  line-height: 1.3;
++  margin: 0 0 10px;
+ }
+ 
+-/* Medium-sized icon on medium-sized screens. */
+-@media (max-height: 480px),
+-       (max-width: 720px) {
+-  .icon {
+-    height: 72px;
+-    width: 72px;
+-  }
++#subtitle {
++  color: rgb(221, 212, 238);
++  font-size: 17px;
++  margin: 14px 0 0;
++  text-wrap: balance;
+ }
+ 
+-/* Very small icon on very small screens. */
+-@media (max-width: 720px) {
+-  @media (max-width: 240px),
+-         (max-height: 480px) {
+-    .icon {
+-      height: 48px;
+-      width: 48px;
+-    }
+-  }
++#lists {
++  backdrop-filter: blur(14px);
++  background: rgba(29, 18, 56, .72);
++  border: 1px solid rgba(255, 255, 255, .12);
++  border-radius: 20px;
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  margin: 34px 0 22px;
++  text-align: start;
+ }
+ 
+-/** The "Learn more" link --------------------------------------------------- */
+-
+-/* By default, we only show the inline "Learn more" link. */
+-.content > .learn-more-button {
+-  display: none;
++section {
++  padding: 22px 26px;
+ }
+ 
+-/* On narrow screens, we show the standalone "Learn more" link. */
+-@media (max-width: 720px) {
+-  #subtitle > .learn-more-button {
+-    display: none;
+-  }
+-
+-  .content > .learn-more-button {
+-    display: inline;
+-  }
++section + section {
++  border-inline-start: 1px solid rgba(255, 255, 255, .1);
+ }
+ 
+-/** Cookie Controls --------------------------------------------------------- */
++ul {
++  list-style: none;
++  margin: 0;
++  padding: 0;
++}
+ 
+-#cookie-controls {
++li {
+   align-items: center;
+-  background-color: rgb(40, 40, 40); /* var(--neutral-container) */
+-  border-radius: 4px;
+-  box-sizing: border-box;
++  color: rgb(227, 219, 243);
+   display: flex;
+-  padding: 12px 20px;
+-}
+-
+-#cookie-controls-description {
+-  flex: 1;
+-  padding-inline-end: 12px;
++  font-size: 16px;
++  gap: 10px;
++  padding: 5px 0;
+ }
+ 
+-#cookie-controls-description em {
+-  display: block;
+-}
+-
+-#cookie-controls-header {
+-  display: block;
+-  line-height: 20px;
+-  margin: 4px 0 8px 0;
+-}
+-
+-#cookie-controls-header svg {
+-  fill: rgba(234, 240, 249, 1);
++li svg {
++  fill: none;
++  flex: none;
+   height: 20px;
+-  margin-right: 8px;
+-  vertical-align: top;
++  stroke: currentColor;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.7;
+   width: 20px;
+ }
+ 
+-#cookie-controls-header em {
+-  display: inline-block;
+-  font-weight: 500;
+-}
+-
+-.learn-more-button,
+-#cookie-controls-description a {
+-  color: rgb(138, 180, 248);
+-}
+-
+-/** Layout ------------------------------------------------------------------ */
+-
+-/* Align the content, icon, and title to to the center. */
+-.content {
+-  margin-inline-end: auto;
+-  margin-inline-start: auto;
+-  max-width: 600px;
+-}
+-
+-.icon {
+-  margin-inline-end: auto;
+-  margin-inline-start: auto;
++.saved svg {
++  color: rgb(180, 155, 255);
+ }
+ 
+-h1 {
+-  text-align: center;
++.visible svg {
++  color: rgb(255, 169, 133);
+ }
+ 
+-/* Align the two columns of bulletpoints next to each other. */
+-#bulletpoints-wrapper {
+-  display: flex;
+-  flex-wrap: wrap;
+-  justify-content: space-between;
+-}
+-
+-.bulletpoints {
+-  flex-basis: 285px;  /* (600px - 30px) / 2. */
+-  flex-grow: 1;
+-  flex-shrink: 0;
++#kept {
++  color: rgb(211, 201, 232);
++  font-size: 15px;
++  margin: 0;
+ }
+ 
+-.bulletpoints.first {
+-  margin-inline-end: 30px;
++#kept strong {
++  color: white;
++  font-weight: 600;
+ }
+ 
+-/* On narrow screens, align everything to the left. */
+-@media (max-width: 720px) {
+-  .content {
+-    max-width: 600px !important;  /* must override the rule set by JS which
+-                                   * is only valid for width > 720px cases. */
+-    text-align: start;
+-  }
+-
+-  .icon {
+-    margin-inline-start: 0;
++@media (max-width: 640px) {
++  #lists {
++    grid-template-columns: 1fr;
+   }
+ 
+-  h1 {
+-    text-align: start;
++  section + section {
++    border-inline-start: 0;
++    border-top: 1px solid rgba(255, 255, 255, .1);
+   }
+ }
+ 
+-/** Paddings and margins ---------------------------------------------------- */
+-
+-.bulletpoints ul {
+-  margin: 4px 0 0;
+-  padding-inline-start: 16px;
+-}
+-
+-/* Wide screens. */
+-@media (min-width: 720px) {
+-  .icon,
+-  h1,
+-  #subtitle,
+-  .learn-more-button {
+-    margin-top: 1.5rem;
++@media (forced-colors: active) {
++  #mist {
++    display: none;
+   }
++}
+ 
+-  .icon,
++/* The texts come out of the mist one after another. */
++@media (prefers-reduced-motion: no-preference) {
+   h1,
+   #subtitle,
+-  .bulletpoints,
+-  #cookie-controls {
+-    margin-bottom: 1.5rem;
+-  }
+-
+-  .content {
+-    margin-top: 40px;
+-    min-width: 240px;
+-    padding: 8px 48px 24px;
+-  }
+-
+-  /* Snap the content box to the whole height on short screens. */
+-  @media (max-height: 480px) {
+-    html,
+-    body,
+-    .content {
+-      height: 100%;
+-    }
+-
+-    .content {
+-      margin-bottom: 0;
+-      margin-top: 0;
+-      padding-bottom: 0;
+-      padding-top: 0;
+-    }
+-
+-    .icon {
+-      margin-top: 0;
+-      padding-top: 32px;  /* Define the top offset through the icon's padding,
+-                           * otherwise the screen height would be 100% + 32px */
+-    }
++  #lists,
++  #kept {
++    animation: emerge 800ms cubic-bezier(.2, .8, .2, 1) 350ms backwards;
+   }
+ 
+-  /* Smaller vertical margins on very short screens. */
+-  @media (max-height: 320px) {
+-    h1,
+-    #subtitle {
+-      margin-bottom: 16px;
+-      margin-top: 16px;
+-    }
+-
+-    .learn-more-button,
+-    .bulletpoints,
+-    .icon,
+-    #cookie-controls {
+-      margin-bottom: 16px;
+-    }
+-  }
+-}
+-
+-/* Narrow screens */
+-@media (max-width: 720px) {
+-  .content {
+-    min-width: 176px;
+-    padding: 72px 32px;
+-  }
+-
+-  .icon,
+-  h1,
+   #subtitle {
+-    margin-bottom: 1.5rem;
+-    margin-top: 1.5rem;
+-  }
+-
+-  .bulletpoints,
+-  .learn-more-button,
+-  #cookie-controls {
+-    margin-bottom: 1.5rem;
+-  }
+-
+-  /* Smaller offsets on smaller screens. */
+-  @media (max-height: 600px) {
+-    .content {
+-      padding-top: 48px;
+-    }
+-
+-    .icon,
+-    h1,
+-    #subtitle {
+-      margin-bottom: 1rem;
+-      margin-top: 1rem;
+-    }
+-
+-    .bulletpoints,
+-    .learn-more-button,
+-    #cookie-controls {
+-      margin-bottom: 1rem;
+-    }
+-  }
+-
+-  /* Small top offset on very small screens. */
+-  @media (max-height: 480px) {
+-    .content {
+-      padding-top: 32px;
+-    }
++    animation-delay: 460ms;
+   }
+ 
+-  /* Undo the first and last elements margins. */
+-  .icon {
+-    margin-top: 0;
++  #lists {
++    animation-delay: 570ms;
+   }
+ 
+-  .learn-more-button {
+-    margin-bottom: 0;
++  #kept {
++    animation-delay: 790ms;
+   }
+ }
+ 
+-/* Very narrow screens. */
+-@media (max-width: 240px) {
+-  .content {
+-    min-width: 192px;
+-    padding-inline-end: 24px;
+-    padding-inline-start: 24px;
++@keyframes emerge {
++  from {
++    filter: blur(14px);
++    opacity: 0;
++    transform: translateY(14px);
+   }
+ }
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
+@@ -5,9 +5,102 @@
+ import {addWebUiListener} from 'chrome://resources/js/cr.js';
+ import {$} from 'chrome://resources/js/util.js';
+ 
+-window.addEventListener('load', function() {
+-  let cookieSettingsUrl;
++// Elvind (ADR 10, "Nebbia"): violet clouds, one in nine of them peach, that
++// drift behind the page and make room around the mouse.
++function startMist() {
++  const SCALE = 0.25;
++  const canvas = $('mist');
++  const context = canvas.getContext('2d');
++  const still = matchMedia('(prefers-reduced-motion: reduce)');
++  const clouds = Array.from({length: 34}, (_, i) => ({
++                                            x: Math.random(),
++                                            y: 0.25 + Math.random() * 0.85,
++                                            radius: 0.16 + Math.random() * 0.22,
++                                            speed: 0.012 + Math.random() * 0.02,
++                                            phase: Math.random() * Math.PI * 2,
++                                            peach: i % 9 === 0,
++                                            pushX: 0,
++                                            pushY: 0,
++                                          }));
++  const mouse = {x: -9999, y: -9999};
++  const opened = performance.now();
++  let width = 0;
++  let height = 0;
++  let pending = 0;
++  let last = opened;
++
++  // `steps` is the time passed since the last drawing, in 1/240 s: the mist
++  // makes room at the same speed on every screen.
++  function draw(now, steps) {
++    context.fillStyle = 'rgb(22, 13, 43)';
++    context.fillRect(0, 0, width, height);
++    // They rise from the bottom when the page opens.
++    const left = still.matches ?
++        0 :
++        (1 - Math.min(1, Math.max(0, now - opened) / 1600)) ** 3;
++    for (const cloud of clouds) {
++      const radius = cloud.radius * Math.max(width * 0.7, height);
++      let x = ((cloud.x + now / 1000 * cloud.speed) % 1.4 - 0.2) * width;
++      let y = cloud.y * height + Math.sin(now / 4000 + cloud.phase) * 18 +
++          left * height * (0.5 + cloud.radius * 2);
++      for (let i = 0; i < steps; i++) {
++        const dx = x + cloud.pushX - mouse.x;
++        const dy = y + cloud.pushY - mouse.y;
++        const distance = Math.hypot(dx, dy) || 1;
++        const push = distance < 300 ? (300 - distance) * 0.8 : 0;
++        cloud.pushX += (dx / distance * push - cloud.pushX * 0.06) * 0.05;
++        cloud.pushY += (dy / distance * push - cloud.pushY * 0.06) * 0.05;
++      }
++      x += cloud.pushX;
++      y += cloud.pushY;
++      const color = cloud.peach ? '255, 169, 133' : '104, 66, 190';
++      const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
++      gradient.addColorStop(
++          0, 'rgba(' + color + ', ' + (cloud.peach ? 0.13 : 0.34) + ')');
++      gradient.addColorStop(1, 'rgba(' + color + ', 0)');
++      context.fillStyle = gradient;
++      context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
++    }
++  }
++
++  // No frames are asked for while the tab is hidden: the browser stops them.
++  // At most about 60 drawings a second: a slow mist needs no more.
++  function frame(now) {
++    if (now - last > 15) {
++      draw(now, Math.min(24, Math.round((now - last) * 0.24)));
++      last = now;
++    }
++    pending = still.matches ? 0 : requestAnimationFrame(frame);
++  }
++
++  function restart() {
++    cancelAnimationFrame(pending);
++    pending = requestAnimationFrame(frame);
++  }
+ 
++  new ResizeObserver(() => {
++    width = canvas.clientWidth;
++    height = canvas.clientHeight;
++    canvas.width = Math.ceil(width * SCALE);
++    canvas.height = Math.ceil(height * SCALE);
++    context.setTransform(SCALE, 0, 0, SCALE, 0, 0);
++    draw(performance.now(), 0);
++  }).observe(canvas);
++  still.addEventListener('change', restart);
++  window.addEventListener('pointermove', e => {
++    // The canvas starts 24 px outside the window.
++    mouse.x = e.clientX + 24;
++    mouse.y = e.clientY + 24;
++  });
++  document.documentElement.addEventListener('pointerleave', () => {
++    mouse.x = mouse.y = -9999;
++  });
++  restart();
++}
++
++startMist();
++
++window.addEventListener('load', function() {
+   addWebUiListener('theme-changed', themeData => {
+     document.documentElement.setAttribute(
+         'hascustombackground', themeData.hasCustomBackground);
+diff --git a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc b/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
+--- a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
++++ b/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
+@@ -285,6 +285,32 @@
+           chrome::kUserBypassHelpCenterURL,
+           l10n_util::GetStringUTF16(IDS_NEW_TAB_OPENS_HC_ARTICLE_IN_NEW_TAB)));
+ 
++  // Elvind: the texts of its own incognito page ("Nebbia").
++  replacements["incognitoHeading"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_HEADING);
++  replacements["incognitoSubtitle"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_SUBTITLE);
++  replacements["incognitoNotSaved"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_NOT_SAVED);
++  replacements["incognitoHistory"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_HISTORY);
++  replacements["incognitoCookies"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_COOKIES);
++  replacements["incognitoForms"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_FORMS);
++  replacements["incognitoVisible"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_VISIBLE);
++  replacements["incognitoSites"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_SITES);
++  replacements["incognitoWork"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_WORK);
++  replacements["incognitoProvider"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_PROVIDER);
++  replacements["incognitoKept"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_KEPT);
++  replacements["incognitoThirdParty"] =
++      l10n_util::GetStringUTF8(IDS_ELVIND_INCOGNITO_THIRD_PARTY);
++
+   Profile* incognito_profile = profile_->GetAllOffTheRecordProfiles()[0];
+   const ui::ThemeProvider& tp =
+       ThemeService::GetThemeProviderForProfile(incognito_profile);

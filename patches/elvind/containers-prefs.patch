@@ -1,0 +1,35 @@
+Elvind (ADR 16): the list of the containers and its options are preferences of
+the profile.
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 825aed1..f6abb0e 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1078,6 +1078,7 @@ source_set("core") {
+     ":after_startup_task_utils",
+     "//elvind/adblock:engine",
+     "//elvind/adblock:mojom",
++    "//elvind/containers",
+     ":bad_message",
+     ":browser_about_handler",
+     ":browser_features",
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index f6916ea..9010c48 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/prefs/browser_prefs.h"
+ 
+ #include "elvind/adblock/adblock_prefs.h"
++#include "elvind/containers/container_store.h"
+ #include "elvind/startup/background_start.h"
+ #include "elvind/updater/updater.h"
+ #include <array>
+@@ -2055,6 +2056,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+                           const std::string& locale) {
+   TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");
+   elvind::adblock::RegisterProfilePrefs(registry);
++  elvind::containers::RegisterProfilePrefs(registry);
+   // User prefs. Please keep this list alphabetized.
+   AccessibilityLabelsService::RegisterProfilePrefs(registry);
+   registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);

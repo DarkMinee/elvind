@@ -1,7 +1,14 @@
 # 10. Motion: tokens, rules and the choreography of every component
 
-Date: 2026-12-11. Status: accepted (David, 2026-12-09 to 2026-12-11);
-not built yet.
+Date: 2026-12-11, updated 2026-12-17. Status: accepted (David, 2026-12-09
+to 2026-12-11); built on branch `feat/motion-switches` and tested by David
+from 2026-12-12 to 2026-12-16.
+
+Built: the tokens and everything in sections 3 and 4, with the changes
+David asked for after trying them in the browser (marked *after testing*).
+Not yet: in find in page, the spring and the result a third down the page
+(for now Blink's smooth scroll, which centres it). David will try the elastic end of scrolling on a laptop touchpad once
+there is a release to download.
 
 ## Context
 
@@ -105,9 +112,9 @@ as in the logo and the shield.
 
 - **Open a tab: "A fuoco"** (`nt-fuoco`). The slot opens (260 ms) and the
   new tab appears as a blurred cloud that comes into focus: blur 10 px → 0,
-  scale 0.94 → 1, opacity 0 → 1, 360 ms, 40 ms delay. The new page then
-  grows as a circle from under the tab. Background tabs: the same, without
-  the page circle.
+  scale 0.94 → 1, opacity 0 → 1, 360 ms, 40 ms delay. *After testing*
+  (David, 2026-12-11): no circle revealing the new page, which had to wait
+  for the page to load; only the tab comes into focus.
 - **Close a tab** (`nt-fuoco`). The page shrinks back as a circle into the
   tab; the tab dissolves into fine dust (its own colours) eroded left to
   right and blown to the right; the gap closes.
@@ -117,7 +124,18 @@ as in the logo and the shield.
   from which the copy comes into focus. The copy uses the same code as
   "Open a tab", not a copy of it.
 - **Active tab** ("Liquido", first previews): the active tab's background
-  is a drop that stretches toward the new tab and settles there.
+  is a drop that stretches toward the new tab and settles there. *Built*
+  (2026-12-24, `browser/tabs/liquid.h`), in the strip and in the column. Two
+  shapes: the one that leads covers both tabs at 45% of its way and arrives in
+  520 ms, `cubic-bezier(.5, 0, .1, 1)`; the one that follows waits 30% of the
+  time and arrives in 760 ms with the soft curve, without overshoot. The thread
+  between them thins and breaks when they are 26 px apart. The outline of the
+  two is one path, computed, not a blur and a threshold as in the preview: no
+  filter to run and, at the end, exactly the fill of the tab. Another change
+  goes on from the shape the drop has. Page, titles and icons change at once.
+  The plain change stays when a tab is out of sight, for split tabs, with an
+  image as theme, and when tabs open, close or are dragged. Switch:
+  `ElvindLiquidTab`.
 - **Move a tab: "Trascina"** (`trascina`). The tab lifts with a shadow and
   follows the pointer; the others make room. No tilt, no bounce. David may
   revisit it once it runs in the browser.
@@ -128,17 +146,23 @@ as in the logo and the shield.
   the neck snaps, the rest is drawn back, and the drop opens into the new
   window, which follows the pointer. Released before the snap, the drop
   goes back smoothly. The threshold is a setting: Short 40 px (default),
-  Medium 60, Long 100; it is Chromium's tab-drag detach threshold. The drop
+  Medium 60, Long 100, from the edge of the strip or of the column
+  (*built* 2026-12-24: Settings > Appearance, `elvind.tabs.detach_distance`);
+  it is Chromium's tab-drag detach threshold. Another window still takes a tab
+  only from 15 px. The drop
   needs a blur + alpha-threshold pass in Skia (metaballs).
 - **Tab preview on hover: "Goccia che segue il mouse"** (`pv-goccia2`). A
   drop falls from the tab and widens into the preview card; the neck
   disappears. The card then follows the pointer horizontally, smoothed and
-  kept inside the window.
+  kept inside the window. *After testing* (David, 2026-12-12): a short
+  fade instead of the drop, which felt slow when moving from tab to tab.
 - **Tab groups: "Pulita col numero che cresce"** (`grp-clean-d2`).
   Collapsing, the tabs fold one by one, from the last, into the group chip;
   each one adds 1 to the count on the chip, which grows 3.5% per tab (at
   most 6 tabs) and eases back to its size at the end. Expanding, the tabs
-  widen and the count fades.
+  widen and the count fades. Only the chip's background grows: its name
+  and count stay sharp. Expanding, the tabs come out one at a time at
+  their final width and the other tabs keep theirs.
 - **Loading icon in the tab: "Elio che si chiude: respiro"**
   (`spin-respiro`). Waiting: a faint violet arc turns slowly
   counter-clockwise (1.5 s a turn). Loading: a thin arc (1.4 px instead of
@@ -147,6 +171,51 @@ as in the logo and the shield.
   into a ring (300 ms), the ring widens ×1.6 and fades (380 ms) while the
   site icon comes into focus in the middle (blur 4 px → 0, scale 0.7 → 1,
   360 ms).
+
+**Vertical tabs** (David, 2026-12-24): the same choreographies, code and
+timings, with the axis turned.
+
+- Open, and the slots that open, close and move: as above (260 ms, soft
+  curve). A tab opened in the background comes into focus too.
+- Close: the dust is blown towards the page and passes over it; from a
+  column on the right it is eroded from right to left. The tab is gone in
+  250 ms instead of 450: the one below comes up under all of it at once.
+- Duplicate: the piece comes off the bottom of the tab.
+- Move: lift and shadow for tabs, groups, split and pinned tabs.
+- Tear: the drop is pulled towards the page, right or left. The threshold is
+  counted from the edge of the column. In a wide column the first 20 px
+  sideways do nothing, since the pointer wanders while it moves a tab.
+- Groups: the tabs fold one by one from the last, and the chip grows 3.5%
+  for each; it is square in a column of icons, so it grows on every side.
+- Pin and unpin: the tab flies between the two areas, as in the strip.
+- Active tab: the drop runs down the column behind icons, chips and group lines.
+- In a column of icons what moves is the square of 28 px, not all the row.
+  It keeps its icon while it is dragged, and can be dragged from the X too,
+  that under the pointer takes most of it.
+
+**Tabs move to the side: "Si ripiega e si srotola"** (David, 2026-12-25;
+preview `docs/motion/tab-layout-switch.html`, proposal 2;
+`browser/tabs/layout_switch.h`). When the tabs go from the row to the column:
+
+- 0-190 ms: the tabs of the row slide straight into the first one and vanish,
+  the first one last;
+- from 130 ms: the column opens while the page narrows (300 ms, soft curve);
+- from 190 ms: the items of the column unroll from the top, one every 35 ms
+  (at most 260 ms in all), 300 ms each, 16 px down plus a fade.
+
+From the column to the row it is the reverse: the column folds upwards and
+closes from 60 ms, then the row unrolls from the left (22 px). Group chips and
+the new tab button move as the tabs do; the group lines fade out at the start
+and come back at the end. No bounce, and row and column are never both full.
+
+What moves are pictures of the items that can be seen, each in its own layer:
+the window takes its new layout at once and only opens or closes the column a
+bit at a time. The page takes its new size with the column, step by step: with the
+whole change at the end (as until 2026-12-26) what is centred in it jumped. The two buttons on
+top of the column are not pictures: they come and go with it. Switching again on
+the way plays the same pictures backwards. A tab that opens, closes or becomes
+the active one, or a window that changes size, ends it at once. Switch:
+`ElvindTabLayoutSwitch`.
 
 #### Address bar and navigation
 
@@ -181,7 +250,9 @@ as in the logo and the shield.
   suggestions: unrolls from the top (300 ms, from opacity 0.6), items
   `kStagger` apart (each 220 ms, 6 px down → in place); the highlight
   glides between items (200 ms); submenus unroll the same way; closing
-  folds up (220 ms `kExit`, to opacity 0.4).
+  folds up (220 ms `kExit`, to opacity 0.4). *After testing*
+  (2026-12-12): one highlight per menu glides from where it is to the chosen
+  item, 110 ms under the mouse and 200 ms with the arrow keys.
 - **Side panel: "si srotola"** (`side-srotola`). The panel opens on the
   right while the page narrows (340 ms `kSoft`); its content unrolls like
   the menu. Switching section, the old content folds up (200 ms), the new
@@ -218,8 +289,9 @@ as in the logo and the shield.
   smoothly, plays the comet, then closes it. When it is removed there is no
   flight: only the star in the address bar fills.
 - **Download: "Cometa, numero nell'icona"** (`dl-cometa-int`). A small
-  comet leaves from the point that was clicked (with no click, from the
-  address bar) and flies to the download icon, wherever it is in the
+  comet leaves from the point that was clicked, even if the pointer or the
+  page has moved since (with no click, from the address bar: confirmed by
+  David, 2026-12-17) and flies to the download icon, wherever it is in the
   toolbar, on a nearly straight path with a slight curve that changes every
   time; the mouse pointer pushes it aside a little. Near the icon (~120 px)
   it straightens and goes in, without circling. The icon shows a ring
@@ -233,10 +305,13 @@ as in the logo and the shield.
   file scaricati") and shrinks back into the icon.
 - **Incognito window: "Nebbia"** (`incognito`). A dark violet mist rises
   from the bottom and fills the new window; as it clears, the incognito
-  symbol and text emerge. Closing, the mist withdraws.
+  symbol and text emerge. *After testing* (David, 2026-12-13): only on
+  opening; closing the window has no mist.
 - **Shield** ("Lampo d'elio", first previews). When it blocks, a ring of
   light leaves the shield, once per page. The counter stays off by default
   (ADR 9). Without the wobble of the first preview, as for everything else.
+  The panel that opens from the shield will get a new look (David,
+  2026-12-17); previews first.
 - **New tab page.** Backgrounds: "Aurora" by default and "Seta", following
   the Windows light or dark theme (separate decision).
 

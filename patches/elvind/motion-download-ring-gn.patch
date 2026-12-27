@@ -1,0 +1,13 @@
+Elvind: the download button uses //elvind/toolbar:download_ring (ADR 10).
+
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -230,6 +230,7 @@
+     "//base:i18n",
+     "//build:branding_buildflags",
+     "//cc/paint",
++    "//elvind/toolbar:download_ring",
+     "//chrome/app:branded_strings",
+     "//chrome/app:branded_strings_grit",
+     "//chrome/app:command_ids",

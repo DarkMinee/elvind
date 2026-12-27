@@ -1,0 +1,16 @@
+Elvind (ADR 17): names of the addresses that Chromium does not have.
+
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -45,6 +45,10 @@
+   MANAGE_PROFILE: Route;
+   OFFER_WRITING_HELP: Route;
+   ELVIND_CONTAINERS: Route;
++  ELVIND_GENERAL: Route;
++  ELVIND_LANGUAGES: Route;
++  ELVIND_RECENT_PERMISSIONS: Route;
++  ELVIND_TABS: Route;
+   ON_STARTUP: Route;
+   PASSKEYS: Route;
+   PAYMENTS: Route;

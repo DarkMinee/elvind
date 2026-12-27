@@ -1,0 +1,52 @@
+Elvind: the side panel opens with the soft curve in 380 ms while the page
+narrows, and closes faster, in 300 ms with the exit curve (ADR 10, "Side
+panel: si srotola"). Chromium's timing comes back with reduced motion or
+--disable-features=ElvindMotion.
+
+diff --git a/chrome/browser/ui/views/animations/side_panel_animations.cc b/chrome/browser/ui/views/animations/side_panel_animations.cc
+index ba55a4536c..86e3312215 100644
+--- a/chrome/browser/ui/views/animations/side_panel_animations.cc
++++ b/chrome/browser/ui/views/animations/side_panel_animations.cc
+@@ -5,6 +5,8 @@
+ #include "chrome/browser/ui/views/animations/side_panel_animations.h"
+ 
+ #include "chrome/browser/ui/views/animations/common_animation_values.h"
++#include "elvind/motion/motion.h"
++#include "elvind/motion/motion_tokens.h"
+ #include "ui/base/interaction/safe_castable.h"
+ #include "ui/gfx/animation/tween.h"
+ 
+@@ -62,9 +64,23 @@ SidePanelAnimations::GroupInfos SidePanelAnimations::GenerateAnimations()
+       Sequence(kMainAreaShadow, StartingValue(1.0),
+                Segment(StartMs(0), LengthMs(100), ToValue(0.0)));
+ 
++  // Elvind (ADR 10, "Side panel: si srotola"): the panel opens with the soft
++  // curve while the page narrows, and closes faster than it opens.
++  const bool use_elvind = elvind::motion::ShouldAnimate();
++  const int open_ms =
++      use_elvind ? static_cast<int>(elvind::motion::kLong.InMilliseconds())
++                 : kDefaultAnimationMs;
++  const int close_ms =
++      use_elvind ? static_cast<int>(elvind::motion::kMedium.InMilliseconds())
++                 : kDefaultAnimationMs;
++  const gfx::Tween::Type open_tween =
++      use_elvind ? elvind::motion::kSoftTween : tween;
++  const gfx::Tween::Type close_tween =
++      use_elvind ? elvind::motion::kExitTween : tween;
++
+   return Groups(
+       Group(kSidePanel,
+-            Motion(kOpen, TotalDurationMs(kDefaultAnimationMs), tween,
++            Motion(kOpen, TotalDurationMs(open_ms), open_tween,
+                    Animate(kPanelWidth, FromValue(0.0), ToValue(1.0)),
+                    show_shadow_sequence),
+             Motion(kOpenWithContentTransition, TotalDurationMs(400),
+@@ -82,7 +98,7 @@ SidePanelAnimations::GroupInfos SidePanelAnimations::GenerateAnimations()
+                             Segment(StartMs(100), LengthMs(300), ToValue(0.0),
+                                     gfx::Tween::Type::ACCEL_5_70_DECEL_90)),
+                    show_shadow_sequence),
+-            Motion(kClose, TotalDurationMs(kDefaultAnimationMs), tween,
++            Motion(kClose, TotalDurationMs(close_ms), close_tween,
+                    Animate(kPanelWidth, FromValue(1.0), ToValue(0.0)),
+                    hide_shadow_sequence)));
+ }

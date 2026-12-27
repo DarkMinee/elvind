@@ -1,0 +1,44 @@
+Elvind: the star of a bookmarked page has the Elio gradient (ADR 10).
+
+diff --git a/chrome/browser/ui/views/page_action/page_action_view.cc b/chrome/browser/ui/views/page_action/page_action_view.cc
+--- a/chrome/browser/ui/views/page_action/page_action_view.cc
++++ b/chrome/browser/ui/views/page_action/page_action_view.cc
+@@ -27,6 +27,8 @@
+ #include "chrome/browser/ui/views/page_action/page_action_view_params.h"
+ #include "chrome/browser/ui/views/page_action/page_action_view_util.h"
+ #include "chrome/grit/generated_resources.h"
++#include "components/omnibox/browser/vector_icons.h"
++#include "elvind/motion/flight.h"
+ #include "ui/actions/actions.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+@@ -421,7 +423,16 @@
+       icon_image.IsVectorIcon() ? icon_size_ : icon_image.Size().width();
+ 
+   // If image does not have a vector icon, set it directly.
+-  if (icon_image.IsVectorIcon()) {
++  // Elvind (ADR 10, "Stella cometa"): the star of a bookmarked page is filled
++  // with the Elio gradient.
++  if (icon_image.IsVectorIcon() &&
++      (icon_image.GetVectorIcon().vector_icon() == &omnibox::kStarFilledIcon ||
++       icon_image.GetVectorIcon().vector_icon() ==
++           &omnibox::kStarActiveChromeRefreshOldIcon)) {
++    SetImageModel(ui::ImageModel::FromImageSkia(elvind::motion::ElioIcon(
++        *icon_image.GetVectorIcon().vector_icon(), drawing_icon_size)));
++    image_container_view()->SetFlipCanvasOnPaintForRTLUI(true);
++  } else if (icon_image.IsVectorIcon()) {
+     SetImageModel(ui::ImageModel::FromVectorIcon(
+         *icon_image.GetVectorIcon().vector_icon(), icon_color,
+         drawing_icon_size));
+diff --git a/chrome/browser/ui/views/page_action/BUILD.gn b/chrome/browser/ui/views/page_action/BUILD.gn
+--- a/chrome/browser/ui/views/page_action/BUILD.gn
++++ b/chrome/browser/ui/views/page_action/BUILD.gn
+@@ -65,6 +65,8 @@
+   ]
+ 
+   deps = [
++    "//components/omnibox/browser:vector_icons",
++    "//elvind/motion:flight",
+     ":page_action",
+     "//base",
+     "//chrome/app:generated_resources",

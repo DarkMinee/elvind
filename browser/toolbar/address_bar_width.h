@@ -22,6 +22,9 @@ inline constexpr char kAddressBarFocusedWidthPref[] =
     "elvind.toolbar.address_bar_focused_width";
 inline constexpr char kAddressBarCornerRadiusPref[] =
     "elvind.toolbar.address_bar_corner_radius";
+// The side panel button in the toolbar (off by default).
+inline constexpr char kSidePanelButtonPref[] =
+    "elvind.toolbar.side_panel_button";
 
 // Widths in DIPs (the "px" of the settings page at 100% zoom).
 inline constexpr int kMinWidth = 200;
@@ -46,6 +49,7 @@ inline void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 kDefaultFocusedWidth);
   registry->RegisterIntegerPref(kAddressBarCornerRadiusPref,
                                 kDefaultCornerRadius);
+  registry->RegisterBooleanPref(kSidePanelButtonPref, false);
 }
 
 inline AddressBarWidth GetAddressBarWidth(const PrefService* prefs) {

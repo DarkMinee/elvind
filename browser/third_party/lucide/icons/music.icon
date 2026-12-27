@@ -1,0 +1,14 @@
+// Lucide 0.460.0, icons/music.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 9, 18,
+LINE_TO, 9, 5,
+MOVE_TO, 9, 5,
+LINE_TO, 21, 3,
+MOVE_TO, 21, 3,
+LINE_TO, 21, 16,
+CIRCLE, 6, 18, 3,
+CIRCLE, 18, 16, 3,

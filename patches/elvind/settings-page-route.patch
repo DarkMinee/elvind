@@ -1,0 +1,37 @@
+Elvind (ADR 17): /general and /tabs, and Chromium's pages of
+the languages and of the permissions as detail pages.
+
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -28,6 +28,8 @@
+     r.PRIVACY_GUIDE = r.PRIVACY.createChild('guide');
+   }
+   r.SITE_SETTINGS = r.PRIVACY.createChild('/content');
++  // Elvind: Chromium's page of the permissions, now a detail page.
++  r.ELVIND_RECENT_PERMISSIONS = r.SITE_SETTINGS.createChild('recent');
+   r.SECURITY = r.PRIVACY.createChild('/security');
+ 
+   r.COOKIES = r.PRIVACY.createChild('/cookies');
+@@ -259,6 +261,12 @@
+   }
+ 
+   // Elvind: the containers (ADR 16).
++  // Elvind: sections of the new settings that Chromium has no page for.
++  r.ELVIND_GENERAL = r.BASIC.createSection(
++      '/general', 'elvindGeneral', loadTimeData.getString('elvindSetGeneral'));
++  r.ELVIND_TABS = r.BASIC.createSection(
++      '/tabs', 'elvindTabs', loadTimeData.getString('elvindSetTabsAndBars'));
++
+   if (loadTimeData.getBoolean('elvindContainersAvailable')) {
+     r.ELVIND_CONTAINERS = r.BASIC.createSection(
+         '/containers', 'elvindContainers',
+@@ -272,6 +280,8 @@
+     r.LANGUAGES = r.ADVANCED.createSection(
+         '/languages', 'languages',
+         loadTimeData.getString('languagesPageTitle'));
++    // Elvind: Chromium's page of the languages, now a detail page.
++    r.ELVIND_LANGUAGES = r.LANGUAGES.createChild('/languages/list');
+     // <if expr="not is_chromeos and not is_macosx">
+     r.EDIT_DICTIONARY = r.LANGUAGES.createChild('/editDictionary');
+     // </if>

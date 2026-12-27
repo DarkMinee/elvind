@@ -1,0 +1,24 @@
+Elvind (ADR 14): registers the prefs of the new tab page
+(elvind/ntp/ntp_prefs.h).
+
+diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+index 2ca6faf..bd16d88 100644
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/common/pref_names.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/pref_service.h"
++#include "elvind/ntp/ntp_prefs.h"
+ #include "elvind/tabs/tab_appearance.h"
+ #include "elvind/toolbar/address_bar_width.h"
+ #include "elvind/toolbar/bookmark_bar_prefs.h"
+@@ -47,6 +48,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   elvind::toolbar::RegisterIconPrefs(registry);
+   elvind::toolbar::RegisterBookmarkPrefs(registry);
+   elvind::toolbar::RegisterTopBarPrefs(registry);
++  // Elvind: the new tab page (ADR 14).
++  elvind::ntp::RegisterProfilePrefs(registry);
+ }
+ 
+ void MigrateHoverCardMemoryPref(PrefService* local_prefs) {

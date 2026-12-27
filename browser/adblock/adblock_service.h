@@ -97,6 +97,10 @@ class AdblockService {
   void BuildFrom(std::vector<std::string> downloaded);
   void OnEngineBuilt(std::unique_ptr<EngineBox> engine);
   void OnCustomListsChanged();
+  // The blocking level changed: builds the engine of the new level.
+  void OnLevelChanged();
+  // The file the engine of the current level is saved in.
+  std::string GetEngineFile() const;
 
   // The built-in lists, then the custom ones.
   std::vector<ListSource> GetListSources() const;

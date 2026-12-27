@@ -1,0 +1,376 @@
+Elvind: remove from the settings (and from the first start) what only works with
+Google's services, which Elvind does not use: account and sync rows, Safe
+Browsing, Google Wallet and card benefits, translation, live captions, the
+missing API keys message. The Chrome logo in the WebUI icons becomes Elvind's.
+
+diff --git a/chrome/app/shared_settings_strings.grdp b/chrome/app/shared_settings_strings.grdp
+--- a/chrome/app/shared_settings_strings.grdp
++++ b/chrome/app/shared_settings_strings.grdp
+@@ -20,7 +20,7 @@
+     Caption preferences
+   </message>
+   <message name="IDS_SETTINGS_CAPTIONS_PREFERENCES_SUBTITLE" desc="Section subtitle for Caption preferences for Live Caption. Some apps and sites also use the system caption style, but others don't use the web captioning standard and have their own captioning platform.">
+-    Customize caption size and style for Live Caption. Some apps and sites will also use this setting.
++    Customize the size and style of the captions shown by sites and apps that use this setting.
+   </message>
+   <message name="IDS_SETTINGS_CAPTIONS_TEXT_SIZE" desc="Name of the caption text size preference.">
+     Text size
+diff --git a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+--- a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
++++ b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+@@ -82,7 +82,7 @@
+ </if>
+         <settings-toggle-button
+             class="hr"
+-            ?hidden="${!this.hasScreenReader_}"
++            hidden
+             pref-key="settings.a11y.enable_accessibility_image_labels"
+             @change="${this.onA11yImageLabelsChange_}"
+             label="$i18n{accessibleImageLabelsTitle}"
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+@@ -68,7 +68,7 @@
+   <collapsible-autofill-settings-card></collapsible-autofill-settings-card>
+ </settings-section>
+ 
+-<settings-section page-title="$i18n{yourSavedInfoRelatedServicesTitle}">
++<settings-section hidden page-title="$i18n{yourSavedInfoRelatedServicesTitle}">
+   <div route-path="default">
+     <cr-link-row id="passwordManagerButton" label="$i18n{localPasswordManager}"
+         @click="${this.onPasswordManagerRelatedServiceClick_}"
+diff --git a/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts b/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts
+@@ -68,15 +68,6 @@
+   </settings-toggle-button>
+ ` : ''}
+ 
+-<!-- Toggle to enable/disable showing card benefits/rewards in autofill. -->
+-<settings-toggle-button id="cardBenefitsToggle"
+-    no-extension-indicator label="$i18n{cardBenefitsLabel}"
+-    sub-label-with-link="$i18n{cardBenefitsToggleSublabel}"
+-    @sub-label-link-clicked="${this.onCardBenefitsSubLabelLinkClicked_}"
+-    ?disabled="${!this.creditCardEnabledSyntheticPref_?.value}"
+-    pref-key="autofill.payment_card_benefits">
+-</settings-toggle-button>
+-
+ <!-- Toggle to enable/disable Buy Now, Pay Later (BNPL) in autofill. -->
+ ${this.shouldShowPayOverTimeSettings_ ? html`
+   <settings-toggle-button id="payOverTimeToggle"
+@@ -100,11 +91,6 @@
+         this.onCanMakePaymentSettingsBooleanControlChange_}">
+ </settings-toggle-button>
+ 
+-<div id="manageLink" class="cr-row">
+-  <!-- This span lays out the link correctly, relative to the text. -->
+-  <div class="cr-padded-text">$i18nRaw{manageCreditCardsLabel}</div>
+-</div>
+-
+ </div>
+ <div class="card">
+ 
+diff --git a/chrome/browser/resources/settings/autofill_page/payments/payments_page.ts b/chrome/browser/resources/settings/autofill_page/payments/payments_page.ts
+--- a/chrome/browser/resources/settings/autofill_page/payments/payments_page.ts
++++ b/chrome/browser/resources/settings/autofill_page/payments/payments_page.ts
+@@ -70,7 +70,6 @@
+     canMakePaymentToggle: SettingsToggleButtonElement,
+     creditCardSharedMenu: CrActionMenuElement,
+     ibanSharedActionMenu: CrLazyRenderLitElement<CrActionMenuElement>,
+-    manageLink: HTMLElement,
+     menuEditCreditCard: HTMLElement,
+     menuRemoveCreditCard: HTMLElement,
+     menuAddVirtualCard: HTMLElement,
+@@ -268,15 +267,6 @@
+ 
+     // Record that the user opened the payments settings.
+     chrome.metricsPrivate.recordUserAction('AutofillCreditCardsViewed');
+-
+-    // Measure clicks on the 'Google Account' link for managing payment methods.
+-    const manageAccountAnchor = this.$.manageLink.querySelector('a');
+-    if (manageAccountAnchor !== null) {
+-      manageAccountAnchor.addEventListener('click', () => {
+-        MetricsBrowserProxyImpl.getInstance().recordAction(
+-            'Autofill.PaymentMethodsSettingsPage.ManagePaymentMethodsLinkClicked');
+-      });
+-    }
+   }
+ 
+   override disconnectedCallback() {
+diff --git a/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_dialog.html.ts b/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_dialog.html.ts
+--- a/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_dialog.html.ts
++++ b/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_dialog.html.ts
+@@ -48,7 +48,7 @@
+           role="presentation">
+       </cr-icon>
+     </cr-button>
+-    <cr-link-row id="manageOtherGoogleDataRow"
++    <cr-link-row id="manageOtherGoogleDataRow" hidden
+         label="${this.computeOtherGoogleDataRowLabel_()}"
+         sub-label="${this.computeOtherGoogleDataRowSubLabel_()}"
+         @click="${this.onManageOtherGoogleDataRowClick_}"
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page.html.ts b/chrome/browser/resources/settings/languages_page/languages_page.html.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page.html.ts
+@@ -30,9 +30,6 @@
+           <div title="${item.language.nativeDisplayName}" role="none">
+             ${this.formatIndex_(index)}. ${item.language.displayName}
+           </div>
+-          <div class="target-info secondary">
+-            $i18n{translateTargetLabel}
+-          </div>
+ <if expr="is_win">
+           <div class="explain-selected"
+               ?hidden="${!this.isProspectiveUiLanguage_(
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+@@ -17,9 +17,6 @@
+   <settings-spell-check-page slot="view" id="spellCheck">
+   </settings-spell-check-page>
+ 
+-  <settings-translate-page slot="view" id="translate">
+-  </settings-translate-page>
+-
+ <if expr="not is_macosx">
+   <settings-edit-dictionary-page slot="view" id="editDictionary"
+       data-parent-view-id="spellCheck"
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+@@ -56,7 +56,7 @@
+ 
+   private showDefaultViews_() {
+     this.$.viewManager.switchViews(
+-        ['languages', 'spellCheck', 'translate'], 'no-animation',
++        ['languages', 'spellCheck'], 'no-animation',
+         'no-animation');
+   }
+ 
+diff --git a/chrome/browser/resources/settings/people_page/people_page.html.ts b/chrome/browser/resources/settings/people_page/people_page.html.ts
+--- a/chrome/browser/resources/settings/people_page/people_page.html.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
+@@ -102,7 +102,7 @@
+             label="$i18n{googleServicesPageTitle}"
+             @click="${this.onGoogleServicesClick_}"
+             role-description="$i18n{subpageArrowRoleDescription}"
+-            ?hidden="${!this.shouldHideSyncSetupLinkRow_()}">
++            hidden>
+         </cr-link-row>
+ 
+ <if expr="not is_chromeos">
+diff --git a/chrome/browser/resources/settings/performance_page/speed_page.html.ts b/chrome/browser/resources/settings/performance_page/speed_page.html.ts
+--- a/chrome/browser/resources/settings/performance_page/speed_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/speed_page.html.ts
+@@ -28,7 +28,7 @@
+           pref-key="net.network_prediction_options"
+           selectable-elements="settings-collapse-radio-button"
+           @change="${this.onPreloadingStateChange_}">
+-        <settings-collapse-radio-button id="preloadingExtended"
++        <settings-collapse-radio-button id="preloadingExtended" hidden
+             name="${NetworkPredictionOptions.EXTENDED}"
+             pref-key="net.network_prediction_options"
+             label="$i18n{preloadingPageExtendedPreloadingTitle}"
+diff --git a/chrome/browser/resources/settings/privacy_page/security/security_page.html b/chrome/browser/resources/settings/privacy_page/security/security_page.html
+--- a/chrome/browser/resources/settings/privacy_page/security/security_page.html
++++ b/chrome/browser/resources/settings/privacy_page/security/security_page.html
+@@ -6,7 +6,7 @@
+   <settings-subpage page-title="$i18n{securityPageTitle}"
+       learn-more-url="$i18n{safeBrowsingHelpCenterURL}"
+       route-path="${this.routePath}">
+-    <div id="safeBrowsingSection">
++    <div id="safeBrowsingSection" hidden>
+       <h2 class="cr-title-text">$i18n{safeBrowsingSectionLabel}</h2>
+       <settings-radio-group id="safeBrowsingRadioGroup" no-set-pref
+           pref-key="generated.safe_browsing"
+@@ -162,7 +162,7 @@
+     <div class="cr-row first">
+       <h2 class="cr-title-text">$i18n{advancedPageTitle}</h2>
+     </div>
+-    <settings-toggle-button id="passwordsLeakToggle"
++    <settings-toggle-button id="passwordsLeakToggle" hidden
+         label="$i18n{passwordsLeakDetectionLabel}"
+         pref-key="generated.password_leak_detection"
+         sub-label="${this.getPasswordsLeakToggleSubLabel_()}">
+@@ -213,7 +213,7 @@
+         @click="${this.onManageCertificatesClick_}" external>
+     </cr-link-row>
+ 
+-    <cr-link-row id="advancedProtectionProgramLink" class="hr"
++    <cr-link-row id="advancedProtectionProgramLink" class="hr" hidden
+         label="$i18n{advancedProtectionProgramTitle}"
+         sub-label="$i18n{advancedProtectionProgramDesc}"
+         @click="${this.onAdvancedProtectionProgramLinkClick_}"
+diff --git a/chrome/browser/resources/settings/safety_hub/safety_hub_page.html.ts b/chrome/browser/resources/settings/safety_hub/safety_hub_page.html.ts
+--- a/chrome/browser/resources/settings/safety_hub/safety_hub_page.html.ts
++++ b/chrome/browser/resources/settings/safety_hub/safety_hub_page.html.ts
+@@ -28,12 +28,6 @@
+         role="${this.computeVersionCardRole_()}"
+         aria-description="${this.computeVersionCardAriaDescription_()}">
+     </settings-safety-hub-card>
+-    <settings-safety-hub-card id="safeBrowsing" class="card box"
+-        .data="${this.safeBrowsingCardData_}"
+-        @click="${this.onSafeBrowsingClick_}"
+-        tabindex="0" @keydown="${this.onSafeBrowsingKeydown_}" role="link"
+-        aria-description="$i18n{safetyHubSBNavigationAriaLabel}">
+-    </settings-safety-hub-card>
+   </div>
+   <h2 class="section-header cr-secondary-text">
+     $i18n{safetyHubPageModuleSectionHeader}
+diff --git a/chrome/browser/resources/settings/safety_hub/safety_hub_page.ts b/chrome/browser/resources/settings/safety_hub/safety_hub_page.ts
+--- a/chrome/browser/resources/settings/safety_hub/safety_hub_page.ts
++++ b/chrome/browser/resources/settings/safety_hub/safety_hub_page.ts
+@@ -43,7 +43,6 @@
+ export interface SettingsSafetyHubPageElement {
+   $: {
+     passwords: SettingsSafetyHubCardElement,
+-    safeBrowsing: SettingsSafetyHubCardElement,
+     version: SettingsSafetyHubCardElement,
+   };
+ }
+@@ -222,20 +221,10 @@
+   private initializeUserEducation_() {
+     this.userEducationItemList_ = [
+       {
+-        origin: this.i18n('safetyHubUserEduDataHeader'),
+-        detail: this.i18nAdvanced('safetyHubUserEduDataSubheader'),
+-        icon: 'settings20:chrome-product',
+-      },
+-      {
+         origin: this.i18n('safetyHubUserEduIncognitoHeader'),
+         detail: this.i18nAdvanced('safetyHubUserEduIncognitoSubheader'),
+         icon: 'settings20:incognito',
+       },
+-      {
+-        origin: this.i18n('safetyHubUserEduSafeBrowsingHeader'),
+-        detail: this.i18nAdvanced('safetyHubUserEduSafeBrowsingSubheader'),
+-        icon: 'cr:security',
+-      },
+     ];
+   }
+ 
+diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b/chrome/browser/resources/settings/search_page/search_page.html.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.html.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.html.ts
+@@ -96,6 +96,12 @@
+           @click="${this.onManageSearchEnginesClick_}"
+           role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
+     ` : ''}
++    <!-- Elvind: in Chromium it is under "Google services". -->
++    <settings-toggle-button id="searchSuggestToggle" class="hr"
++        pref-key="search.suggest_enabled"
++        label="$i18n{searchSuggestPref}"
++        sub-label="$i18n{searchSuggestPrefDesc}">
++    </settings-toggle-button>
+   </div>
+ </settings-section>
+ <!--_html_template_end_-->`;
+diff --git a/chrome/browser/resources/settings/search_page/search_page.ts b/chrome/browser/resources/settings/search_page/search_page.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.ts
+@@ -11,6 +11,7 @@
+ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+ import '/shared/settings/controls/cr_policy_pref_indicator.js';
+ import '/shared/settings/controls/extension_controlled_indicator.js';
++import '../controls/settings_toggle_button.js';
+ import './extension_controlled_message.js';
+ import './search_engine_icon.js';
+ import './search_engine_list_dialog.js';
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -397,9 +397,9 @@
+   html_source->AddBoolean("isOSSettings", false);
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  // Elvind: the guide is about Google services that are not in the browser.
+   bool show_privacy_guide =
+-      base::FeatureList::IsEnabled(features::kPrivacyGuideForceAvailable) ||
+-      (!ShouldDisplayManagedUi(profile) && !profile->IsChild());
++      base::FeatureList::IsEnabled(features::kPrivacyGuideForceAvailable);
+   html_source->AddBoolean("showPrivacyGuide", show_privacy_guide);
+ 
+   html_source->AddBoolean("enableHandTrackingContentSetting",
+diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
+--- a/chrome/browser/ui/startup/infobar_utils.cc
++++ b/chrome/browser/ui/startup/infobar_utils.cc
+@@ -25,7 +25,6 @@
+ #include "chrome/browser/ui/session_crashed_bubble.h"
+ #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
+ #include "chrome/browser/ui/startup/bad_flags_prompt.h"
+-#include "chrome/browser/ui/startup/google_api_keys_infobar_delegate.h"
+ #include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
+ #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
+ #include "chrome/browser/ui/startup/startup_browser_creator.h"
+@@ -40,7 +39,6 @@
+ #include "components/prefs/pref_service.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/common/content_switches.h"
+-#include "google_apis/google_api_keys.h"
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.h"
+@@ -253,19 +251,7 @@
+   infobars::ContentInfoBarManager* infobar_manager =
+       infobars::ContentInfoBarManager::FromWebContents(web_contents);
+ 
+-  if (!google_apis::HasAPIKeyConfigured()) {
+-    if (infobars::IsInfoBarMigrated(
+-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
+-      if (auto* manager =
+-              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+-        manager->Show(
+-            tabs::TabInterface::GetFromContents(web_contents),
+-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
+-      }
+-    } else {
+-      GoogleApiKeysInfoBarDelegate::Create(infobar_manager);
+-    }
+-  }
++  // Elvind uses no Google services, so missing API keys are not news.
+ 
+   if (ObsoleteSystem::IsObsoleteNowOrSoon()) {
+     PrefService* local_state = g_browser_process->local_state();
+diff --git a/components/live_caption/caption_util.cc b/components/live_caption/caption_util.cc
+--- a/components/live_caption/caption_util.cc
++++ b/components/live_caption/caption_util.cc
+@@ -125,11 +125,9 @@
+ }
+ 
+ bool IsLiveCaptionFeatureSupported() {
+-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+-  return speech::IsOnDeviceSpeechRecognitionSupported();
+-#else
++  // Elvind: the speech model is a component downloaded from Google, which
++  // Elvind does not register.
+   return false;
+-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+ }
+ 
+ bool IsHeadlessCaptionFeatureSupported() {
+diff --git a/ui/webui/resources/cr_elements/icons.html.ts b/ui/webui/resources/cr_elements/icons.html.ts
+--- a/ui/webui/resources/cr_elements/icons.html.ts
++++ b/ui/webui/resources/cr_elements/icons.html.ts
+@@ -91,8 +91,8 @@
+       <g id="chevron-right">
+         <path d="m13.05 12-4.1-4.102a.87.87 0 0 1-.274-.636.87.87 0 0 1 .273-.637.879.879 0 0 1 1.277 0l4.75 4.75a.84.84 0 0 1 .188.29c.04.105.063.218.063.335 0 .117-.024.23-.063.336a.84.84 0 0 1-.187.289l-4.75 4.75a.822.822 0 0 1-.625.262.902.902 0 0 1-.625-.285.883.883 0 0 1-.278-.641.88.88 0 0 1 .278-.637Zm0 0"></path>
+       </g>
+-      <g id="chrome-product">
+-        <path d="M9.45 14.574c.698.7 1.55 1.051 2.55 1.051 1 0 1.852-.352 2.55-1.05.7-.7 1.052-1.552 1.052-2.552s-.352-1.847-1.051-2.546C13.85 8.773 13 8.426 12 8.426c-1 0-1.852.347-2.55 1.05-.7.7-1.052 1.547-1.052 2.547 0 1 .352 1.852 1.051 2.551ZM12 17.426c.184 0 .371-.004.563-.012.19-.012.378-.039.562-.09l-2.45 4.2c-2.402-.266-4.378-1.31-5.937-3.126-1.558-1.816-2.34-3.941-2.34-6.375 0-.714.082-1.418.239-2.109.16-.691.398-1.371.715-2.039l4 6.852A4.988 4.988 0 0 0 9.3 16.71a5.346 5.346 0 0 0 2.699.715Zm0-10.801a5.114 5.114 0 0 0-3.164 1.05 5.499 5.499 0 0 0-1.938 2.7L4.45 6.125a8.93 8.93 0 0 1 3.313-2.738A9.61 9.61 0 0 1 12 2.426c1.582 0 3.074.375 4.477 1.125a9.739 9.739 0 0 1 3.449 3.074Zm8.898 1.8c.25.583.43 1.177.54 1.774.109.602.164 1.211.164 1.824 0 2.586-.836 4.754-2.5 6.516-1.668 1.758-3.793 2.777-6.375 3.063l3.921-6.875c.235-.418.418-.852.551-1.301a5.058 5.058 0 0 0-.176-3.324A5.943 5.943 0 0 0 16 8.426Zm0 0"></path>
++      <g id="chrome-product" style="fill:none;stroke:var(--iron-icon-fill-color,currentcolor);stroke-width:1.8;stroke-linecap:round">
++        <path d="M6.3 8.4H14.7c1.65 0 2.25-1.95.9-2.85c-.9-.6-1.95 0-1.8.9M6.3 12H12.6M6.3 15.6H16.2c1.65 0 2.25 1.95.9 2.85c-.9.6-1.95 0-1.8-.9"></path>
+       </g>
+       <g id="close">
+         <path d="m12 13.273-4.102 4.102a.816.816 0 0 1-.625.262.91.91 0 0 1-.625-.285.879.879 0 0 1 0-1.278L10.727 12 6.625 7.898a.83.83 0 0 1-.262-.636.914.914 0 0 1 .285-.637.879.879 0 0 1 1.278 0L12 10.727l4.102-4.102a.87.87 0 0 1 .636-.273.87.87 0 0 1 .637.273.87.87 0 0 1 .273.637.87.87 0 0 1-.273.636L13.273 12l4.102 4.102c.184.183.273.39.273.625 0 .23-.09.441-.273.625a.87.87 0 0 1-.637.273.87.87 0 0 1-.636-.273Zm0 0"></path>
+@@ -309,9 +309,8 @@
+       <g id="chevron-right">
+         <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path>
+       </g>
+-      <g id="chrome-product" viewBox="0 -960 960 960">
+-        <path d="M336-479q0 60 42 102t102 42q60 0 102-42t42-102q0-60-42-102t-102-42q-60 0-102 42t-42 102Zm144 216q11 0 22.5-.5T525-267L427-99q-144-16-237.5-125T96-479q0-43 9.5-84.5T134-645l160 274q28 51 78 79.5T480-263Zm0-432q-71 0-126.5 42T276-545l-98-170q53-71 132.5-109.5T480-863q95 0 179 45t138 123H480Zm356 72q15 35 21.5 71t6.5 73q0 155-100 260.5T509-96l157-275q14-25 22-52t8-56q0-40-15-77t-41-67h196Z">
+-        </path>
++      <g id="chrome-product" style="fill:none;stroke:var(--iron-icon-fill-color,currentcolor);stroke-width:1.8;stroke-linecap:round">
++        <path d="M6.3 8.4H14.7c1.65 0 2.25-1.95.9-2.85c-.9-.6-1.95 0-1.8.9M6.3 12H12.6M6.3 15.6H16.2c1.65 0 2.25 1.95.9 2.85c-.9.6-1.95 0-1.8-.9"></path>
+       </g>
+       <g id="close">
+         <path

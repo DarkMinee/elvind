@@ -1,0 +1,84 @@
+Elvind (ADR 14): translations (pt-BR) of the new tab page settings and of the
+first run, at the top of the file so that they do not clash with the other
+Elvind translations added at its end. The ids are the grit fingerprints of the
+English text in settings_strings.grdp. The first-run messages carry the
+meaning "Elvind first run", so that short words (Custom, Recommended...) get
+their own translation here instead of one Chromium made for another place.
+
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+index 3aba4d1..bf55dae 100644
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -1,6 +1,72 @@
+ <?xml version="1.0" ?>
+ <!DOCTYPE translationbundle>
+ <translationbundle lang="pt-BR">
++<translation id="17825023782814406">O nome vem de "el", o hélio que faz voar, e de "vind", o vento em nórdico antigo. Um vento leve: rápido, limpo, seu.</translation>
++<translation id="26511224779332817">Dois minutos para deixar do seu jeito. Você pode mudar tudo depois.</translation>
++<translation id="7979242177158756231">Pular</translation>
++<translation id="5846892100135626683">Vamos começar</translation>
++<translation id="2543989239160641122">Etapa <ph name="CURRENT" /> de <ph name="TOTAL" /></translation>
++<translation id="1408945439867068471">Voltar</translation>
++<translation id="5358457893742526096">Continuar</translation>
++<translation id="7597947370128655877">Agora não</translation>
++<translation id="4317690535522500719">Traga seus dados</translation>
++<translation id="4627715331609071277">O Elvind encontrou estes navegadores no computador. Escolha de qual importar.</translation>
++<translation id="22152612762905843">Nenhum outro navegador foi encontrado no computador.</translation>
++<translation id="9057104618887479191">Favoritos</translation>
++<translation id="5475088697701022076">Senhas</translation>
++<translation id="3927990251596262847">Histórico</translation>
++<translation id="1513546598827947406">Dados de formulários</translation>
++<translation id="7965546712901231117">Importar</translation>
++<translation id="4792942582941464166">Importando do <ph name="BROWSER" />…</translation>
++<translation id="1437200165004414664">Importado</translation>
++<translation id="5136091178599884065">Você encontra tudo nos favoritos e no histórico.</translation>
++<translation id="3997201401713375333">Nada foi importado. Você pode tentar de novo depois nas Configurações.</translation>
++<translation id="7477256049429287016">Como você prefere?</translation>
++<translation id="719846585860519059">O tema vale para todo o navegador. O plano de fundo é o da nova guia.</translation>
++<translation id="1847090030004196211">Automático</translation>
++<translation id="4253334155890296324">Claro</translation>
++<translation id="5468615322106398394">Escuro</translation>
++<translation id="2994568112217426298">Personalizado</translation>
++<translation id="3462213381960115138">Escolha o plano de fundo</translation>
++<translation id="4462514743794929088"><ph name="NAME" />, noite</translation>
++<translation id="5824719517150104362"><ph name="NAME" />, dia</translation>
++<translation id="6008978440181156447">Com um plano de fundo noturno o navegador fica escuro; com um diurno, claro.</translation>
++<translation id="1389748467807906585">Noite e dia, seguindo o tema do Windows.</translation>
++<translation id="5590902232623829608">Sempre a versão dia.</translation>
++<translation id="4053147608171046778">Sempre a versão noite.</translation>
++<translation id="6453802612099336411">Pesquisa e proteção</translation>
++<translation id="7043279901148732808">O mecanismo que você usa na barra de endereço e na nova guia.</translation>
++<translation id="6011861401432445031">Recomendado</translation>
++<translation id="5706839868708412696">Escudo contra anúncios e rastreamento</translation>
++<translation id="6897461922721308034">Padrão</translation>
++<translation id="6800906856161294318">Bloqueia anúncios e rastreadores, os sites funcionam</translation>
++<translation id="8796318314096301055">Agressivo</translation>
++<translation id="5005236359381675756">Bloqueia mais, alguns sites podem falhar</translation>
++<translation id="7780343630299610150">Os cookies de terceiros estão bloqueados. Você pode permiti-los para um site pelo escudo.</translation>
++<translation id="8876712559342810622">Pronto</translation>
++<translation id="3038971399042912280">Tudo pronto</translation>
++<translation id="7996893258683120098">Você pode mudar tudo quando quiser nas Configurações.</translation>
++<translation id="8715086460743454678">Nada</translation>
++<translation id="3972326775400236208">Tema</translation>
++<translation id="3406594657405461661">Pesquisa</translation>
++<translation id="5663357953778389835">Usar o Elvind como navegador padrão</translation>
++<translation id="1501548555494714536">As configurações do Windows se abrem: escolha o Elvind lá</translation>
++<translation id="1439958506210832810">Extensões de senhas</translation>
++<translation id="6448152233458127579">Nada escolhido: você usa o gerenciador de senhas incluído no Elvind.</translation>
++<translation id="2894504189486543966">Ao começar, o Elvind pede confirmação para cada uma e a instala pela Chrome Web Store.</translation>
++<translation id="1244168969683439688">Não salvar mais senhas no Elvind</translation>
++<translation id="8254218106569912685">Assim ninguém pede para salvar cada senha duas vezes</translation>
++<translation id="5158265122473003160">Começar a navegar</translation>
++<translation id="1969559959748962568">Configurar o Elvind de novo</translation>
++<translation id="300793381031674992">As etapas do primeiro uso aparecem na próxima nova guia</translation>
++<translation id="6378977256581323921">Plano de fundo da nova guia</translation>
++<translation id="180639584286527332">Aurora boreal</translation>
++<translation id="2496014765823819802">Seda</translation>
++<translation id="7643943176283999648">Versão noite ou dia</translation>
++<translation id="5210070605002747351">Segue o tema</translation>
++<translation id="5012205351984538098">Sempre noite</translation>
++<translation id="1731003140326655730">Sempre dia</translation>
++<translation id="6589160059374584349">Mostrar atalhos na nova guia</translation>
+ <translation id="1001033507375626788">Esta rede é compartilhada com você</translation>
+ <translation id="1001360573085135660">Clique para ativar ou desativar a permissão.</translation>
+ <translation id="1002085272681738789">Guia ativa novamente</translation>

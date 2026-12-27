@@ -1,0 +1,31 @@
+Elvind (ADR 10, "Stella cometa"): the bookmark bubble tells the bookmarks
+bar when it closes with the new bookmark kept, so that the star flies after
+the confirmation instead of on the click on the star.
+
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc
+@@ -4,6 +4,10 @@
+ 
+ #include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
+ 
++#include "chrome/browser/ui/views/bookmarks/bookmark_bar_view.h"
++
++#include "chrome/browser/ui/views/frame/browser_view.h"
++
+ #include <vector>
+ 
+ #include "base/callback_list.h"
+@@ -329,6 +333,12 @@ class BookmarkBubbleView::BookmarkBubbleDelegate
+     if (should_apply_edits_) {
+       ApplyEdits();
+     }
++    // Elvind (ADR 10, "Stella cometa"): the star flies once the new bookmark
++    // is confirmed (not if it was removed from the bubble).
++    if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
++        browser_view && browser_view->bookmark_bar()) {
++      browser_view->bookmark_bar()->ElvindBookmarkConfirmed(url_);
++    }
+     action_item_->SetIsShowingBubble(false);
+     bookmark_bubble_ = nullptr;
+ 

@@ -1,0 +1,15 @@
+Elvind (sync, ADR 7): show the Sync panel in Settings > You and Elvind.
+
+diff --git a/chrome/browser/resources/settings/people_page/people_page.html.ts b/chrome/browser/resources/settings/people_page/people_page.html.ts
+--- a/chrome/browser/resources/settings/people_page/people_page.html.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
+@@ -119,6 +119,9 @@ export function getHtml(this: SettingsPeoplePageElement) {
+           </cr-link-row>
+         ` : ''}
+ 
++        <!-- Elvind: sync with a 24-word code (ADR 7). -->
++        <settings-elvind-sync-panel></settings-elvind-sync-panel>
++
+         <cr-link-row id="importDataDialogTrigger"
+             label="$i18n{importTitle}"
+             @click="${this.onImportDataClick_}">

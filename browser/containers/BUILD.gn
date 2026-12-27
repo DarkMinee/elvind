@@ -1,0 +1,230 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Containers: tabs that keep their own cookies and site data (ADR 16).
+
+import("//components/vector_icons/vector_icons.gni")
+import("//testing/test.gni")
+
+# The list as it is saved. Without browser code, for the tests.
+source_set("container_list") {
+  sources = [
+    "container_list.cc",
+    "container_list.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+# The sites that always open in a container. Without browser code, for the
+# tests.
+source_set("site_rules") {
+  sources = [
+    "site_rules.cc",
+    "site_rules.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    ":container_list",
+    "//net",
+    "//url",
+  ]
+}
+
+# What the devices of a sync chain tell each other. Without browser code, for
+# the tests.
+source_set("container_sync") {
+  sources = [
+    "container_sync.cc",
+    "container_sync.h",
+  ]
+  public_deps = [
+    ":container_list",
+    ":site_rules",
+    "//base",
+  ]
+}
+
+source_set("containers") {
+  sources = [
+    "container_store.cc",
+    "container_store.h",
+    "containers.cc",
+    "containers.h",
+    "site_exceptions.cc",
+    "site_exceptions.h",
+  ]
+  public_deps = [
+    ":container_list",
+    ":site_rules",
+    "//base",
+    "//components/prefs",
+    "//components/sync_preferences",
+    "//content/public/browser",
+    "//url",
+  ]
+  deps = [
+    ":container_sync",
+    "//chrome/app:generated_resources",
+    "//chrome/common:constants",
+    "//components/pref_registry",
+    "//components/user_prefs",
+    "//content/public/common",
+    "//ui/base",
+  ]
+}
+
+aggregate_vector_icons("container_vector_icons") {
+  icon_directory = "icons"
+
+  sources = [
+    "container_bank.icon",
+    "container_check.icon",
+    "container_none.icon",
+    "container_person.icon",
+    "container_temporary.icon",
+  ]
+}
+
+# The list in the menus.
+source_set("container_menu_model") {
+  sources = [
+    "container_menu_model.cc",
+    "container_menu_model.h",
+  ]
+  sources += get_target_outputs(":container_vector_icons")
+  public_deps = [
+    "//base",
+    "//ui/menus",
+  ]
+  deps = [
+    ":container_vector_icons",
+    ":containers",
+    "//chrome/app:generated_resources",
+    "//components/url_formatter",
+    "//elvind/third_party/lucide",
+    "//skia",
+    "//ui/base",
+    "//ui/color",
+    "//ui/gfx",
+  ]
+}
+
+# autoninja -C out/Official elvind_containers_unittests
+test("elvind_containers_unittests") {
+  sources = [
+    "container_list_unittest.cc",
+    "container_sync_unittest.cc",
+    "site_rules_unittest.cc",
+  ]
+  deps = [
+    ":container_list",
+    ":container_sync",
+    ":site_rules",
+    "//base",
+    "//base/test:run_all_unittests",
+    "//testing/gtest",
+    "//url",
+  ]
+}
+
+# The line on the tabs.
+source_set("container_line") {
+  sources = [
+    "container_line.cc",
+    "container_line.h",
+  ]
+  public_deps = [
+    "//base",
+    "//skia",
+    "//ui/gfx/animation",
+  ]
+  deps = [
+    "//cc/paint",
+    "//elvind/motion",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# What the menus and Settings do with the tabs.
+source_set("container_actions") {
+  sources = [
+    "container_actions.cc",
+    "container_actions.h",
+  ]
+  deps = [
+    ":container_menu_model",
+    ":containers",
+    ":group_containers",
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
+    "//chrome/browser/ui:browser_tabstrip",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs/saved_tab_groups",
+    "//chrome/common",
+    "//components/saved_tab_groups/public",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//content/public/common",
+    "//ui/base",
+    "//ui/menus",
+    "//url",
+  ]
+}
+
+# The container of the new tabs of a group.
+source_set("group_containers") {
+  sources = [
+    "group_containers.cc",
+    "group_containers.h",
+    "saved_tab_containers.cc",
+    "saved_tab_containers.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/saved_tab_groups/public",
+    "//components/tab_groups",
+  ]
+  deps = [
+    ":containers",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//url",
+  ]
+}
+
+# The mark in the address bar.
+source_set("container_chip") {
+  sources = [
+    "container_chip.cc",
+    "container_chip.h",
+  ]
+  public_deps = [
+    "//base",
+    "//ui/base",
+    "//ui/menus",
+    "//ui/views",
+  ]
+  deps = [
+    ":container_actions",
+    ":container_menu_model",
+    ":containers",
+    "//chrome/app:generated_resources_grit",
+    "//chrome/browser/profiles:profile",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//skia",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+  ]
+}

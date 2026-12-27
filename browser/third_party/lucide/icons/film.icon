@@ -1,0 +1,21 @@
+// Lucide 0.460.0, icons/film.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+ROUND_RECT, 3, 3, 18, 18, 2,
+MOVE_TO, 7, 3,
+LINE_TO, 7, 21,
+MOVE_TO, 3, 7.5f,
+LINE_TO, 7, 7.5f,
+MOVE_TO, 3, 12,
+LINE_TO, 21, 12,
+MOVE_TO, 3, 16.5f,
+LINE_TO, 7, 16.5f,
+MOVE_TO, 17, 3,
+LINE_TO, 17, 21,
+MOVE_TO, 17, 7.5f,
+LINE_TO, 21, 7.5f,
+MOVE_TO, 17, 16.5f,
+LINE_TO, 21, 16.5f,

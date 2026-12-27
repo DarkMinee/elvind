@@ -1,0 +1,23 @@
+Elvind (sync, ADR 7): register the Sync settings handler.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -73,6 +73,7 @@
+ #include "chrome/browser/ui/webui/settings/glic_handler.h"
+ #include "chrome/browser/ui/webui/settings/hats_handler.h"
+ #include "chrome/browser/ui/webui/settings/import_data_handler.h"
++#include "elvind/sync/elvind_sync_handler.h"
+ #include "chrome/browser/ui/webui/settings/metrics_reporting_handler.h"
+ #include "chrome/browser/ui/webui/settings/omnibox_everywhere_settings_handler.h"
+ #include "chrome/browser/ui/webui/settings/on_startup_handler.h"
+@@ -292,6 +293,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+   AddSettingsPageUIHandler(std::make_unique<ExtensionControlHandler>());
+   AddSettingsPageUIHandler(std::make_unique<FontHandler>(profile));
+   AddSettingsPageUIHandler(std::make_unique<ImportDataHandler>());
++  // Elvind: sync with a 24-word code (ADR 7).
++  AddSettingsPageUIHandler(
++      std::make_unique<elvind::sync::ElvindSyncHandler>(profile));
+   AddSettingsPageUIHandler(std::make_unique<HatsHandler>());
+ 
+ #if BUILDFLAG(IS_WIN)

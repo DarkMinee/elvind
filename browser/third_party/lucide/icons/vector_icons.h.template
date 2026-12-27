@@ -1,0 +1,23 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+#ifndef ELVIND_THIRD_PARTY_LUCIDE_VECTOR_ICONS_H_
+#define ELVIND_THIRD_PARTY_LUCIDE_VECTOR_ICONS_H_
+
+namespace gfx {
+struct VectorIcon;
+}
+
+#define VECTOR_ICON_TEMPLATE_H(icon_name) \
+extern const gfx::VectorIcon icon_name;
+
+namespace lucide {
+
+TEMPLATE_PLACEHOLDER
+
+}  // namespace lucide
+
+#undef VECTOR_ICON_TEMPLATE_H
+
+#endif  // ELVIND_THIRD_PARTY_LUCIDE_VECTOR_ICONS_H_

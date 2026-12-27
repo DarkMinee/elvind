@@ -6,13 +6,15 @@ elvind/tabs/tab_appearance.h.
 diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/tab_strip_prefs.cc
 --- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
-@@ -16,12 +16,17 @@
+@@ -16,12 +16,19 @@
  #include "chrome/common/pref_names.h"
  #include "components/pref_registry/pref_registry_syncable.h"
  #include "components/prefs/pref_service.h"
 +#include "elvind/tabs/tab_appearance.h"
 +#include "elvind/toolbar/address_bar_width.h"
++#include "elvind/toolbar/bookmark_bar_prefs.h"
 +#include "elvind/toolbar/icon_corner_radius.h"
++#include "elvind/toolbar/top_bar_layout.h"
  #include "ui/actions/actions.h"
  
  namespace tabs {
@@ -25,7 +27,7 @@ diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/
    registry->RegisterBooleanPref(prefs::kOrganizerPanelPinnedToTabstrip, true);
    registry->RegisterBooleanPref(prefs::kEverythingMenuPinnedToTabstrip, true);
    registry->RegisterBooleanPref(prefs::kTabScrollButtonsPinnedToTabstrip, true);
-@@ -33,6 +38,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+@@ -33,6 +40,13 @@
                                  kVerticalTabStripDefaultUncollapsedWidth);
    registry->RegisterTimePref(prefs::kVerticalTabsEverythingMenuLastPressed,
                               base::Time());
@@ -34,6 +36,8 @@ diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/
 +  // Elvind: address bar width when tabs and toolbar share one row.
 +  elvind::toolbar::RegisterProfilePrefs(registry);
 +  elvind::toolbar::RegisterIconPrefs(registry);
++  elvind::toolbar::RegisterBookmarkPrefs(registry);
++  elvind::toolbar::RegisterTopBarPrefs(registry);
  }
  
  void MigrateHoverCardMemoryPref(PrefService* local_prefs) {

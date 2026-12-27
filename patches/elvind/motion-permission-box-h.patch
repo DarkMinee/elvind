@@ -1,0 +1,25 @@
+Elvind (ADR 10): the permission prompt's rounded buttons.
+
+diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h
+@@ -20,6 +20,10 @@ namespace content {
+ class WebContents;
+ }
+ 
++namespace views {
++class MdTextButton;
++}
++
+ namespace permissions {
+ enum class PermissionAction;
+ enum class RequestType;
+@@ -86,6 +90,8 @@ class PermissionPromptBubbleBaseView : public PermissionPromptBaseView {
+   void CreatePermissionButtons(const std::u16string& allow_always_text,
+                                const std::u16string& block_text);
+   void CreateExtraTextLabel(const std::u16string& extra_text);
++  // Elvind (ADR 10): the look of the prompt buttons.
++  static void ElvindStyleButton(views::MdTextButton* button, bool primary);
+ 
+   void CreateWidget();
+ 

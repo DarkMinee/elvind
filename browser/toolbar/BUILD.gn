@@ -1,0 +1,124 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# The loading line under the address bar (ADR 10). The other files of this
+# folder are headers only and need no target.
+source_set("load_line") {
+  sources = [
+    "load_line_view.cc",
+    "load_line_view.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//content/public/browser",
+    "//elvind/motion",
+    "//elvind/motion:cpu_paint",
+    "//skia",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/views",
+  ]
+}
+
+# The ring of the download icon (ADR 10).
+source_set("download_ring") {
+  sources = [
+    "download_ring.cc",
+    "download_ring.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//elvind/motion",
+    "//elvind/motion:cpu_paint",
+    "//skia",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/gfx/geometry:geometry_skia",
+  ]
+}
+
+# The card of a finished download (ADR 10).
+source_set("download_card") {
+  sources = [
+    "download_card.cc",
+    "download_card.h",
+    "last_click.cc",
+    "last_click.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//elvind/motion",
+    "//elvind/motion:flight",
+    "//skia",
+    "//ui/aura",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/events",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# The sections in the header of the side panel (ADR 10).
+source_set("side_panel_sections") {
+  sources = [
+    "side_panel_sections.cc",
+    "side_panel_sections.h",
+  ]
+  deps = [
+    "//base",
+    "//cc/paint",
+    "//chrome/browser/ui/color:color_headers",
+    "//elvind/motion",
+    "//skia",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# The bookmarks bar that shows under the mouse.
+source_set("bookmark_bar_hover") {
+  sources = [
+    "bookmark_bar_hover.cc",
+    "bookmark_bar_hover.h",
+  ]
+  deps = [
+    "//base",
+    "//ui/events",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}
+
+# Buttons that make room for themselves when they are added to a row.
+source_set("appear") {
+  sources = [
+    "appear.cc",
+    "appear.h",
+  ]
+  deps = [
+    "//base",
+    "//elvind/motion",
+    "//elvind/motion:flight",
+    "//ui/base",
+    "//ui/compositor",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/views",
+  ]
+}

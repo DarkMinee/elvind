@@ -1,0 +1,26 @@
+// Lucide 0.460.0, icons/car.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 19, 17,
+LINE_TO, 21, 17,
+CUBIC_TO, 21.6f, 17, 22, 16.6f, 22, 16,
+LINE_TO, 22, 13,
+CUBIC_TO, 22, 12.1f, 21.3f, 11.3f, 20.5f, 11.1f,
+CUBIC_TO, 18.7f, 10.6f, 16, 10, 16, 10,
+MOVE_TO, 16, 10,
+CUBIC_TO, 16, 10, 14.7f, 8.6f, 13.8f, 7.7f,
+CUBIC_TO, 13.3f, 7.3f, 12.7f, 7, 12, 7,
+LINE_TO, 5, 7,
+CUBIC_TO, 4.4f, 7, 3.9f, 7.4f, 3.6f, 7.9f,
+LINE_TO, 2.2f, 10.8f,
+ARC_TO, 3.7f, 3.7f, 0, 0, 0, 2, 12,
+LINE_TO, 2, 16,
+CUBIC_TO, 2, 16.6f, 2.4f, 17, 3, 17,
+LINE_TO, 5, 17,
+CIRCLE, 7, 17, 2,
+MOVE_TO, 9, 17,
+LINE_TO, 15, 17,
+CIRCLE, 17, 17, 2,

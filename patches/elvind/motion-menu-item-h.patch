@@ -1,0 +1,35 @@
+Elvind: the app menu's highlight glides from item to item (ADR 10,
+"Main menu: si srotola"); SetElvindMotion() marks the menus that move that
+way.
+
+diff --git a/ui/views/controls/menu/menu_item_view.h b/ui/views/controls/menu/menu_item_view.h
+--- a/ui/views/controls/menu/menu_item_view.h
++++ b/ui/views/controls/menu/menu_item_view.h
+@@ -362,6 +362,17 @@
+ 
+   // Returns true if the item is selected.
+   bool IsSelected() const { return selected_; }
++
++  // Elvind (ADR 10, "Main menu: si srotola"): set on the root of the app menu.
++  // Its menus then unroll when they open, their highlight glides from item to
++  // item and they fold up when they close.
++  void SetElvindMotion(bool elvind_motion) { elvind_motion_ = elvind_motion; }
++  // Whether this item's menu moves that way now (also false with reduced
++  // motion or --disable-features=ElvindMotion).
++  bool ShouldElvindAnimate() const;
++  // Elvind: whether the highlight can stop on this item, and so be seen when
++  // it glides over it: not on a row of controls (Zoom) nor a disabled item.
++  bool ElvindTakesHighlight() const;
+   void SetIsPinned(bool is_pinned);
+   bool IsPinned() const { return is_pinned_; }
+ 
+@@ -752,6 +763,9 @@
+   // Whether we're selected.
+   bool selected_ = false;
+ 
++  // Elvind: see SetElvindMotion().
++  bool elvind_motion_ = false;
++
+   bool is_pinned_ = false;
+ 
+   bool last_paint_as_selected_ = false;

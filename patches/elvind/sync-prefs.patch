@@ -1,0 +1,23 @@
+Elvind (sync, ADR 7): the pref that holds the encrypted 24-word code.
+
+diff --git a/components/sync/service/sync_prefs.cc b/components/sync/service/sync_prefs.cc
+--- a/components/sync/service/sync_prefs.cc
++++ b/components/sync/service/sync_prefs.cc
+@@ -36,6 +36,7 @@
+ #include "components/sync/protocol/nigori_specifics.pb.h"
+ #include "components/sync/service/glue/sync_transport_data_prefs.h"
+ #include "components/sync/service/sync_feature_status_for_migrations_recorder.h"
++#include "elvind/sync/sync_code.h"
+ #include "google_apis/gaia/gaia_id.h"
+ 
+ namespace syncer {
+@@ -160,6 +161,9 @@ SyncPrefs::~SyncPrefs() {
+ 
+ // static
+ void SyncPrefs::RegisterProfilePrefs(PrefRegistrySimple* registry) {
++  // Elvind: the 24-word sync code, encrypted with OSCryptAsync (ADR 7).
++  registry->RegisterStringPref(elvind::sync::kSyncCodePref, std::string());
++
+   // Actual user-controlled preferences.
+   registry->RegisterBooleanPref(prefs::internal::kSyncKeepEverythingSynced,
+                                 true);

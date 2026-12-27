@@ -1,0 +1,132 @@
+The first row stays where it is when the tabs go from the row to the column.
+
+With vertical tabs Chromium kept 34 px free before the window buttons, a grab
+handle, where the row with the tabs keeps 8, so the buttons at the end jumped by
+26 px. The row was also as tall as a title bar and not as the tabs, so all of it
+went 1 px down and the window buttons 3. Now both layouts have the same room and
+the same height. A window too narrow for the tabs in the row keeps the handle.
+
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index f918408..1497797 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1270,6 +1270,12 @@ ClientFrameElementInfo BrowserView::GetFrameElementInfo() const {
+                 ->GetPreferredSize()
+                 .height()
+           : 0;
++  // Elvind: with vertical tabs the first row is as tall as with the tabs in it,
++  // or its buttons and those of the window would go up and down.
++  if (toolbar_ && ShouldDrawVerticalTabStrip() && IsToolbarVisible()) {
++    info.tabstrip_preferred_height =
++        GetLayoutConstant(LayoutConstant::kTabStripHeight);
++  }
+   if (toolbar_ && ShouldDrawVerticalTabStrip()) {
+     info.toolbar_minimum_height = toolbar_->GetMinimumSize().height();
+   } else if (web_app_frame_toolbar_ && ShouldDrawWebAppFrameToolbar()) {
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+index 52790f5..a3dc486 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+@@ -65,6 +65,10 @@ class BrowserViewTabbedLayoutImpl : public BrowserViewLayoutImpl {
+ 
+   // Gets the amount of padding to place between
+   int GetMinimumGrabHandlePadding() const;
++
++  // Elvind: the room between the toolbar and the window buttons with vertical
++  // tabs.
++  int GetElvindCaptionButtonsPadding(const BrowserLayoutParams& params) const;
+   // Elvind: how much of the row of the tabs is there while they move from the
+   // row to the column or back, 1 if they do not.
+   double ElvindRowShown() const;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+index c603629..159efe5 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -108,6 +108,18 @@ bool IsElvindOnFrame(const views::View* toolbar) {
+   return toolbar_view && toolbar_view->elvind_on_frame();
+ }
+ 
++// Elvind: room between the menu button and the window buttons, so that their
++// click areas do not touch. The same with the tabs in the row and in a column.
++constexpr int kElvindCaptionButtonsGap = 8;
++
++// Elvind: whether a row of this width has room for the tabs, too.
++bool HasElvindSingleRowRoom(const views::View* toolbar, int width) {
++  constexpr int kMinTabsWidth = 240;
++  constexpr int kMinAddressBarRoom = 160;
++  return width >= std::max(720, toolbar->GetMinimumSize().width() +
++                                    kMinTabsWidth + kMinAddressBarRoom);
++}
++
+ // Elvind: when tabs and toolbar share the row, the toolbar spans the whole
+ // row (buttons and address bar at the start, extensions, profile and menu at
+ // the end) and the tabs go in the gap it leaves in between. Returns that gap
+@@ -119,8 +131,6 @@ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+                            bool tabs_below,
+                            const gfx::Size& size,
+                            int column) {
+-  constexpr int kMinTabsWidth = 240;
+-  constexpr int kMinAddressBarRoom = 160;
+   views::View* const gap = toolbar->GetViewByID(kElvindTabsGapViewId);
+   auto* const layout_manager =
+       static_cast<views::LayoutManagerBase*>(toolbar->GetLayoutManager());
+@@ -133,8 +143,7 @@ gfx::Rect GetElvindTabsGap(views::View* toolbar,
+       toolbar_visible &&
+       base::FeatureList::IsEnabled(kElvindSingleRowTopBar) &&
+       (tabs_below ||
+-       size.width() + column >= std::max(720, toolbar->GetMinimumSize().width() +
+-                                         kMinTabsWidth + kMinAddressBarRoom));
++       HasElvindSingleRowRoom(toolbar, size.width() + column));
+   SetElvindTabsGapVisible(toolbar, single_row);
+   if (!single_row) {
+     return gfx::Rect();
+@@ -575,7 +584,7 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
+       min_vertical_tab_strip_width = preferred_vertical_tab_strip_width;
+ 
+       // Account for grab handle.
+-      IncreasePaddingToMinimum(params, GetMinimumGrabHandlePadding());
++      IncreasePaddingToMinimum(params, GetElvindCaptionButtonsPadding(params));
+ 
+     } else {
+       // Minimum size is bounded from below by size of leading exclusion area.
+@@ -599,7 +608,7 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
+ 
+       // Account for grab handle. This has to be done after the minimum size
+       // calculation.
+-      IncreasePaddingToMinimum(params, GetMinimumGrabHandlePadding());
++      IncreasePaddingToMinimum(params, GetElvindCaptionButtonsPadding(params));
+ 
+       // Figure out the maximum size of the vertical tabstrip that can still
+       // accommodate the toolbar.
+@@ -820,6 +829,21 @@ int BrowserViewTabbedLayoutImpl::GetMinimumGrabHandlePadding() const {
+          GetLayoutInsets(LayoutInset::TOOLBAR_INTERIOR_MARGIN).right();
+ }
+ 
++int BrowserViewTabbedLayoutImpl::GetElvindCaptionButtonsPadding(
++    const BrowserLayoutParams& params) const {
++  // The same room as with the tabs in the row, or the buttons would move when
++  // the tabs go to the column. The window is moved by the empty rooms around
++  // the address bar; a narrow one, that has none, keeps a grab handle.
++  const int width = params.visual_client_area.width() -
++                    base::ClampCeil(params.trailing_exclusion.content.width()) -
++                    kElvindCaptionButtonsGap;
++  return base::FeatureList::IsEnabled(kElvindSingleRowTopBar) &&
++                 (delegate().ElvindTabsBelow() > 0 ||
++                  HasElvindSingleRowRoom(views().toolbar, width))
++             ? kElvindCaptionButtonsGap
++             : GetMinimumGrabHandlePadding();
++}
++
+ gfx::Size BrowserViewTabbedLayoutImpl::GetMinimumMainAreaSize(
+     const BrowserLayoutParams& params) const {
+   gfx::Size toolbar_size = views().toolbar->GetMinimumSize();
+@@ -1005,9 +1029,6 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+       // Elvind: the toolbar spans the tab row and the tabs go in the gap
+       // it leaves; the top container starts on that same row.
+       const int single_row_x = params.visual_client_area.x();
+-      // Room between the menu button and the window buttons, so that their
+-      // click areas do not touch.
+-      constexpr int kElvindCaptionButtonsGap = 8;
+       const gfx::Size single_row_size(
+           tabstrip_bounds.right() - kElvindCaptionButtonsGap - single_row_x,
+           std::max(tabstrip_bounds.height(),

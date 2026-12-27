@@ -1,0 +1,34 @@
+Elvind: strings of the card of a finished download, English and Italian
+(the ids are the grit fingerprints of the English text).
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -450,6 +450,15 @@
+         =1 {1 item blocked on this page}
+         other {# items blocked on this page}}
+     </message>
++    <message name="IDS_ELVIND_DOWNLOAD_CARD_DONE" desc="In the small card that appears when a download finishes, under the name of the file: its size, and that it is complete.">
++      <ph name="SIZE">$1<ex>12 MB</ex></ph> · Completed
++    </message>
++    <message name="IDS_ELVIND_DOWNLOAD_CARD_OPEN" desc="Button of the small card that appears when a download finishes: opens the downloaded file.">
++      Open
++    </message>
++    <message name="IDS_ELVIND_DOWNLOAD_CARD_COUNT" desc="Pill on the edge of the small card that appears when a download finishes: how many files finished while it was open.">
++      {COUNT, plural, =1 {1 file downloaded} other {# files downloaded}}
++    </message>
+     <message name="IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER" desc="Title for the side panel section. Allows the user to toggle whether or not the vertical tab strip expands on hover.">
+       Auto expand tabs on hover
+     </message>
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -10904,6 +10904,8 @@
+ <translation id="3475607865630780150">Mostra sullo scudo il numero di elementi bloccati</translation>
+ <translation id="2040565537880805250">Siti in cui il blocco è disattivato</translation>
+ <translation id="8461721339540750693">{COUNT,plural, =0{Nessun elemento bloccato in questa pagina}=1{1 elemento bloccato in questa pagina}other{# elementi bloccati in questa pagina}}</translation>
++<translation id="4045527327538209958"><ph name="SIZE" /> · Completato</translation>
++<translation id="8880429061404413086">{COUNT,plural, =1{1 file scaricato}other{# file scaricati}}</translation>
+ <translation id="6323473146020828283">Password non importate da <ph name="BROWSER" />: <ph name="COUNT" /></translation>
+ <translation id="6708182178652053460"><ph name="BROWSER" /> le protegge con una chiave che può leggere solo lui. Per portarle qui, apri il suo gestore delle password, scegli Impostazioni e poi Esporta password, e importa il file che ottieni. Al termine elimina quel file: contiene le password in chiaro.</translation>
+ <translation id="2101520907887944987">Importa password da un file</translation>

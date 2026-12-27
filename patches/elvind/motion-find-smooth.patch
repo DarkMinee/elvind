@@ -1,0 +1,18 @@
+Elvind (ADR 10, "Find in page: scorrimento fluido"): next and previous
+in find in page scroll smoothly to the result on every platform, not only
+on Android and iOS.
+
+diff --git a/third_party/blink/public/common/web_preferences/web_preferences.h b/third_party/blink/public/common/web_preferences/web_preferences.h
+--- a/third_party/blink/public/common/web_preferences/web_preferences.h
++++ b/third_party/blink/public/common/web_preferences/web_preferences.h
+@@ -182,8 +182,8 @@ struct BLINK_COMMON_EXPORT WebPreferences {
+       mojom::ViewportStyle::kDefault;
+ #endif
+   bool always_show_context_menu_on_touch = !BUILDFLAG(IS_IOS);
+-  bool smooth_scroll_for_find_enabled =
+-      BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
++  // Elvind (ADR 10, "Find in page: scorrimento fluido"): on everywhere.
++  bool smooth_scroll_for_find_enabled = true;
+   bool main_frame_resizes_are_orientation_changes =
+       BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
+   bool initialize_at_minimum_page_scale = true;

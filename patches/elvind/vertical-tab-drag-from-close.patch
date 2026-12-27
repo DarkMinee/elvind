@@ -1,0 +1,84 @@
+Elvind (ADR 10, "Vertical tabs"): in a column of icons the X covers the middle
+of the tab under the pointer, and a tab pressed there could not be dragged. The
+X gives the mouse to the tab once it moves; a click still closes it.
+
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc b/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
+--- a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
+@@ -16,6 +16,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
++#include "ui/events/event.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -28,6 +29,7 @@
+ #include "ui/views/property_effects.h"
+ #include "ui/views/rect_based_targeting_utils.h"
+ #include "ui/views/view_class_properties.h"
++#include "ui/views/widget/widget.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "elvind/toolbar/icon_corner_radius_views.h"
+@@ -156,7 +158,31 @@ views::View* TabCloseButton::GetTooltipHandlerForPoint(
+   return GetEventHandlerForPoint(point);
+ }
+ 
++bool TabCloseButton::OnMouseDragged(const ui::MouseEvent& event) {
++  if (!event.IsOnlyLeftMouseButton() || !parent() || !GetWidget() ||
++      parent()->width() > elvind_tab_width_ ||
++      !ExceededDragThreshold(event.location() - elvind_pressed_at_)) {
++    return LabelButton::OnMouseDragged(event);
++  }
++  views::View* const tab = parent();
++  SetState(STATE_NORMAL);
++  SetMouseAndGestureHandler(tab);
++  ui::MouseEvent press(ui::EventType::kMousePressed, elvind_pressed_at_,
++                       event.root_location() -
++                           (event.location() - elvind_pressed_at_),
++                       event.time_stamp(), event.flags(),
++                       ui::EF_LEFT_MOUSE_BUTTON);
++  const ui::MouseEvent press_in_tab(press, static_cast<views::View*>(this),
++                                    tab);
++  const ui::MouseEvent drag_in_tab(event, static_cast<views::View*>(this),
++                                   tab);
++  // The drag can run a loop of its own, and this button can be gone after it.
++  tab->OnMousePressed(press_in_tab);
++  return tab->OnMouseDragged(drag_in_tab);
++}
++
+ bool TabCloseButton::OnMousePressed(const ui::MouseEvent& event) {
++  elvind_pressed_at_ = event.location();
+   mouse_event_callback_.Run(this, event);
+ 
+   bool handled = LabelButton::OnMousePressed(event);
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_close_button.h b/chrome/browser/ui/views/tabs/tab/tab_close_button.h
+--- a/chrome/browser/ui/views/tabs/tab/tab_close_button.h
++++ b/chrome/browser/ui/views/tabs/tab/tab_close_button.h
+@@ -40,9 +40,15 @@ class TabCloseButton : public views::LabelButton,
+   // theme changes.
+   void SetColors(TabStyle::TabColors colors);
+ 
++  // Elvind: in a column of icons the X takes the place of the icon, in the
++  // middle of a tab as narrow as this. A tab dragged from there would not
++  // move: the button gives the mouse to it.
++  void ElvindDragsTabUpTo(int tab_width) { elvind_tab_width_ = tab_width; }
++
+   // views::LabelButton:
+   View* GetTooltipHandlerForPoint(const gfx::Point& point) override;
+   bool OnMousePressed(const ui::MouseEvent& event) override;
++  bool OnMouseDragged(const ui::MouseEvent& event) override;
+   void OnMouseReleased(const ui::MouseEvent& event) override;
+   void OnMouseMoved(const ui::MouseEvent& event) override;
+   void OnGestureEvent(ui::GestureEvent* event) override;
+@@ -66,6 +72,9 @@ class TabCloseButton : public views::LabelButton,
+   MouseEventCallback mouse_event_callback_;
+ 
+   TabStyle::TabColors colors_;
++
++  int elvind_tab_width_ = 0;
++  gfx::Point elvind_pressed_at_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_TAB_TAB_CLOSE_BUTTON_H_

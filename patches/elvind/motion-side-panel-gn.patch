@@ -1,0 +1,14 @@
+Elvind: the side panel animations use //elvind/motion (ADR 10).
+
+diff --git a/chrome/browser/ui/views/animations/BUILD.gn b/chrome/browser/ui/views/animations/BUILD.gn
+index c7ccf3a65d..c88cb4b7a1 100644
+--- a/chrome/browser/ui/views/animations/BUILD.gn
++++ b/chrome/browser/ui/views/animations/BUILD.gn
+@@ -18,6 +18,7 @@ source_set("animations") {
+   public_deps = [
+     "//base",
+     "//chrome/browser/ui/animation",
++    "//elvind/motion",
+     "//ui/base/identifier",
+     "//ui/base/interaction",
+     "//ui/gfx/animation",

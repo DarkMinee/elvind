@@ -1,0 +1,39 @@
+Elvind (sync, ADR 7): Elvind's own sync server is the default; --sync-url
+still overrides it.
+
+diff --git a/components/sync/base/sync_util.cc b/components/sync/base/sync_util.cc
+--- a/components/sync/base/sync_util.cc
++++ b/components/sync/base/sync_util.cc
+@@ -67,6 +67,12 @@ std::string GetSystemString() {
+ }  // namespace
+ 
+ namespace syncer {
++
++// Elvind: the address of Elvind's sync server on Cloudflare Workers. It is
++// known once the server is deployed (sync-server/README.md).
++constexpr char kElvindSyncServerUrl[] =
++    "https://elvind-sync.elvind.workers.dev/v2";
++
+ namespace internal {
+ 
+ std::string FormatUserAgentForSync(const std::string& system,
+@@ -118,16 +124,9 @@ GURL GetSyncServiceURL(const base::CommandLine& command_line,
+     }
+   }
+ 
+-  // 3. By default, dev, canary, and unbranded Chromium users will go to the
+-  // development servers. Development servers have more features than standard
+-  // sync servers. Users with officially-branded Chrome stable and beta builds
+-  // will go to the standard sync servers.
+-  if (channel == version_info::Channel::STABLE ||
+-      channel == version_info::Channel::BETA) {
+-    return GURL(internal::kSyncServerUrl);
+-  }
+-
+-  return GURL(internal::kSyncDevServerUrl);
++  // 3. Elvind: always Elvind's own sync server (ADR 7, sync-server/ in the
++  // Elvind repository); Google's servers are not for other browsers.
++  return GURL(kElvindSyncServerUrl);
+ }
+ 
+ std::string MakeUserAgentForSync(version_info::Channel channel) {

@@ -1,0 +1,37 @@
+Elvind (sync, ADR 7): join or leave a sync chain with its 24 words.
+
+diff --git a/components/sync/service/sync_service_impl.h b/components/sync/service/sync_service_impl.h
+--- a/components/sync/service/sync_service_impl.h
++++ b/components/sync/service/sync_service_impl.h
+@@ -118,6 +118,14 @@ class SyncServiceImpl : public SyncService,
+   // supported types and their controllers.
+   void Initialize(DataTypeController::TypeVector controllers);
+ 
++  // Elvind (ADR 7): join a sync chain with its 24 words (the first device
++  // makes them with elvind::sync::NewSeed()), or leave it with an empty
++  // string. The words are stored encrypted with OSCryptAsync, become the
++  // sync account (no Google sign-in) and the custom passphrase.
++  void SetElvindSyncCode(const std::string& words);
++  // The words of the current chain, empty if not in one.
++  const std::string& GetElvindSyncCode() const { return elvind_sync_words_; }
++
+   // SyncService implementation
+ #if BUILDFLAG(IS_ANDROID)
+   base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+@@ -388,6 +396,16 @@ class SyncServiceImpl : public SyncService,
+   void TryStartImpl(base::TimeTicks try_start_time,
+                     scoped_refptr<os_crypt_async::Encryptor> encryptor);
+ 
++  // Elvind (ADR 7): sync code steps; see SetElvindSyncCode().
++  void ElvindLoadSyncCode(scoped_refptr<os_crypt_async::Encryptor> encryptor);
++  void ElvindStoreSyncCode(const std::string& words,
++                           scoped_refptr<os_crypt_async::Encryptor> encryptor);
++  void ElvindApplySyncCode(const std::string& words);
++  void ElvindMaybeSetPassphrase();
++  bool ElvindHasStoredSyncCode() const;
++  std::string elvind_sync_words_;
++  bool elvind_passphrase_set_ = false;
++
+   // Whether sync has been authenticated with an account ID.
+   bool IsSignedIn() const;
+ 

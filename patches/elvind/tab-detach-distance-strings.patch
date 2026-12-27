@@ -1,0 +1,90 @@
+Elvind: the texts of the setting for the distance to detach a tab, in English,
+Italian, Spanish, French, German and Brazilian Portuguese.
+
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10963,4 +10963,8 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="8156703502069041926">Essen</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Natur</translation>
++<translation id="5542032613887477877">Abstand zum Lösen eines Tabs</translation>
++<translation id="6065701026983762731">Kurz</translation>
++<translation id="191428617286245680">Mittel</translation>
++<translation id="8782206611688905068">Lang</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10968,4 +10968,8 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="8156703502069041926">Comida</translation>
+ <translation id="771778114467564423">Deporte</translation>
+ <translation id="64806647005040617">Naturaleza</translation>
++<translation id="5542032613887477877">Distancia para separar una pestaña</translation>
++<translation id="6065701026983762731">Corta</translation>
++<translation id="191428617286245680">Media</translation>
++<translation id="8782206611688905068">Larga</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10969,4 +10969,8 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="8156703502069041926">Cuisine</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Nature</translation>
++<translation id="5542032613887477877">Distance pour détacher un onglet</translation>
++<translation id="6065701026983762731">Courte</translation>
++<translation id="191428617286245680">Moyenne</translation>
++<translation id="8782206611688905068">Longue</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11073,4 +11073,8 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="8156703502069041926">Cucina</translation>
+ <translation id="771778114467564423">Sport</translation>
+ <translation id="64806647005040617">Natura</translation>
++<translation id="5542032613887477877">Distanza per staccare una scheda</translation>
++<translation id="6065701026983762731">Corta</translation>
++<translation id="191428617286245680">Media</translation>
++<translation id="8782206611688905068">Lunga</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10986,4 +10986,8 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="8156703502069041926">Comida</translation>
+ <translation id="771778114467564423">Esporte</translation>
+ <translation id="64806647005040617">Natureza</translation>
++<translation id="5542032613887477877">Distância para soltar uma guia</translation>
++<translation id="6065701026983762731">Curta</translation>
++<translation id="191428617286245680">Média</translation>
++<translation id="8782206611688905068">Longa</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -611,6 +611,18 @@
+     <message name="IDS_SETTINGS_ELVIND_VERTICAL_SIDE" desc="Label of the dropdown menu that puts the vertical tabs column on the left or on the right of the window.">
+       Side of the tabs column
+     </message>
++    <message name="IDS_SETTINGS_ELVIND_DETACH_DISTANCE" desc="Label of the dropdown menu that says how far a tab has to be dragged from the tab strip to become a window." meaning="Elvind tab detach distance">
++      Distance to detach a tab
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_DETACH_SHORT" desc="Option of the distance to detach a tab: short." meaning="Elvind tab detach distance">
++      Short
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_DETACH_MEDIUM" desc="Option of the distance to detach a tab: medium." meaning="Elvind tab detach distance">
++      Medium
++    </message>
++    <message name="IDS_SETTINGS_ELVIND_DETACH_LONG" desc="Option of the distance to detach a tab: long." meaning="Elvind tab detach distance">
++      Long
++    </message>
+     <message name="IDS_SETTINGS_ELVIND_VERTICAL_ICONS" desc="Option of the vertical tabs column dropdown menu: only icons; the column opens over the page under the mouse.">
+       Icons only, opens on hover
+     </message>

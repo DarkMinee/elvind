@@ -1,0 +1,277 @@
+Elvind: the texts of the choice of an icon for a tab group (ADR 12), with their
+translations. The ids are the grit fingerprints of the English text with the
+meaning "Elvind group icon", so that short words (Home, Work...) get their own
+translation instead of one Chromium made for another place.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -13092,6 +13092,88 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google
+             other {# members in the group}
+           }
+       </message>
++      <!-- Elvind: the icon of a tab group (ADR 12), in its editor. -->
++      <message name="IDS_ELVIND_GROUP_ICON_TITLE" desc="Title of the choice of an icon in the editor of a tab group." meaning="Elvind group icon">
++        Icon
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_INITIAL" desc="First choice of the icons of a tab group that has no name: the group shows the first letter of its name." meaning="Elvind group icon">
++        Initial
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_INITIAL_LETTER" desc="First choice of the icons of a tab group: the group shows the first letter of its name." meaning="Elvind group icon">
++        Initial: <ph name="LETTER">$1<ex>W</ex></ph>
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_WORK" desc="Name of an icon a tab group can have: a briefcase." meaning="Elvind group icon">
++        Work
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_HOME" desc="Name of an icon a tab group can have: a house." meaning="Elvind group icon">
++        Home
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_READING" desc="Name of an icon a tab group can have: an open book." meaning="Elvind group icon">
++        Reading
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_STUDY" desc="Name of an icon a tab group can have: a graduation cap." meaning="Elvind group icon">
++        Study
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_SHOPPING" desc="Name of an icon a tab group can have: a shopping cart." meaning="Elvind group icon">
++        Shopping
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_TRAVEL" desc="Name of an icon a tab group can have: a plane." meaning="Elvind group icon">
++        Travel
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_CAR" desc="Name of an icon a tab group can have: a car." meaning="Elvind group icon">
++        Car
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_PLACES" desc="Name of an icon a tab group can have: a map pin." meaning="Elvind group icon">
++        Places
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_MUSIC" desc="Name of an icon a tab group can have: a musical note." meaning="Elvind group icon">
++        Music
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_GAMES" desc="Name of an icon a tab group can have: a game controller." meaning="Elvind group icon">
++        Games
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_MOVIES" desc="Name of an icon a tab group can have: a film strip." meaning="Elvind group icon">
++        Movies
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_PHOTOS" desc="Name of an icon a tab group can have: a camera." meaning="Elvind group icon">
++        Photos
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_FAVORITES" desc="Name of an icon a tab group can have: a heart." meaning="Elvind group icon">
++        Favorites
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_IMPORTANT" desc="Name of an icon a tab group can have: a star." meaning="Elvind group icon">
++        Important
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_CODE" desc="Name of an icon a tab group can have: code brackets." meaning="Elvind group icon">
++        Code
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_TOOLS" desc="Name of an icon a tab group can have: a wrench." meaning="Elvind group icon">
++        Tools
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_MONEY" desc="Name of an icon a tab group can have: a wallet." meaning="Elvind group icon">
++        Money
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_CHARTS" desc="Name of an icon a tab group can have: a bar chart." meaning="Elvind group icon">
++        Charts
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_CHAT" desc="Name of an icon a tab group can have: a chat bubble." meaning="Elvind group icon">
++        Chat
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_MAIL" desc="Name of an icon a tab group can have: an envelope." meaning="Elvind group icon">
++        Mail
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_CALENDAR" desc="Name of an icon a tab group can have: a calendar." meaning="Elvind group icon">
++        Calendar
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_FOOD" desc="Name of an icon a tab group can have: a fork and a knife." meaning="Elvind group icon">
++        Food
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_SPORT" desc="Name of an icon a tab group can have: a dumbbell." meaning="Elvind group icon">
++        Sport
++      </message>
++      <message name="IDS_ELVIND_GROUP_ICON_NATURE" desc="Name of an icon a tab group can have: a leaf." meaning="Elvind group icon">
++        Nature
++      </message>
+       <message name="IDS_TAB_GROUP_HEADER_CXMENU_NEW_TAB_IN_GROUP" desc="The label of the tab group header context menu item for adding a new tab into the current group.">
+         New tab in group
+       </message>
+diff --git a/chrome/app/resources/generated_resources_de.xtb b/chrome/app/resources/generated_resources_de.xtb
+--- a/chrome/app/resources/generated_resources_de.xtb
++++ b/chrome/app/resources/generated_resources_de.xtb
+@@ -10930,4 +10930,31 @@ Informationen dazu, welche Daten von Google erhoben werden und warum, findest du
+ <translation id="998347228911661591">Tabgruppen synchronisieren</translation>
+ <translation id="998747458861718449">Untersuchen</translation>
+ <translation id="998852291477823323">Die Aktion wurde aufgrund der konfigurierten Richtlinien nicht zugelassen.</translation>
++<translation id="6893050189336647201">Symbol</translation>
++<translation id="8869210615574423172">Anfangsbuchstabe</translation>
++<translation id="4033028075972248279">Anfangsbuchstabe: <ph name="LETTER" /></translation>
++<translation id="8927655036449369210">Arbeit</translation>
++<translation id="8548172374513641035">Zuhause</translation>
++<translation id="3078839317443150614">Lesen</translation>
++<translation id="8159388463500098672">Lernen</translation>
++<translation id="6515410818217539601">Einkaufen</translation>
++<translation id="2027344978645657026">Reisen</translation>
++<translation id="3454783978178409737">Auto</translation>
++<translation id="5651899217729687910">Orte</translation>
++<translation id="7816590151824983212">Musik</translation>
++<translation id="2808082835648112482">Spiele</translation>
++<translation id="6741040421268886503">Filme</translation>
++<translation id="1735720481845821122">Fotos</translation>
++<translation id="852215479039220717">Favoriten</translation>
++<translation id="8229107860356489396">Wichtig</translation>
++<translation id="8132399216155276965">Code</translation>
++<translation id="7569535070320310457">Werkzeuge</translation>
++<translation id="3397619928551173755">Geld</translation>
++<translation id="42707393387866134">Diagramme</translation>
++<translation id="610904399638632818">Chat</translation>
++<translation id="8698704335766657354">E-Mail</translation>
++<translation id="8985496841778940031">Kalender</translation>
++<translation id="8156703502069041926">Essen</translation>
++<translation id="771778114467564423">Sport</translation>
++<translation id="64806647005040617">Natur</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_es.xtb b/chrome/app/resources/generated_resources_es.xtb
+--- a/chrome/app/resources/generated_resources_es.xtb
++++ b/chrome/app/resources/generated_resources_es.xtb
+@@ -10935,4 +10935,31 @@ Puede tratarse de información sobre el software instalado, los archivos, el nav
+ <translation id="998347228911661591">Sincroniza tus grupos de pestañas</translation>
+ <translation id="998747458861718449">I&amp;nspeccionar</translation>
+ <translation id="998852291477823323">Las políticas configuradas no permiten realizar esta acción.</translation>
++<translation id="6893050189336647201">Icono</translation>
++<translation id="8869210615574423172">Inicial</translation>
++<translation id="4033028075972248279">Inicial: <ph name="LETTER" /></translation>
++<translation id="8927655036449369210">Trabajo</translation>
++<translation id="8548172374513641035">Casa</translation>
++<translation id="3078839317443150614">Lectura</translation>
++<translation id="8159388463500098672">Estudios</translation>
++<translation id="6515410818217539601">Compras</translation>
++<translation id="2027344978645657026">Viajes</translation>
++<translation id="3454783978178409737">Coche</translation>
++<translation id="5651899217729687910">Lugares</translation>
++<translation id="7816590151824983212">Música</translation>
++<translation id="2808082835648112482">Juegos</translation>
++<translation id="6741040421268886503">Cine</translation>
++<translation id="1735720481845821122">Fotos</translation>
++<translation id="852215479039220717">Favoritos</translation>
++<translation id="8229107860356489396">Importante</translation>
++<translation id="8132399216155276965">Código</translation>
++<translation id="7569535070320310457">Herramientas</translation>
++<translation id="3397619928551173755">Dinero</translation>
++<translation id="42707393387866134">Gráficos</translation>
++<translation id="610904399638632818">Chat</translation>
++<translation id="8698704335766657354">Correo</translation>
++<translation id="8985496841778940031">Calendario</translation>
++<translation id="8156703502069041926">Comida</translation>
++<translation id="771778114467564423">Deporte</translation>
++<translation id="64806647005040617">Naturaleza</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_fr.xtb b/chrome/app/resources/generated_resources_fr.xtb
+--- a/chrome/app/resources/generated_resources_fr.xtb
++++ b/chrome/app/resources/generated_resources_fr.xtb
+@@ -10936,4 +10936,31 @@ Cela peut inclure des informations sur les logiciels installés, les fichiers, v
+ <translation id="998347228911661591">Synchronisez vos groupes d'onglets</translation>
+ <translation id="998747458861718449">I&amp;nspecter</translation>
+ <translation id="998852291477823323">L'action n'a pas été autorisée en raison des règles configurées.</translation>
++<translation id="6893050189336647201">Icône</translation>
++<translation id="8869210615574423172">Initiale</translation>
++<translation id="4033028075972248279">Initiale : <ph name="LETTER" /></translation>
++<translation id="8927655036449369210">Travail</translation>
++<translation id="8548172374513641035">Maison</translation>
++<translation id="3078839317443150614">Lecture</translation>
++<translation id="8159388463500098672">Études</translation>
++<translation id="6515410818217539601">Achats</translation>
++<translation id="2027344978645657026">Voyages</translation>
++<translation id="3454783978178409737">Voiture</translation>
++<translation id="5651899217729687910">Lieux</translation>
++<translation id="7816590151824983212">Musique</translation>
++<translation id="2808082835648112482">Jeux</translation>
++<translation id="6741040421268886503">Films</translation>
++<translation id="1735720481845821122">Photos</translation>
++<translation id="852215479039220717">Favoris</translation>
++<translation id="8229107860356489396">Important</translation>
++<translation id="8132399216155276965">Code</translation>
++<translation id="7569535070320310457">Outils</translation>
++<translation id="3397619928551173755">Argent</translation>
++<translation id="42707393387866134">Graphiques</translation>
++<translation id="610904399638632818">Discussion</translation>
++<translation id="8698704335766657354">E-mail</translation>
++<translation id="8985496841778940031">Agenda</translation>
++<translation id="8156703502069041926">Cuisine</translation>
++<translation id="771778114467564423">Sport</translation>
++<translation id="64806647005040617">Nature</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_it.xtb b/chrome/app/resources/generated_resources_it.xtb
+--- a/chrome/app/resources/generated_resources_it.xtb
++++ b/chrome/app/resources/generated_resources_it.xtb
+@@ -11040,4 +11040,31 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
+ <translation id="8786666711446583330">Esci dal gruppo su questo dispositivo</translation>
+ <translation id="1912566243162430834">Questo dispositivo smette di sincronizzare. I dati restano qui e sugli altri dispositivi.</translation>
+ <translation id="4790146649728849062">I server di sincronizzazione di Elvind sono molto carichi in questo momento e potrebbero non funzionare correttamente.</translation>
++<translation id="6893050189336647201">Icona</translation>
++<translation id="8869210615574423172">Iniziale</translation>
++<translation id="4033028075972248279">Iniziale: <ph name="LETTER" /></translation>
++<translation id="8927655036449369210">Lavoro</translation>
++<translation id="8548172374513641035">Casa</translation>
++<translation id="3078839317443150614">Lettura</translation>
++<translation id="8159388463500098672">Studio</translation>
++<translation id="6515410818217539601">Acquisti</translation>
++<translation id="2027344978645657026">Viaggi</translation>
++<translation id="3454783978178409737">Auto</translation>
++<translation id="5651899217729687910">Luoghi</translation>
++<translation id="7816590151824983212">Musica</translation>
++<translation id="2808082835648112482">Giochi</translation>
++<translation id="6741040421268886503">Film</translation>
++<translation id="1735720481845821122">Foto</translation>
++<translation id="852215479039220717">Preferiti</translation>
++<translation id="8229107860356489396">Importante</translation>
++<translation id="8132399216155276965">Codice</translation>
++<translation id="7569535070320310457">Strumenti</translation>
++<translation id="3397619928551173755">Soldi</translation>
++<translation id="42707393387866134">Grafici</translation>
++<translation id="610904399638632818">Chat</translation>
++<translation id="8698704335766657354">Posta</translation>
++<translation id="8985496841778940031">Calendario</translation>
++<translation id="8156703502069041926">Cucina</translation>
++<translation id="771778114467564423">Sport</translation>
++<translation id="64806647005040617">Natura</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
+--- a/chrome/app/resources/generated_resources_pt-BR.xtb
++++ b/chrome/app/resources/generated_resources_pt-BR.xtb
+@@ -10953,4 +10953,31 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
+ <translation id="998347228911661591">Sincronizar seus grupos de guias</translation>
+ <translation id="998747458861718449">I&amp;nspecionar</translation>
+ <translation id="998852291477823323">As políticas configuradas não permitem esta ação.</translation>
++<translation id="6893050189336647201">Ícone</translation>
++<translation id="8869210615574423172">Inicial</translation>
++<translation id="4033028075972248279">Inicial: <ph name="LETTER" /></translation>
++<translation id="8927655036449369210">Trabalho</translation>
++<translation id="8548172374513641035">Casa</translation>
++<translation id="3078839317443150614">Leitura</translation>
++<translation id="8159388463500098672">Estudos</translation>
++<translation id="6515410818217539601">Compras</translation>
++<translation id="2027344978645657026">Viagens</translation>
++<translation id="3454783978178409737">Carro</translation>
++<translation id="5651899217729687910">Lugares</translation>
++<translation id="7816590151824983212">Música</translation>
++<translation id="2808082835648112482">Jogos</translation>
++<translation id="6741040421268886503">Filmes</translation>
++<translation id="1735720481845821122">Fotos</translation>
++<translation id="852215479039220717">Favoritos</translation>
++<translation id="8229107860356489396">Importante</translation>
++<translation id="8132399216155276965">Código</translation>
++<translation id="7569535070320310457">Ferramentas</translation>
++<translation id="3397619928551173755">Dinheiro</translation>
++<translation id="42707393387866134">Gráficos</translation>
++<translation id="610904399638632818">Conversa</translation>
++<translation id="8698704335766657354">E-mail</translation>
++<translation id="8985496841778940031">Calendário</translation>
++<translation id="8156703502069041926">Comida</translation>
++<translation id="771778114467564423">Esporte</translation>
++<translation id="64806647005040617">Natureza</translation>
+ </translationbundle>
+\ No newline at end of file

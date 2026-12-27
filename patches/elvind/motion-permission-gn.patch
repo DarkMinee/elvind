@@ -1,0 +1,14 @@
+Elvind: the permission box uses //elvind/motion:flight (ADR 10).
+
+diff --git a/chrome/browser/ui/views/permissions/BUILD.gn b/chrome/browser/ui/views/permissions/BUILD.gn
+--- a/chrome/browser/ui/views/permissions/BUILD.gn
++++ b/chrome/browser/ui/views/permissions/BUILD.gn
+@@ -114,6 +114,8 @@ if (toolkit_views) {
+     ]
+ 
+     deps = [
++      "//elvind/motion",
++      "//elvind/motion:flight",
+       ":permissions",
+       "//chrome/app/vector_icons",
+       "//chrome/browser:primitives",

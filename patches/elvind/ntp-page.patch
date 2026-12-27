@@ -1,0 +1,339 @@
+Elvind (ADR 14): the new tab page. Seta is drawn here; the name comes in
+letter by letter, the search box "Condensa", the shortcuts rise in turn.
+Nothing moves while the tab is hidden or with reduced motion.
+
+diff --git a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+index 8cfc7a0..aee08ac 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+@@ -2,31 +2,322 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++// Elvind (ADR 14): the new tab page. The background (Aurora or Seta, night or
++// day) follows the prefs the browser sends with the theme; the name comes in
++// letter by letter, the search box "Condensa" (from a large blur to sharp),
++// then the shortcuts.
++
+ import 'chrome://resources/cr_components/most_visited/most_visited.js';
+ 
++import type {MostVisitedElement} from 'chrome://resources/cr_components/most_visited/most_visited.js';
+ import {assert} from 'chrome://resources/js/assert.js';
+ import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ 
++import type {Theme} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+-
++import {drawSeta} from './seta.js';
++import {Welcome} from './welcome.js';
+ 
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
+ 
++const html = document.documentElement;
++const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
++const mostVisited = document.querySelector<MostVisitedElement>('cr-most-visited');
++assert(mostVisited);
++mostVisited.singleRow = true;
++mostVisited.maxTiles = 8;
++
++// Seta: ribbons of hundreds of threads that float; near the mouse they lean
++// towards it. Same drawing as the approved preview.
++const seta = document.querySelector<HTMLCanvasElement>('#seta');
++assert(seta);
++const context = seta.getContext('2d');
++assert(context);
++let width = 0;
++let height = 0;
++let mouseX = -999;
++let mouseY = -999;
++let frame = 0;
++
++function setaShown(): boolean {
++  return html.hasAttribute('seta') &&
++      !html.hasAttribute('has-custom-background');
++}
++
++// While the first run is open the threads are seen through the blurred card:
++// half the frames are enough, and the card's own animations stay smooth.
++let lastDrawn = 0;
++
++function loop(time: number) {
++  frame = 0;
++  if (!setaShown() && !seta?.classList.contains('leaving')) {
++    return;
++  }
++  if (!welcome || time - lastDrawn > 30) {
++    lastDrawn = time;
++    assert(context);
++    drawSeta(context, width, height, html.hasAttribute('day'), time, mouseX,
++             mouseY);
++  }
++  if (!document.hidden && !reducedMotion.matches) {
++    frame = requestAnimationFrame(loop);
++  }
++}
++
++function restartSeta() {
++  if (frame) {
++    cancelAnimationFrame(frame);
++  }
++  frame = requestAnimationFrame(loop);
++}
++
++function resizeSeta() {
++  assert(seta && context);
++  const ratio = Math.min(window.devicePixelRatio, 2);
++  width = window.innerWidth;
++  height = window.innerHeight;
++  seta.width = Math.round(width * ratio);
++  seta.height = Math.round(height * ratio);
++  context.setTransform(ratio, 0, 0, ratio, 0, 0);
++  restartSeta();
++}
++
++window.addEventListener('resize', resizeSeta);
++document.addEventListener('pointermove', e => {
++  mouseX = e.clientX;
++  mouseY = e.clientY;
++});
++document.documentElement.addEventListener('pointerleave', () => {
++  mouseX = mouseY = -999;
++});
++document.addEventListener('visibilitychange', () => {
++  html.classList.toggle('still', document.hidden);
++  restartSeta();
++});
++reducedMotion.addEventListener('change', restartSeta);
++resizeSeta();
++
++// The entrance: "elvind" letter by letter, the search box condenses, then the
++// shortcuts rise one after the other. At the first run it comes after the
++// steps of welcome.ts.
++const animate = !reducedMotion.matches;
++const main = document.querySelector('main');
++const nameElement = document.querySelector('#name');
++// Not "#search": the shared icon set in the head has an icon with that id.
++const form = document.querySelector<HTMLFormElement>('form#elvindSearch');
++const query = document.querySelector<HTMLInputElement>('#query');
++assert(main && nameElement && form && query);
++
++let entranceStart = -1;
++let tilesShown = false;
++
++// The tiles arrive after the page: each rises in turn, ~0.9 s after the
++// entrance started, as in the preview.
++function riseTiles() {
++  if (tilesShown || !animate || !mostVisited || entranceStart < 0) {
++    return;
++  }
++  const tiles = mostVisited.shadowRoot?.querySelectorAll<HTMLElement>('.tile');
++  if (!tiles || tiles.length === 0) {
++    return;
++  }
++  tilesShown = true;
++  const late = performance.now() - entranceStart;
++  tiles.forEach((tile, i) => {
++    tile.animate(
++        [
++          {opacity: 0, transform: 'translateY(16px) scale(.8)'},
++          {opacity: 1, transform: 'none'},
++        ],
++        {duration: 600, delay: Math.max(0, 900 - late) + i * 60,
++         easing: 'cubic-bezier(.2, .9, .25, 1)', fill: 'backwards'});
++  });
++}
++new MutationObserver(riseTiles)
++    .observe(mostVisited, {attributes: true, attributeFilter: ['visible_']});
++
++function enter() {
++  assert(main && nameElement && form);
++  main.hidden = false;
++  entranceStart = performance.now();
++  [...'Elvind'].forEach((letter, i) => {
++    const span = document.createElement('span');
++    span.textContent = letter;
++    span.setAttribute('aria-hidden', 'true');
++    nameElement.appendChild(span);
++    if (animate) {
++      span.animate(
++          [
++            {opacity: 0, transform: 'translateY(34px) rotate(8deg)',
++             filter: 'blur(12px)'},
++            {opacity: 1, transform: 'none', filter: 'blur(0)'},
++          ],
++          {duration: 900, delay: 150 + i * 75,
++           easing: 'cubic-bezier(.2, .9, .2, 1.15)', fill: 'backwards'});
++    }
++  });
++  if (animate) {
++    form.animate(
++        [
++          {opacity: 0, transform: 'scale(1.25)', filter: 'blur(16px)'},
++          {opacity: .6, filter: 'blur(6px)', offset: .5},
++          {opacity: 1, transform: 'none', filter: 'blur(0)'},
++        ],
++        {duration: 1100, delay: 500, easing: 'cubic-bezier(.2, .8, .2, 1)',
++         fill: 'backwards'});
++  }
++  riseTiles();
++}
++
++form.addEventListener('submit', e => {
++  e.preventDefault();
++  const text = query.value.trim();
++  if (text) {
++    handler.navigate(text);
++  }
++});
++query.addEventListener('keydown', e => {
++  if (e.key === 'Escape') {
++    query.value = '';
++  }
++});
++
++let welcome: Welcome|null = null;
++if (loadTimeData.getBoolean('elvindWelcome')) {
++  main.hidden = true;
++  welcome = new Welcome(handler, animate, engine => {
++    welcome = null;
++    // The search engine may have changed meanwhile.
++    if (engine) {
++      const hint =
++          loadTimeData.getStringF('elvindSearchHintTemplate', engine);
++      query.placeholder = hint;
++      query.setAttribute('aria-label', hint);
++    }
++    enter();
++  });
++  welcome.start();
++} else {
++  enter();
++}
++
++const aurora = document.querySelector<HTMLElement>('#aurora');
++let crossing: Animation|null = null;
++// The first theme only sets the page up: nothing to cross from.
++let themed = false;
++
++function crossBackgrounds(toSeta: boolean) {
++  assert(seta && aurora);
++  crossing?.cancel();
++  const leaving = toSeta ? aurora : seta;
++  leaving.classList.add('leaving');
++  crossing = seta.animate([{opacity: toSeta ? 0 : 1}, {opacity: toSeta ? 1 : 0}],
++                          {duration: 450, easing: 'ease-in-out'});
++  const done = () => {
++    leaving.classList.remove('leaving');
++    crossing = null;
++  };
++  crossing.finished.then(done, done);
++}
++
++// From night to day and back: a copy of the old background (the last frame
++// of Seta, or Aurora in its old colors) lies over the new one and fades out.
++function fadeOldBackground(wasSeta: boolean, wasDay: boolean) {
++  assert(seta);
++  let ghost: HTMLElement;
++  if (wasSeta) {
++    const copy = document.createElement('canvas');
++    copy.width = seta.width;
++    copy.height = seta.height;
++    copy.getContext('2d')?.drawImage(seta, 0, 0);
++    copy.className = 'ghost';
++    ghost = copy;
++  } else {
++    ghost = document.createElement('div');
++    ghost.className = `aurora mini ghost${wasDay ? ' day' : ''}`;
++    const curtains = document.createElement('div');
++    curtains.className = 'curtains';
++    for (let i = 0; i < 4; i++) {
++      curtains.append(document.createElement('i'));
++    }
++    ghost.append(curtains);
++  }
++  seta.after(ghost);
++  // The curtains go on swaying from where they were, not from the start.
++  const real = aurora?.querySelectorAll('.curtains i') ?? [];
++  ghost.querySelectorAll('.curtains i').forEach((curtain, i) => {
++    const time = real[i]?.getAnimations()[0]?.currentTime;
++    const sway = curtain.getAnimations()[0];
++    if (sway && time !== null && time !== undefined) {
++      sway.currentTime = time;
++    }
++  });
++  ghost.animate([{opacity: 1}, {opacity: 0}],
++                {duration: 700, easing: 'ease-in-out'})
++      .finished.finally(() => ghost.remove());
++}
++
++// One choice can change two prefs (background, then night or day), and each
++// sends a theme: after the first, themes are taken together, so the fade goes
++// from the old look straight to the new one.
++let themeTimer = 0;
+ callbackRouter.setTheme.addListener(theme => {
+-  const html = document.documentElement;
++  clearTimeout(themeTimer);
++  if (!themed) {
++    applyTheme(theme);
++  } else {
++    themeTimer = setTimeout(() => applyTheme(theme), 40);
++  }
++});
++
++function applyTheme(theme: Theme) {
+   html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
+   const style = html.style;
+-  style.backgroundColor = theme.colorBackground;
+   const backgroundImage = `image-set(
+       url(chrome://theme/IDR_THEME_NTP_BACKGROUND?${theme.id}) 1x,
+       url(chrome://theme/IDR_THEME_NTP_BACKGROUND@2x?${theme.id}) 2x)`;
+   style.backgroundImage = theme.hasCustomBackground ? backgroundImage : 'unset';
+   style.backgroundRepeat = theme.backgroundTiling;
+   style.backgroundPosition = theme.backgroundPosition;
+-  style.setProperty('--ntp-theme-text-color', skColorToRgba(theme.textColor));
++  if (theme.hasCustomBackground) {
++    // A theme with its own picture keeps its colors.
++    style.backgroundColor = theme.colorBackground;
++    style.setProperty('--ntp-theme-text-color', skColorToRgba(theme.textColor));
++  } else {
++    style.removeProperty('background-color');
++    style.removeProperty('--ntp-theme-text-color');
++  }
+ 
+-  const mostVisitedElement = document.querySelector('cr-most-visited');
+-  assert(mostVisitedElement);
+-  mostVisitedElement.theme = theme.mostVisited;
+-});
++  // Elvind: background, night or day, shortcuts. From Aurora to Seta and
++  // back the two cross over: Seta, above, fades in or out. When night and
++  // day change, the old background as it was fades out over the new one.
++  const toSeta = theme.elvindBackground === 1;
++  const toDay = !theme.elvindNight;
++  const wasSeta = html.hasAttribute('seta');
++  const wasDay = html.hasAttribute('day');
++  if (animate && themed && !theme.hasCustomBackground) {
++    if (toDay !== wasDay) {
++      fadeOldBackground(wasSeta, wasDay);
++    } else if (toSeta !== wasSeta) {
++      crossBackgrounds(toSeta);
++    }
++  }
++  html.toggleAttribute('seta', toSeta);
++  themed = true;
++  html.toggleAttribute('day', !theme.elvindNight);
++  html.toggleAttribute('no-shortcuts', !theme.elvindShortcuts);
++  restartSeta();
++  welcome?.onLookChanged();
++
++  assert(mostVisited);
++  mostVisited.theme = theme.hasCustomBackground ? theme.mostVisited : {
++    // The tiles are glass over the background. The component paints this
++    // color itself, over the page's CSS, so it must be the same as --tile-bg:
++    // ARGB, .25 of the night color by night, .12 of the ink by day.
++    backgroundColor: {value: theme.elvindNight ? 0x400E1726 : 0x1F1B2230},
++    useWhiteTileIcon: theme.elvindNight,
++    isDark: theme.elvindNight,
++  };
++}
+ handler.updateTheme();

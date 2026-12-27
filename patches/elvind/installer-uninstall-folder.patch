@@ -1,0 +1,72 @@
+Elvind (ADR 13): uninstalling from a folder the user chose. It never deletes
+the folder above Elvind's, even when empty: it is the user's, not ours. And
+when that folder is on another disk than the temporary files, setup.exe can't
+move itself away: it and the folders left empty are deleted when it ends.
+diff --git a/chrome/installer/setup/uninstall.cc b/chrome/installer/setup/uninstall.cc
+--- a/chrome/installer/setup/uninstall.cc
++++ b/chrome/installer/setup/uninstall.cc
+@@ -581,13 +581,9 @@ DeleteResult DeleteChromeDirectoriesIfEmpty(
+     // For example Google\Chrome or Chromium
+     const base::FilePath product_directory(application_directory.DirName());
+     if (!product_directory.empty()) {
++      // Elvind: there is no vendor folder above it, only the user's own (the
++      // folder chosen in the installer, or a whole disk).
+       result = DeleteEmptyDir(product_directory);
+-      if (result == DELETE_SUCCEEDED) {
+-        const base::FilePath vendor_directory(product_directory.DirName());
+-        if (!vendor_directory.empty()) {
+-          result = DeleteEmptyDir(vendor_directory);
+-        }
+-      }
+     }
+   }
+   if (result == DELETE_NOT_EMPTY) {
+@@ -1133,6 +1129,34 @@ InstallStatus UninstallProduct(const ModifyParams& modify_params,
+   return ret;
+ }
+ 
++// Elvind: deletes `setup_exe`, which is running, and the folders left empty
++// above it, up to the one that holds `target_path`, as soon as this process
++// ends. `rd` only deletes empty folders.
++void DeleteInstallFolderAfterExit(const base::FilePath& target_path,
++                                  const base::FilePath& setup_exe) {
++  base::FilePath system_dir;
++  if (!base::PathService::Get(base::DIR_SYSTEM, &system_dir)) {
++    return;
++  }
++  const std::wstring setup = L"\"" + setup_exe.value() + L"\"";
++  // Tries once a second, for a minute at most.
++  std::wstring command = L"\"" + system_dir.Append(L"cmd.exe").value() +
++                         L"\" /d /s /c \"for /l %i in (1,1,60) do @if exist " +
++                         setup + L" (del /f /q " + setup + L" & if exist " +
++                         setup + L" ping -n 2 127.0.0.1 >nul)";
++  const base::FilePath top = target_path.DirName();
++  for (base::FilePath dir = setup_exe.DirName();
++       dir == top || top.IsParent(dir); dir = dir.DirName()) {
++    command.append(L" & rd \"").append(dir.value()).append(L"\"");
++  }
++  command.append(L"\"");
++  base::LaunchOptions options;
++  options.start_hidden = true;
++  if (!base::LaunchProcess(command, options).IsValid()) {
++    PLOG(ERROR) << "Failed to launch: " << command;
++  }
++}
++
+ void CleanUpInstallationDirectoryAfterUninstall(
+     const base::FilePath& target_path,
+     const base::FilePath& setup_exe,
+@@ -1158,6 +1182,13 @@ void CleanUpInstallationDirectoryAfterUninstall(
+   // move setup.exe out of the install folder.
+   // TODO(tommi): What if the temp folder is on a different volume?
+   MoveSetupOutOfInstallFolder(setup_exe);
++  // Elvind: then it was only copied, as Windows can't move a running program to
++  // another volume. The folder can be deleted only when this process ends.
++  if (base::PathExists(setup_exe)) {
++    RemoveInstallerFiles(install_directory);
++    DeleteInstallFolderAfterExit(target_path, setup_exe);
++    return;
++  }
+ 
+   // Remove files from "...\<product>\Application\<version>\Installer"
+   if (!RemoveInstallerFiles(install_directory)) {

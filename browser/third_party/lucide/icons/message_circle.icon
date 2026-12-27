@@ -1,0 +1,12 @@
+// Lucide 0.460.0, icons/message-circle.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 7.9f, 20,
+ARC_TO, 9, 9, 0, 1, 0, 4, 16.1f,
+MOVE_TO, 4, 16.1f,
+LINE_TO, 2, 22,
+MOVE_TO, 2, 22,
+LINE_TO, 7.9f, 20,

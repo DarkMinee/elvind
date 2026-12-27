@@ -25,6 +25,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kCustomListsPref, std::string());
   registry->RegisterStringPref(kCustomRulesPref, std::string());
+  registry->RegisterBooleanPref(kAggressivePref, false);
 }
 
 bool IsBlockingEnabledFor(const PrefService* prefs, const GURL& page_url) {

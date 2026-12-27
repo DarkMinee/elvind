@@ -57,7 +57,7 @@ diff --git a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc b/chrome/brows
  gfx::Size GetButtonSize() {
    // The close button is larger than the icon inside to provide a larger hit
    // target.
-@@ -76,20 +108,18 @@ TabCloseButton::TabCloseButton(PressedCallback pressed_callback,
+@@ -76,20 +108,18 @@
    // but needs to be explicitly mirrored for RTL.
    // TODO(http://crbug.com/40120351): Make ink drops in RTL work the same way as
    // focus rings.
@@ -86,3 +86,16 @@ diff --git a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc b/chrome/brows
  
    UpdateIcon();
  }
+@@ -222,6 +252,12 @@
+                 ui::ImageModel::FromVectorIcon(
+                     icon, colors_.foreground_color,
+                     GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)));
++  // Elvind: a lone new tab that cannot be closed (kKeepWindowOpenPref) shows
++  // its close button faded.
++  SetImageModel(views::Button::STATE_DISABLED,
++                ui::ImageModel::FromVectorIcon(
++                    icon, SkColorSetA(colors_.foreground_color, 0x50),
++                    GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)));
+ }
+ 
+ BEGIN_METADATA(TabCloseButton)

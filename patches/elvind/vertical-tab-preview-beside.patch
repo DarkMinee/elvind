@@ -1,0 +1,229 @@
+Elvind: with vertical tabs the preview of a tab opens beside the column, toward
+the page, level with the pointer, and follows it up and down. It was centred on
+the pointer as with horizontal tabs, so it covered the tabs of the column. The
+side is that of the column, also while the column opens over the page.
+
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+@@ -34,6 +34,8 @@
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
++#include "ui/display/display.h"
++#include "ui/display/screen.h"
+ #include "ui/gfx/animation/linear_animation.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+@@ -43,6 +45,7 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
++#include "ui/views/bubble/bubble_border.h"
+ #include "ui/views/bubble/bubble_frame_view.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/layout/fill_layout.h"
+@@ -828,16 +831,58 @@ gfx::Size TabHoverCardBubbleView::CalculatePreferredSize(
+ // animations, reacting to changes to the anchor view can cause visual
+ // flickering with the hover card bounds.
+ // See crbug.com/486948335 for an example.
+-void TabHoverCardBubbleView::ElvindCenterOn(std::optional<float> x) {
+-  elvind_center_ = x;
++void TabHoverCardBubbleView::ElvindCenterOn(std::optional<float> position) {
++  elvind_center_ = position;
+   const gfx::Rect bounds = GetBubbleBounds();
+   if (bounds != GetWidget()->GetWindowBoundsInScreen()) {
+     GetWidget()->SetBounds(bounds);
+   }
+ }
+ 
++void TabHoverCardBubbleView::ElvindSetColumn(views::View* column) {
++  elvind_column_.SetView(column);
++}
++
++gfx::Rect TabHoverCardBubbleView::ElvindBoundsBeside(const views::View& column,
++                                                     const gfx::Size& size) {
++  constexpr int kGap = 6;
++  // The shadow is part of the bounds, but not of the card.
++  const gfx::Insets shadow =
++      GetBubbleFrameView()->bubble_border()->GetInsets();
++  gfx::Rect card(size);
++  card.Inset(shadow);
++
++  const gfx::Rect edge = column.GetBoundsInScreen();
++  const gfx::Rect tab = GetAnchorRect();
++  gfx::Rect area =
++      display::Screen::Get()->GetDisplayMatching(edge).work_area();
++  bool on_right = false;
++  if (views::Widget* parent = GetWidget()->parent()) {
++    const gfx::Rect window = parent->GetWindowBoundsInScreen();
++    on_right = edge.CenterPoint().x() > window.CenterPoint().x();
++    // Inside the window too, if it is tall enough.
++    const gfx::Rect inside = gfx::IntersectRects(area, window);
++    if (inside.height() >= card.height()) {
++      area = inside;
++    }
++  }
++  const int y = elvind_center_ ? base::ClampRound(*elvind_center_ -
++                                                  tab.height() / 2.0f)
++                               : tab.y();
++  card.set_origin(
++      {on_right ? edge.x() - kGap - card.width() : edge.right() + kGap,
++       std::clamp(y, area.y(),
++                  std::max(area.y(), area.bottom() - card.height()))});
++  card.Outset(gfx::Outsets::TLBR(shadow.top(), shadow.left(), shadow.bottom(),
++                                 shadow.right()));
++  return card;
++}
++
+ gfx::Rect TabHoverCardBubbleView::GetBubbleBounds() {
+   gfx::Rect bounds = BubbleDialogDelegateView::GetBubbleBounds();
++  if (const views::View* const column = elvind_column_.view()) {
++    return ElvindBoundsBeside(*column, bounds.size());
++  }
+   if (!elvind_center_) {
+     return bounds;
+   }
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+@@ -22,6 +22,7 @@
+ #include "ui/gfx/animation/linear_animation.h"
+ #include "ui/views/animation/animation_delegate_views.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/view_tracker.h"
+ 
+ namespace gfx {
+ class ImageSkia;
+@@ -67,7 +68,13 @@ class TabHoverCardBubbleView : public views::BubbleDialogDelegateView {
+ 
+   // Elvind (ADR 10): the card is centered on this x of the screen (the mouse
+   // pointer) instead of on its tab, inside the window; nullopt for the tab.
+-  void ElvindCenterOn(std::optional<float> x);
++  // With a column (below) it is a y: the card starts level with a tab that
++  // has its middle there.
++  void ElvindCenterOn(std::optional<float> position);
++
++  // Elvind: with vertical tabs the card is beside `column`, toward the page,
++  // and never over its tabs. It keeps to the edge while the column opens.
++  void ElvindSetColumn(views::View* column);
+ 
+   // views::BubbleDialogDelegate:
+   gfx::Rect GetBubbleBounds() override;
+@@ -130,7 +137,11 @@ class TabHoverCardBubbleView : public views::BubbleDialogDelegateView {
+   // BubbleDialogDelegate:
+   void OnAnchorBoundsChanged() override;
+ 
++  gfx::Rect ElvindBoundsBeside(const views::View& column,
++                               const gfx::Size& size);
++
+   std::optional<float> elvind_center_;
++  views::ViewTracker elvind_column_;
+   bool sliding_ = false;
+   raw_ptr<TabCardView> tab_card_view_ = nullptr;
+   raw_ptr<GroupCardView> group_card_view_ = nullptr;
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
+@@ -449,6 +449,9 @@ void TabHoverCardController::CreateHoverCard(
+ 
+   elvind_center_.reset();
+   hover_card_ = new TabHoverCardBubbleView(anchor_target, params);
++  if (ElvindInColumn()) {
++    hover_card_->ElvindSetColumn(tab_strip_);
++  }
+   hover_card_observation_.Observe(hover_card_.get());
+   event_sniffer_ = std::make_unique<EventSniffer>(this);
+   slide_animator_ = std::make_unique<views::BubbleSlideAnimator>(hover_card_);
+@@ -636,7 +639,7 @@ void TabHoverCardController::UpdateOrShowCard(
+                                      /* is_initial_show */ false);
+     }
+ 
+-    if (elvind::motion::ShouldAnimate()) {
++    if (elvind::motion::ShouldAnimate() || ElvindInColumn()) {
+       ElvindAnchorTo(anchor_target);
+     } else {
+       slide_animator_->UpdateTargetBounds(anchor_target->GetAnchor());
+@@ -666,7 +669,8 @@ void TabHoverCardController::UpdateOrShowCard(
+ 
+     // If widget is already visible and anchored to the correct tab we should
+     // not try to reset the anchor view or reshow.
+-    if (elvind::motion::ShouldAnimate() && GetCardWidget()->IsVisible()) {
++    if (ElvindInColumn() ||
++        (elvind::motion::ShouldAnimate() && GetCardWidget()->IsVisible())) {
+       // Elvind: the card follows the pointer, so moving to the next tab
+       // must not pull it to that tab's centre first: it changes anchor
+       // where it is and keeps following.
+@@ -735,7 +739,7 @@ void TabHoverCardController::ShowHoverCard(
+   GetCardWidget()->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelHoverable);
+ 
+   // Elvind (ADR 10): the card fades in where it is, under the pointer.
+-  if (elvind::motion::ShouldAnimate()) {
++  if (elvind::motion::ShouldAnimate() || ElvindInColumn()) {
+     ElvindAnchorTo(intended_target);
+   }
+   if (UseAnimations() && elvind::motion::ShouldAnimate()) {
+@@ -755,6 +759,14 @@ void TabHoverCardController::ShowHoverCard(
+                          ComputeSlideDirection(browser_window_interface_));
+ }
+ 
++bool TabHoverCardController::ElvindInColumn() const {
++  const auto* const vertical =
++      browser_window_interface_ ? tabs::VerticalTabStripStateController::From(
++                                      browser_window_interface_)
++                                : nullptr;
++  return vertical && vertical->ShouldDisplayVerticalTabs();
++}
++
+ void TabHoverCardController::ElvindFollowPointer() {
+   if (!hover_card_ || !GetCardWidget() || GetCardWidget()->IsClosed() ||
+       !GetCardWidget()->IsVisible()) {
+@@ -778,21 +790,24 @@ void TabHoverCardController::ElvindFollowPointer() {
+ }
+ 
+ std::optional<float> TabHoverCardController::ElvindPointer() const {
+-  // Opened from the keyboard, the card stays at its tab: the pointer is
+-  // somewhere else.
++  // Without animations the card stays at its tab.
++  if (!elvind::motion::ShouldAnimate()) {
++    return std::nullopt;
++  }
++  // So it does when opened from the keyboard: the pointer is somewhere else.
+   const gfx::Point cursor = display::Screen::Get()->GetCursorScreenPoint();
+   gfx::Rect near_tab = elvind_tab_bounds_;
+   near_tab.Outset(gfx::Outsets::VH(4, 20));
+   if (!near_tab.Contains(cursor)) {
+     return std::nullopt;
+   }
+-  return cursor.x();
++  return ElvindInColumn() ? cursor.y() : cursor.x();
+ }
+ 
+ void TabHoverCardController::ElvindAnchorTo(HoverCardAnchorTarget* target) {
+-  // The card follows the pointer horizontally, smoothed and kept inside the
++  // The card follows the pointer along the tabs, smoothed and kept inside the
+   // window.
+-  if (!elvind_follow_timer_.IsRunning()) {
++  if (elvind::motion::ShouldAnimate() && !elvind_follow_timer_.IsRunning()) {
+     elvind_follow_timer_.Start(
+         FROM_HERE, base::Milliseconds(16),
+         base::BindRepeating(&TabHoverCardController::ElvindFollowPointer,
+diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h
+@@ -207,9 +207,13 @@ class TabHoverCardController : public views::ViewObserver,
+   // Used to animate the tab hover card's movement between tabs.
+   std::unique_ptr<views::BubbleSlideAnimator> slide_animator_;
+ 
+-  // Elvind (ADR 10): the card follows the pointer horizontally.
++  // Elvind: whether the tabs are in a column. The card is then beside it.
++  bool ElvindInColumn() const;
++  // Elvind (ADR 10): the card follows the pointer horizontally, or vertically
++  // beside a column.
+   void ElvindFollowPointer();
+-  // Where the pointer is, if it is over the card's tab.
++  // Where the pointer is (y in a column, x otherwise), if it is over the
++  // card's tab.
+   std::optional<float> ElvindPointer() const;
+   // Gives the card a tab without going through the tab's centre.
+   void ElvindAnchorTo(HoverCardAnchorTarget* target);

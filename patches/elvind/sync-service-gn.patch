@@ -1,0 +1,15 @@
+Elvind (sync, ADR 7): the sync service uses //elvind/sync:sync_code.
+
+diff --git a/components/sync/service/BUILD.gn b/components/sync/service/BUILD.gn
+--- a/components/sync/service/BUILD.gn
++++ b/components/sync/service/BUILD.gn
+@@ -105,6 +105,9 @@ static_library("service") {
+     "//components/sync/protocol:util",
+     "//components/trusted_vault",
+     "//components/url_formatter",
++
++    # Elvind: the 24-word sync code (ADR 7).
++    "//elvind/sync:sync_code",
+     "//net",
+     "//url",
+   ]

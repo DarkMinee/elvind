@@ -1,0 +1,47 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//components/vector_icons/vector_icons.gni")
+
+aggregate_vector_icons("lucide_vector_icons") {
+  icon_directory = "icons"
+
+  sources = [
+    "book_open.icon",
+    "briefcase.icon",
+    "calendar.icon",
+    "camera.icon",
+    "car.icon",
+    "chart_column.icon",
+    "code.icon",
+    "dumbbell.icon",
+    "film.icon",
+    "gamepad_2.icon",
+    "graduation_cap.icon",
+    "heart.icon",
+    "house.icon",
+    "leaf.icon",
+    "mail.icon",
+    "map_pin.icon",
+    "message_circle.icon",
+    "music.icon",
+    "plane.icon",
+    "shopping_cart.icon",
+    "star.icon",
+    "utensils.icon",
+    "wallet.icon",
+    "wrench.icon",
+  ]
+}
+
+source_set("lucide") {
+  sources = get_target_outputs(":lucide_vector_icons")
+
+  deps = [
+    ":lucide_vector_icons",
+    "//base",
+    "//skia",
+    "//ui/gfx",
+  ]
+}

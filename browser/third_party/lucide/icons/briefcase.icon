@@ -1,0 +1,13 @@
+// Lucide 0.460.0, icons/briefcase.svg. Copyright (c) Lucide Contributors.
+// Use of this source code is governed by the ISC license that can be found in
+// the LICENSE file.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 16, 20,
+LINE_TO, 16, 4,
+ARC_TO, 2, 2, 0, 0, 0, 14, 2,
+LINE_TO, 10, 2,
+ARC_TO, 2, 2, 0, 0, 0, 8, 4,
+LINE_TO, 8, 20,
+ROUND_RECT, 2, 6, 20, 14, 2,

@@ -1,0 +1,31 @@
+Elvind (ADR 10, "Trascina"): a dragged tab lifts 2 px over a soft shadow
+and settles back when dropped (elvind/tabs/tab_motion.h).
+
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views/tabs/tab_strip.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -73,6 +73,7 @@
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "content/public/browser/web_contents.h"
++#include "elvind/tabs/tab_motion.h"
+ #include "ui/accessibility/platform/assistive_tech.h"
+ #include "ui/accessibility/platform/ax_platform.h"
+ #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
+@@ -702,6 +703,8 @@
+       CHECK_NE(dragged_view->parent(), this);
+       AddChildViewRaw(dragged_view);
+       dragged_view->set_dragging(true);
++      // Elvind (ADR 10, "Trascina"): the tab lifts over a soft shadow.
++      elvind::tabs::Lift(dragged_view, true);
+       if (TabGroupHeader* header =
+               views::AsViewClass<TabGroupHeader>(dragged_view)) {
+         tab_strip_->tab_container_->GetGroupViews(header->group().value())
+@@ -947,6 +950,7 @@
+       AnimationProgressed(animation);
+       slot_view_->set_animating(false);
+       slot_view_->set_dragging(false);
++      elvind::tabs::Lift(base::to_address(slot_view_), false);
+       tab_container_->ReturnTabSlotView(base::to_address(slot_view_));
+     }
+ 

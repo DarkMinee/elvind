@@ -1,0 +1,9 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 2,
+MOVE_TO, 5, 12,
+LINE_TO, 10, 17,
+LINE_TO, 19, 7,

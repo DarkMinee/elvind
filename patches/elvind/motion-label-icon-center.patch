@@ -1,0 +1,19 @@
+Elvind: the icon of a permission stays centered while its text is shown; it sat
+4 px too low until the text was gone (ADR 10).
+
+diff --git a/chrome/browser/ui/views/location_bar/standard_icon_label_bubble_layout_strategy.cc b/chrome/browser/ui/views/location_bar/standard_icon_label_bubble_layout_strategy.cc
+--- a/chrome/browser/ui/views/location_bar/standard_icon_label_bubble_layout_strategy.cc
++++ b/chrome/browser/ui/views/location_bar/standard_icon_label_bubble_layout_strategy.cc
+@@ -95,8 +95,10 @@
+   const int image_x_with_label =
+       image_x + host->GetWidthBetween(
+                     0, host->expanded_label_additional_insets_.leading());
+-  const gfx::Rect image_bounds_with_label(image_x_with_label, 0, image_width,
+-                                          height);
++  // Elvind: centered like without a label (`image_y`, not 0), otherwise the
++  // icon sits lower for as long as the label is there.
++  const gfx::Rect image_bounds_with_label(image_x_with_label, image_y,
++                                          image_width, height);
+ 
+   // Compute the label bounds. The label gets whatever size is left over after
+   // accounting for the preferred image width and padding amounts. Note that if
