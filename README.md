@@ -40,18 +40,34 @@ tabs, menus and downloads.
 
 - Search and tabs on **one compact row**, or the address bar on a row of its own.
 - **Vertical tabs**, on the left or on the right: as wide as their titles, at a
-  fixed width, or icons that open when you hover over them.
+  fixed width, or icons only.
+- Tab groups with a name, a colour and an icon.
+- A **new tab page** with two animated backgrounds, Aurora and Silk, each with a
+  night and a day version.
 - Tab width, rounded corners, bookmarks bar and address bar can all be adjusted.
 - Closing the last tab doesn't close the browser, unless you want it to.
 
+### Your accounts, your devices
+
+- **Sync without an account**: a 24-word code links your devices. Bookmarks,
+  passwords, settings, extensions and open tabs are encrypted on your device, so
+  the server cannot read them. History is not synced yet.
+- **Containers**: tabs of the same window with separate sign-ins, to use two
+  accounts of one site side by side. A site can always open in the same container.
+
+Both are off until you turn them on in Settings.
+
 ### Ready from the first start
 
+- A **guided first run**: import, theme, background, search engine, shield level.
 - **Ads and trackers blocked** without an extension, with
   [adblock-rust](https://github.com/brave/adblock-rust), the engine made by Brave.
   The shield next to the address bar controls each site.
 - **Import** from Chrome, Edge, Brave, Opera, Vivaldi and Firefox.
 - **Extensions** from the Chrome Web Store.
+- **Settings** that are easy to search, with a live preview of how Elvind will look.
 - **Automatic updates**, which you can turn off.
+- In English, Italian, Spanish, French, German and Brazilian Portuguese.
 
 ## Download
 
@@ -63,8 +79,9 @@ You need Windows 10 or 11, 64-bit.
    `_installer.exe`.
 2. Open it. Windows may say "Windows protected your PC", because the beta is not
    digitally signed yet: click **More info**, then **Run anyway**.
-3. Choose whether to install Elvind just for you (no administrator rights needed)
-   or for everyone on the PC.
+3. Click **Install**. Under **Options** you can choose the folder, the language and
+   whether to install Elvind just for you (no administrator rights needed) or for
+   everyone on the PC.
 
 From then on, Elvind looks for a new version once a day and updates itself. To
 check your download, compare it with the `.sha256` file next to the installer.
@@ -76,10 +93,13 @@ There are no versions for Android, Linux, macOS or iOS yet: see the
 
 - **Third-party cookies are blocked** by default; the shield can allow them for
   a site.
-- **No Google account, sync, translation or AI features.** Much of this work
-  comes from [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium).
+- **No Google account, Google sync, Google translation or AI features.** Much of
+  this work comes from [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium).
 - **No usage statistics or crash reports** are sent.
 - **DuckDuckGo** is the default search engine. You can change it.
+
+If you turn on sync, your encrypted data goes through Elvind's own server, whose
+code is in [sync-server](sync-server).
 
 What still goes over the network by itself: updates of Elvind (from GitHub), of
 the filter lists, of extensions and of a few Chromium components, such as the one
@@ -94,9 +114,8 @@ ad blocker, takes its place in part. The details are in
 - [x] Built-in ad and tracker blocking
 - [x] Animations for tabs, menus, downloads, bookmarks and permissions
 - [x] First public beta, with installer and automatic updates
-- [ ] **Next beta:** sync between devices with end-to-end encryption and no
-      account, containers to keep two accounts of the same site open, a new tab
-      page with animated backgrounds, simpler settings and a new installer
+- [x] Second beta: sync, containers, new tab page, new settings, new installer
+- [ ] History sync
 - [ ] Digitally signed installer
 - [ ] Android
 - [ ] Linux and macOS, then iOS
@@ -117,12 +136,13 @@ in the middle is helium, in the violet of its glow in a discharge tube
 Elvind è un browser open source basato su Chromium: veloce, pulito e con
 animazioni curate una per una. Blocca da subito pubblicità e tracciatori, mette
 ricerca e schede su una sola riga (o le schede in verticale) e importa i dati
-dagli altri browser. È in beta e per ora funziona su Windows 10 e 11.
+dagli altri browser. Sincronizza i dispositivi senza account, con un codice di 24
+parole, e con i contenitori tiene aperti due account dello stesso sito. È in beta e per ora funziona su Windows 10 e 11.
 
 **[Scarica l'ultima versione per Windows](https://github.com/DarkMinee/elvind/releases/latest)**: nella pagina che si apre, sotto
 *Assets*, scegli il file che finisce con `_installer.exe`. Se Windows mostra
 "Windows ha protetto il PC", clicca **Ulteriori informazioni** e poi **Esegui
-comunque**: la beta non è ancora firmata digitalmente.
+comunque**: la beta non è ancora firmata digitalmente. Poi clicca **Installa**.
 
 ## How it is made
 
@@ -161,7 +181,7 @@ recommended, Visual Studio 2026 with "Desktop development with C++" and
 with "Debugging Tools for Windows". Visual Studio and the SDK may be installed
 on any drive: `scripts\toolchain.ps1` finds them and tells the build where they are.
 
-The code of a beta is at its tag, for example `git checkout v158.0.8127.10701`.
+The code of a beta is at its tag, for example `git checkout v158.0.8127.10703`.
 `main` may be behind it while new work is still being tried on other branches.
 
 ```powershell
