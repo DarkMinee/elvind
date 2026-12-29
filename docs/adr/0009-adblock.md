@@ -72,8 +72,10 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   against the classes and ids found in the page.
   They are read when the page has arrived, so the empty box of a blocked ad
   can stay in sight until then. With `ElvindEarlyGenericHiding` (off until it
-  has been measured) the tab's page is also read while it arrives, and the
-  boxes are hidden as they appear.
+  has been measured) the tab's page is also read while it arrives, at
+  most five times in a little more than a second and 3000 elements at a time,
+  because every look takes time from the page. Boxes found then are hidden at
+  once, the others when the page has arrived.
 - **Shield.** At the far right of the toolbar, before the menu, with a bar
   that keeps it apart from the extensions. Outline only, in the "Elio"
   gradient (violet #8B5CF6 to peach #FFA985); grey and crossed out when

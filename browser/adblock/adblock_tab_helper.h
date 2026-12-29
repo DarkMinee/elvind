@@ -80,9 +80,9 @@ class AdblockTabHelper
   void CollectClassesAndIds(content::RenderFrameHost* frame);
   void OnClassesAndIds(content::GlobalRenderFrameHostId frame_id,
                        base::Value result);
-  // While the page is still arriving: looks up the classes and ids added
-  // since the last time, hides what the generic rules name and comes back a
-  // little later, until the whole page is there.
+  // While the page is still arriving: a few times, looks up the classes and
+  // ids added since the last time and hides what the generic rules name.
+  void ScheduleEarlyLook(content::RenderFrameHost* frame);
   void LookForClassesEarly(content::WeakDocumentPtr document);
   void OnEarlyClassesAndIds(content::WeakDocumentPtr document,
                             base::Value result);
