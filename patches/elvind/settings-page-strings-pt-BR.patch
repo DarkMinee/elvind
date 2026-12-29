@@ -4,7 +4,7 @@ scripts/make-settings-strings.py from browser/settings/strings.txt.
 diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/resources/generated_resources_pt-BR.xtb
 --- a/chrome/app/resources/generated_resources_pt-BR.xtb
 +++ b/chrome/app/resources/generated_resources_pt-BR.xtb
-@@ -1,6 +1,318 @@
+@@ -1,6 +1,321 @@
  <?xml version="1.0" ?>
  <!DOCTYPE translationbundle>
  <translationbundle lang="pt-BR">
@@ -165,6 +165,9 @@ diff --git a/chrome/app/resources/generated_resources_pt-BR.xtb b/chrome/app/res
 +<translation id="3117601839580647940">Padrão</translation>
 +<translation id="6412006977539070219">Agressivo</translation>
 +<translation id="2117840946869455773">Vale com o bloqueio ativado</translation>
++<translation id="6428176955431444683">Ocultar os avisos de cookies</translation>
++<translation id="5296306466432664437">Sem nunca aceitá-los; em alguns sites podem continuar</translation>
++<translation id="1537991729932748673">Vale com o bloqueio ativado, no nível Padrão; Agressivo já os oculta</translation>
 +<translation id="3103847193816456957">Mostrar quantos itens bloqueou</translation>
 +<translation id="8315852395538085254">Vale com o bloqueio ativado e o escudo na barra</translation>
 +<translation id="7220128828855586689">Sites com proteções diferentes</translation>

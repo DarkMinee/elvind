@@ -15,6 +15,7 @@ page of Chromium, unchanged.
 | Privacy: cookies page: sites with an exception → | Privacy > Scudo > Siti, liste e regole |
 | Privacy: do not track, universal opt-out (if) | Privacy > Sicurezza > Altre opzioni |
 | Privacy: ad blocker switch, level, count | Privacy > Scudo |
+| New: hide cookie notices | Privacy > Scudo |
 | Privacy: show the shield | Schede e barre > Pulsanti nella barra |
 | Privacy: sites without blocking, filter lists, own rules | Privacy > Scudo > Siti, liste e regole |
 | Privacy: safety check → | Privacy > Sicurezza > Altre opzioni |

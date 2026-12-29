@@ -827,6 +827,15 @@ function privacy(): Group[] {
           why: 'BlockingWhy',
           words: 'WordsAdblock',
         },
+        toggle('adblock-cookie-notices', 'HideCookieNotices',
+               'elvind.adblock.hide_cookie_notices', {
+                 sub: 'HideCookieNoticesSub',
+                 reads: ['elvind.adblock.aggressive'],
+                 applies: s =>
+                     blocking(s) && s.get('elvind.adblock.aggressive') !== true,
+                 why: 'HideCookieNoticesWhy',
+                 words: 'WordsAdblock',
+               }),
         toggle('adblock-count', 'AdblockCount', 'elvind.adblock.show_count', {
           reads: ['elvind.adblock.show_shield'],
           applies: s =>

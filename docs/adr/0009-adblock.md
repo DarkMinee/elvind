@@ -46,6 +46,14 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   `elvind.adblock.custom_rules`), shared by all profiles like the engine;
   saving the lists downloads them all again, saving the rules rebuilds the
   engine from the copies on disk.
+- **Cookie notices.** "Hide cookie notices" (`elvind.adblock.hide_cookie_notices`
+  in Local State, off by default; in the shield and in Settings) adds EasyList
+  Cookie and uBlock Cookie Notices; the Aggressive level always has them.
+  Elvind never answers a notice: from these two lists it drops every scriptlet
+  (`##+js(...)`), because on many sites they press "Accept" or store the
+  consent, and keeps the rules that hide and block. A notice that only a
+  scriptlet would close therefore stays. For a few sites Elvind has rules of
+  its own (`kCookieNoticeRules`).
 - **Scriptlets and redirect resources.** uBlock Origin's scriptlets
   (`##+js(...)`) and the harmless files of its `$redirect` rules are built
   from the uBlock release in `ublock-origin.txt` (tag and sha256) by
@@ -69,7 +77,9 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   `ERR_BLOCKED_BY_CLIENT`, blocked frames get an empty page.
 - **Element hiding.** After each navigation a style sheet with the site's
   selectors is added in an isolated world; the generic selectors are matched
-  against the classes and ids found in the page.
+  against the classes and ids found in the page. `:style(...)` rules, which
+  for example let a page scroll again, are added as they are if they are
+  plain CSS.
   They are read when the page has arrived, so the empty box of a blocked ad
   can stay in sight until then. With `ElvindEarlyGenericHiding` (off until it
   has been measured) the tab's page is also read while it arrives, at
@@ -100,7 +110,7 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
 - Updating adblock-rust means updating `rust-crates.txt` and regenerating the
   patch with gnrt.
 - Not yet: uBlock's procedural cosmetic filters (`:has-text()`,
-  `:upward()`…), which adblock-rust returns separately and Elvind does not
-  apply; scriptlets marked for uBlock's isolated world run in the main
+  `:upward()`…), which adblock-rust returns separately; Elvind applies only
+  those that are plain CSS; scriptlets marked for uBlock's isolated world run in the main
   world. Badware risks blocks harmful sites only while ad blocking is on
   for them; it is not a full replacement for Safe Browsing.

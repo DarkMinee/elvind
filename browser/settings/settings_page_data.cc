@@ -45,6 +45,7 @@ constexpr const char* kPrefs[] = {
     "download_bubble.partial_view_enabled",
     "elvind.adblock.aggressive",
     "elvind.adblock.enabled",
+    "elvind.adblock.hide_cookie_notices",
     "elvind.adblock.show_count",
     "elvind.ntp.show_shortcuts",
     "elvind.startup.start_with_windows",

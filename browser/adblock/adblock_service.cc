@@ -54,19 +54,37 @@ constexpr auto kFilterLists = std::to_array<BuiltInList>({
     {"https://ublockorigin.github.io/uAssets/filters/unbreak.txt", true},
 });
 
-// Added at the "Aggressive" level: cookie banners and other annoyances.
-constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
+// Added when cookie notices are hidden, and at the "Aggressive" level. Only
+// their hiding and blocking rules are used: with their scriptlets they press
+// "Accept", or store the consent, on hundreds of sites, and Elvind never
+// answers a notice for the user.
+constexpr auto kCookieNoticeLists = std::to_array<BuiltInList>({
     {"https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", false},
     {"https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt",
-     true},
+     false},
+});
+
+// Elvind's own rules, added to those lists: sites where they only answer the
+// notice.
+constexpr char kCookieNoticeRules[] =
+    "corriere.it,gazzetta.it,oggi.it##.privacy-cp-wall\n"
+    "corriere.it,gazzetta.it,oggi.it##html:style(overflow: auto "
+    "!important)\n"
+    "corriere.it,gazzetta.it,oggi.it##body:style(overflow: auto "
+    "!important)\n";
+
+// Added at the "Aggressive" level only: other annoyances.
+constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
     {"https://ublockorigin.github.io/uAssets/filters/annoyances-others.txt",
      true},
 });
 
-// Bump when kFilterLists or the engine changes, so that the saved engine
-// is rebuilt. One engine per blocking level.
+// Bump when the lists or the engine change, so that the saved engine is
+// rebuilt. One engine per blocking level, and one for the Standard level with
+// cookie notices hidden.
 constexpr char kEngineFile[] = "engine-2.dat";
-constexpr char kAggressiveEngineFile[] = "engine-2-aggressive.dat";
+constexpr char kCookieNoticesEngineFile[] = "engine-3-cookie-notices.dat";
+constexpr char kAggressiveEngineFile[] = "engine-3-aggressive.dat";
 constexpr char kResourcesFile[] = "elvind_adblock_resources.json";
 constexpr size_t kMaxCustomLists = 20;
 constexpr base::TimeDelta kUpdateInterval = base::Hours(24);
@@ -156,6 +174,7 @@ std::pair<std::unique_ptr<AdblockService::EngineBox>, bool> LoadCachedEngine(
 struct ListInput {
   std::string url;
   bool trusted = false;
+  bool hide_only = false;
   std::string text;
 };
 
@@ -171,6 +190,8 @@ std::unique_ptr<AdblockService::EngineBox> BuildEngine(
   base::CreateDirectory(dir);
   rust::Vec<rust::String> lists;
   rust::Vec<uint8_t> trusted;
+  rust::Vec<uint8_t> hide_only;
+  bool cookie_notices = false;
   for (ListInput& input : inputs) {
     base::FilePath file = dir.AppendASCII(ListFileName(input.url));
     std::string text = std::move(input.text);
@@ -181,15 +202,24 @@ std::unique_ptr<AdblockService::EngineBox> BuildEngine(
     }
     lists.push_back(rust::String::lossy(text));
     trusted.push_back(input.trusted ? 1 : 0);
+    hide_only.push_back(input.hide_only ? 1 : 0);
+    cookie_notices |= input.hide_only;
   }
   if (lists.empty()) {
     return nullptr;
   }
+  if (cookie_notices) {
+    lists.push_back(rust::String(kCookieNoticeRules));
+    trusted.push_back(0);
+    hide_only.push_back(1);
+  }
   if (!custom_rules.empty()) {
     lists.push_back(rust::String::lossy(custom_rules));
     trusted.push_back(0);
+    hide_only.push_back(0);
   }
-  rust::Box<ffi::Engine> engine = ffi::engine_from_lists(lists, trusted);
+  rust::Box<ffi::Engine> engine =
+      ffi::engine_from_lists(lists, trusted, hide_only);
   rust::Vec<uint8_t> data = engine->serialize();
   // SAFETY: rust::Vec owns `size()` bytes at `data()`.
   base::WriteFile(dir.AppendASCII(engine_file),
@@ -226,9 +256,11 @@ AdblockService::AdblockService() {
     local_state_registrar_.Add(
         kCustomRulesPref, base::BindRepeating(&AdblockService::RebuildFromDisk,
                                               base::Unretained(this)));
-    local_state_registrar_.Add(
-        kAggressivePref, base::BindRepeating(&AdblockService::OnLevelChanged,
-                                             base::Unretained(this)));
+    for (const char* pref : {kAggressivePref, kHideCookieNoticesPref}) {
+      local_state_registrar_.Add(
+          pref, base::BindRepeating(&AdblockService::OnLevelChanged,
+                                    base::Unretained(this)));
+    }
   }
   Start();
 }
@@ -268,7 +300,13 @@ std::vector<AdblockService::ListSource> AdblockService::GetListSources()
   if (!local_state) {
     return sources;
   }
-  if (local_state->GetBoolean(kAggressivePref)) {
+  const bool aggressive = local_state->GetBoolean(kAggressivePref);
+  if (aggressive || local_state->GetBoolean(kHideCookieNoticesPref)) {
+    for (const BuiltInList& list : kCookieNoticeLists) {
+      sources.push_back({list.url, list.trusted, /*hide_only=*/true});
+    }
+  }
+  if (aggressive) {
     for (const BuiltInList& list : kAggressiveLists) {
       sources.push_back({list.url, list.trusted});
     }
@@ -297,8 +335,14 @@ std::string AdblockService::GetCustomRules() const {
 std::string AdblockService::GetEngineFile() const {
   PrefService* local_state =
       g_browser_process ? g_browser_process->local_state() : nullptr;
-  return local_state && local_state->GetBoolean(kAggressivePref)
-             ? kAggressiveEngineFile
+  if (!local_state) {
+    return kEngineFile;
+  }
+  if (local_state->GetBoolean(kAggressivePref)) {
+    return kAggressiveEngineFile;
+  }
+  return local_state->GetBoolean(kHideCookieNoticesPref)
+             ? kCookieNoticesEngineFile
              : kEngineFile;
 }
 
@@ -415,6 +459,7 @@ void AdblockService::BuildFrom(std::vector<std::string> downloaded) {
   std::vector<ListInput> inputs;
   for (size_t i = 0; i < sources_.size(); ++i) {
     inputs.push_back({sources_[i].url, sources_[i].trusted,
+                      sources_[i].hide_only,
                       i < downloaded.size() ? std::move(downloaded[i])
                                             : std::string()});
   }

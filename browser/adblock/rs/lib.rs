@@ -6,6 +6,7 @@
 
 use std::collections::HashSet;
 
+use adblock::cosmetic_filter_cache::ProceduralOrActionFilter;
 use adblock::lists::ParseOptions;
 use adblock::request::Request;
 use adblock::resources::{PermissionMask, Resource};
@@ -29,6 +30,8 @@ mod ffi {
     struct CosmeticResources {
         /// CSS selectors to hide on this page.
         hide_selectors: Vec<String>,
+        /// CSS rules to add to this page as they are (`:style(...)` rules).
+        style_rules: Vec<String>,
         /// Class and id selectors exempt from generic hiding, passed back to
         /// `hidden_class_id_selectors`.
         exceptions: Vec<String>,
@@ -56,8 +59,13 @@ mod ffi {
 
         /// Builds an engine from filter lists in Adblock Plus syntax.
         /// `trusted[i]` is 1 if list `i` may use trusted scriptlets (the
-        /// lists of uBlock Origin itself).
-        fn engine_from_lists(lists: &Vec<String>, trusted: &Vec<u8>) -> Box<Engine>;
+        /// lists of uBlock Origin itself). `hide_only[i]` is 1 if the
+        /// scriptlets of list `i` are left out: it can only hide and block.
+        fn engine_from_lists(
+            lists: &Vec<String>,
+            trusted: &Vec<u8>,
+            hide_only: &Vec<u8>,
+        ) -> Box<Engine>;
 
         /// Loads an engine saved with `serialize`. Returns false if the data
         /// is from another version or damaged.
@@ -108,14 +116,44 @@ fn init_domain_resolver() {
     let _ = adblock::url_parser::set_domain_resolver(Box::new(ChromiumResolver));
 }
 
-fn engine_from_lists(lists: &Vec<String>, trusted: &Vec<u8>) -> Box<Engine> {
+/// The rules of `list` without its scriptlets (`##+js(...)`).
+fn without_scriptlets(list: &str) -> String {
+    list.lines().filter(|line| !line.contains("#+js(")).collect::<Vec<_>>().join("\n")
+}
+
+/// The CSS rule of a `:style(...)` rule, given as the engine's JSON; `None`
+/// for the rules that need more than CSS, which Elvind does not apply.
+fn style_rule(action: &str) -> Option<String> {
+    let (selector, style) =
+        serde_json::from_str::<ProceduralOrActionFilter>(action).ok()?.as_css()?;
+    // The rule must stay one rule, and never load anything.
+    let unsafe_style = style.contains(['{', '}', '\\', '@'])
+        || style.contains("/*")
+        || style.to_ascii_lowercase().contains("url(")
+        || style.to_ascii_lowercase().contains("image-set(");
+    if unsafe_style || selector.contains(['{', '}']) {
+        return None;
+    }
+    Some(format!("{selector}{{{style}}}"))
+}
+
+fn engine_from_lists(
+    lists: &Vec<String>,
+    trusted: &Vec<u8>,
+    hide_only: &Vec<u8>,
+) -> Box<Engine> {
     let mut filter_set = FilterSet::new(false);
     for (i, list) in lists.iter().enumerate() {
         let mut options = ParseOptions::default();
         if trusted.get(i).copied().unwrap_or(0) != 0 {
             options.permissions = PermissionMask::from_bits(1);
         }
-        filter_set.add_filter_list(list.clone(), options);
+        let list = if hide_only.get(i).copied().unwrap_or(0) != 0 {
+            without_scriptlets(list)
+        } else {
+            list.clone()
+        };
+        filter_set.add_filter_list(list, options);
     }
     Box::new(Engine { engine: AdblockEngine::new_with_filter_set(filter_set) })
 }
@@ -168,6 +206,11 @@ impl Engine {
         let resources = self.engine.url_cosmetic_resources(url);
         ffi::CosmeticResources {
             hide_selectors: resources.hide_selectors.into_iter().collect(),
+            style_rules: resources
+                .procedural_actions
+                .iter()
+                .filter_map(|action| style_rule(action))
+                .collect(),
             exceptions: resources.exceptions.into_iter().collect(),
             generichide: resources.generichide,
             injected_script: resources.injected_script,

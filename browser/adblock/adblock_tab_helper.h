@@ -88,6 +88,8 @@ class AdblockTabHelper
                             base::Value result);
   void InjectCss(content::RenderFrameHost* frame,
                  const std::vector<std::string>& selectors);
+  void InjectStyleSheet(content::RenderFrameHost* frame,
+                        const std::string& css);
   void NotifyObservers();
 
   int blocked_count_ = 0;

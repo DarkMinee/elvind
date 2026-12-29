@@ -81,6 +81,9 @@ class AdblockService {
     std::string url;
     // May use trusted scriptlets: the lists of uBlock Origin itself.
     bool trusted = false;
+    // Its scriptlets are left out: the lists against cookie notices, which
+    // would press "Accept" on some sites.
+    bool hide_only = false;
   };
 
   void Start();
@@ -97,7 +100,8 @@ class AdblockService {
   void BuildFrom(std::vector<std::string> downloaded);
   void OnEngineBuilt(std::unique_ptr<EngineBox> engine);
   void OnCustomListsChanged();
-  // The blocking level changed: builds the engine of the new level.
+  // The blocking level, or whether cookie notices are hidden, changed:
+  // builds the engine for it.
   void OnLevelChanged();
   // The file the engine of the current level is saved in.
   std::string GetEngineFile() const;

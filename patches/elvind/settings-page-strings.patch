@@ -4,7 +4,7 @@ scripts/make-settings-strings.py from browser/settings/strings.txt.
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1,6 +1,943 @@
+@@ -1,6 +1,952 @@
  <?xml version="1.0" encoding="utf-8"?>
  <!-- Settings-specific strings (included from generated_resources.grd). -->
  <grit-part>
@@ -479,6 +479,15 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 +    </message>
 +    <message name="IDS_ELVIND_SET_BLOCKING_WHY" desc="Settings of Elvind: Blocking Why" meaning="Elvind settings: Blocking Why">
 +      Applies with blocking on
++    </message>
++    <message name="IDS_ELVIND_SET_HIDE_COOKIE_NOTICES" desc="Settings of Elvind: Hide Cookie Notices" meaning="Elvind settings: Hide Cookie Notices">
++      Hide cookie notices
++    </message>
++    <message name="IDS_ELVIND_SET_HIDE_COOKIE_NOTICES_SUB" desc="Settings of Elvind: Hide Cookie Notices Sub" meaning="Elvind settings: Hide Cookie Notices Sub">
++      Without ever accepting them; on some sites they may stay
++    </message>
++    <message name="IDS_ELVIND_SET_HIDE_COOKIE_NOTICES_WHY" desc="Settings of Elvind: Hide Cookie Notices Why" meaning="Elvind settings: Hide Cookie Notices Why">
++      Applies with blocking on, at the Standard level; Aggressive already hides them
 +    </message>
 +    <message name="IDS_ELVIND_SET_ADBLOCK_COUNT" desc="Settings of Elvind: Adblock Count" meaning="Elvind settings: Adblock Count">
 +      Show how many items it blocked

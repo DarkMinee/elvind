@@ -335,6 +335,14 @@ void AdblockTabHelper::InjectHideSelectors(
     content::RenderFrameHost* frame,
     const ffi::CosmeticResources& resources) {
   DocumentRules::CreateForCurrentDocument(frame, resources);
+  if (!resources.style_rules.empty()) {
+    std::string css;
+    for (const rust::String& rule : resources.style_rules) {
+      css.append(rule.data(), rule.size());
+      css += '\n';
+    }
+    InjectStyleSheet(frame, css);
+  }
   if (resources.hide_selectors.empty()) {
     return;
   }
@@ -456,6 +464,11 @@ void AdblockTabHelper::InjectCss(content::RenderFrameHost* frame,
     css += selector;
     css += "{display:none!important}\n";
   }
+  InjectStyleSheet(frame, css);
+}
+
+void AdblockTabHelper::InjectStyleSheet(content::RenderFrameHost* frame,
+                                        const std::string& css) {
   std::string script = kInjectCssScript;
   std::string quoted = base::GetQuotedJSONString(css);
   size_t pos = script.find("$1");
