@@ -121,6 +121,18 @@ fn without_scriptlets(list: &str) -> String {
     list.lines().filter(|line| !line.contains("#+js(")).collect::<Vec<_>>().join("\n")
 }
 
+/// The rules of `list` without the scriptlets that press a button of a consent
+/// notice: some are in lists that are not about cookies (bbc.com).
+fn without_consent_clicks(list: &str) -> String {
+    list.lines()
+        .filter(|line| {
+            !(line.contains("#+js(trusted-click-element")
+                && line.to_ascii_lowercase().contains("consent"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The CSS rule of a `:style(...)` rule, given as the engine's JSON; `None`
 /// for the rules that need more than CSS, which Elvind does not apply.
 fn style_rule(action: &str) -> Option<String> {
@@ -151,7 +163,7 @@ fn engine_from_lists(
         let list = if hide_only.get(i).copied().unwrap_or(0) != 0 {
             without_scriptlets(list)
         } else {
-            list.clone()
+            without_consent_clicks(list)
         };
         filter_set.add_filter_list(list, options);
     }

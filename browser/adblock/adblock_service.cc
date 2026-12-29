@@ -68,9 +68,7 @@ constexpr auto kCookieNoticeLists = std::to_array<BuiltInList>({
 // notice.
 constexpr char kCookieNoticeRules[] =
     "corriere.it,gazzetta.it,oggi.it##.privacy-cp-wall\n"
-    "corriere.it,gazzetta.it,oggi.it##html:style(overflow: auto "
-    "!important)\n"
-    "corriere.it,gazzetta.it,oggi.it##body:style(overflow: auto "
+    "corriere.it,gazzetta.it,oggi.it##body.noScroll:style(position: static "
     "!important)\n";
 
 // Added at the "Aggressive" level only: other annoyances.

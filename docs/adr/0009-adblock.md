@@ -52,7 +52,8 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   Elvind never answers a notice: from these two lists it drops every scriptlet
   (`##+js(...)`), because on many sites they press "Accept" or store the
   consent, and keeps the rules that hide and block. A notice that only a
-  scriptlet would close therefore stays. For a few sites Elvind has rules of
+  scriptlet would close therefore stays. From the other lists it drops the
+  scriptlets that click a consent button. For a few sites Elvind has rules of
   its own (`kCookieNoticeRules`).
 - **Scriptlets and redirect resources.** uBlock Origin's scriptlets
   (`##+js(...)`) and the harmless files of its `$redirect` rules are built
