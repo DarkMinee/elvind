@@ -22,7 +22,7 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_te
  #include "third_party/blink/renderer/core/testing/null_execution_context.h"
  #include "third_party/blink/renderer/core/testing/page_test_base.h"
  #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
-@@ -620,6 +622,137 @@ TEST_P(HTMLDocumentParserThreadedPreloadYieldModeScannerTest,
+@@ -620,6 +622,138 @@ TEST_P(HTMLDocumentParserThreadedPreloadYieldModeScannerTest,
    }
  }
  
@@ -44,10 +44,11 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_te
 +    HTMLDocumentParser::ResetCachedFeaturesForTesting();
 +  }
 +
-+  // `feature` as in --enable-features, empty for none.
++  // `feature` as in --enable-features, empty to turn it off.
 +  HTMLDocumentParser* StartPage(const char* feature,
 +                                const char* url = "https://a.test/") {
-+    features_.InitFromCommandLine(feature, "");
++    features_.InitFromCommandLine(
++        feature, *feature ? "" : "ElvindSmallPiecesUntilPaint");
 +    HTMLDocumentParser::ResetCachedFeaturesForTesting();
 +    GetDocument().SetURL(KURL(url));
 +    GetDocument().Fetcher()->EnableIsPreloadedForTest();
