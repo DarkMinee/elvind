@@ -1,0 +1,121 @@
+Elvind: tests of the small pieces until the first paint: they end at the
+paint, after the most bytes and after the longest time, and are not used when
+the feature is off (see small-pieces-loader.patch).
+
+diff --git a/third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader_unittest.cc b/third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader_unittest.cc
+--- a/third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader_unittest.cc
++++ b/third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader_unittest.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader.h"
+ 
+ #include <string_view>
++#include <vector>
+ 
+ #include "base/containers/span.h"
+ #include "base/functional/bind.h"
+@@ -127,6 +128,10 @@ class NavigationBodyLoaderTest : public ::testing::Test,
+     ASSERT_TRUE(expecting_data_received_);
+     did_receive_data_ = true;
+     data_received_ += std::string(data.data(), data.size());
++    pieces_received_.push_back(data.size());
++    if (pieces_received_.size() == pieces_until_paint_) {
++      waiting_for_paint_ = false;
++    }
+     TakeActions();
+     if (run_loop_)
+       run_loop_->Quit();
+@@ -162,6 +167,10 @@ class NavigationBodyLoaderTest : public ::testing::Test,
+     return std::move(process_background_data_callback_);
+   }
+ 
++  bool IsWaitingForFirstContentfulPaint() const override {
++    return waiting_for_paint_;
++  }
++
+   void TakeActions() {
+     if (!buffer_to_write_.empty()) {
+       std::string buffer = buffer_to_write_;
+@@ -245,6 +254,11 @@ class NavigationBodyLoaderTest : public ::testing::Test,
+   bool toggle_defers_loading_ = false;
+   bool destroy_loader_ = false;
+   std::string data_received_;
++  // Elvind: the size of every piece, whether the page still has to paint, and
++  // after how many pieces it does (0: never).
++  std::vector<size_t> pieces_received_;
++  bool waiting_for_paint_ = false;
++  size_t pieces_until_paint_ = 0;
+   std::optional<WebURLError> error_;
+   ProcessBackgroundDataCallback process_background_data_callback_;
+ };
+@@ -309,6 +323,71 @@ TEST_F(NavigationBodyLoaderTest, DataReceived) {
+   EXPECT_EQ("hello", TakeDataReceived());
+ }
+ 
++// Elvind: small pieces until the first contentful paint.
++TEST_F(NavigationBodyLoaderTest, LargePiecesWithoutTheFeature) {
++  waiting_for_paint_ = true;
++  CreateBodyLoader();
++  Write("0123456789");
++  ExpectDataReceived();
++  StartLoading();
++  Wait();
++  EXPECT_THAT(pieces_received_, ElementsAre(10));
++}
++
++TEST_F(NavigationBodyLoaderTest, SmallPiecesUntilPaint) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine(
++      "ElvindSmallPiecesUntilPaint:piece_size/2/max_time/1h", "");
++  waiting_for_paint_ = true;
++  pieces_until_paint_ = 2;
++  CreateBodyLoader();
++  Write("0123456789");
++  ExpectDataReceived();
++  StartLoading();
++  Wait();
++  EXPECT_EQ("0123456789", TakeDataReceived());
++  EXPECT_THAT(pieces_received_, ElementsAre(2, 2, 6));
++}
++
++TEST_F(NavigationBodyLoaderTest, SmallPiecesStopAtMaxBytes) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine(
++      "ElvindSmallPiecesUntilPaint:piece_size/2/max_bytes/4/max_time/1h", "");
++  waiting_for_paint_ = true;
++  CreateBodyLoader();
++  Write("0123456789");
++  ExpectDataReceived();
++  StartLoading();
++  Wait();
++  EXPECT_EQ("0123456789", TakeDataReceived());
++  EXPECT_THAT(pieces_received_, ElementsAre(2, 2, 6));
++}
++
++TEST_F(NavigationBodyLoaderTest, SmallPiecesStopAtMaxTime) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine(
++      "ElvindSmallPiecesUntilPaint:piece_size/2/max_time/0", "");
++  waiting_for_paint_ = true;
++  CreateBodyLoader();
++  Write("0123456789");
++  ExpectDataReceived();
++  StartLoading();
++  Wait();
++  EXPECT_THAT(pieces_received_, ElementsAre(10));
++}
++
++TEST_F(NavigationBodyLoaderTest, LargePiecesWhenNotWaitingForPaint) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine(
++      "ElvindSmallPiecesUntilPaint:piece_size/2/max_time/1h", "");
++  CreateBodyLoader();
++  Write("0123456789");
++  ExpectDataReceived();
++  StartLoading();
++  Wait();
++  EXPECT_THAT(pieces_received_, ElementsAre(10));
++}
++
+ TEST_F(NavigationBodyLoaderTest, DataReceivedFromDataReceived) {
+   CreateBodyLoader();
+   StartLoading();

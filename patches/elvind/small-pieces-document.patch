@@ -1,0 +1,39 @@
+Elvind: the document tells its loader whether it still has to draw its first
+content: only an HTML page in the tab itself, until its first contentful paint
+(see small-pieces-loader.patch).
+
+diff --git a/third_party/blink/renderer/core/loader/document_loader.cc b/third_party/blink/renderer/core/loader/document_loader.cc
+--- a/third_party/blink/renderer/core/loader/document_loader.cc
++++ b/third_party/blink/renderer/core/loader/document_loader.cc
+@@ -142,6 +142,7 @@
+ #include "third_party/blink/renderer/core/page/focus_controller.h"
+ #include "third_party/blink/renderer/core/page/frame_tree.h"
+ #include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+ #include "third_party/blink/renderer/core/performance_entry_names.h"
+ #include "third_party/blink/renderer/core/permissions_policy/document_policy_parser.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+@@ -1397,6 +1398,23 @@ DocumentLoader::TakeProcessBackgroundDataCallback() {
+       std::move(callback));
+ }
+ 
++// Elvind: only the page of the tab itself, not its frames.
++bool DocumentLoader::IsWaitingForFirstContentfulPaint() const {
++  // An MHTML archive has to be read in one go, before its document exists.
++  if (!frame_ || !frame_->IsOutermostMainFrame() ||
++      loading_main_document_from_mhtml_archive_ || MimeType() != "text/html") {
++    return false;
++  }
++  const Document* document = frame_->GetDocument();
++  if (!document) {
++    return false;
++  }
++  const PaintTiming* timing = PaintTiming::From(*document);
++  return !timing ||
++         timing->FirstContentfulPaintRenderedButNotPresentedAsMonotonicTime()
++             .is_null();
++}
++
+ void DocumentLoader::BodyDataReceivedImpl(BodyData& data) {
+   TRACE_EVENT("loading", "DocumentLoader::BodyDataReceivedImpl",
+               perfetto::Flow::FromPointer(this));

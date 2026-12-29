@@ -1,0 +1,19 @@
+Elvind: the loader of a page's HTML can ask whether the page still has to draw
+its first content, to hand the HTML over in small pieces until then (see
+small-pieces-loader.patch).
+
+diff --git a/third_party/blink/public/platform/web_navigation_body_loader.h b/third_party/blink/public/platform/web_navigation_body_loader.h
+--- a/third_party/blink/public/platform/web_navigation_body_loader.h
++++ b/third_party/blink/public/platform/web_navigation_body_loader.h
+@@ -69,6 +69,11 @@ class BLINK_EXPORT WebNavigationBodyLoader {
+     virtual ProcessBackgroundDataCallback TakeProcessBackgroundDataCallback() {
+       return ProcessBackgroundDataCallback();
+     }
++
++    // Elvind: true while the page has drawn no content yet and drawing it
++    // early matters. The loader then hands over the body in small pieces, see
++    // NavigationBodyLoader::MaxBytesPerTask().
++    virtual bool IsWaitingForFirstContentfulPaint() const { return false; }
+   };
+ 
+   // This method fills navigation params related to the navigation request,
