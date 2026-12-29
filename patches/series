@@ -322,12 +322,9 @@ elvind/first-row-same-place.patch
 elvind/page-follows-column.patch
 elvind/row-chosen-in-vertical-tabs.patch
 # The first content of a page sooner.
-elvind/small-pieces-client.patch
-elvind/small-pieces-loader-header.patch
-elvind/small-pieces-loader.patch
-elvind/small-pieces-document-header.patch
-elvind/small-pieces-document.patch
-elvind/small-pieces-test.patch
+elvind/small-pieces-parser-header.patch
+elvind/small-pieces-parser.patch
+elvind/small-pieces-parser-test.patch
 # The settings, arranged again (ADR 17): last, over all the pages before.
 elvind/settings-page-build.patch
 elvind/settings-page-router.patch

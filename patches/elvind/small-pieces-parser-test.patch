@@ -1,0 +1,162 @@
+Elvind: tests of the small pieces until the first paint: the parser stops after
+each one, goes on by itself, takes the rest after the paint, the most bytes or
+the longest time, and the preload scanner sees the whole page at once (see
+small-pieces-parser.patch).
+
+diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc b/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
+--- a/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
++++ b/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <memory>
+ #include <optional>
++#include <string>
+ 
+ #include "base/test/run_until.h"
+ #include "base/test/scoped_feature_list.h"
+@@ -20,6 +21,7 @@
+ #include "third_party/blink/renderer/core/html/parser/text_resource_decoder.h"
+ #include "third_party/blink/renderer/core/html/parser/text_resource_decoder_builder.h"
+ #include "third_party/blink/renderer/core/loader/no_state_prefetch_client.h"
++#include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+ #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+ #include "third_party/blink/renderer/core/testing/page_test_base.h"
+ #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+@@ -620,6 +622,137 @@ TEST_P(HTMLDocumentParserThreadedPreloadYieldModeScannerTest,
+   }
+ }
+ 
++// Elvind: the parser stops after every small piece until the first contentful
++// paint, see kElvindSmallPiecesUntilPaint.
++class HTMLDocumentParserSmallPiecesTest : public PageTestBase {
++ protected:
++  HTMLDocumentParserSmallPiecesTest()
++      : PageTestBase(base::test::TaskEnvironment::TimeSource::MOCK_TIME),
++        original_force_synchronous_parsing_for_testing_(
++            Document::ForceSynchronousParsingForTesting()) {
++    Document::SetForceSynchronousParsingForTesting(false);
++  }
++
++  ~HTMLDocumentParserSmallPiecesTest() override {
++    Document::SetForceSynchronousParsingForTesting(
++        original_force_synchronous_parsing_for_testing_);
++    features_.Reset();
++    HTMLDocumentParser::ResetCachedFeaturesForTesting();
++  }
++
++  // `feature` as in --enable-features, empty for none.
++  HTMLDocumentParser* StartPage(const char* feature,
++                                const char* url = "https://a.test/") {
++    features_.InitFromCommandLine(feature, "");
++    HTMLDocumentParser::ResetCachedFeaturesForTesting();
++    GetDocument().SetURL(KURL(url));
++    GetDocument().Fetcher()->EnableIsPreloadedForTest();
++    auto* parser =
++        static_cast<HTMLDocumentParser*>(GetDocument().OpenForNavigation(
++            kAllowDeferredParsing, AtomicString("text/html"),
++            AtomicString("utf-8")));
++    // 100 paragraphs of 100 characters, then an image.
++    std::string page = "<body>";
++    for (int i = 0; i < 100; ++i) {
++      page += "<p>" + std::string(93, 'x') + "</p>";
++    }
++    page += "<img src='last.png'>";
++    parser->AppendBytes(base::as_byte_span(page));
++    return parser;
++  }
++
++  unsigned Paragraphs() {
++    return GetDocument().QuerySelectorAll(AtomicString("p"))->length();
++  }
++
++  // Runs the parser once.
++  void PumpOnce(HTMLDocumentParser* parser) {
++    parser->PumpTokenizerIfPossibleForTesting();
++  }
++
++ private:
++  const bool original_force_synchronous_parsing_for_testing_;
++  base::test::ScopedFeatureList features_;
++};
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, WholePageWithoutTheFeature) {
++  HTMLDocumentParser* parser = StartPage("");
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAfterEveryPieceUntilPaint) {
++  HTMLDocumentParser* parser =
++      StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h");
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  EXPECT_GE(Paragraphs(), 9u);
++  EXPECT_LE(Paragraphs(), 12u);
++  PumpOnce(parser);
++  EXPECT_GE(Paragraphs(), 18u);
++  EXPECT_LE(Paragraphs(), 24u);
++  PaintTiming::From(GetDocument()).MarkFirstContentfulPaint();
++  PumpOnce(parser);
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, GoesOnByItself) {
++  HTMLDocumentParser* parser =
++      StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h");
++  ScopedParserDetacher detacher(parser);
++  test::RunPendingTasks();
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, ScansAllThatArrived) {
++  HTMLDocumentParser* parser =
++      StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h");
++  ScopedParserDetacher detacher(parser);
++  // Nothing is parsed yet, but the image at the end is on its way.
++  EXPECT_EQ(0u, Paragraphs());
++  EXPECT_TRUE(GetDocument().Fetcher()->IsPreloadedForTest(
++      KURL("https://a.test/last.png")));
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAtMaxBytes) {
++  HTMLDocumentParser* parser = StartPage(
++      "ElvindSmallPiecesUntilPaint:piece_size/1000/max_bytes/1500/max_time/1h");
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  PumpOnce(parser);
++  EXPECT_LE(Paragraphs(), 24u);
++  PumpOnce(parser);
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAtMaxTime) {
++  HTMLDocumentParser* parser =
++      StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/100ms");
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  EXPECT_LE(Paragraphs(), 12u);
++  AdvanceClock(base::Milliseconds(100));
++  PumpOnce(parser);
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, NotForPagesOfTheBrowser) {
++  HTMLDocumentParser* parser =
++      StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h",
++                "chrome://settings/");
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
+ class HTMLDocumentParserThreadedPreloadScannerTest : public PageTestBase {
+  protected:
+   HTMLDocumentParserThreadedPreloadScannerTest() {

@@ -1,0 +1,164 @@
+Elvind: the HTML parser stops after every 64 KB until the page has drawn its
+first content, so that the first frame does not wait for the rest of the page.
+Then it goes on as in Chromium, also after 2 MB or half a second without a
+paint, so that a huge page does not pay for many small steps.
+
+Only the parser works in pieces. The preload scanner still gets all the HTML
+that has arrived at once: it scans only the first part it gets, so a first
+version that cut the HTML in the loader made it miss the images further down
+(the main photo of the BBC was asked for at 192 ms instead of 26).
+
+Only the page of the tab itself, while it is visible; not its frames. Off for
+now, to be measured:
+--enable-features=ElvindSmallPiecesUntilPaint
+or, with other limits,
+--enable-features=ElvindSmallPiecesUntilPaint:piece_size/32768/max_bytes/1048576/max_time/300ms
+
+diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc b/third_party/blink/renderer/core/html/parser/html_document_parser.cc
+--- a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
++++ b/third_party/blink/renderer/core/html/parser/html_document_parser.cc
+@@ -25,11 +25,13 @@
+ 
+ #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
+ 
++#include <algorithm>
+ #include <memory>
+ #include <utility>
+ 
+ #include "base/feature_list.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/metrics/field_trial_params.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/rand_util.h"
+@@ -66,6 +68,7 @@
+ #include "third_party/blink/renderer/core/loader/document_loader.h"
+ #include "third_party/blink/renderer/core/loader/prefetched_signed_exchange_manager.h"
+ #include "third_party/blink/renderer/core/loader/preload_helper.h"
++#include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/core/sanitizer/sanitizer.h"
+ #include "third_party/blink/renderer/core/script/html_parser_script_runner.h"
+@@ -134,6 +137,32 @@ bool PrecompileInlineScriptsEnabled(
+   return kEnabled;
+ }
+ 
++// Elvind: until the first contentful paint the parser stops after every small
++// piece of the page, so that the first frame does not wait for the rest. The
++// preload scanner still sees all that has arrived.
++// Try it with --enable-features=ElvindSmallPiecesUntilPaint
++BASE_FEATURE(kElvindSmallPiecesUntilPaint, base::FEATURE_DISABLED_BY_DEFAULT);
++// Size of a piece, in characters.
++constexpr base::FeatureParam<int> kSmallPieceSize{&kElvindSmallPiecesUntilPaint,
++                                                  "piece_size", 64 * 1024};
++// Past one of these limits the parser goes on as in Chromium even without a
++// paint, so that a huge page does not pay for many small steps.
++constexpr base::FeatureParam<int> kSmallPiecesMaxBytes{
++    &kElvindSmallPiecesUntilPaint, "max_bytes", 2 * 1024 * 1024};
++constexpr base::FeatureParam<base::TimeDelta> kSmallPiecesMaxTime{
++    &kElvindSmallPiecesUntilPaint, "max_time", base::Milliseconds(500)};
++
++bool SmallPiecesEnabled(
++    FeatureResetMode reset_mode = FeatureResetMode::kUseCached) {
++  // Cached for the same reason as above.
++  static bool kEnabled =
++      base::FeatureList::IsEnabled(kElvindSmallPiecesUntilPaint);
++  if (reset_mode == FeatureResetMode::kResetForTesting) {
++    kEnabled = base::FeatureList::IsEnabled(kElvindSmallPiecesUntilPaint);
++  }
++  return kEnabled;
++}
++
+ NonMainThread* GetPreloadScannerThread() {
+   DCHECK(ThreadedPreloadScannerEnabled());
+ 
+@@ -754,6 +783,38 @@ void HTMLDocumentParser::ForcePlaintextForTextDocument() {
+   tokenizer_.SetState(HTMLTokenizer::kPLAINTEXTState);
+ }
+ 
++unsigned HTMLDocumentParser::GetSmallPieceSize() {
++  if (!parses_small_pieces_) {
++    return 0;
++  }
++  // Only a web page in the tab itself, and only while somebody sees it: in the
++  // background there is no first frame to wait for.
++  const Document& document = *GetDocument();
++  const base::TimeTicks now = base::TimeTicks::Now();
++  if (!SmallPiecesEnabled() || IsParsingFragment() ||
++      !document.IsInOutermostMainFrame() || !document.IsPageVisible() ||
++      !document.Url().ProtocolIsInHttpFamily() ||
++      document.contentType() != "text/html" ||
++      small_pieces_parsed_ >=
++          base::saturated_cast<size_t>(kSmallPiecesMaxBytes.Get()) ||
++      (!small_pieces_start_.is_null() &&
++       now - small_pieces_start_ >= kSmallPiecesMaxTime.Get())) {
++    parses_small_pieces_ = false;
++    return 0;
++  }
++  const PaintTiming* timing = PaintTiming::From(document);
++  if (timing &&
++      !timing->FirstContentfulPaintRenderedButNotPresentedAsMonotonicTime()
++           .is_null()) {
++    parses_small_pieces_ = false;
++    return 0;
++  }
++  if (small_pieces_start_.is_null()) {
++    small_pieces_start_ = now;
++  }
++  return std::max(1u, base::saturated_cast<unsigned>(kSmallPieceSize.Get()));
++}
++
+ bool HTMLDocumentParser::PumpTokenizer() {
+   DCHECK(!GetDocument()->IsPrefetchOnly());
+   DCHECK(!IsStopped());
+@@ -785,6 +846,12 @@ bool HTMLDocumentParser::PumpTokenizer() {
+   // DidWriteHTML instead of WillWriteHTML.
+   probe::ParseHTML probe(GetDocument(), this);
+ 
++  // Elvind: see kElvindSmallPiecesUntilPaint.
++  const unsigned small_piece_size =
++      should_run_until_completion ? 0 : GetSmallPieceSize();
++  unsigned small_piece_start = small_piece_size ? input_.length() : 0;
++  bool small_piece_done = false;
++
+   bool should_yield = false;
+   // If we've yielded more than 2 times, then set the budget to a very large
+   // number, to attempt to consume all available tokens in one go. This
+@@ -859,6 +926,14 @@ bool HTMLDocumentParser::PumpTokenizer() {
+         should_yield = budget <= 0;
+       }
+       should_yield |= scheduler_->ShouldYieldForHighPriorityWork();
++      if (small_piece_size) {
++        const unsigned left = input_.length();
++        // A script can add to the input with document.write().
++        small_piece_start = std::max(small_piece_start, left);
++        small_piece_done =
++            !should_yield && small_piece_start - left >= small_piece_size;
++        should_yield |= small_piece_done;
++      }
+       should_yield &= task_runner_state_->HaveExitedHeader();
+       // Yield for preloads even if we haven't exited the header, since they
+       // should be dispatched as soon as possible.
+@@ -915,7 +990,13 @@ bool HTMLDocumentParser::PumpTokenizer() {
+ 
+   // should_run_until_completion implies that we should not yield
+   CHECK(!should_run_until_completion || !should_yield);
+-  if (should_yield) {
++  if (small_piece_size) {
++    small_pieces_parsed_ +=
++        small_piece_start - std::min(small_piece_start, input_.length());
++  }
++  // Elvind: the end of a small piece does not count as a yield. After a few of
++  // them the parser would take half a second at a time, also after the paint.
++  if (should_yield && !small_piece_done) {
+     task_runner_state_->MarkYield();
+   }
+ 
+@@ -1373,6 +1454,7 @@ void HTMLDocumentParser::NotifyParserResumeByUserTiming() {
+ void HTMLDocumentParser::ResetCachedFeaturesForTesting() {
+   ThreadedPreloadScannerEnabled(FeatureResetMode::kResetForTesting);
+   PrecompileInlineScriptsEnabled(FeatureResetMode::kResetForTesting);
++  SmallPiecesEnabled(FeatureResetMode::kResetForTesting);
+ }
+ 
+ // static
