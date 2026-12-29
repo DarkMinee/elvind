@@ -16,6 +16,7 @@
 #include "base/observer_list_types.h"
 #include "base/values.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 
@@ -79,6 +80,12 @@ class AdblockTabHelper
   void CollectClassesAndIds(content::RenderFrameHost* frame);
   void OnClassesAndIds(content::GlobalRenderFrameHostId frame_id,
                        base::Value result);
+  // While the page is still arriving: looks up the classes and ids added
+  // since the last time, hides what the generic rules name and comes back a
+  // little later, until the whole page is there.
+  void LookForClassesEarly(content::WeakDocumentPtr document);
+  void OnEarlyClassesAndIds(content::WeakDocumentPtr document,
+                            base::Value result);
   void InjectCss(content::RenderFrameHost* frame,
                  const std::vector<std::string>& selectors);
   void NotifyObservers();

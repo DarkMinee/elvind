@@ -70,6 +70,10 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
 - **Element hiding.** After each navigation a style sheet with the site's
   selectors is added in an isolated world; the generic selectors are matched
   against the classes and ids found in the page.
+  They are read when the page has arrived, so the empty box of a blocked ad
+  can stay in sight until then. With `ElvindEarlyGenericHiding` (off until it
+  has been measured) the tab's page is also read while it arrives, and the
+  boxes are hidden as they appear.
 - **Shield.** At the far right of the toolbar, before the menu, with a bar
   that keeps it apart from the extensions. Outline only, in the "Elio"
   gradient (violet #8B5CF6 to peach #FFA985); grey and crossed out when

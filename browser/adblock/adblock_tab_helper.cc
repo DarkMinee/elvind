@@ -4,13 +4,19 @@
 
 #include "elvind/adblock/adblock_tab_helper.h"
 
+#include <algorithm>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/string_escape.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "content/public/browser/document_user_data.h"
@@ -29,6 +35,19 @@
 namespace elvind::adblock {
 
 namespace {
+
+// The generic rules need the classes and ids of the page. Without this they
+// are read only once the whole page has arrived, and the empty box of a
+// blocked ad stays in sight until then. Try it with
+// --enable-features=ElvindEarlyGenericHiding
+BASE_FEATURE(kElvindEarlyGenericHiding, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// The pause between two early looks at the page: the shortest after new
+// classes or ids, then twice as long each time there is nothing new.
+constexpr base::TimeDelta kMinEarlyLookupPause = base::Milliseconds(10);
+constexpr base::TimeDelta kMaxEarlyLookupPause = base::Milliseconds(160);
+// Then the look at the complete page does the rest.
+constexpr int kMaxEarlyLookups = 40;
 
 // Adds a style sheet to the page. Runs in an isolated world, so the page's
 // own scripts cannot see the function, only the <style> element.
@@ -63,6 +82,34 @@ constexpr char kCollectClassesAndIdsScript[] = R"JS(
     for (const name of element.classList) classes.add(name);
   }
   return [Array.from(classes), Array.from(ids)];
+})();
+)JS";
+
+// The same for the elements added since the last call. A page arrives from top
+// to bottom, so it goes on from the element it stopped at; what a script adds
+// higher up is found by the script above, at the end.
+constexpr char kCollectNewClassesAndIdsScript[] = R"JS(
+(function() {
+  const state = globalThis.elvindEarlyHiding ??=
+      {next: 0, classes: new Set(), ids: new Set()};
+  const classes = [];
+  const ids = [];
+  const elements = document.getElementsByTagName('*');
+  for (; state.next < elements.length; state.next++) {
+    const element = elements[state.next];
+    const id = element.getAttribute('id');
+    if (id && !state.ids.has(id)) {
+      state.ids.add(id);
+      ids.push(id);
+    }
+    for (const name of element.classList) {
+      if (!state.classes.has(name)) {
+        state.classes.add(name);
+        classes.push(name);
+      }
+    }
+  }
+  return [classes, ids];
 })();
 )JS";
 
@@ -105,6 +152,12 @@ class DocumentRules : public content::DocumentUserData<DocumentRules> {
 
   const bool generichide;
   std::vector<std::string> exceptions;
+
+  // The early looks at the page (LookForClassesEarly): how many, the pause
+  // before the next one, and the selectors they have hidden already.
+  int early_lookups = 0;
+  base::TimeDelta early_pause = kMinEarlyLookupPause;
+  std::set<std::string> early_hidden;
 
  private:
   friend class content::DocumentUserData<DocumentRules>;
@@ -255,6 +308,10 @@ void AdblockTabHelper::DidFinishNavigation(
       InjectHideSelectors(frame, *resources);
     }
   }
+  if (navigation_handle->IsInPrimaryMainFrame() &&
+      base::FeatureList::IsEnabled(kElvindEarlyGenericHiding)) {
+    LookForClassesEarly(frame->GetWeakDocumentPtr());
+  }
 }
 
 void AdblockTabHelper::DOMContentLoaded(
@@ -320,9 +377,65 @@ void AdblockTabHelper::OnClassesAndIds(
       AdblockService::Get()->GetHiddenClassIdSelectors(
           ToStrings(&result.GetList()[0]), ToStrings(&result.GetList()[1]),
           rules->exceptions);
+  std::erase_if(selectors, [rules](const std::string& selector) {
+    return rules->early_hidden.contains(selector);
+  });
   if (!selectors.empty()) {
     InjectCss(frame, selectors);
   }
+}
+
+void AdblockTabHelper::LookForClassesEarly(content::WeakDocumentPtr document) {
+  content::RenderFrameHost* const frame = document.AsRenderFrameHostIfValid();
+  if (!ShouldFilter(frame) || frame->IsDOMContentLoaded()) {
+    return;
+  }
+  DocumentRules* const rules = DocumentRules::GetForCurrentDocument(frame);
+  if (!rules || rules->generichide ||
+      rules->early_lookups >= kMaxEarlyLookups) {
+    return;
+  }
+  ++rules->early_lookups;
+  frame->ExecuteJavaScriptInIsolatedWorld(
+      base::UTF8ToUTF16(std::string_view(kCollectNewClassesAndIdsScript)),
+      base::BindOnce(&AdblockTabHelper::OnEarlyClassesAndIds,
+                     weak_factory_.GetWeakPtr(), document),
+      ISOLATED_WORLD_ID_CHROME_INTERNAL);
+}
+
+void AdblockTabHelper::OnEarlyClassesAndIds(content::WeakDocumentPtr document,
+                                            base::Value result) {
+  content::RenderFrameHost* const frame = document.AsRenderFrameHostIfValid();
+  if (!ShouldFilter(frame) || !result.is_list() ||
+      result.GetList().size() != 2) {
+    return;
+  }
+  DocumentRules* const rules = DocumentRules::GetForCurrentDocument(frame);
+  if (!rules) {
+    return;
+  }
+  const std::vector<std::string> classes = ToStrings(&result.GetList()[0]);
+  const std::vector<std::string> ids = ToStrings(&result.GetList()[1]);
+  if (classes.empty() && ids.empty()) {
+    rules->early_pause = std::min(rules->early_pause * 2, kMaxEarlyLookupPause);
+  } else {
+    rules->early_pause = kMinEarlyLookupPause;
+    std::vector<std::string> selectors =
+        AdblockService::Get()->GetHiddenClassIdSelectors(classes, ids,
+                                                         rules->exceptions);
+    // A rule can come back with another of its classes.
+    std::erase_if(selectors, [rules](const std::string& selector) {
+      return !rules->early_hidden.insert(selector).second;
+    });
+    if (!selectors.empty()) {
+      InjectCss(frame, selectors);
+    }
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&AdblockTabHelper::LookForClassesEarly,
+                     weak_factory_.GetWeakPtr(), document),
+      rules->early_pause);
 }
 
 void AdblockTabHelper::InjectCss(content::RenderFrameHost* frame,
