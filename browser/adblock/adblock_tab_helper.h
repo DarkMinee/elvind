@@ -53,7 +53,8 @@ class AdblockTabHelper
   // Turns blocking on or off for the site of the page and reloads it.
   void SetBlockingEnabledForSite(bool enabled);
 
-  void OnRequestBlocked();
+  // `frame`: the frame that made the request.
+  void OnRequestBlocked(content::RenderFrameHost* frame);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);

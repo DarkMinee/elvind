@@ -184,6 +184,22 @@ class DocumentRules : public content::DocumentUserData<DocumentRules> {
 };
 DOCUMENT_USER_DATA_KEY_IMPL(DocumentRules);
 
+// Items blocked on a page prepared before the click (ADR 18), until it is
+// shown.
+class PreparedPageCount : public content::DocumentUserData<PreparedPageCount> {
+ public:
+  ~PreparedPageCount() override = default;
+
+  int count = 0;
+
+ private:
+  friend class content::DocumentUserData<PreparedPageCount>;
+  explicit PreparedPageCount(content::RenderFrameHost* frame)
+      : content::DocumentUserData<PreparedPageCount>(frame) {}
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+DOCUMENT_USER_DATA_KEY_IMPL(PreparedPageCount);
+
 }  // namespace
 
 AdblockTabHelper::AdblockTabHelper(content::WebContents* web_contents)
@@ -212,7 +228,15 @@ void AdblockTabHelper::SetBlockingEnabledForSite(bool enabled) {
   NotifyObservers();
 }
 
-void AdblockTabHelper::OnRequestBlocked() {
+void AdblockTabHelper::OnRequestBlocked(content::RenderFrameHost* frame) {
+  if (frame->IsInLifecycleState(
+          content::RenderFrameHost::LifecycleState::kPrerendering)) {
+    // Not of the page in the tab.
+    ++PreparedPageCount::GetOrCreateForCurrentDocument(
+          frame->GetOutermostMainFrame())
+          ->count;
+    return;
+  }
   ++blocked_count_;
   NotifyObservers();
 }
@@ -242,8 +266,9 @@ void AdblockTabHelper::DidStartNavigation(
 
 void AdblockTabHelper::ReadyToCommitNavigation(
     content::NavigationHandle* navigation_handle) {
-  if (navigation_handle->IsSameDocument() ||
-      navigation_handle->IsErrorPage()) {
+  // A page prepared before the click got its rules when it was prepared.
+  if (navigation_handle->IsSameDocument() || navigation_handle->IsErrorPage() ||
+      navigation_handle->IsPrerenderedPageActivation()) {
     return;
   }
   const GURL& url = navigation_handle->GetURL();
@@ -294,6 +319,15 @@ void AdblockTabHelper::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->HasCommitted() ||
       navigation_handle->IsSameDocument() || navigation_handle->IsErrorPage()) {
+    return;
+  }
+  if (navigation_handle->IsPrerenderedPageActivation()) {
+    if (const PreparedPageCount* const prepared =
+            PreparedPageCount::GetForCurrentDocument(
+                navigation_handle->GetRenderFrameHost())) {
+      blocked_count_ += prepared->count;
+    }
+    NotifyObservers();
     return;
   }
   if (navigation_handle->IsInPrimaryMainFrame()) {
