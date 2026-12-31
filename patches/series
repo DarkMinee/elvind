@@ -353,3 +353,5 @@ elvind/settings-page-strings-es.patch
 elvind/settings-page-strings-fr.patch
 elvind/settings-page-strings-de.patch
 elvind/settings-page-strings-pt-BR.patch
+# The check of the stored code of big scripts, several times faster.
+elvind/v8-fast-script-hash.patch
