@@ -1,0 +1,96 @@
+Elvind: tests of the wait for the first frame: a frame ends it, more of the
+page does not, it has a limit, the page still finishes, and a parser that is
+stopped meanwhile does nothing (see first-frame-wait.patch).
+
+diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc b/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
+--- a/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
++++ b/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
+@@ -21,6 +21,8 @@
+ #include "third_party/blink/renderer/core/html/parser/text_resource_decoder.h"
+ #include "third_party/blink/renderer/core/html/parser/text_resource_decoder_builder.h"
+ #include "third_party/blink/renderer/core/loader/no_state_prefetch_client.h"
++#include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/page/page_animator.h"
+ #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+ #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+ #include "third_party/blink/renderer/core/testing/page_test_base.h"
+@@ -744,6 +746,79 @@ TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAtMaxTime) {
+   static_cast<DocumentParser*>(parser)->StopParsing();
+ }
+ 
++// Pieces of 1000 characters, and a wait after 2000.
++constexpr char kWaitAfterTwoPieces[] =
++    "ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h,"
++    "ElvindWaitForFirstFrame:wait_after/2000/max_wait/300ms";
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, WaitsForTheFirstFrame) {
++  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
++  ScopedParserDetacher detacher(parser);
++  test::RunPendingTasks();
++  const unsigned before = Paragraphs();
++  EXPECT_GE(before, 18u);
++  EXPECT_LE(before, 36u);
++  // More of the page does not end the wait.
++  parser->AppendBytes(base::as_byte_span(std::string("<p>more</p>")));
++  test::RunPendingTasks();
++  EXPECT_EQ(before, Paragraphs());
++  // A frame does, even with nothing contentful on it.
++  GetPage().Animator().ServiceScriptedAnimations(base::TimeTicks::Now());
++  test::RunPendingTasks();
++  EXPECT_EQ(101u, Paragraphs());
++  // Nothing happens when the longest wait is over.
++  AdvanceClock(base::Milliseconds(300));
++  test::RunPendingTasks();
++  EXPECT_EQ(101u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, DoesNotWaitForever) {
++  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
++  ScopedParserDetacher detacher(parser);
++  test::RunPendingTasks();
++  EXPECT_LE(Paragraphs(), 36u);
++  AdvanceClock(base::Milliseconds(300));
++  test::RunPendingTasks();
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, EndsThePageAfterTheWait) {
++  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
++  test::RunPendingTasks();
++  // All the page is here, but not parsed.
++  static_cast<DocumentParser*>(parser)->Finish();
++  test::RunPendingTasks();
++  EXPECT_LE(Paragraphs(), 36u);
++  EXPECT_FALSE(GetDocument().HasFinishedParsing());
++  AdvanceClock(base::Milliseconds(300));
++  test::RunPendingTasks();
++  EXPECT_EQ(100u, Paragraphs());
++  EXPECT_TRUE(GetDocument().HasFinishedParsing());
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, NoWaitAfterThePaint) {
++  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
++  ScopedParserDetacher detacher(parser);
++  PumpOnce(parser);
++  PaintTiming::From(GetDocument()).MarkFirstContentfulPaint();
++  test::RunPendingTasks();
++  EXPECT_EQ(100u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, StoppedWhileItWaits) {
++  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
++  test::RunPendingTasks();
++  const unsigned before = Paragraphs();
++  static_cast<DocumentParser*>(parser)->StopParsing();
++  static_cast<DocumentParser*>(parser)->Detach();
++  AdvanceClock(base::Milliseconds(300));
++  test::RunPendingTasks();
++  EXPECT_EQ(before, Paragraphs());
++}
++
+ TEST_F(HTMLDocumentParserSmallPiecesTest, NotForPagesOfTheBrowser) {
+   HTMLDocumentParser* parser =
+       StartPage("ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h",
