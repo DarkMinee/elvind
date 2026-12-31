@@ -1,0 +1,152 @@
+Elvind: tests of has-answers-only-new.patch.
+
+diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_party/blink/renderer/core/css/style_engine_test.cc
+--- a/third_party/blink/renderer/core/css/style_engine_test.cc
++++ b/third_party/blink/renderer/core/css/style_engine_test.cc
+@@ -86,6 +86,7 @@
+ #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+ #include "third_party/blink/renderer/platform/wtf/text/format.h"
+ #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+ #include "ui/base/mojom/window_show_state.mojom-blink.h"
+ #include "ui/gfx/geometry/size_f.h"
+ 
+@@ -8422,12 +8423,136 @@ TEST_F(StyleEngineHasAnswersTest, StyleAskedAtOnce) {
+   SetPage("body:has(.dialog) .item { color: green }");
+   Add("dialog", "dialog");
+   Element* const item = GetElementById("item");
+-  GetDocument().UpdateStyleAndLayoutTreeForElement(
+-      item, DocumentUpdateReason::kTest);
++  GetDocument().UpdateStyleAndLayoutTreeForElement(item,
++                                                   DocumentUpdateReason::kTest);
+   EXPECT_EQ(Color(0, 128, 0), item->ComputedStyleRef().VisitedDependentColor(
+                                   GetCSSPropertyColor()));
+ }
+ 
++// A condition that was not met looks only at what is new. Each step here could
++// be missed that way.
++TEST_F(StyleEngineHasAnswersTest, OnlyNewParts) {
++  SetPage("body:has(.dialog .open:not(.closed)) .item { color: green }");
++  // First what is around, then what is inside.
++  Element* const dialog = Add("dialog", "dialog");
++  EXPECT_FALSE(ItemIsGreen());
++  auto* const inner = MakeGarbageCollected<HTMLDivElement>(GetDocument());
++  inner->setAttribute(html_names::kClassAttr, AtomicString("open closed"));
++  dialog->AppendChild(inner);
++  EXPECT_FALSE(ItemIsGreen());
++  inner->setAttribute(html_names::kClassAttr, AtomicString("open"));
++  EXPECT_TRUE(ItemIsGreen());
++  dialog->setAttribute(html_names::kClassAttr, AtomicString("other"));
++  EXPECT_FALSE(ItemIsGreen());
++  // The change is on an element around the one that is looked for.
++  dialog->setAttribute(html_names::kClassAttr, AtomicString("dialog"));
++  EXPECT_TRUE(ItemIsGreen());
++  dialog->remove();
++  EXPECT_FALSE(ItemIsGreen());
++  GetElementById("place")->AppendChild(dialog);
++  EXPECT_TRUE(ItemIsGreen());
++}
++
++// Many small changes, in an order nobody thought of: after each, every rule
++// must agree with what the same condition says when asked from scratch.
++TEST_F(StyleEngineHasAnswersTest, AgreesWithSelectors) {
++  const char* const conditions[] = {
++      ".a",
++      ".a .b",
++      ".a > .b",
++      "> div > .c",
++      "#x .a",
++      "[data-k] .b",
++      ".a:not(.b)",
++      ".c:not(.a .c)",
++      ":is(.a, #y) .c",
++      ".a + .b",
++      ".a ~ .c",
++      ".b:first-child",
++      ".a:empty",
++      "p.b",
++      "[data-k='1'].a",
++      ":not(.a) > .b",
++  };
++  StringBuilder page;
++  page.Append("<style>i { color: red }");
++  for (size_t i = 0; i < std::size(conditions); ++i) {
++    page.Append(StrCat({"body:has(", conditions[i], ") #i", String::Number(i),
++                        " { color: green }"}));
++  }
++  page.Append("</style>");
++  for (size_t i = 0; i < std::size(conditions); ++i) {
++    page.Append(StrCat({"<i id=i", String::Number(i), "></i>"}));
++  }
++  page.Append("<div id=place></div>");
++  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(page.ToString());
++  UpdateAllLifecyclePhases();
++
++  const char* const classes[] = {"", "a", "b", "c", "a b", "b c"};
++  const char* const ids[] = {"", "x", "y"};
++  HeapVector<Member<Element>> pool;
++  for (int i = 0; i < 14; ++i) {
++    pool.push_back(GetDocument().CreateElementForBinding(
++        AtomicString(i % 4 ? "div" : "p")));
++  }
++  Element* const place = GetElementById("place");
++  uint32_t seed = 1;
++  const auto random = [&seed](uint32_t below) {
++    seed = seed * 1664525u + 1013904223u;
++    return (seed >> 16) % below;
++  };
++
++  for (int step = 0; step < 1500; ++step) {
++    // Sometimes several changes come before the styles are needed.
++    for (uint32_t change = 0; change <= random(3); ++change) {
++      Element* const element = pool[random(pool.size())];
++      switch (random(6)) {
++        case 0:
++        case 1: {
++          Element* const other = pool[random(pool.size())];
++          Element* const parent =
++              random(3) && !other->IsDescendantOf(element) && other != element
++                  ? other
++                  : place;
++          parent->InsertBefore(element,
++                               random(2) ? parent->firstChild() : nullptr);
++          break;
++        }
++        case 2:
++          element->remove();
++          break;
++        case 3:
++          element->setAttribute(html_names::kClassAttr,
++                                AtomicString(classes[random(6)]));
++          break;
++        case 4:
++          element->setAttribute(html_names::kIdAttr,
++                                AtomicString(ids[random(3)]));
++          break;
++        case 5:
++          if (random(2)) {
++            element->setAttribute(AtomicString("data-k"),
++                                  AtomicString(random(2) ? "1" : "2"));
++          } else {
++            element->removeAttribute(AtomicString("data-k"));
++          }
++          break;
++      }
++    }
++    UpdateAllLifecyclePhases();
++    for (size_t i = 0; i < std::size(conditions); ++i) {
++      const bool is_green =
++          GetElementById(StrCat({"i", String::Number(i)}).Utf8().c_str())
++              ->ComputedStyleRef()
++              .VisitedDependentColor(GetCSSPropertyColor()) == Color(0, 128, 0);
++      ASSERT_EQ(GetDocument().body()->matches(
++                    AtomicString(StrCat({":has(", conditions[i], ")"}))),
++                is_green)
++          << "step " << step << ", " << conditions[i];
++    }
++  }
++}
++
+ // With the feature off, as in Chromium: every match of the class restyles.
+ TEST_F(StyleEngineHasAnswersTest, Off) {
+   base::test::ScopedFeatureList features;

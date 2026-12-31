@@ -1,0 +1,538 @@
+Elvind: a condition such as body:has(.dialog .open) that was not met looks only
+at the elements that are new or changed, instead of at the whole page (ADR 18).
+Conditions that look sideways or at states are asked as before.
+
+diff --git a/third_party/blink/renderer/core/css/remembered_has_answers.cc b/third_party/blink/renderer/core/css/remembered_has_answers.cc
+--- a/third_party/blink/renderer/core/css/remembered_has_answers.cc
++++ b/third_party/blink/renderer/core/css/remembered_has_answers.cc
+@@ -4,19 +4,86 @@
+ 
+ #include "third_party/blink/renderer/core/css/remembered_has_answers.h"
+ 
++#include "base/feature_list.h"
+ #include "third_party/blink/renderer/core/css/selector_checker.h"
+ #include "third_party/blink/renderer/core/dom/container_node.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/element_traversal.h"
+ #include "third_party/blink/renderer/core/dom/tree_scope.h"
+ 
+ namespace blink {
+ 
++// Elvind: a condition of a page-wide :has() that was not met looks only at what
++// is new in the page, instead of at all of it.
++// Turn it off with --disable-features=ElvindCheckOnlyNewForHas
++BASE_FEATURE(kElvindCheckOnlyNewForHas, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ namespace {
+ 
+ // With more conditions than this, asking them all again could cost more than
+ // the styles it saves.
+ constexpr wtf_size_t kMaxAnswers = 1024;
+ 
++// With more new elements than this, asking about the whole page costs less.
++constexpr wtf_size_t kMaxCandidates = 256;
++
++bool CanLookOnlyInward(const CSSSelectorList* list) {
++  if (!list) {
++    return false;
++  }
++  for (const CSSSelector* complex = list->First(); complex;
++       complex = CSSSelectorList::Next(*complex)) {
++    for (const CSSSelector* simple = complex; simple;
++         simple = simple->NextSimpleSelector()) {
++      switch (simple->Match()) {
++        case CSSSelector::kTag:
++        case CSSSelector::kUniversalTag:
++        case CSSSelector::kId:
++        case CSSSelector::kClass:
++        case CSSSelector::kAttributeExact:
++        case CSSSelector::kAttributeSet:
++        case CSSSelector::kAttributeHyphen:
++        case CSSSelector::kAttributeList:
++        case CSSSelector::kAttributeContain:
++        case CSSSelector::kAttributeBegin:
++        case CSSSelector::kAttributeEnd:
++          break;
++        case CSSSelector::kPseudoClass:
++          switch (simple->GetPseudoType()) {
++            case CSSSelector::kPseudoRelativeAnchor:
++              break;
++            case CSSSelector::kPseudoIs:
++            case CSSSelector::kPseudoWhere:
++            case CSSSelector::kPseudoNot:
++              if (!CanLookOnlyInward(simple->SelectorList())) {
++                return false;
++              }
++              break;
++            default:
++              return false;
++          }
++          break;
++        default:
++          return false;
++      }
++      if (!simple->NextSimpleSelector()) {
++        break;
++      }
++      switch (simple->Relation()) {
++        case CSSSelector::kSubSelector:
++        case CSSSelector::kDescendant:
++        case CSSSelector::kChild:
++        case CSSSelector::kRelativeDescendant:
++        case CSSSelector::kRelativeChild:
++          break;
++        default:
++          return false;
++      }
++    }
++  }
++  return true;
++}
++
+ }  // namespace
+ 
+ RememberedHasAnswer::RememberedHasAnswer(const CSSSelector& has,
+@@ -28,7 +95,9 @@ RememberedHasAnswer::RememberedHasAnswer(const CSSSelector& has,
+       scope_(scope),
+       tree_scope_(tree_scope),
+       in_rightmost_compound_(in_rightmost_compound),
+-      matches_(matches) {}
++      matches_(matches),
++      looks_only_inward_(!has.HasArgumentMatchInShadowTree() &&
++                         CanLookOnlyInward(has.SelectorList())) {}
+ 
+ bool RememberedHasAnswer::IsFor(const ContainerNode* scope,
+                                 const TreeScope* tree_scope,
+@@ -45,6 +114,15 @@ bool RememberedHasAnswer::MatchesNow(Element& anchor) const {
+                                in_rightmost_compound_);
+ }
+ 
++bool RememberedHasAnswer::CanBeMadeTrueBy(Element& anchor,
++                                          Element& candidate) const {
++  DCHECK(LooksOnlyInward());
++  SelectorChecker checker(SelectorChecker::kResolvingStyle);
++  return checker.CanMatchHasArgument(anchor, has_, scope_.Get(),
++                                     tree_scope_.Get(), in_rightmost_compound_,
++                                     candidate);
++}
++
+ void RememberedHasAnswer::Trace(Visitor* visitor) const {
+   visitor->Trace(has_);
+   visitor->Trace(scope_);
+@@ -66,9 +144,9 @@ void RememberedHasAnswers::Remember(const CSSSelector& has,
+       GiveUp();
+       return;
+     }
+-    answers_.insert(arguments, MakeGarbageCollected<RememberedHasAnswer>(
+-                                   has, scope, tree_scope,
+-                                   in_rightmost_compound, matches));
++    answers_.insert(
++        arguments, MakeGarbageCollected<RememberedHasAnswer>(
++                       has, scope, tree_scope, in_rightmost_compound, matches));
+     return;
+   }
+   if (!it->value->IsFor(scope, tree_scope, in_rightmost_compound)) {
+@@ -85,13 +163,103 @@ void RememberedHasAnswers::Remember(const CSSSelector& has,
+ void RememberedHasAnswers::GiveUp() {
+   given_up_ = true;
+   answers_.clear();
++  ForgetChanges();
++}
++
++void RememberedHasAnswers::ForgetChanges() {
++  changed_roots_.clear();
++  anything_may_have_changed_ = false;
++  something_may_be_gone_ = false;
++}
++
++void RememberedHasAnswers::NoteChange(Element& anchor,
++                                      HasChange change,
++                                      Element* root) {
++  switch (change) {
++    case HasChange::kUnknown:
++      anything_may_have_changed_ = true;
++      return;
++    case HasChange::kPseudoState:
++      // Only conditions that are asked again anyway depend on it.
++      return;
++    case HasChange::kRemoved:
++      something_may_be_gone_ = true;
++      return;
++    case HasChange::kAttribute:
++      something_may_be_gone_ = true;
++      break;
++    case HasChange::kInserted:
++      break;
++  }
++  if (!root || root == &anchor || anchor.IsDescendantOf(root) ||
++      changed_roots_.size() >= kMaxCandidates) {
++    anything_may_have_changed_ = true;
++    return;
++  }
++  changed_roots_.insert(root);
++}
++
++bool RememberedHasAnswers::CollectCandidates(
++    Element& anchor,
++    HeapVector<Member<Element>>& candidates) const {
++  for (Element* const root : changed_roots_) {
++    // What is gone again, and what is in the shadow tree of another element,
++    // is nothing to these conditions.
++    if (!root->isConnected() ||
++        &root->GetTreeScope() != &anchor.GetTreeScope()) {
++      continue;
++    }
++    bool is_in_other = false;
++    for (Element* parent = root->parentElement(); parent;
++         parent = parent->parentElement()) {
++      if (changed_roots_.Contains(parent)) {
++        is_in_other = true;
++        break;
++      }
++    }
++    if (is_in_other) {
++      continue;
++    }
++    for (Element& element : ElementTraversal::InclusiveDescendantsOf(*root)) {
++      if (candidates.size() >= kMaxCandidates) {
++        return false;
++      }
++      candidates.push_back(&element);
++    }
++  }
++  return true;
++}
++
++bool RememberedHasAnswers::MustAskAgain(
++    const RememberedHasAnswer& answer,
++    Element& anchor,
++    const HeapVector<Member<Element>>& candidates) const {
++  if (anything_may_have_changed_ || !answer.LooksOnlyInward()) {
++    return true;
++  }
++  if (answer.Matches()) {
++    // Something new takes nothing away from what was found.
++    return something_may_be_gone_;
++  }
++  for (Element* const candidate : candidates) {
++    if (answer.CanBeMadeTrueBy(anchor, *candidate)) {
++      return true;
++    }
++  }
++  return false;
+ }
+ 
+ bool RememberedHasAnswers::ForgetIfChanged(Element& anchor) {
+   bool changed = given_up_ || mixed_;
+   if (!changed) {
++    HeapVector<Member<Element>> candidates;
++    if (!base::FeatureList::IsEnabled(kElvindCheckOnlyNewForHas) ||
++        !CollectCandidates(anchor, candidates)) {
++      anything_may_have_changed_ = true;
++    }
+     for (const auto& entry : answers_) {
+-      if (entry.value->MatchesNow(anchor) != entry.value->Matches()) {
++      if (MustAskAgain(*entry.value, anchor, candidates) &&
++          entry.value->MatchesNow(anchor) != entry.value->Matches()) {
+         changed = true;
+         break;
+       }
+@@ -101,11 +269,13 @@ bool RememberedHasAnswers::ForgetIfChanged(Element& anchor) {
+     answers_.clear();
+     mixed_ = false;
+   }
++  ForgetChanges();
+   return changed;
+ }
+ 
+ void RememberedHasAnswers::Trace(Visitor* visitor) const {
+   visitor->Trace(answers_);
++  visitor->Trace(changed_roots_);
+ }
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/remembered_has_answers.h b/third_party/blink/renderer/core/css/remembered_has_answers.h
+--- a/third_party/blink/renderer/core/css/remembered_has_answers.h
++++ b/third_party/blink/renderer/core/css/remembered_has_answers.h
+@@ -9,6 +9,8 @@
+ #include "third_party/blink/renderer/core/css/css_selector.h"
+ #include "third_party/blink/renderer/core/css/css_selector_list.h"
+ #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/heap/member.h"
+ 
+@@ -35,6 +37,14 @@ class RememberedHasAnswer final : public GarbageCollected<RememberedHasAnswer> {
+   // Asks again.
+   bool MatchesNow(Element& anchor) const;
+ 
++  // True if what the :has() looks for is recognized by its own name, classes,
++  // id and attributes and by those of what it lies in. Then a new or changed
++  // element can only make a difference for itself and what it contains.
++  bool LooksOnlyInward() const { return looks_only_inward_; }
++  // Whether `candidate` can be what the :has() looks for. If this is false for
++  // all that is new, the answer "no" stands. Needs LooksOnlyInward().
++  bool CanBeMadeTrueBy(Element& anchor, Element& candidate) const;
++
+   void Trace(Visitor*) const;
+ 
+  private:
+@@ -45,6 +55,21 @@ class RememberedHasAnswer final : public GarbageCollected<RememberedHasAnswer> {
+   const Member<const TreeScope> tree_scope_;
+   const bool in_rightmost_compound_;
+   const bool matches_;
++  const bool looks_only_inward_;
++};
++
++// What has happened to the page, for the :has() conditions.
++enum class HasChange {
++  // Anything else than the following.
++  kUnknown,
++  // The element is new in its place, with all it contains.
++  kInserted,
++  // A class, the id or another attribute of the element has changed.
++  kAttribute,
++  // Something is gone.
++  kRemoved,
++  // A state such as :hover or :checked.
++  kPseudoState,
+ };
+ 
+ // What the :has() conditions on one element (<html> or <body>) answered when
+@@ -64,6 +89,10 @@ class CORE_EXPORT RememberedHasAnswers final
+   void GiveUp();
+   bool HasGivenUp() const { return given_up_; }
+ 
++  // Notes what may have changed the answers. `root`: the element that is new or
++  // changed, if there is one.
++  void NoteChange(Element& anchor, HasChange, Element* root);
++
+   // Whether an answer has changed. If so all of them are forgotten: the
+   // elements that depend on them must get new styles, and with those come the
+   // new answers.
+@@ -72,6 +101,15 @@ class CORE_EXPORT RememberedHasAnswers final
+   void Trace(Visitor*) const;
+ 
+  private:
++  // Fills `candidates` with the elements that are new or changed, and what is
++  // in them. False if they are too many to look at one by one.
++  bool CollectCandidates(Element& anchor,
++                         HeapVector<Member<Element>>& candidates) const;
++  bool MustAskAgain(const RememberedHasAnswer&,
++                    Element& anchor,
++                    const HeapVector<Member<Element>>& candidates) const;
++  void ForgetChanges();
++
+   // The key is the list of arguments of the :has(): it goes with its rule, and
+   // the answer goes with it.
+   HeapHashMap<WeakMember<const CSSSelectorList>, Member<RememberedHasAnswer>>
+@@ -79,6 +117,11 @@ class CORE_EXPORT RememberedHasAnswers final
+   bool given_up_ = false;
+   // Styles were computed with an answer other than the remembered one.
+   bool mixed_ = false;
++
++  // The changes since the last time the answers were checked.
++  HeapHashSet<WeakMember<Element>> changed_roots_;
++  bool anything_may_have_changed_ = false;
++  bool something_may_be_gone_ = false;
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -2145,6 +2145,37 @@ bool SelectorChecker::CheckHasAgain(Element& anchor,
+   return CheckPseudoHasArguments(context, ignore_result);
+ }
+ 
++bool SelectorChecker::CanMatchHasArgument(Element& anchor,
++                                          const CSSSelector& has,
++                                          const ContainerNode* scope,
++                                          const TreeScope* tree_scope,
++                                          bool in_rightmost_compound,
++                                          Element& candidate) const {
++  // As in CheckPseudoHasArguments(), for one element.
++  CheckPseudoHasCacheScope cache_scope(&anchor.GetDocument(),
++                                       /*within_selector_checking=*/true);
++  SelectorCheckingContext sub_context(&candidate);
++  sub_context.tree_scope = tree_scope;
++  sub_context.scope = scope;
++  sub_context.is_inside_has_pseudo_class = true;
++  sub_context.pseudo_has_in_rightmost_compound = in_rightmost_compound;
++  sub_context.relative_anchor_element = &anchor;
++  for (const CSSSelector* selector = has.SelectorList()->First(); selector;
++       selector = CSSSelectorList::Next(*selector)) {
++    sub_context.selector = selector;
++    sub_context.element = &candidate;
++    HeapVector<Member<Element>> leftmost_matches;
++    MatchResult result;
++    SubResult sub_result(result);
++    sub_result.has_argument_leftmost_compound_matches = &leftmost_matches;
++    MatchSelector(sub_context, sub_result);
++    if (!leftmost_matches.empty()) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ bool SelectorChecker::CheckPseudoHasArguments(
+     const SelectorCheckingContext& context,
+     MatchResult& result) const {
+diff --git a/third_party/blink/renderer/core/css/selector_checker.h b/third_party/blink/renderer/core/css/selector_checker.h
+--- a/third_party/blink/renderer/core/css/selector_checker.h
++++ b/third_party/blink/renderer/core/css/selector_checker.h
+@@ -398,6 +398,16 @@ class CORE_EXPORT SelectorChecker {
+                      const TreeScope* tree_scope,
+                      bool in_rightmost_compound) const;
+ 
++  // Elvind: the same, but looks at `candidate` alone: whether it can be what
++  // the :has() asks for. Does not check that it lies inside `anchor`. Only for
++  // arguments without siblings and pseudo-classes that need more than a list.
++  bool CanMatchHasArgument(Element& anchor,
++                           const CSSSelector& has,
++                           const ContainerNode* scope,
++                           const TreeScope* tree_scope,
++                           bool in_rightmost_compound,
++                           Element& candidate) const;
++
+   static bool MatchesFocusPseudoClass(const Element&,
+                                       PseudoId matching_for_pseudo_element);
+   static bool MatchesFocusVisiblePseudoClass(const Element&);
+diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/blink/renderer/core/css/style_engine.cc
+--- a/third_party/blink/renderer/core/css/style_engine.cc
++++ b/third_party/blink/renderer/core/css/style_engine.cc
+@@ -1591,6 +1591,28 @@ void PossiblyScheduleNthPseudoInvalidations(Node& node) {
+   }
+ }
+ 
++// Elvind: says what happens to the page while the :has() conditions that it may
++// concern are looked up.
++class StyleEngine::HasChangeScope {
++  STACK_ALLOCATED();
++
++ public:
++  HasChangeScope(StyleEngine& engine, HasChange change, Element* root)
++      : engine_(engine) {
++    engine_.has_change_ = change;
++    engine_.has_change_root_ = root;
++  }
++  HasChangeScope(const HasChangeScope&) = delete;
++  HasChangeScope& operator=(const HasChangeScope&) = delete;
++  ~HasChangeScope() {
++    engine_.has_change_ = HasChange::kUnknown;
++    engine_.has_change_root_ = nullptr;
++  }
++
++ private:
++  StyleEngine& engine_;
++};
++
+ void StyleEngine::InvalidateElementAffectedByHas(
+     Element& element,
+     bool for_element_affected_by_pseudo_in_has) {
+@@ -1668,6 +1690,7 @@ bool StyleEngine::PutOffHasInvalidation(
+   if (it == remembered_has_answers_.end() || it->value->HasGivenUp()) {
+     return false;
+   }
++  it->value->NoteChange(anchor, has_change_, has_change_root_);
+   if (has_anchors_to_ask_again_.insert(&anchor).is_new_entry ||
+       !anchor.NeedsStyleInvalidation()) {
+     pending_invalidations_.MarkNodeForLater(anchor);
+@@ -1944,6 +1967,7 @@ void StyleEngine::ClassChangedForElement(
+       PossiblyAffectingHasState(element)) {
+     for (const AtomicString& changed_class : changed_classes) {
+       if (rule_invalidation_data.NeedsHasInvalidationForClass(changed_class)) {
++        const HasChangeScope has_change(*this, HasChange::kAttribute, &element);
+         InvalidateChangedElementAffectedByLogicalCombinationsInHas(
+             element, /* for_element_affected_by_pseudo_in_has */ false);
+         InvalidateAncestorsOrSiblingsAffectedByHas(
+@@ -2045,6 +2069,7 @@ void StyleEngine::ClassChangedForElement(const SpaceSplitString& old_classes,
+   }
+ 
+   if (affecting_has_state) {
++    const HasChangeScope has_change(*this, HasChange::kAttribute, &element);
+     InvalidateChangedElementAffectedByLogicalCombinationsInHas(
+         element, /* for_element_affected_by_pseudo_in_has */ false);
+     InvalidateAncestorsOrSiblingsAffectedByHas(
+@@ -2079,6 +2104,7 @@ void StyleEngine::AttributeChangedForElement(
+       PossiblyAffectingHasState(element)) {
+     if (rule_invalidation_data.NeedsHasInvalidationForAttribute(
+             attribute_name)) {
++      const HasChangeScope has_change(*this, HasChange::kAttribute, &element);
+       InvalidateChangedElementAffectedByLogicalCombinationsInHas(
+           element, /* for_element_affected_by_pseudo_in_has */ false);
+       InvalidateAncestorsOrSiblingsAffectedByHas(
+@@ -2123,6 +2149,7 @@ void StyleEngine::IdChangedForElement(const AtomicString& old_id,
+          rule_invalidation_data.NeedsHasInvalidationForId(old_id)) ||
+         (!new_id.empty() &&
+          rule_invalidation_data.NeedsHasInvalidationForId(new_id))) {
++      const HasChangeScope has_change(*this, HasChange::kAttribute, &element);
+       InvalidateChangedElementAffectedByLogicalCombinationsInHas(
+           element, /* for_element_affected_by_pseudo_in_has */ false);
+       InvalidateAncestorsOrSiblingsAffectedByHas(
+@@ -2168,6 +2195,7 @@ void StyleEngine::PseudoStateChangedForElement(
+       PossiblyAffectingHasState(element)) {
+     if (rule_invalidation_data.NeedsHasInvalidationForPseudoClass(
+             pseudo_type)) {
++      const HasChangeScope has_change(*this, HasChange::kPseudoState, nullptr);
+       InvalidateChangedElementAffectedByLogicalCombinationsInHas(
+           element, /* for_element_affected_by_pseudo_in_has */ true);
+       InvalidateAncestorsOrSiblingsAffectedByHas(
+@@ -2498,6 +2526,9 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoAffectedByInsertion(
+     return;  // Inserted subtree will not affect :has() state
+   }
+ 
++  const HasChangeScope has_change(*this, HasChange::kInserted,
++                                  &inserted_element);
++
+   const RuleInvalidationData& rule_invalidation_data =
+       GetRuleFeatureSet().GetRuleInvalidationData();
+ 
+@@ -2555,6 +2586,8 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoAffectedByRemoval(
+     return;
+   }
+ 
++  const HasChangeScope has_change(*this, HasChange::kRemoved, nullptr);
++
+   // Always schedule :has() invalidation if the removed element may affect
+   // a match result of a compound after direct adjacent combinator by changing
+   // sibling order. (e.g. When we have a style rule '.a:has(+ .b) {}', we always
+@@ -2609,6 +2642,7 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoWhenAllChildrenRemoved(
+     return;
+   }
+ 
++  const HasChangeScope has_change(*this, HasChange::kRemoved, nullptr);
+   // Always invalidate elements possibly affected by the removed children.
+   InvalidateAncestorsOrSiblingsAffectedByHas(
+       PseudoHasInvalidationTraversalContext::ForAllChildrenRemoved(parent));
+@@ -5032,6 +5066,7 @@ void StyleEngine::Trace(Visitor* visitor) const {
+   visitor->Trace(pending_invalidations_);
+   visitor->Trace(remembered_has_answers_);
+   visitor->Trace(has_anchors_to_ask_again_);
++  visitor->Trace(has_change_root_);
+   visitor->Trace(style_invalidation_root_);
+   visitor->Trace(style_recalc_root_);
+   visitor->Trace(layout_tree_rebuild_root_);
+diff --git a/third_party/blink/renderer/core/css/style_engine.h b/third_party/blink/renderer/core/css/style_engine.h
+--- a/third_party/blink/renderer/core/css/style_engine.h
++++ b/third_party/blink/renderer/core/css/style_engine.h
+@@ -1019,6 +1019,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+   // of `anchor` until the styles are needed, to see first if an answer has
+   // changed. False if it has to be done at once, as in Chromium.
+   bool PutOffHasInvalidation(Element& anchor, const InvalidationLists&);
++  class HasChangeScope;
+   // Asks again what was put off, and invalidates where an answer has changed.
+   void CheckHasAnswersAgain();
+   // Invalidate ancestors or siblings affected by :has() state change
+@@ -1184,6 +1185,9 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+   HeapHashMap<WeakMember<Element>, Member<RememberedHasAnswers>>
+       remembered_has_answers_;
+   HeapHashSet<WeakMember<Element>> has_anchors_to_ask_again_;
++  // What is happening to the page, while a HasChangeScope lives.
++  HasChange has_change_ = HasChange::kUnknown;
++  Member<Element> has_change_root_;
+ 
+   StyleInvalidationRoot style_invalidation_root_;
+   StyleRecalcRoot style_recalc_root_;
