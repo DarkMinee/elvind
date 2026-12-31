@@ -27,12 +27,6 @@ this decision can save.
   with an element after it and a rule for siblings), it works as in Chromium.
 - Only `<html>` and `<body>`: elsewhere a `:has()` reaches few elements, and
   proving that nothing changed can cost more than the restyle.
-- A condition that was not met can only be met by something new. If it looks at
-  names, classes, ids and attributes, of an element and what it lies in, only
-  the elements that are new or changed are looked at; up to 256, beyond that
-  the whole page. Conditions with `+`, `~` or states such as `:checked` are
-  always asked about the whole page. Not compiled yet. Off with
-  `--disable-features=ElvindCheckOnlyNewForHas`.
 - Off with `--disable-features=ElvindCheckHasAnswers`.
 
 ## First try
@@ -63,3 +57,10 @@ were not measured.
 - Styles compared with those of a full restyle on 8 sites, while loading, after
   it, scrolling and opening menus: no difference.
 - On Corriere the answer had changed 3 times out of 108.
+
+## Tried and removed
+
+Looking only at new and changed elements when a condition was not met (6088b23).
+It was right in every test and halved the time of the checks (Corriere about
+106 ms to 57, Gazzetta 29 to 13), but no page loaded clearly sooner: Corriere
+-16 ms [-52, +7], Gazzetta -2 [-7, +2]. Too much code for that.

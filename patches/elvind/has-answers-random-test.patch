@@ -1,9 +1,18 @@
-Elvind: tests of has-answers-only-new.patch.
+Elvind: more tests of the remembered :has() answers. AgreesWithSelectors makes
+1500 random changes and compares every rule with matches().
 
 diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_party/blink/renderer/core/css/style_engine_test.cc
 --- a/third_party/blink/renderer/core/css/style_engine_test.cc
 +++ b/third_party/blink/renderer/core/css/style_engine_test.cc
-@@ -86,6 +86,7 @@
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ 
+ #include <algorithm>
++#include <array>
+ #include <limits>
+ #include <memory>
+ 
+@@ -86,6 +87,7 @@
  #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
  #include "third_party/blink/renderer/platform/wtf/text/format.h"
  #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
@@ -11,7 +20,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
  #include "ui/base/mojom/window_show_state.mojom-blink.h"
  #include "ui/gfx/geometry/size_f.h"
  
-@@ -8422,12 +8423,136 @@ TEST_F(StyleEngineHasAnswersTest, StyleAskedAtOnce) {
+@@ -8422,12 +8424,135 @@ TEST_F(StyleEngineHasAnswersTest, StyleAskedAtOnce) {
    SetPage("body:has(.dialog) .item { color: green }");
    Add("dialog", "dialog");
    Element* const item = GetElementById("item");
@@ -23,9 +32,8 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
                                    GetCSSPropertyColor()));
  }
  
-+// A condition that was not met looks only at what is new. Each step here could
-+// be missed that way.
-+TEST_F(StyleEngineHasAnswersTest, OnlyNewParts) {
++// Each step changes another part of what the condition looks for.
++TEST_F(StyleEngineHasAnswersTest, PartByPart) {
 +  SetPage("body:has(.dialog .open:not(.closed)) .item { color: green }");
 +  // First what is around, then what is inside.
 +  Element* const dialog = Add("dialog", "dialog");
@@ -50,7 +58,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
 +// Many small changes, in an order nobody thought of: after each, every rule
 +// must agree with what the same condition says when asked from scratch.
 +TEST_F(StyleEngineHasAnswersTest, AgreesWithSelectors) {
-+  const char* const conditions[] = {
++  const auto conditions = std::to_array<const char*>({
 +      ".a",
 +      ".a .b",
 +      ".a > .b",
@@ -67,7 +75,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
 +      "p.b",
 +      "[data-k='1'].a",
 +      ":not(.a) > .b",
-+  };
++  });
 +  StringBuilder page;
 +  page.Append("<style>i { color: red }");
 +  for (size_t i = 0; i < std::size(conditions); ++i) {
@@ -82,8 +90,8 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
 +  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(page.ToString());
 +  UpdateAllLifecyclePhases();
 +
-+  const char* const classes[] = {"", "a", "b", "c", "a b", "b c"};
-+  const char* const ids[] = {"", "x", "y"};
++  const auto classes = std::to_array<const char*>({"", "a", "b", "c", "a b", "b c"});
++  const auto ids = std::to_array<const char*>({"", "x", "y"});
 +  HeapVector<Member<Element>> pool;
 +  for (int i = 0; i < 14; ++i) {
 +    pool.push_back(GetDocument().CreateElementForBinding(
