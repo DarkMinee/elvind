@@ -19,7 +19,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
  #include "ui/base/mojom/window_show_state.mojom-blink.h"
  #include "ui/gfx/geometry/size_f.h"
  
-@@ -8233,4 +8235,167 @@ TEST_F(StyleEngineTest, NoThrowawayMarkerStyleForListStyleNone) {
+@@ -8233,4 +8235,208 @@ TEST_F(StyleEngineTest, NoThrowawayMarkerStyleForListStyleNone) {
    EXPECT_TRUE(none->GetPseudoElement(kPseudoIdMarker)->GetLayoutObject());
  }
  
@@ -162,6 +162,47 @@ diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_pa
 +  EXPECT_TRUE(ItemIsGreen());
 +  input->SetChecked(false);
 +  EXPECT_FALSE(ItemIsGreen());
++}
++
++// The sets of `.q:has(.r) + .s` come along with those of every other :has().
++TEST_F(StyleEngineHasAnswersTest, RuleForSiblingsInThePage) {
++  SetPage(
++      "body:has(.dialog .open) .item { color: green }"
++      ".q:has(.r) + .s { color: red }");
++  Add("first", "open");
++  EXPECT_EQ(1u, Restyled());
++  Element* const dialog = Add("dialog", "dialog");
++  dialog->SetInnerHTMLWithoutTrustedTypes("<i class=open></i>");
++  EXPECT_TRUE(ItemIsGreen());
++  dialog->remove();
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++// The styles that depend on <body> can be those of an element after it.
++TEST_F(StyleEngineHasAnswersTest, ElementAfterBody) {
++  SetPage("body:has(.dialog) + .after { color: green }");
++  auto* const after = MakeGarbageCollected<HTMLDivElement>(GetDocument());
++  after->setAttribute(html_names::kClassAttr, AtomicString("after"));
++  const auto is_green = [&] {
++    UpdateAllLifecyclePhases();
++    return after->ComputedStyleRef().VisitedDependentColor(
++               GetCSSPropertyColor()) == Color(0, 128, 0);
++  };
++
++  // Added between the change and the check of the answers.
++  Element* const dialog = Add("dialog", "dialog");
++  GetDocument().documentElement()->AppendChild(after);
++  EXPECT_TRUE(is_green());
++  dialog->remove();
++  EXPECT_FALSE(is_green());
++  Add("dialog", "dialog");
++  EXPECT_TRUE(is_green());
++
++  // And <body> goes away before the check.
++  GetElementById("dialog")->remove();
++  Add("dialog", "dialog");
++  GetDocument().body()->remove();
++  EXPECT_FALSE(is_green());
 +}
 +
 +// A script that asks for a style right after the change gets the new one.

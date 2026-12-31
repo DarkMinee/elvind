@@ -1,6 +1,7 @@
 # 18. Page-wide `:has()` rules: ask again before restyling
 
-Date: 2026-12-31. Status: written, not compiled or measured yet.
+Date: 2026-12-31. Status: compiled, passes Blink's tests;
+to be measured again.
 
 ## Context
 
@@ -23,11 +24,18 @@ this decision can save.
   used, the conditions are asked again, once for all the changes; the elements
   are restyled only if an answer differs.
 - When it is not certain that the answers tell everything (a `:has()` inside
-  another, one rule that asks in two ways, more than 256 conditions, sets for
-  siblings), it works as in Chromium.
+  another, one rule that asks in two ways, more than 1024 conditions, `<body>`
+  with an element after it and a rule for siblings), it works as in Chromium.
 - Only `<html>` and `<body>`: elsewhere a `:has()` reaches few elements, and
   proving that nothing changed can cost more than the restyle.
 - Off with `--disable-features=ElvindCheckHasAnswers`.
+
+## First try
+
+It gave up whenever the page had any rule like `.q:has(.r) + .s`, as the sets of
+all the `:has()` of a page come together. Corriere, Gazzetta, Repubblica and
+Ansa all have one, so it never acted there. Now only an element that really
+follows `<body>` counts.
 
 ## To check
 

@@ -78,7 +78,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/b
  void PossiblyScheduleNthPseudoInvalidations(Node& node) {
    if (!node.IsElementNode()) {
      return;
-@@ -1605,8 +1620,89 @@ void StyleEngine::InvalidateElementAffectedByHas(
+@@ -1605,8 +1620,94 @@ void StyleEngine::InvalidateElementAffectedByHas(
          .GetRuleInvalidationData()
          .CollectInvalidationSetsForPseudoClass(invalidation_lists, element,
                                                 CSSSelector::kPseudoHas);
@@ -115,9 +115,14 @@ diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/b
 +bool StyleEngine::PutOffHasInvalidation(
 +    Element& anchor,
 +    const InvalidationLists& invalidation_lists) {
-+  // Sets for siblings would have to move to the parent if the element goes
-+  // away in the meantime. They are rare on <html> and <body>.
-+  if (!IsPageWideHasAnchor(anchor) || !invalidation_lists.siblings.empty() ||
++  // Sets for siblings concern the elements after this one, and would have to
++  // move to the parent if it goes away in the meantime. <html> has none after
++  // it and <body> hardly ever. An element that is added after it only later
++  // gets a whole new style anyway. The sets are those of every :has() of the
++  // page, so their mere presence says nothing about this element.
++  if (!IsPageWideHasAnchor(anchor) ||
++      (!invalidation_lists.siblings.empty() &&
++       ElementTraversal::NextSibling(anchor)) ||
 +      !base::FeatureList::IsEnabled(kElvindCheckHasAnswers)) {
 +    return false;
 +  }
@@ -169,7 +174,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/b
    }
  }
  
-@@ -2514,6 +2610,7 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoWhenAllChildrenRemoved(
+@@ -2514,6 +2615,7 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoWhenAllChildrenRemoved(
  }
  
  void StyleEngine::InvalidateStyle() {
@@ -177,7 +182,7 @@ diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/b
    StyleInvalidator style_invalidator(
        pending_invalidations_.GetPendingInvalidationMap());
    style_invalidator.Invalidate(GetDocument(),
-@@ -4928,6 +5025,8 @@ void StyleEngine::Trace(Visitor* visitor) const {
+@@ -4928,6 +5030,8 @@ void StyleEngine::Trace(Visitor* visitor) const {
    visitor->Trace(media_query_evaluator_);
    visitor->Trace(global_rule_set_);
    visitor->Trace(pending_invalidations_);

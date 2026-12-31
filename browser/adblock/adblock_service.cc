@@ -65,11 +65,15 @@ constexpr auto kCookieNoticeLists = std::to_array<BuiltInList>({
 });
 
 // Elvind's own rules, added to those lists: sites where they only answer the
-// notice.
+// notice, and the BBC, which stores a consent by itself if its notice is
+// blocked instead of hidden.
 constexpr char kCookieNoticeRules[] =
     "corriere.it,gazzetta.it,oggi.it##.privacy-cp-wall\n"
     "corriere.it,gazzetta.it,oggi.it##body.noScroll:style(position: static "
-    "!important)\n";
+    "!important)\n"
+    "@@||cdn.privacy-mgmt.com^$domain=bbc.com|bbc.co.uk\n"
+    "bbc.com,bbc.co.uk##[id^=\"sp_message_container_\"]\n"
+    "bbc.com,bbc.co.uk###cookiePrompt\n";
 
 // Added at the "Aggressive" level only: other annoyances.
 constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
@@ -81,8 +85,8 @@ constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
 // rebuilt. One engine per blocking level, and one for the Standard level with
 // cookie notices hidden.
 constexpr char kEngineFile[] = "engine-2.dat";
-constexpr char kCookieNoticesEngineFile[] = "engine-3-cookie-notices.dat";
-constexpr char kAggressiveEngineFile[] = "engine-3-aggressive.dat";
+constexpr char kCookieNoticesEngineFile[] = "engine-4-cookie-notices.dat";
+constexpr char kAggressiveEngineFile[] = "engine-4-aggressive.dat";
 constexpr char kResourcesFile[] = "elvind_adblock_resources.json";
 constexpr size_t kMaxCustomLists = 20;
 constexpr base::TimeDelta kUpdateInterval = base::Hours(24);

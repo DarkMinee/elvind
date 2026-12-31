@@ -36,7 +36,7 @@ new file mode 100644
 +
 +// With more conditions than this, asking them all again could cost more than
 +// the styles it saves.
-+constexpr wtf_size_t kMaxAnswers = 256;
++constexpr wtf_size_t kMaxAnswers = 1024;
 +
 +}  // namespace
 +
