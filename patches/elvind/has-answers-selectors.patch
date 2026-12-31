@@ -1,0 +1,71 @@
+Elvind: reports the answer of each :has() that other elements depend on, and
+lets it be asked again (see has-answers-engine.patch).
+
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -2117,6 +2117,37 @@ bool MatchesExternalSVGUseTarget(Element& element) {
+ //     the element we are testing from the selector checker's point of view.
+ bool SelectorChecker::CheckPseudoHas(const SelectorCheckingContext& context,
+                                      MatchResult& result) const {
++  Document& document = context.element->GetDocument();
++  // A :has() inside a :has() gets no real answer.
++  const bool is_nested = document.InPseudoHasChecking();
++  const bool matches = CheckPseudoHasArguments(context, result);
++  if (mode_ == kResolvingStyle && ImpactsNonSubject(context)) {
++    // Elvind: other elements depend on this answer.
++    document.GetStyleEngine().RememberHasAnswer(
++        *context.element, *context.selector, context.scope, context.tree_scope,
++        context.in_rightmost_compound, is_nested, matches);
++  }
++  return matches;
++}
++
++bool SelectorChecker::CheckHasAgain(Element& anchor,
++                                    const CSSSelector& has,
++                                    const ContainerNode* scope,
++                                    const TreeScope* tree_scope,
++                                    bool in_rightmost_compound) const {
++  SelectorCheckingContext context(&anchor);
++  context.selector = &has;
++  context.scope = scope;
++  context.tree_scope = tree_scope;
++  context.in_rightmost_compound = in_rightmost_compound;
++  context.impact = Impact::kNonSubject;
++  MatchResult ignore_result;
++  return CheckPseudoHasArguments(context, ignore_result);
++}
++
++bool SelectorChecker::CheckPseudoHasArguments(
++    const SelectorCheckingContext& context,
++    MatchResult& result) const {
+   Element& element = *context.element;
+   if (mode_ == kResolvingStyle) {
+     // Set 'AffectedBySubjectHas' or 'AffectedByNonSubjectHas' flag to
+diff --git a/third_party/blink/renderer/core/css/selector_checker.h b/third_party/blink/renderer/core/css/selector_checker.h
+--- a/third_party/blink/renderer/core/css/selector_checker.h
++++ b/third_party/blink/renderer/core/css/selector_checker.h
+@@ -390,6 +390,14 @@ class CORE_EXPORT SelectorChecker {
+     return Match(context, ignore_result);
+   }
+ 
++  // Elvind: asks a :has() of a page-wide rule again (RememberedHasAnswers).
++  // The arguments are those of the first time.
++  bool CheckHasAgain(Element& anchor,
++                     const CSSSelector& has,
++                     const ContainerNode* scope,
++                     const TreeScope* tree_scope,
++                     bool in_rightmost_compound) const;
++
+   static bool MatchesFocusPseudoClass(const Element&,
+                                       PseudoId matching_for_pseudo_element);
+   static bool MatchesFocusVisiblePseudoClass(const Element&);
+@@ -443,6 +451,8 @@ class CORE_EXPORT SelectorChecker {
+   bool CheckPseudoScope(const SelectorCheckingContext&, MatchResult&) const;
+   bool CheckPseudoNot(const SelectorCheckingContext&, MatchResult&) const;
+   bool CheckPseudoHas(const SelectorCheckingContext&, MatchResult&) const;
++  bool CheckPseudoHasArguments(const SelectorCheckingContext&,
++                               MatchResult&) const;
+   bool CheckPseudoLinkTo(const SelectorCheckingContext&, MatchResult&) const;
+   bool MatchesAnyInList(const SelectorCheckingContext& context,
+                         const CSSSelector* selector_list,

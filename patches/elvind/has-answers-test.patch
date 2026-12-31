@@ -1,0 +1,189 @@
+Elvind: tests of the remembered :has() answers (see has-answers-engine.patch).
+
+diff --git a/third_party/blink/renderer/core/css/style_engine_test.cc b/third_party/blink/renderer/core/css/style_engine_test.cc
+--- a/third_party/blink/renderer/core/css/style_engine_test.cc
++++ b/third_party/blink/renderer/core/css/style_engine_test.cc
+@@ -8,6 +8,7 @@
+ #include <limits>
+ #include <memory>
+ 
++#include "base/test/scoped_feature_list.h"
+ #include "build/build_config.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ #include "third_party/blink/public/common/css/forced_colors.h"
+@@ -84,6 +85,7 @@
+ #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
+ #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+ #include "third_party/blink/renderer/platform/wtf/text/format.h"
++#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+ #include "ui/base/mojom/window_show_state.mojom-blink.h"
+ #include "ui/gfx/geometry/size_f.h"
+ 
+@@ -8233,4 +8235,167 @@ TEST_F(StyleEngineTest, NoThrowawayMarkerStyleForListStyleNone) {
+   EXPECT_TRUE(none->GetPseudoElement(kPseudoIdMarker)->GetLayoutObject());
+ }
+ 
++// Elvind: the elements of a rule such as `body:has(.dialog) .item` are
++// restyled only when the answer of the :has() changes, see
++// kElvindCheckHasAnswers.
++class StyleEngineHasAnswersTest : public StyleEngineTest {
++ protected:
++  // Four items, and #place for what the test adds.
++  void SetPage(const String& rules) {
++    GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
++        StrCat({"<style>.item { color: rgb(1, 1, 1) } ", rules,
++                "</style>"
++                "<p class=item id=item></p><p class=item></p>"
++                "<p class=item></p><p class=item></p>"
++                "<div id=place></div>"}));
++    UpdateAllLifecyclePhases();
++  }
++
++  Element* Add(const char* id, const char* class_name) {
++    auto* element = MakeGarbageCollected<HTMLDivElement>(GetDocument());
++    element->setAttribute(html_names::kIdAttr, AtomicString(id));
++    element->setAttribute(html_names::kClassAttr, AtomicString(class_name));
++    GetElementById("place")->AppendChild(element);
++    return element;
++  }
++
++  // How many elements get a new style.
++  unsigned Restyled() {
++    const unsigned before = GetStyleEngine().StyleForElementCount();
++    UpdateAllLifecyclePhases();
++    return GetStyleEngine().StyleForElementCount() - before;
++  }
++
++  bool ItemIsGreen() {
++    UpdateAllLifecyclePhases();
++    return GetElementById("item")->ComputedStyleRef().VisitedDependentColor(
++               GetCSSPropertyColor()) == Color(0, 128, 0);
++  }
++};
++
++TEST_F(StyleEngineHasAnswersTest, SameAnswerRestylesNothingElse) {
++  SetPage("body:has(.dialog .open) .item { color: green }");
++  // The class is one the rule looks for, but there is no dialog around it.
++  Element* const first = Add("first", "open");
++  EXPECT_EQ(1u, Restyled());
++  Add("second", "open");
++  EXPECT_EQ(1u, Restyled());
++  first->remove();
++  EXPECT_EQ(0u, Restyled());
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++TEST_F(StyleEngineHasAnswersTest, ChangedAnswerRestyles) {
++  SetPage("html:has(.dialog) .item { color: green }");
++  EXPECT_FALSE(ItemIsGreen());
++  Element* const dialog = Add("dialog", "dialog");
++  EXPECT_TRUE(ItemIsGreen());
++  dialog->remove();
++  EXPECT_FALSE(ItemIsGreen());
++  Element* const other = Add("other", "");
++  EXPECT_FALSE(ItemIsGreen());
++  other->setAttribute(html_names::kClassAttr, AtomicString("dialog"));
++  EXPECT_TRUE(ItemIsGreen());
++  other->setAttribute(html_names::kClassAttr, AtomicString("closed"));
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++TEST_F(StyleEngineHasAnswersTest, ThereAndBackRestylesNothing) {
++  SetPage("body:has(.dialog) .item { color: green }");
++  Add("dialog", "dialog")->remove();
++  EXPECT_EQ(0u, Restyled());
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++// The answer first comes from one element, then from another.
++TEST_F(StyleEngineHasAnswersTest, AnswerFromAnotherElement) {
++  SetPage("body:has(.dialog) .item { color: green }");
++  Element* const first = Add("first", "dialog");
++  EXPECT_TRUE(ItemIsGreen());
++  Element* const second = Add("second", "dialog");
++  EXPECT_EQ(1u, Restyled());
++  first->remove();
++  EXPECT_EQ(0u, Restyled());
++  EXPECT_TRUE(ItemIsGreen());
++  second->remove();
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++TEST_F(StyleEngineHasAnswersTest, SeveralConditions) {
++  SetPage(
++      "body:has(.a) .item { color: red }"
++      "body:not(:has(.b)) #place { color: red }"
++      "html:has(.c):has(.d) .item { color: green }");
++  Element* const c = Add("c", "c");
++  EXPECT_FALSE(ItemIsGreen());
++  Add("d", "d");
++  EXPECT_TRUE(ItemIsGreen());
++  Add("b", "b");
++  EXPECT_TRUE(ItemIsGreen());
++  c->remove();
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++// The first condition fails, so the second is asked only later.
++TEST_F(StyleEngineHasAnswersTest, ConditionAskedLater) {
++  SetPage("body.on:has(.dialog) .item { color: green }");
++  Element* const dialog = Add("dialog", "dialog");
++  EXPECT_FALSE(ItemIsGreen());
++  GetDocument().body()->setAttribute(html_names::kClassAttr,
++                                     AtomicString("on"));
++  EXPECT_TRUE(ItemIsGreen());
++  dialog->remove();
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++TEST_F(StyleEngineHasAnswersTest, RuleAddedLater) {
++  SetPage("body:has(.a) .item { color: red }");
++  Add("b", "b");
++  EXPECT_FALSE(ItemIsGreen());
++  auto* const sheet = MakeGarbageCollected<HTMLStyleElement>(GetDocument());
++  sheet->setTextContent("body:has(.b) .item { color: green }");
++  GetDocument().body()->AppendChild(sheet);
++  EXPECT_TRUE(ItemIsGreen());
++  GetElementById("b")->remove();
++  EXPECT_FALSE(ItemIsGreen());
++  Add("again", "b");
++  EXPECT_TRUE(ItemIsGreen());
++  sheet->remove();
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++TEST_F(StyleEngineHasAnswersTest, StateInsideHas) {
++  SetPage("body:has(input:checked) .item { color: green }");
++  auto* const input = MakeGarbageCollected<HTMLInputElement>(GetDocument());
++  input->setAttribute(html_names::kTypeAttr, AtomicString("checkbox"));
++  GetElementById("place")->AppendChild(input);
++  EXPECT_FALSE(ItemIsGreen());
++  input->SetChecked(true);
++  EXPECT_TRUE(ItemIsGreen());
++  input->SetChecked(false);
++  EXPECT_FALSE(ItemIsGreen());
++}
++
++// A script that asks for a style right after the change gets the new one.
++TEST_F(StyleEngineHasAnswersTest, StyleAskedAtOnce) {
++  SetPage("body:has(.dialog) .item { color: green }");
++  Add("dialog", "dialog");
++  Element* const item = GetElementById("item");
++  GetDocument().UpdateStyleAndLayoutTreeForElement(
++      item, DocumentUpdateReason::kTest);
++  EXPECT_EQ(Color(0, 128, 0), item->ComputedStyleRef().VisitedDependentColor(
++                                  GetCSSPropertyColor()));
++}
++
++// With the feature off, as in Chromium: every match of the class restyles.
++TEST_F(StyleEngineHasAnswersTest, Off) {
++  base::test::ScopedFeatureList features;
++  features.InitFromCommandLine("", "ElvindCheckHasAnswers");
++  SetPage("body:has(.dialog .open) .item { color: green }");
++  Add("first", "open");
++  EXPECT_EQ(5u, Restyled());
++  Add("dialog", "dialog");
++  EXPECT_FALSE(ItemIsGreen());
++}
++
+ }  // namespace blink
