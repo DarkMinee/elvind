@@ -325,8 +325,6 @@ elvind/row-chosen-in-vertical-tabs.patch
 elvind/small-pieces-parser-header.patch
 elvind/small-pieces-parser.patch
 elvind/small-pieces-parser-test.patch
-# Pages prepared before the click.
-elvind/prepared-pages.patch
 # The settings, arranged again (ADR 17): last, over all the pages before.
 elvind/settings-page-build.patch
 elvind/settings-page-router.patch

@@ -80,13 +80,9 @@ adblock-rust 0.13.5 in the browser process (David, 2026-12-09).
   selectors is added in an isolated world; the generic selectors are matched
   against the classes and ids found in the page. `:style(...)` rules, which
   for example let a page scroll again, are added as they are if they are
-  plain CSS.
-  They are read when the page has arrived, so the empty box of a blocked ad
-  can stay in sight until then. With `ElvindEarlyGenericHiding` (off until it
-  has been measured) the tab's page is also read while it arrives, at
-  most five times in a little more than a second and 3000 elements at a time,
-  because every look takes time from the page. Boxes found then are hidden at
-  once, the others when the page has arrived.
+  plain CSS. Looking for them already while the page arrives was tried and
+  left out: the box of a blocked ad went sooner on the Guardian (113 ms in
+  sight instead of 288), but pages were ready 4-5% later.
 - **Shield.** At the far right of the toolbar, before the menu, with a bar
   that keeps it apart from the extensions. Outline only, in the "Elio"
   gradient (violet #8B5CF6 to peach #FFA985); grey and crossed out when
