@@ -1,7 +1,6 @@
 # 18. Page-wide `:has()` rules: ask again before restyling
 
-Date: 2026-12-31. Status: compiled, passes Blink's tests;
-to be measured again.
+Date: 2026-12-31. Status: accepted, measured.
 
 ## Context
 
@@ -37,7 +36,24 @@ all the `:has()` of a page come together. Corriere, Gazzetta, Repubblica and
 Ansa all have one, so it never acted there. Now only an element that really
 follows `<body>` counts.
 
-## To check
+## Result
 
-Blink's own `:has()` tests with the feature on, the pages looking the same on
-and off, and the time really saved.
+Pages seen before, same build with the feature on and off, 10 pairs, order
+rotated. Median change, in ms, with its interval.
+
+| Site | Load, off | Change |
+|---|---|---|
+| Corriere | 1633 | -465 [-482, -380] |
+| Gazzetta | 823 | -173 [-238, -92] |
+| Repubblica | 462 | -89 [-122, -9] |
+| Ansa | 1299 | +47 [-50, +135], no rule of this kind on `<html>` or `<body>` |
+
+Guardian, BBC, CNN and Wikipedia: nothing clear, but only 5 pairs, too few to
+exclude a small loss. The first paint does not change. Pages never seen before
+were not measured.
+
+- 1350 of 1350 of the Blink tests run (build without DCHECKs); the 101 `:has()`
+  web test pages give the same results on and off.
+- Styles compared with those of a full restyle on 8 sites, while loading, after
+  it, scrolling and opening menus: no difference.
+- On Corriere the answer had changed 3 times out of 108.
