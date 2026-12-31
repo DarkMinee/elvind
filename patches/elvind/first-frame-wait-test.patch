@@ -1,5 +1,5 @@
 Elvind: tests of the wait for the first frame: a frame ends it, more of the
-page does not, it has a limit, the page still finishes, and a parser that is
+page does not, it has a limit, there is none when little is left, the page still finishes, and a parser that is
 stopped meanwhile does nothing (see first-frame-wait.patch).
 
 diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc b/third_party/blink/renderer/core/html/parser/html_document_parser_test.cc
@@ -14,14 +14,14 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_te
  #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
  #include "third_party/blink/renderer/core/testing/null_execution_context.h"
  #include "third_party/blink/renderer/core/testing/page_test_base.h"
-@@ -744,6 +746,79 @@ TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAtMaxTime) {
+@@ -744,6 +746,89 @@ TEST_F(HTMLDocumentParserSmallPiecesTest, StopsAtMaxTime) {
    static_cast<DocumentParser*>(parser)->StopParsing();
  }
  
 +// Pieces of 1000 characters, and a wait after 2000.
 +constexpr char kWaitAfterTwoPieces[] =
 +    "ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h,"
-+    "ElvindWaitForFirstFrame:wait_after/2000/max_wait/300ms";
++    "ElvindWaitForFirstFrame:wait_after/2000/min_left/5000/max_wait/300ms";
 +
 +TEST_F(HTMLDocumentParserSmallPiecesTest, WaitsForTheFirstFrame) {
 +  HTMLDocumentParser* parser = StartPage(kWaitAfterTwoPieces);
@@ -42,6 +42,16 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_te
 +  AdvanceClock(base::Milliseconds(300));
 +  test::RunPendingTasks();
 +  EXPECT_EQ(101u, Paragraphs());
++  static_cast<DocumentParser*>(parser)->StopParsing();
++}
++
++TEST_F(HTMLDocumentParserSmallPiecesTest, NoWaitWhenLittleIsLeft) {
++  HTMLDocumentParser* parser = StartPage(
++      "ElvindSmallPiecesUntilPaint:piece_size/1000/max_time/1h,"
++      "ElvindWaitForFirstFrame:wait_after/2000/min_left/9000/max_wait/300ms");
++  ScopedParserDetacher detacher(parser);
++  test::RunPendingTasks();
++  EXPECT_EQ(100u, Paragraphs());
 +  static_cast<DocumentParser*>(parser)->StopParsing();
 +}
 +

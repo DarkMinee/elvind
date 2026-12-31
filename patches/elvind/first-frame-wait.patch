@@ -9,19 +9,26 @@ to 6200 in Brave, whose page arrives later and in smaller parts. Measured on
 of that page sent as 256 KB and the rest 200 ms later, Elvind shows it 166 ms
 sooner than when it is sent whole.
 
-After 256 KB without a contentful paint the parser stops until the next frame
-of the page, whatever there is on it, or for 300 ms at most. Only when no style
-sheet holds that frame back. Once the browser is running the next frame is a
-few milliseconds away. The preload scanner has seen all the HTML already.
+After 128 KB without a contentful paint, and with at least 512 KB left, the
+parser stops until the next frame of the page, whatever there is on it, or for
+300 ms at most. Only when no style sheet holds that frame back. In a running
+browser the frame comes before that much is parsed: no wait was seen on 8
+sites. The preload scanner has seen all the HTML already.
+
+First version, 256 KB and no condition on what is left, start-up, 10 rounds, on
+against off: first paint of Wikipedia -202 ms (531, Brave 544), Guardian -40, a
+book of Project Gutenberg -32. But the load event came 152 ms later on
+Wikipedia and 261 on the book, whose first visible frame was 40 ms later: too
+little was left to read. Hence the condition; with it nothing is measured yet.
 
 Off until it is measured: --enable-features=ElvindWaitForFirstFrame
 With other limits:
---enable-features=ElvindWaitForFirstFrame:wait_after/131072/max_wait/200ms
+--enable-features=ElvindWaitForFirstFrame:wait_after/65536/min_left/262144/max_wait/200ms
 
 diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc b/third_party/blink/renderer/core/html/parser/html_document_parser.cc
 --- a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
 +++ b/third_party/blink/renderer/core/html/parser/html_document_parser.cc
-@@ -163,6 +163,29 @@ bool SmallPiecesEnabled(
+@@ -163,6 +163,33 @@ bool SmallPiecesEnabled(
    return kEnabled;
  }
  
@@ -33,7 +40,11 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
 +BASE_FEATURE(kElvindWaitForFirstFrame, base::FEATURE_DISABLED_BY_DEFAULT);
 +// How much is parsed before the wait, in characters.
 +constexpr base::FeatureParam<int> kWaitForFirstFrameAfter{
-+    &kElvindWaitForFirstFrame, "wait_after", 256 * 1024};
++    &kElvindWaitForFirstFrame, "wait_after", 128 * 1024};
++// How much must be left to parse, in characters. With less the whole page is
++// soon ready, and the wait costs more than it saves.
++constexpr base::FeatureParam<int> kWaitForFirstFrameMinLeft{
++    &kElvindWaitForFirstFrame, "min_left", 512 * 1024};
 +// The longest wait.
 +constexpr base::FeatureParam<base::TimeDelta> kWaitForFirstFrameMaxTime{
 +    &kElvindWaitForFirstFrame, "max_wait", base::Milliseconds(300)};
@@ -51,7 +62,7 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
  NonMainThread* GetPreloadScannerThread() {
    DCHECK(ThreadedPreloadScannerEnabled());
  
-@@ -742,7 +765,9 @@ void HTMLDocumentParser::PumpTokenizerIfPossible() {
+@@ -742,7 +769,9 @@ void HTMLDocumentParser::PumpTokenizerIfPossible() {
  
    if (yielded) {
      DCHECK(!task_runner_state_->ShouldComplete());
@@ -62,7 +73,7 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
    } else if (task_runner_state_->ShouldAttemptToEndOnEOF()) {
      // Fall into this branch if ::Finish has been previously called and we've
      // just finished asynchronously parsing everything.
-@@ -815,6 +840,56 @@ unsigned HTMLDocumentParser::GetSmallPieceSize() {
+@@ -815,6 +844,58 @@ unsigned HTMLDocumentParser::GetSmallPieceSize() {
    return std::max(1u, base::saturated_cast<unsigned>(kSmallPieceSize.Get()));
  }
  
@@ -70,6 +81,8 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
 +  if (waited_for_first_frame_ || !WaitForFirstFrameEnabled() ||
 +      small_pieces_parsed_ <
 +          base::saturated_cast<size_t>(kWaitForFirstFrameAfter.Get()) ||
++      input_.length() <
++          base::saturated_cast<unsigned>(kWaitForFirstFrameMinLeft.Get()) ||
 +      task_runner_state_->IsScheduled() ||
 +      // Style sheets still hold the first frame back: it would not come.
 +      !GetDocument()->RenderingHasBegun() || !GetSmallPieceSize()) {
@@ -119,7 +132,7 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
  bool HTMLDocumentParser::PumpTokenizer() {
    DCHECK(!GetDocument()->IsPrefetchOnly());
    DCHECK(!IsStopped());
-@@ -1188,6 +1263,10 @@ void HTMLDocumentParser::Append(const String& input_source) {
+@@ -1188,6 +1269,10 @@ void HTMLDocumentParser::Append(const String& input_source) {
  void HTMLDocumentParser::FinishAppend() {
    TRACE_EVENT("blink", "HTMLDocumentParser::FinishAppend",
                perfetto::Flow::FromPointer(this));
@@ -130,7 +143,7 @@ diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.cc
    if (ShouldPumpTokenizerNowForFinishAppend()) {
      PumpTokenizerIfPossible();
    } else {
-@@ -1455,6 +1534,7 @@ void HTMLDocumentParser::ResetCachedFeaturesForTesting() {
+@@ -1455,6 +1540,7 @@ void HTMLDocumentParser::ResetCachedFeaturesForTesting() {
    ThreadedPreloadScannerEnabled(FeatureResetMode::kResetForTesting);
    PrecompileInlineScriptsEnabled(FeatureResetMode::kResetForTesting);
    SmallPiecesEnabled(FeatureResetMode::kResetForTesting);
