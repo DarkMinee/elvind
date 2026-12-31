@@ -15,7 +15,7 @@ diff --git a/third_party/blink/renderer/core/animation/far_animations_test.cc b/
 new file mode 100644
 --- /dev/null
 +++ b/third_party/blink/renderer/core/animation/far_animations_test.cc
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,221 @@
 +// Copyright The Elvind Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -35,7 +35,7 @@ new file mode 100644
 +#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 +#include "third_party/blink/renderer/core/html/html_element.h"
 +#include "third_party/blink/renderer/core/html_names.h"
-+#include "third_party/blink/renderer/core/page/scrolling/scroll_types.h"
++#include "third_party/blink/renderer/core/scroll/scroll_types.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 +#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
@@ -137,7 +137,8 @@ new file mode 100644
 +  EXPECT_TRUE(IsResting(*Get("far")));
 +  // Still 1.2 heights of the screen below it.
 +  GetDocument().View()->LayoutViewport()->SetScrollOffset(
-+      ScrollOffset(0, 3800), mojom::blink::ScrollType::kProgrammatic);
++      ScrollOffset(0, 3800), mojom::blink::ScrollType::kProgrammatic,
++      cc::ScrollSourceType::kNone);
 +  Frames(2);
 +  EXPECT_FALSE(IsResting(*Get("far")));
 +  EXPECT_NEAR(Drawn(*Get("near")), Drawn(*Get("far")), 0.1);

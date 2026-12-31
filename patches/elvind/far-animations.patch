@@ -140,7 +140,7 @@ new file mode 100644
 +// it, without telling the page where it is.
 +bool MayMoveByItself(const LayoutObject& object) {
 +  for (const LayoutObject* o = &object; o; o = o->Parent()) {
-+    if (o->StyleRef().HasCurrentTransformRelatedAnimation()) {
++    if (o->Style().HasCurrentTransformRelatedAnimation()) {
 +      return true;
 +    }
 +  }

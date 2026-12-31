@@ -1,6 +1,6 @@
 # 19. Endless background animations rest while far from the screen
 
-Date: 2026-12-31. Status: proposed, not compiled yet.
+Date: 2026-12-31. Status: accepted, measured.
 
 ## Context
 
@@ -29,6 +29,18 @@ the gain should be smaller. That is about the most this decision can save.
 - Not inside something with a transform animation, which the compositor may
   bring to the screen without telling the page. Not in frames inside the page.
 - Off with `--disable-features=ElvindRestFarAnimations`.
+
+## Result
+
+Load of pages seen before, on against off, 10 pairs: Corriere 69 ms sooner
+[24, 91], in 9 of 10. Ansa 47 ms sooner [-7, 91], in 8 of 10, so not certain;
+its boxes arrive in batches and need some frames before they are known to be
+far. Gazzetta (5 pairs) and the first paint do not change. With the page at
+rest, one run each, a second of Ansa takes 48 ms of style work instead of 268,
+a second of Corriere 31 instead of 55.
+
+446 pages of web tests give the same results on and off (reference images were
+not compared).
 
 ## What stays different
 
