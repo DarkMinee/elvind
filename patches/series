@@ -325,9 +325,6 @@ elvind/row-chosen-in-vertical-tabs.patch
 elvind/small-pieces-parser-header.patch
 elvind/small-pieces-parser.patch
 elvind/small-pieces-parser-test.patch
-# At start-up, not the whole page before the first frame.
-elvind/first-frame-wait.patch
-elvind/first-frame-wait-test.patch
 # Restyle what depends on a page-wide :has() only when its answer changes (ADR 18).
 elvind/has-answers.patch
 elvind/has-answers-selectors.patch
