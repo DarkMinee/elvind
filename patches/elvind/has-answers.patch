@@ -1,0 +1,223 @@
+Elvind: remembers what the :has() conditions of page-wide rules, such as
+`body:has(.dialog) .menu`, answered on <html> and <body>, and can ask them
+again. Used by has-answers-engine.patch, which says why.
+
+diff --git a/third_party/blink/renderer/core/css/build.gni b/third_party/blink/renderer/core/css/build.gni
+--- a/third_party/blink/renderer/core/css/build.gni
++++ b/third_party/blink/renderer/core/css/build.gni
+@@ -696,6 +696,8 @@ blink_core_sources_css = [
+   "property_set_css_style_declaration.h",
+   "random_caching_key.cc",
+   "random_caching_key.h",
++  "remembered_has_answers.cc",
++  "remembered_has_answers.h",
+   "remote_font_face_source.cc",
+   "remote_font_face_source.h",
+   "resolver/cascade_expansion-inl.h",
+diff --git a/third_party/blink/renderer/core/css/remembered_has_answers.cc b/third_party/blink/renderer/core/css/remembered_has_answers.cc
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/remembered_has_answers.cc
+@@ -0,0 +1,111 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/css/remembered_has_answers.h"
++
++#include "third_party/blink/renderer/core/css/selector_checker.h"
++#include "third_party/blink/renderer/core/dom/container_node.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/tree_scope.h"
++
++namespace blink {
++
++namespace {
++
++// With more conditions than this, asking them all again could cost more than
++// the styles it saves.
++constexpr wtf_size_t kMaxAnswers = 1024;
++
++}  // namespace
++
++RememberedHasAnswer::RememberedHasAnswer(const CSSSelector& has,
++                                         const ContainerNode* scope,
++                                         const TreeScope* tree_scope,
++                                         bool in_rightmost_compound,
++                                         bool matches)
++    : has_(has),
++      scope_(scope),
++      tree_scope_(tree_scope),
++      in_rightmost_compound_(in_rightmost_compound),
++      matches_(matches) {}
++
++bool RememberedHasAnswer::IsFor(const ContainerNode* scope,
++                                const TreeScope* tree_scope,
++                                bool in_rightmost_compound) const {
++  return scope_.Get() == scope && tree_scope_.Get() == tree_scope &&
++         in_rightmost_compound_ == in_rightmost_compound;
++}
++
++bool RememberedHasAnswer::MatchesNow(Element& anchor) const {
++  // As when styles are computed: that also marks the elements the answer
++  // depends on, which can be others than before.
++  SelectorChecker checker(SelectorChecker::kResolvingStyle);
++  return checker.CheckHasAgain(anchor, has_, scope_.Get(), tree_scope_.Get(),
++                               in_rightmost_compound_);
++}
++
++void RememberedHasAnswer::Trace(Visitor* visitor) const {
++  visitor->Trace(has_);
++  visitor->Trace(scope_);
++  visitor->Trace(tree_scope_);
++}
++
++void RememberedHasAnswers::Remember(const CSSSelector& has,
++                                    const ContainerNode* scope,
++                                    const TreeScope* tree_scope,
++                                    bool in_rightmost_compound,
++                                    bool matches) {
++  if (given_up_) {
++    return;
++  }
++  const CSSSelectorList* const arguments = has.SelectorList();
++  const auto it = answers_.find(arguments);
++  if (it == answers_.end()) {
++    if (answers_.size() >= kMaxAnswers) {
++      GiveUp();
++      return;
++    }
++    answers_.insert(arguments, MakeGarbageCollected<RememberedHasAnswer>(
++                                   has, scope, tree_scope,
++                                   in_rightmost_compound, matches));
++    return;
++  }
++  if (!it->value->IsFor(scope, tree_scope, in_rightmost_compound)) {
++    // One rule that asks in more than one way (@scope, for example).
++    GiveUp();
++    return;
++  }
++  if (it->value->Matches() != matches) {
++    // Keep the first answer: other elements may still depend on it.
++    mixed_ = true;
++  }
++}
++
++void RememberedHasAnswers::GiveUp() {
++  given_up_ = true;
++  answers_.clear();
++}
++
++bool RememberedHasAnswers::ForgetIfChanged(Element& anchor) {
++  bool changed = given_up_ || mixed_;
++  if (!changed) {
++    for (const auto& entry : answers_) {
++      if (entry.value->MatchesNow(anchor) != entry.value->Matches()) {
++        changed = true;
++        break;
++      }
++    }
++  }
++  if (changed) {
++    answers_.clear();
++    mixed_ = false;
++  }
++  return changed;
++}
++
++void RememberedHasAnswers::Trace(Visitor* visitor) const {
++  visitor->Trace(answers_);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/remembered_has_answers.h b/third_party/blink/renderer/core/css/remembered_has_answers.h
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/remembered_has_answers.h
+@@ -0,0 +1,86 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_REMEMBERED_HAS_ANSWERS_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_REMEMBERED_HAS_ANSWERS_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/css/css_selector.h"
++#include "third_party/blink/renderer/core/css/css_selector_list.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++
++namespace blink {
++
++class ContainerNode;
++class Element;
++class TreeScope;
++
++// One :has() condition of a page-wide rule, such as `:has(.dialog)` in
++// `body:has(.dialog) .menu`, and what it answered.
++class RememberedHasAnswer final : public GarbageCollected<RememberedHasAnswer> {
++ public:
++  RememberedHasAnswer(const CSSSelector& has,
++                      const ContainerNode* scope,
++                      const TreeScope* tree_scope,
++                      bool in_rightmost_compound,
++                      bool matches);
++
++  bool IsFor(const ContainerNode* scope,
++             const TreeScope* tree_scope,
++             bool in_rightmost_compound) const;
++  bool Matches() const { return matches_; }
++  // Asks again.
++  bool MatchesNow(Element& anchor) const;
++
++  void Trace(Visitor*) const;
++
++ private:
++  // A copy: the original lies inside its rule, where nothing can point to.
++  // The two share the list of arguments.
++  const CSSSelector has_;
++  const Member<const ContainerNode> scope_;
++  const Member<const TreeScope> tree_scope_;
++  const bool in_rightmost_compound_;
++  const bool matches_;
++};
++
++// What the :has() conditions on one element (<html> or <body>) answered when
++// the styles of the elements that depend on them were computed. As long as all
++// the answers are the same, those styles are still right.
++class CORE_EXPORT RememberedHasAnswers final
++    : public GarbageCollected<RememberedHasAnswers> {
++ public:
++  void Remember(const CSSSelector& has,
++                const ContainerNode* scope,
++                const TreeScope* tree_scope,
++                bool in_rightmost_compound,
++                bool matches);
++
++  // From now on every change must be taken as one of the answers too, as
++  // without this class.
++  void GiveUp();
++  bool HasGivenUp() const { return given_up_; }
++
++  // Whether an answer has changed. If so all of them are forgotten: the
++  // elements that depend on them must get new styles, and with those come the
++  // new answers.
++  bool ForgetIfChanged(Element& anchor);
++
++  void Trace(Visitor*) const;
++
++ private:
++  // The key is the list of arguments of the :has(): it goes with its rule, and
++  // the answer goes with it.
++  HeapHashMap<WeakMember<const CSSSelectorList>, Member<RememberedHasAnswer>>
++      answers_;
++  bool given_up_ = false;
++  // Styles were computed with an answer other than the remembered one.
++  bool mixed_ = false;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_REMEMBERED_HAS_ANSWERS_H_

@@ -48,7 +48,10 @@ source_set("domain_resolver") {
 
 mojom("mojom") {
   sources = [ "mojom/adblock_agent.mojom" ]
-  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+  public_deps = [
+    "//mojo/public/mojom/base",
+    "//url/mojom:url_mojom_gurl",
+  ]
 }
 
 # Runs the scriptlets in the renderer; created by

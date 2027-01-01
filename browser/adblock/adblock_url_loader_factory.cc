@@ -212,7 +212,7 @@ void AdblockURLLoaderFactory::CreateLoaderAndStart(
             content::RenderFrameHost::FromID(frame_id_)) {
       if (auto* helper = AdblockTabHelper::FromWebContents(
               content::WebContents::FromRenderFrameHost(frame))) {
-        helper->OnRequestBlocked();
+        helper->OnRequestBlocked(frame);
       }
     }
     std::string mime_type, charset, body;

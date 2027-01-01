@@ -586,6 +586,13 @@ class ShieldPanel : public views::View, public AdblockTabHelper::Observer {
         AddOptionRow(options, IDS_ELVIND_ADBLOCK_LEVEL,
                      IDS_ELVIND_ADBLOCK_LEVEL_SUB, std::move(level)));
 
+    cookie_notices_ = static_cast<DropToggle*>(AddOptionRow(
+        options, IDS_ELVIND_SET_HIDE_COOKIE_NOTICES,
+        IDS_ELVIND_ADBLOCK_LEVEL_SUB,
+        std::make_unique<DropToggle>(base::BindRepeating(
+            &ShieldPanel::OnCookieNotices, base::Unretained(this)))));
+    UpdateCookieNotices();
+
     if (web_page) {
       HostContentSettingsMap* map =
           HostContentSettingsMapFactory::GetForProfile(profile);
@@ -704,6 +711,21 @@ class ShieldPanel : public views::View, public AdblockTabHelper::Observer {
   void OnLevel() {
     g_browser_process->local_state()->SetBoolean(
         kAggressivePref, level_->GetSelectedIndex() == 1u);
+    UpdateCookieNotices();
+  }
+
+  void OnCookieNotices() {
+    g_browser_process->local_state()->SetBoolean(kHideCookieNoticesPref,
+                                                 cookie_notices_->is_on());
+  }
+
+  // The Aggressive level hides cookie notices in any case.
+  void UpdateCookieNotices() {
+    PrefService* local_state = g_browser_process->local_state();
+    const bool aggressive = local_state->GetBoolean(kAggressivePref);
+    cookie_notices_->SetIsOn(aggressive ||
+                             local_state->GetBoolean(kHideCookieNoticesPref));
+    cookie_notices_->SetEnabled(!aggressive);
   }
 
   void OnScripts() {
@@ -752,6 +774,7 @@ class ShieldPanel : public views::View, public AdblockTabHelper::Observer {
   raw_ptr<AdvancedButton> advanced_button_ = nullptr;
   raw_ptr<UnrollSection> advanced_ = nullptr;
   raw_ptr<views::Combobox> level_ = nullptr;
+  raw_ptr<DropToggle> cookie_notices_ = nullptr;
   raw_ptr<DropToggle> scripts_ = nullptr;
   raw_ptr<views::Combobox> cookies_ = nullptr;
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>

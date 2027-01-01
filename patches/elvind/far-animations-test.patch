@@ -1,0 +1,239 @@
+Elvind: tests of the resting far animations (see far-animations.patch).
+
+diff --git a/third_party/blink/renderer/core/animation/build.gni b/third_party/blink/renderer/core/animation/build.gni
+--- a/third_party/blink/renderer/core/animation/build.gni
++++ b/third_party/blink/renderer/core/animation/build.gni
+@@ -24,6 +24,7 @@ blink_core_tests_animation = [
+   "document_timeline_test.cc",
+   "effect_input_test.cc",
+   "effect_stack_test.cc",
++  "far_animations_test.cc",
+   "interpolable_dynamic_range_limit_test.cc",
+   "interpolable_font_palette_test.cc",
+   "interpolable_value_test.cc",
+diff --git a/third_party/blink/renderer/core/animation/far_animations_test.cc b/third_party/blink/renderer/core/animation/far_animations_test.cc
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/animation/far_animations_test.cc
+@@ -0,0 +1,221 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/animation/far_animations.h"
++
++#include "base/test/scoped_feature_list.h"
++#include "third_party/blink/renderer/core/animation/animation.h"
++#include "third_party/blink/renderer/core/animation/document_animations.h"
++#include "third_party/blink/renderer/core/animation/element_animations.h"
++#include "third_party/blink/renderer/core/animation/keyframe_effect.h"
++#include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
++#include "third_party/blink/renderer/core/css/properties/longhands.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/frame/local_dom_window.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
++#include "third_party/blink/renderer/core/html/html_element.h"
++#include "third_party/blink/renderer/core/html_names.h"
++#include "third_party/blink/renderer/core/scroll/scroll_types.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
++#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
++#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
++
++namespace blink {
++
++class FarAnimationsTest : public SimTest {
++ protected:
++  void Load(const String& body) {
++    WebView().MainFrameWidget()->Resize(gfx::Size(800, 600));
++    SimRequest request("https://example.com/", "text/html");
++    LoadURL("https://example.com/");
++    request.Complete(StrCat({R"HTML(<!DOCTYPE html><style>
++      @keyframes shine {
++        from { background-position: 0px 0px }
++        to { background-position: 1000px 0px }
++      }
++      .box, .with::after {
++        width: 100px;
++        height: 100px;
++        background-image: linear-gradient(red, blue);
++        animation: shine 10s linear infinite;
++      }
++      .with::after { content: ''; display: block }
++      #gap { height: 5000px }
++      </style>)HTML",
++                             body}));
++    // The first frames give the first values and the place of the elements.
++    Frames(4);
++  }
++
++  void Frames(int count) {
++    for (int i = 0; i < count && Compositor().NeedsBeginFrame(); ++i) {
++      Compositor().BeginFrame(0.1);
++    }
++  }
++
++  Element* Get(const char* id) {
++    return GetDocument().getElementById(AtomicString(id));
++  }
++
++  // The position in the style the page is drawn with. Asks for no update.
++  float Drawn(Element& element) {
++    return element.ComputedStyleRef().BackgroundLayers().PositionX().Pixels();
++  }
++
++  float MovedInOneFrame(Element& element) {
++    const float before = Drawn(element);
++    Frames(1);
++    return Drawn(element) - before;
++  }
++
++  Animation* AnimationOf(Element& element) {
++    return element.GetElementAnimations()->Animations().begin()->key;
++  }
++
++  bool IsResting(Element& element) {
++    FarAnimations* const far_animations =
++        GetDocument().GetDocumentAnimations().GetFarAnimations();
++    return far_animations &&
++           far_animations->IsRestingForTesting(
++               *To<KeyframeEffect>(AnimationOf(element)->effect()));
++  }
++
++  String Read(Element& element, CSSPropertyID property) {
++    return MakeGarbageCollected<CSSComputedStyleDeclaration>(&element)
++        ->GetPropertyValue(property);
++  }
++};
++
++TEST_F(FarAnimationsTest, OnlyTheFarOneRests) {
++  Load(
++      "<div class=box id=near></div><div id=gap></div>"
++      "<div class=box id=far></div>");
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("near")), 0.1);
++  EXPECT_FALSE(IsResting(*Get("near")));
++  EXPECT_EQ(0, MovedInOneFrame(*Get("far")));
++  EXPECT_TRUE(IsResting(*Get("far")));
++}
++
++TEST_F(FarAnimationsTest, PseudoElement) {
++  Load("<div id=gap></div><div class=with id=far></div>");
++  Element* const after = Get("far")->GetPseudoElement(kPseudoIdAfter);
++  ASSERT_TRUE(after);
++  EXPECT_EQ(0, MovedInOneFrame(*after));
++  EXPECT_TRUE(IsResting(*after));
++  Get("gap")->SetInlineStyleProperty(CSSPropertyID::kHeight, "0px");
++  Frames(2);
++  EXPECT_NEAR(10, MovedInOneFrame(*after), 0.1);
++}
++
++// It has the values of now again before it can be seen.
++TEST_F(FarAnimationsTest, ComesCloser) {
++  Load(
++      "<div class=box id=near style='position: fixed'></div><div id=gap></div>"
++      "<div class=box id=far></div>");
++  Frames(10);
++  EXPECT_TRUE(IsResting(*Get("far")));
++  // Still 1.2 heights of the screen below it.
++  GetDocument().View()->LayoutViewport()->SetScrollOffset(
++      ScrollOffset(0, 3800), mojom::blink::ScrollType::kProgrammatic,
++      cc::ScrollSourceType::kNone);
++  Frames(2);
++  EXPECT_FALSE(IsResting(*Get("far")));
++  EXPECT_NEAR(Drawn(*Get("near")), Drawn(*Get("far")), 0.1);
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("far")), 0.1);
++}
++
++TEST_F(FarAnimationsTest, ScriptReadsTheValueOfNow) {
++  Load(
++      "<div class=box id=near></div><div id=gap></div>"
++      "<div class=box id=far><p id=child"
++      " style='background-position: inherit'></p></div>");
++  Frames(10);
++  EXPECT_NE(Drawn(*Get("near")), Drawn(*Get("far")));
++  const String now = Read(*Get("near"), CSSPropertyID::kBackgroundPositionX);
++  EXPECT_EQ(now, Read(*Get("child"), CSSPropertyID::kBackgroundPositionX));
++  EXPECT_EQ(now, Read(*Get("far"), CSSPropertyID::kBackgroundPositionX));
++  // And then it rests again.
++  Frames(1);
++  EXPECT_TRUE(IsResting(*Get("far")));
++}
++
++// Reading anything else must not wake them.
++TEST_F(FarAnimationsTest, OtherReadsLeaveThemAlone) {
++  Load("<div id=gap></div><div class=box id=far></div>");
++  Frames(3);
++  EXPECT_EQ("100px", Read(*Get("far"), CSSPropertyID::kWidth));
++  EXPECT_TRUE(IsResting(*Get("far")));
++}
++
++TEST_F(FarAnimationsTest, PausedKeepsTheRightValue) {
++  Load(
++      "<div class=box id=near></div><div id=gap></div>"
++      "<div class=box id=far></div>");
++  Frames(10);
++  AnimationOf(*Get("near"))->pause();
++  AnimationOf(*Get("far"))->pause();
++  Frames(3);
++  EXPECT_FALSE(IsResting(*Get("far")));
++  EXPECT_NEAR(Drawn(*Get("near")), Drawn(*Get("far")), 0.1);
++}
++
++// The compositor may bring it to the screen without telling.
++TEST_F(FarAnimationsTest, InsideSomethingThatMoves) {
++  Load(
++      "<style>@keyframes slide { to { transform: translateY(-5000px) } }"
++      "</style><div id=gap></div>"
++      "<div style='animation: slide 10s infinite'>"
++      "<div class=box id=far></div></div>");
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("far")), 0.1);
++}
++
++TEST_F(FarAnimationsTest, OtherPropertiesGoOn) {
++  Load(
++      "<style>@keyframes both {"
++      " from { background-position: 0px 0px; left: 0px }"
++      " to { background-position: 1000px 0px; left: 1000px } }"
++      "#far { animation-name: both; position: relative }</style>"
++      "<div id=gap></div><div class=box id=far></div>");
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("far")), 0.1);
++}
++
++TEST_F(FarAnimationsTest, OneThatEndsGoesOn) {
++  Load(
++      "<style>#far { animation-iteration-count: 3 }</style>"
++      "<div id=gap></div><div class=box id=far></div>");
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("far")), 0.1);
++}
++
++TEST_F(FarAnimationsTest, RemovedWhileResting) {
++  Load("<div id=gap></div><div class=box id=far></div>");
++  Element* const far = Get("far");
++  EXPECT_TRUE(IsResting(*far));
++  far->setAttribute(html_names::kClassAttr, g_empty_atom);
++  Frames(2);
++  EXPECT_EQ("0%", Read(*far, CSSPropertyID::kBackgroundPositionX));
++  far->setAttribute(html_names::kClassAttr, AtomicString("box"));
++  Frames(4);
++  EXPECT_TRUE(IsResting(*far));
++  far->remove();
++  Frames(2);
++}
++
++class FarAnimationsOffTest : public FarAnimationsTest {
++ protected:
++  FarAnimationsOffTest() {
++    features_.InitFromCommandLine("", "ElvindRestFarAnimations");
++  }
++
++ private:
++  base::test::ScopedFeatureList features_;
++};
++
++TEST_F(FarAnimationsOffTest, NothingRests) {
++  Load("<div id=gap></div><div class=box id=far></div>");
++  EXPECT_NEAR(10, MovedInOneFrame(*Get("far")), 0.1);
++}
++
++}  // namespace blink

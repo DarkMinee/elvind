@@ -26,6 +26,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kCustomListsPref, std::string());
   registry->RegisterStringPref(kCustomRulesPref, std::string());
   registry->RegisterBooleanPref(kAggressivePref, false);
+  registry->RegisterBooleanPref(kHideCookieNoticesPref, false);
 }
 
 bool IsBlockingEnabledFor(const PrefService* prefs, const GURL& page_url) {

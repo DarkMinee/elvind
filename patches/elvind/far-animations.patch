@@ -1,0 +1,570 @@
+Elvind: endless animations of a background's position rest while their element
+is far from the screen (ADR 19). News pages use them for the grey boxes that
+wait for a picture, and each one asks for a new style and drawing every frame.
+far_animations.h says what stays as it was.
+
+diff --git a/third_party/blink/renderer/core/animation/BUILD.gn b/third_party/blink/renderer/core/animation/BUILD.gn
+--- a/third_party/blink/renderer/core/animation/BUILD.gn
++++ b/third_party/blink/renderer/core/animation/BUILD.gn
+@@ -214,6 +214,8 @@ blink_core_sources("animation") {
+     "element_animations.h",
+     "event_trigger.cc",
+     "event_trigger.h",
++    "far_animations.cc",
++    "far_animations.h",
+     "gap_data_list_interpolation_functions.cc",
+     "gap_data_list_interpolation_functions.h",
+     "image_list_property_functions.h",
+diff --git a/third_party/blink/renderer/core/animation/animation.cc b/third_party/blink/renderer/core/animation/animation.cc
+--- a/third_party/blink/renderer/core/animation/animation.cc
++++ b/third_party/blink/renderer/core/animation/animation.cc
+@@ -3938,6 +3938,7 @@ void Animation::commitStyles(ExceptionState& exception_state) {
+   ScopedCommitStylesTiming timing_update(
+       this, RuntimeEnabledFeatures::EndpointInclusiveCommitStylesEnabled());
+ 
++  target->GetDocument().GetDocumentAnimations().CatchUpFarAnimations();
+   target->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kJavaScript);
+   if (!target->GetLayoutObject()) {
+     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+diff --git a/third_party/blink/renderer/core/animation/document_animations.cc b/third_party/blink/renderer/core/animation/document_animations.cc
+--- a/third_party/blink/renderer/core/animation/document_animations.cc
++++ b/third_party/blink/renderer/core/animation/document_animations.cc
+@@ -199,6 +199,9 @@ void DocumentAnimations::UpdateAnimationTimingForAnimationFrame() {
+   //    as the timestamp.
+   wtf_size_t start_index = controller.EventQueueSize();
+   UpdateAnimationTiming(*document_, timelines_, kTimingUpdateForAnimationFrame);
++  if (far_animations_) {
++    far_animations_->CatchUpIfNeeded();
++  }
+   controller.SortAnimationEvents(start_index);
+ 
+   // 2. Remove replaced animations for doc.
+@@ -230,6 +233,20 @@ void DocumentAnimations::UpdateAnimationTimingIfNeeded() {
+     UpdateAnimationTiming(*document_, timelines_, kTimingUpdateOnDemand);
+ }
+ 
++FarAnimations& DocumentAnimations::EnsureFarAnimations() {
++  if (!far_animations_) {
++    far_animations_ = MakeGarbageCollected<FarAnimations>(*document_);
++  }
++  return *far_animations_;
++}
++
++void DocumentAnimations::CatchUpFarAnimations() {
++  if (far_animations_) {
++    UpdateAnimationTimingIfNeeded();
++    far_animations_->CatchUp();
++  }
++}
++
+ void DocumentAnimations::UpdateAnimations(
+     DocumentLifecycle::LifecycleState required_lifecycle_state,
+     const PaintArtifactCompositor* paint_artifact_compositor,
+@@ -406,6 +423,7 @@ void DocumentAnimations::Trace(Visitor* visitor) const {
+   visitor->Trace(document_);
+   visitor->Trace(timelines_);
+   visitor->Trace(triggers_);
++  visitor->Trace(far_animations_);
+   visitor->Trace(css_animations_needing_trigger_attachment_);
+   visitor->Trace(global_deferred_timelines_by_scope_);
+ }
+diff --git a/third_party/blink/renderer/core/animation/document_animations.h b/third_party/blink/renderer/core/animation/document_animations.h
+--- a/third_party/blink/renderer/core/animation/document_animations.h
++++ b/third_party/blink/renderer/core/animation/document_animations.h
+@@ -37,6 +37,7 @@
+ #include "third_party/blink/renderer/core/animation/css/css_animation.h"
+ #include "third_party/blink/renderer/core/animation/css/css_timeline_map.h"
+ #include "third_party/blink/renderer/core/animation/deferred_timeline.h"
++#include "third_party/blink/renderer/core/animation/far_animations.h"
+ #include "third_party/blink/renderer/core/core_export.h"
+ #include "third_party/blink/renderer/core/dom/document_lifecycle.h"
+ #include "third_party/blink/renderer/core/dom/trigger_scoped_name.h"
+@@ -157,6 +158,14 @@ class CORE_EXPORT DocumentAnimations final
+     return GetGlobalDeferredTimeline(*document_, name);
+   }
+ 
++  // Elvind: null until an animation asks for it, see far_animations.h.
++  FarAnimations* GetFarAnimations() const { return far_animations_.Get(); }
++  FarAnimations& EnsureFarAnimations();
++
++  // Elvind: call this before script reads a property that they change. The
++  // time of the animations is up to date after it, too.
++  void CatchUpFarAnimations();
++
+   uint64_t current_transition_generation_;
+   void Trace(Visitor*) const;
+ 
+@@ -188,6 +197,7 @@ class CORE_EXPORT DocumentAnimations final
+   Member<Document> document_;
+   HeapHashSet<WeakMember<AnimationTimeline>> timelines_;
+   HeapHashSet<WeakMember<AnimationTrigger>> triggers_;
++  Member<FarAnimations> far_animations_;
+   // Animations which should be attached to triggers after style and layout
+   // updates.
+   HeapHashSet<WeakMember<CSSAnimation>>
+diff --git a/third_party/blink/renderer/core/animation/far_animations.cc b/third_party/blink/renderer/core/animation/far_animations.cc
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/animation/far_animations.cc
+@@ -0,0 +1,146 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/animation/far_animations.h"
++
++#include <limits>
++
++#include "third_party/blink/renderer/core/animation/animation.h"
++#include "third_party/blink/renderer/core/animation/keyframe_effect.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/frame/local_frame_metrics_aggregator.h"
++#include "third_party/blink/renderer/core/intersection_observer/intersection_observer.h"
++#include "third_party/blink/renderer/core/intersection_observer/intersection_observer_entry.h"
++#include "third_party/blink/renderer/core/layout/layout_object.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/platform/geometry/length.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/wtf/functional.h"
++
++namespace blink {
++
++namespace {
++
++// How far from the screen, in heights and widths of the screen. The same as
++// for `content-visibility: auto`.
++constexpr float kMarginPercentage = 150;
++
++// The compositor moves an element with such an animation, or what is inside
++// it, without telling the page where it is.
++bool MayMoveByItself(const LayoutObject& object) {
++  for (const LayoutObject* o = &object; o; o = o->Parent()) {
++    if (o->Style().HasCurrentTransformRelatedAnimation()) {
++      return true;
++    }
++  }
++  return false;
++}
++
++}  // namespace
++
++FarAnimations::FarAnimations(Document& document) : document_(&document) {}
++
++bool FarAnimations::MayRest(KeyframeEffect& effect) {
++  Element* const element = effect.EffectTarget();
++  if (!element || &element->GetDocument() != document_ ||
++      !effect.HasPlayingAnimation()) {
++    return false;
++  }
++  if (watched_.insert(element).is_new_entry) {
++    if (!observer_) {
++      observer_ = IntersectionObserver::Create(
++          *document_,
++          BindRepeating(&FarAnimations::OnMoved, WrapWeakPersistent(this)),
++          LocalFrameMetricsAggregator::kDisplayLockIntersectionObserver,
++          IntersectionObserver::Params{
++              .margin = {Length::Percent(kMarginPercentage)},
++              // Also reaches beyond the edges of a scroller inside the page.
++              .margin_target = IntersectionObserver::kApplyMarginToTarget,
++              .thresholds = {std::numeric_limits<float>::min()},
++              .behavior = IntersectionObserver::kDeliverDuringPostLayoutSteps,
++              .use_overflow_clip_edge = true,
++          });
++    }
++    observer_->observe(element);
++    return false;
++  }
++  if (!far_.Contains(element)) {
++    return false;
++  }
++  const LayoutObject* const object = element->GetLayoutObject();
++  return object && !MayMoveByItself(*object);
++}
++
++void FarAnimations::AddResting(KeyframeEffect& effect) {
++  resting_.insert(&effect);
++}
++
++void FarAnimations::RemoveResting(KeyframeEffect& effect) {
++  resting_.erase(&effect);
++}
++
++void FarAnimations::StopWatching(Element& element) {
++  auto it = watched_.find(&element);
++  if (it == watched_.end()) {
++    return;
++  }
++  watched_.erase(it);
++  far_.erase(&element);
++  observer_->unobserve(&element);
++}
++
++void FarAnimations::CatchUp() {
++  // Each one leaves `resting_` as it gets its values.
++  HeapVector<Member<KeyframeEffect>> effects(resting_);
++  for (KeyframeEffect* effect : effects) {
++    effect->SampleNow();
++  }
++  resting_.clear();
++}
++
++void FarAnimations::CatchUpIfNeeded() {
++  if (resting_.empty()) {
++    return;
++  }
++  HeapVector<Member<KeyframeEffect>> effects(resting_);
++  for (KeyframeEffect* effect : effects) {
++    // One that plays has just been asked again by its timeline.
++    if (!effect->HasPlayingAnimation()) {
++      effect->SampleNow();
++    }
++  }
++}
++
++bool FarAnimations::IsRestingForTesting(KeyframeEffect& effect) const {
++  return resting_.Contains(&effect);
++}
++
++void FarAnimations::OnMoved(
++    const HeapVector<Member<IntersectionObserverEntry>>& entries) {
++  // This runs between layout and paint, where no style may change. An element
++  // that has come closer gets its values in the next frame, and there is one,
++  // because its animation plays.
++  for (const auto& entry : entries) {
++    Element* const element = entry->target();
++    if (!element || !watched_.Contains(element)) {
++      continue;
++    }
++    if (entry->isIntersecting()) {
++      far_.erase(element);
++    } else {
++      far_.insert(element);
++    }
++  }
++}
++
++void FarAnimations::Trace(Visitor* visitor) const {
++  visitor->Trace(document_);
++  visitor->Trace(observer_);
++  visitor->Trace(watched_);
++  visitor->Trace(far_);
++  visitor->Trace(resting_);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/animation/far_animations.h b/third_party/blink/renderer/core/animation/far_animations.h
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/animation/far_animations.h
+@@ -0,0 +1,65 @@
++// Copyright The Elvind Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_FAR_ANIMATIONS_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_FAR_ANIMATIONS_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++
++namespace blink {
++
++class Document;
++class Element;
++class IntersectionObserver;
++class IntersectionObserverEntry;
++class KeyframeEffect;
++
++// Elvind: lets the endless animations of a background's position rest while
++// their element is far from the screen. News pages use them for the grey boxes
++// that wait for a picture: up to a hundred at once, and each one asks for a new
++// style and a new drawing in every frame, wherever it is on the page.
++//
++// Only the values stop. Time, events, promises and what getAnimations() returns
++// go on as always, and whoever reads the position of a background gets the
++// right one, see CatchUp().
++// Turn it off with --disable-features=ElvindRestFarAnimations
++class CORE_EXPORT FarAnimations final : public GarbageCollected<FarAnimations> {
++ public:
++  explicit FarAnimations(Document&);
++
++  // True if nobody can see that `effect` keeps the values it has. Its element
++  // is watched from the first call, and is far only once the page has said so.
++  bool MayRest(KeyframeEffect& effect);
++
++  void AddResting(KeyframeEffect&);
++  void RemoveResting(KeyframeEffect&);
++  void StopWatching(Element&);
++
++  // Gives all resting animations the values of now.
++  void CatchUp();
++
++  // The same for those that no longer have a reason to rest. For each frame.
++  void CatchUpIfNeeded();
++
++  bool IsRestingForTesting(KeyframeEffect&) const;
++
++  void Trace(Visitor*) const;
++
++ private:
++  void OnMoved(const HeapVector<Member<IntersectionObserverEntry>>&);
++
++  Member<Document> document_;
++  Member<IntersectionObserver> observer_;
++  HeapHashSet<WeakMember<Element>> watched_;
++  HeapHashSet<WeakMember<Element>> far_;
++  HeapHashSet<WeakMember<KeyframeEffect>> resting_;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_FAR_ANIMATIONS_H_
+diff --git a/third_party/blink/renderer/core/animation/keyframe_effect.cc b/third_party/blink/renderer/core/animation/keyframe_effect.cc
+--- a/third_party/blink/renderer/core/animation/keyframe_effect.cc
++++ b/third_party/blink/renderer/core/animation/keyframe_effect.cc
+@@ -30,15 +30,22 @@
+ 
+ #include "third_party/blink/renderer/core/animation/keyframe_effect.h"
+ 
++#include <cmath>
++
++#include "base/auto_reset.h"
++#include "base/feature_list.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_keyframe_effect_options.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_union_keyframeeffectoptions_unrestricteddouble.h"
+ #include "third_party/blink/renderer/core/animation/animation_input_helpers.h"
++#include "third_party/blink/renderer/core/animation/animation_timeline.h"
+ #include "third_party/blink/renderer/core/animation/animation_utils.h"
+ #include "third_party/blink/renderer/core/animation/compositor_animations.h"
+ #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_transform.h"
++#include "third_party/blink/renderer/core/animation/document_animations.h"
+ #include "third_party/blink/renderer/core/animation/effect_input.h"
+ #include "third_party/blink/renderer/core/animation/element_animations.h"
++#include "third_party/blink/renderer/core/animation/far_animations.h"
+ #include "third_party/blink/renderer/core/animation/sampled_effect.h"
+ #include "third_party/blink/renderer/core/animation/timing_calculations.h"
+ #include "third_party/blink/renderer/core/animation/timing_input.h"
+@@ -67,8 +74,29 @@
+ 
+ namespace blink {
+ 
++// Elvind: see far_animations.h.
++BASE_FEATURE(kElvindRestFarAnimations, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ namespace {
+ 
++// Such an animation cannot move its element, change the layout or start
++// anything else. No other property qualifies.
++bool MovesOnlyBackground(const KeyframeEffectModelBase& model) {
++  bool found = false;
++  for (const auto& property : model.Properties()) {
++    if (property.IsCSSCustomProperty()) {
++      return false;
++    }
++    const CSSPropertyID id = property.GetCSSProperty().PropertyID();
++    if (id != CSSPropertyID::kBackgroundPositionX &&
++        id != CSSPropertyID::kBackgroundPositionY) {
++      return false;
++    }
++    found = true;
++  }
++  return found;
++}
++
+ bool ValidatePseudoElement(String& pseudo, ExceptionState& exception_state) {
+   // https://www.w3.org/TR/web-animations-1/#dom-keyframeeffect-pseudoelement
+   if (pseudo.IsNull()) {
+@@ -601,6 +629,7 @@ void KeyframeEffect::Trace(Visitor* visitor) const {
+   visitor->Trace(target_element_);
+   visitor->Trace(model_);
+   visitor->Trace(sampled_effect_);
++  visitor->Trace(checked_model_);
+   AnimationEffect::Trace(visitor);
+ }
+ 
+@@ -700,6 +729,53 @@ EffectModel::CompositeOperation KeyframeEffect::CompositeInternal() const {
+   return model_->Composite();
+ }
+ 
++bool KeyframeEffect::MayRestWhileFar() {
++  // Before the first sample there is nothing to keep. An endless animation has
++  // no last value that could be missed.
++  if (must_sample_ || !sampled_effect_ ||
++      !std::isinf(SpecifiedTiming().iteration_count) ||
++      !base::FeatureList::IsEnabled(kElvindRestFarAnimations)) {
++    return false;
++  }
++  if (checked_model_ != model_) {
++    checked_model_ = model_;
++    moves_only_background_ = MovesOnlyBackground(*model_);
++  }
++  if (!moves_only_background_) {
++    return false;
++  }
++  // Frames inside the page are left alone: whether they move is not known here.
++  Document& document = effect_target_->GetDocument();
++  const Animation* const animation = GetAnimation();
++  if (!document.IsInOutermostMainFrame() || document.InStyleRecalc() ||
++      !animation || animation->GetDocument() != &document ||
++      !animation->TimelineInternal() ||
++      !animation->TimelineInternal()->IsMonotonicallyIncreasing()) {
++    return false;
++  }
++  return document.GetDocumentAnimations().EnsureFarAnimations().MayRest(*this);
++}
++
++void KeyframeEffect::StopResting() {
++  if (!effect_target_) {
++    return;
++  }
++  if (FarAnimations* const far_animations =
++          effect_target_->GetDocument()
++              .GetDocumentAnimations()
++              .GetFarAnimations()) {
++    far_animations->RemoveResting(*this);
++  }
++}
++
++void KeyframeEffect::SampleNow() {
++  if (!owner_) {
++    return;
++  }
++  base::AutoReset<bool> must_sample(&must_sample_, true);
++  UpdateChildrenAndEffects();
++}
++
+ void KeyframeEffect::ApplyEffects() {
+   DCHECK(IsInEffect());
+   if (!effect_target_ || !model_->HasFrames())
+@@ -710,6 +786,15 @@ void KeyframeEffect::ApplyEffects() {
+         Animation::CompositorPendingReason::kPendingCancel);
+   }
+ 
++  if (MayRestWhileFar()) {
++    effect_target_->GetDocument()
++        .GetDocumentAnimations()
++        .EnsureFarAnimations()
++        .AddResting(*this);
++    return;
++  }
++  StopResting();
++
+   std::optional<double> iteration = CurrentIteration();
+   DCHECK(iteration);
+   DCHECK_GE(iteration.value(), 0);
+@@ -753,6 +838,17 @@ void KeyframeEffect::ClearEffects() {
+   }
+   sampled_effect_->Clear();
+   sampled_effect_ = nullptr;
++  // The keyframes of the same model may have changed.
++  checked_model_ = nullptr;
++  StopResting();
++  if (effect_target_) {
++    if (FarAnimations* const far_animations =
++            effect_target_->GetDocument()
++                .GetDocumentAnimations()
++                .GetFarAnimations()) {
++      far_animations->StopWatching(*effect_target_);
++    }
++  }
+   if (GetAnimation())
+     GetAnimation()->RestartAnimationOnCompositor();
+   InvalidateEffectTargetStyle();
+diff --git a/third_party/blink/renderer/core/animation/keyframe_effect.h b/third_party/blink/renderer/core/animation/keyframe_effect.h
+--- a/third_party/blink/renderer/core/animation/keyframe_effect.h
++++ b/third_party/blink/renderer/core/animation/keyframe_effect.h
+@@ -157,10 +157,16 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
+ 
+   void UpdateEffectTarget(PseudoElement* new_effect_target);
+ 
++  // Elvind: gives the element the values of now, even if it is far from the
++  // screen, see far_animations.h.
++  void SampleNow();
++
+  private:
+   EffectModel::CompositeOperation CompositeInternal() const;
+ 
+   void ApplyEffects();
++  bool MayRestWhileFar();
++  void StopResting();
+   void ClearEffects();
+   void InvalidateEffectTargetStyle();
+   void UpdateChildrenAndEffects() const override;
+@@ -197,6 +203,11 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
+   bool ignore_css_keyframes_;
+ 
+   std::optional<gfx::SizeF> effect_target_size_;
++
++  // Elvind: whether `checked_model_` changes only the position of a background.
++  Member<const KeyframeEffectModelBase> checked_model_;
++  bool moves_only_background_ = false;
++  bool must_sample_ = false;
+ };
+ 
+ template <>
+diff --git a/third_party/blink/renderer/core/css/css_computed_style_declaration.cc b/third_party/blink/renderer/core/css/css_computed_style_declaration.cc
+--- a/third_party/blink/renderer/core/css/css_computed_style_declaration.cc
++++ b/third_party/blink/renderer/core/css/css_computed_style_declaration.cc
+@@ -26,6 +26,7 @@
+ 
+ #include "base/memory/values_equivalent.h"
+ #include "third_party/blink/renderer/core/animation/css/css_animation_data.h"
++#include "third_party/blink/renderer/core/animation/document_animations.h"
+ #include "third_party/blink/renderer/core/css/computed_style_css_value_mapping.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value_mappings.h"
+@@ -59,6 +60,14 @@ namespace blink {
+ 
+ namespace {
+ 
++// Elvind: the only properties that far_animations.h leaves behind.
++bool IsBackgroundPosition(const CSSPropertyName& name) {
++  return name.Id() == CSSPropertyID::kBackground ||
++         name.Id() == CSSPropertyID::kBackgroundPosition ||
++         name.Id() == CSSPropertyID::kBackgroundPositionX ||
++         name.Id() == CSSPropertyID::kBackgroundPositionY;
++}
++
+ CSSValueID CssIdentifierForFontSizeKeyword(int keyword_size) {
+   DCHECK_NE(keyword_size, 0);
+   DCHECK_LE(keyword_size, 8);
+@@ -301,6 +310,13 @@ void CSSComputedStyleDeclaration::UpdateStyleAndLayoutTreeIfNeeded(
+     return;
+   }
+ 
++  // Elvind: animations far from the screen may not have the values of now. All
++  // of them, because the element may take the value from its parent.
++  if (for_all_properties ||
++      (property_name && IsBackgroundPosition(*property_name))) {
++    document.GetDocumentAnimations().CatchUpFarAnimations();
++  }
++
+   document.UpdateStyleAndLayoutTreeForElement(
+       styled_element, DocumentUpdateReason::kComputedStyle);
+ }
+diff --git a/third_party/blink/renderer/core/css/cssom/computed_style_property_map.cc b/third_party/blink/renderer/core/css/cssom/computed_style_property_map.cc
+--- a/third_party/blink/renderer/core/css/cssom/computed_style_property_map.cc
++++ b/third_party/blink/renderer/core/css/cssom/computed_style_property_map.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ 
++#include "third_party/blink/renderer/core/animation/document_animations.h"
+ #include "third_party/blink/renderer/core/css/computed_style_css_value_mapping.h"
+ #include "third_party/blink/renderer/core/css/css_function_value.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+@@ -70,6 +71,9 @@ const ComputedStyle* ComputedStylePropertyMap::UpdateStyle() const {
+     return nullptr;
+   }
+ 
++  // Elvind: animations far from the screen may not have the values of now.
++  element->GetDocument().GetDocumentAnimations().CatchUpFarAnimations();
++
+   // Update style before getting the value for the property
+   // This could cause the element to be blown away. This code is copied from
+   // CSSComputedStyleDeclaration::GetPropertyCSSValue.

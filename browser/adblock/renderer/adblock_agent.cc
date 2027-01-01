@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/no_destructor.h"
+#include "base/unguessable_token.h"
 #include "content/public/renderer/render_frame.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/platform/web_string.h"
@@ -16,6 +18,29 @@
 #include "third_party/blink/public/web/web_script_source.h"
 
 namespace elvind::adblock {
+
+namespace {
+
+// The names of `region`. The same lists come again with every page: they are
+// mapped once per process, until other ones come.
+scoped_refptr<blink::ElvindHiddenNames> OpenNames(
+    const base::ReadOnlySharedMemoryRegion& region) {
+  struct Last {
+    base::UnguessableToken id;
+    scoped_refptr<blink::ElvindHiddenNames> names;
+  };
+  static base::NoDestructor<Last> last;
+  if (!region.IsValid()) {
+    return nullptr;
+  }
+  if (!last->names || last->id != region.GetGUID()) {
+    last->id = region.GetGUID();
+    last->names = blink::ElvindHiddenNames::Open(region);
+  }
+  return last->names;
+}
+
+}  // namespace
 
 AdblockAgent::AdblockAgent(content::RenderFrame* render_frame)
     : content::RenderFrameObserver(render_frame),
@@ -38,12 +63,35 @@ void AdblockAgent::SetScriptlets(const GURL& url, const std::string& script) {
   pending_script_ = script;
 }
 
+void AdblockAgent::SetHiddenNames(const GURL& url,
+                                  base::ReadOnlySharedMemoryRegion names,
+                                  const std::vector<std::string>& exceptions) {
+  pending_names_url_ = url;
+  pending_names_ = OpenNames(names);
+  pending_exceptions_ = exceptions;
+}
+
 // static
 void AdblockAgent::RunScriptsAtDocumentStart(
     content::RenderFrame* render_frame) {
   if (AdblockAgent* agent = Get(render_frame)) {
+    agent->HidePendingNames();
     agent->RunPendingScriptlets();
   }
+}
+
+void AdblockAgent::HidePendingNames() {
+  if (!pending_names_) {
+    return;
+  }
+  blink::WebDocument document = render_frame()->GetWebFrame()->GetDocument();
+  if (GURL(document.Url()) != pending_names_url_) {
+    return;
+  }
+  document.HideElvindNames(std::move(pending_names_), pending_exceptions_);
+  pending_names_ = nullptr;
+  pending_names_url_ = GURL();
+  pending_exceptions_.clear();
 }
 
 void AdblockAgent::RunPendingScriptlets() {

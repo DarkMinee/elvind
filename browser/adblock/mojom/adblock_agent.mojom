@@ -4,6 +4,7 @@
 
 module elvind.adblock.mojom;
 
+import "mojo/public/mojom/base/shared_memory.mojom";
 import "url/mojom/url.mojom";
 
 // The ad blocker's helper in each renderer frame (ADR 9).
@@ -12,4 +13,12 @@ interface AdblockAgent {
   // `+js(...)` scriptlets of the filter lists, in the page's main world
   // when that document is created, before the page's own scripts.
   SetScriptlets(url.mojom.Url url, string script);
+
+  // Before the document at `url` commits in this frame: hides the boxes with
+  // one of `names` that the page brings in its HTML before they are drawn
+  // (ADR 20). `names`: a blink::ElvindHiddenNames. `exceptions`: selectors
+  // of names that are not to be hidden on this page.
+  SetHiddenNames(url.mojom.Url url,
+                 mojo_base.mojom.ReadOnlySharedMemoryRegion names,
+                 array<string> exceptions);
 };

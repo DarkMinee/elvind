@@ -52,7 +52,8 @@ class AdblockTabHelper
   // Turns blocking on or off for the site of the page and reloads it.
   void SetBlockingEnabledForSite(bool enabled);
 
-  void OnRequestBlocked();
+  // `frame`: the frame that made the request.
+  void OnRequestBlocked(content::RenderFrameHost* frame);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -81,6 +82,8 @@ class AdblockTabHelper
                        base::Value result);
   void InjectCss(content::RenderFrameHost* frame,
                  const std::vector<std::string>& selectors);
+  void InjectStyleSheet(content::RenderFrameHost* frame,
+                        const std::string& css);
   void NotifyObservers();
 
   int blocked_count_ = 0;

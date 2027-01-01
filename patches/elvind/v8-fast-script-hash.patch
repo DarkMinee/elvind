@@ -1,0 +1,155 @@
+Elvind: V8 hashes the text of a script with the SHA instructions of the
+processor.
+
+Before it uses the stored code of a script V8 checks that the script is still
+the same, with a SHA-256 of all its text. It does that on the main thread, one
+byte at a time in plain C: 41 ms for the 8.8 MB main script of YouTube, 62 for
+the scripts of CNN (2026-12-31). The check stays as it is and the result is the
+same, so stored code from before remains valid. Processors without those
+instructions (Intel before 2019-2021, AMD before 2017) use the old way.
+
+Tried apart from the browser against the old code: 23500 texts of all lengths
+and in pieces, the same hashes; 8.8 MB in 6.5 ms instead of 39.
+
+diff --git a/v8/src/utils/sha-256.cc b/v8/src/utils/sha-256.cc
+--- a/v8/src/utils/sha-256.cc
++++ b/v8/src/utils/sha-256.cc
+@@ -27,6 +27,21 @@
+ #include <stdint.h>
+ #include <string.h>
+ 
++#include "include/v8config.h"
++
++// Elvind: the SHA instructions of the processor, where there are any. V8 hashes
++// the whole text of a script on the main thread to check its stored code.
++#if V8_HOST_ARCH_X64 && defined(__clang__)
++#define ELVIND_SHA256_X64 1
++#include <cpuid.h>
++#include <immintrin.h>
++// With clang-cl <immintrin.h> may leave these out if the whole build does not
++// target them.
++#include <shaintrin.h>
++#include <smmintrin.h>
++#include <tmmintrin.h>
++#endif
++
+ #define ror(value, bits) (((value) >> (bits)) | ((value) << (32 - (bits))))
+ #define shr(value, bits) ((value) >> (bits))
+ 
+@@ -46,7 +61,83 @@ static const uint32_t K[64] = {
+     0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+ 
++#if ELVIND_SHA256_X64
++static bool HasShaInstructions() {
++  static const bool has = [] {
++    unsigned a, b, c, d;
++    if (!__get_cpuid(1, &a, &b, &c, &d)) return false;
++    const bool ssse3 = c & (1u << 9);
++    const bool sse41 = c & (1u << 19);
++    if (!__get_cpuid_count(7, 0, &a, &b, &c, &d)) return false;
++    const bool sha = b & (1u << 29);
++    return ssse3 && sse41 && sha;
++  }();
++  return has;
++}
++
++// The same as SHA256_Transform() on each of `blocks` blocks of 64 bytes.
++__attribute__((target("sha,sse4.1,ssse3"))) static void SHA256_TransformX64(
++    uint32_t state[8], const uint8_t* p, size_t blocks) {
++  const __m128i big_endian =
++      _mm_set_epi64x(0x0c0d0e0f08090a0bll, 0x0405060700010203ll);
++
++  // The instructions want the state as ABEF and CDGH.
++  __m128i tmp = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[0]));
++  __m128i cdgh = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[4]));
++  tmp = _mm_shuffle_epi32(tmp, 0xB1);            // CDAB
++  cdgh = _mm_shuffle_epi32(cdgh, 0x1B);          // EFGH
++  __m128i abef = _mm_alignr_epi8(tmp, cdgh, 8);  // ABEF
++  cdgh = _mm_blend_epi16(cdgh, tmp, 0xF0);       // CDGH
++
++  for (; blocks > 0; --blocks, p += 64) {
++    const __m128i abef_before = abef;
++    const __m128i cdgh_before = cdgh;
++    // The last 16 words of the message schedule, w[i] being the oldest four.
++    __m128i w[4];
++    for (int i = 0; i < 4; ++i) {
++      w[i] = _mm_shuffle_epi8(
++          _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16 * i)),
++          big_endian);
++    }
++    // Four rounds each time.
++    for (int i = 0; i < 16; ++i) {
++      if (i >= 4) {
++        const __m128i w0 = w[i & 3];
++        const __m128i w1 = w[(i + 1) & 3];
++        const __m128i w2 = w[(i + 2) & 3];
++        const __m128i w3 = w[(i + 3) & 3];
++        w[i & 3] =
++            _mm_sha256msg2_epu32(_mm_add_epi32(_mm_sha256msg1_epu32(w0, w1),
++                                               _mm_alignr_epi8(w3, w2, 4)),
++                                 w3);
++      }
++      __m128i wk = _mm_add_epi32(
++          w[i & 3],
++          _mm_loadu_si128(reinterpret_cast<const __m128i*>(&K[4 * i])));
++      cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
++      wk = _mm_shuffle_epi32(wk, 0x0E);
++      abef = _mm_sha256rnds2_epu32(abef, cdgh, wk);
++    }
++    abef = _mm_add_epi32(abef, abef_before);
++    cdgh = _mm_add_epi32(cdgh, cdgh_before);
++  }
++
++  tmp = _mm_shuffle_epi32(abef, 0x1B);      // FEBA
++  cdgh = _mm_shuffle_epi32(cdgh, 0xB1);     // DCHG
++  abef = _mm_blend_epi16(tmp, cdgh, 0xF0);  // DCBA
++  cdgh = _mm_alignr_epi8(cdgh, tmp, 8);     // HGFE
++  _mm_storeu_si128(reinterpret_cast<__m128i*>(&state[0]), abef);
++  _mm_storeu_si128(reinterpret_cast<__m128i*>(&state[4]), cdgh);
++}
++#endif  // ELVIND_SHA256_X64
++
+ static void SHA256_Transform(LITE_SHA256_CTX* ctx) {
++#if ELVIND_SHA256_X64
++  if (HasShaInstructions()) {
++    SHA256_TransformX64(ctx->state, ctx->buf, 1);
++    return;
++  }
++#endif
+   uint32_t W[64];
+   uint32_t A, B, C, D, E, F, G, H;
+   uint8_t* p = ctx->buf;
+@@ -126,6 +217,23 @@ void SHA256_update(LITE_SHA256_CTX* ctx, const void* data, size_t len) {
+ 
+   ctx->count += len;
+ 
++#if ELVIND_SHA256_X64
++  // Whole blocks straight from the data, once `buf` is not half full.
++  if (len >= 128 && HasShaInstructions()) {
++    while (i != 0) {
++      ctx->buf[i++] = *p++;
++      --len;
++      if (i == 64) {
++        SHA256_Transform(ctx);
++        i = 0;
++      }
++    }
++    SHA256_TransformX64(ctx->state, p, len / 64);
++    p += len & ~size_t{63};
++    len &= 63;
++  }
++#endif
++
+   while (len--) {
+     ctx->buf[i++] = *p++;
+     if (i == 64) {
+@@ -140,7 +248,7 @@ const uint8_t* SHA256_final(LITE_SHA256_CTX* ctx) {
+   uint64_t cnt = LITE_LShiftU64(ctx->count, 3);
+   int i;
+ 
+-  const uint8_t completion[] { 0x80, 0 };
++  const uint8_t completion[]{0x80, 0};
+ 
+   SHA256_update(ctx, &completion[0], 1);
+   while ((ctx->count & 63) != 56) {

@@ -1,0 +1,246 @@
+Elvind: restyles the elements of a rule such as `body:has(.dialog) .menu` only
+when the answer of its :has() has changed.
+
+Chromium does not check (there is a TODO about it in
+InvalidateElementAffectedByHas): each new piece of the page that holds a class
+named in any :has() restyles every element those rules could reach. On
+2026-12-31, on pages seen before, that was 72 of the 75 style passes over 5 ms
+on corriere.it, with 700 to 1200 elements each time. Without those rules the
+page was loaded 521 ms sooner there (of 1370), 151 on gazzetta.it (of 649) and
+161 on repubblica.it (of 446). That is the most this can save.
+
+<html> and <body> remember the answers their dependants were styled with. A
+change only marks the element; before the styles are used the conditions are
+asked again, once for all the changes, and the elements are restyled if one
+answer differs. Whenever that is not certain it works as in Chromium.
+To turn it off: --disable-features=ElvindCheckHasAnswers
+
+diff --git a/third_party/blink/renderer/core/css/invalidation/pending_invalidations.cc b/third_party/blink/renderer/core/css/invalidation/pending_invalidations.cc
+--- a/third_party/blink/renderer/core/css/invalidation/pending_invalidations.cc
++++ b/third_party/blink/renderer/core/css/invalidation/pending_invalidations.cc
+@@ -127,6 +127,13 @@ void PendingInvalidations::ScheduleInvalidationSetsForNode(
+   }
+ }
+ 
++void PendingInvalidations::MarkNodeForLater(ContainerNode& node) {
++  DCHECK(node.InActiveDocument());
++  DCHECK(!node.GetDocument().InStyleRecalc());
++  EnsurePendingInvalidations(node);
++  node.SetNeedsStyleInvalidation();
++}
++
+ void PendingInvalidations::ScheduleSiblingInvalidationsAsDescendants(
+     const InvalidationLists& invalidation_lists,
+     ContainerNode& scheduling_parent) {
+diff --git a/third_party/blink/renderer/core/css/invalidation/pending_invalidations.h b/third_party/blink/renderer/core/css/invalidation/pending_invalidations.h
+--- a/third_party/blink/renderer/core/css/invalidation/pending_invalidations.h
++++ b/third_party/blink/renderer/core/css/invalidation/pending_invalidations.h
+@@ -77,6 +77,10 @@ class CORE_EXPORT PendingInvalidations {
+   // this node.
+   void ScheduleInvalidationSetsForNode(const InvalidationLists&,
+                                        ContainerNode&);
++  // Elvind: marks the node so that styles are invalidated before they are used,
++  // with no set for now. The sets come then, if they are needed
++  // (StyleEngine::CheckHasAnswersAgain).
++  void MarkNodeForLater(ContainerNode&);
+   void ScheduleSiblingInvalidationsAsDescendants(
+       const InvalidationLists&,
+       ContainerNode& scheduling_parent);
+diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/blink/renderer/core/css/style_engine.cc
+--- a/third_party/blink/renderer/core/css/style_engine.cc
++++ b/third_party/blink/renderer/core/css/style_engine.cc
+@@ -33,6 +33,7 @@
+ #include <ranges>
+ 
+ #include "base/auto_reset.h"
++#include "base/feature_list.h"
+ #include "base/functional/function_ref.h"
+ #include "base/hash/hash.h"
+ #include "base/rand_util.h"
+@@ -1559,6 +1560,20 @@ inline Element* SelfOrPreviousSibling(Node* node) {
+ 
+ }  // namespace
+ 
++// Elvind: Chromium restyles every element that a rule such as
++// `body:has(.dialog) .menu` could name whenever a part of the page that could
++// matter to the :has() changes, even if its answer stays the same. While a
++// news page loads that is up to a thousand elements for each new piece. With
++// this, <html> and <body> remember the answers, and their elements are
++// restyled only when one has changed.
++// Turn it off with --disable-features=ElvindCheckHasAnswers
++BASE_FEATURE(kElvindCheckHasAnswers, base::FEATURE_ENABLED_BY_DEFAULT);
++
++// Elsewhere a :has() concerns few elements, and asking again saves little.
++static bool IsPageWideHasAnchor(const Element& element) {
++  return IsA<HTMLHtmlElement>(element) || IsA<HTMLBodyElement>(element);
++}
++
+ void PossiblyScheduleNthPseudoInvalidations(Node& node) {
+   if (!node.IsElementNode()) {
+     return;
+@@ -1605,8 +1620,94 @@ void StyleEngine::InvalidateElementAffectedByHas(
+         .GetRuleInvalidationData()
+         .CollectInvalidationSetsForPseudoClass(invalidation_lists, element,
+                                                CSSSelector::kPseudoHas);
++    if (!PutOffHasInvalidation(element, invalidation_lists)) {
++      pending_invalidations_.ScheduleInvalidationSetsForNode(invalidation_lists,
++                                                             element);
++    }
++  }
++}
++
++void StyleEngine::RememberHasAnswer(Element& anchor,
++                                    const CSSSelector& has,
++                                    const ContainerNode* scope,
++                                    const TreeScope* tree_scope,
++                                    bool in_rightmost_compound,
++                                    bool is_nested,
++                                    bool matches) {
++  if (!IsPageWideHasAnchor(anchor) ||
++      !base::FeatureList::IsEnabled(kElvindCheckHasAnswers)) {
++    return;
++  }
++  auto entry = remembered_has_answers_.insert(&anchor, nullptr);
++  if (entry.is_new_entry) {
++    entry.stored_value->value = MakeGarbageCollected<RememberedHasAnswers>();
++  }
++  RememberedHasAnswers& answers = *entry.stored_value->value;
++  if (is_nested) {
++    answers.GiveUp();
++    return;
++  }
++  answers.Remember(has, scope, tree_scope, in_rightmost_compound, matches);
++}
++
++bool StyleEngine::PutOffHasInvalidation(
++    Element& anchor,
++    const InvalidationLists& invalidation_lists) {
++  // Sets for siblings concern the elements after this one, and would have to
++  // move to the parent if it goes away in the meantime. <html> has none after
++  // it and <body> hardly ever. An element that is added after it only later
++  // gets a whole new style anyway. The sets are those of every :has() of the
++  // page, so their mere presence says nothing about this element.
++  if (!IsPageWideHasAnchor(anchor) ||
++      (!invalidation_lists.siblings.empty() &&
++       ElementTraversal::NextSibling(anchor)) ||
++      !base::FeatureList::IsEnabled(kElvindCheckHasAnswers)) {
++    return false;
++  }
++  const auto it = remembered_has_answers_.find(&anchor);
++  if (it == remembered_has_answers_.end() || it->value->HasGivenUp()) {
++    return false;
++  }
++  if (has_anchors_to_ask_again_.insert(&anchor).is_new_entry ||
++      !anchor.NeedsStyleInvalidation()) {
++    pending_invalidations_.MarkNodeForLater(anchor);
++  }
++  return true;
++}
++
++void StyleEngine::CheckHasAnswersAgain() {
++  if (has_anchors_to_ask_again_.empty()) {
++    return;
++  }
++  HeapVector<Member<Element>> anchors;
++  for (Element* const anchor : has_anchors_to_ask_again_) {
++    anchors.push_back(anchor);
++  }
++  has_anchors_to_ask_again_.clear();
++
++  for (Element* const anchor : anchors) {
++    if (!anchor->InActiveDocument() || &anchor->GetDocument() != document_) {
++      continue;
++    }
++    const auto it = remembered_has_answers_.find(anchor);
++    if (it != remembered_has_answers_.end()) {
++      TRACE_EVENT("blink", "StyleEngine::CheckHasAnswersAgain");
++      // The page does not change in here, so the conditions can share what
++      // they find.
++      CheckPseudoHasCacheScope cache_scope(&GetDocument(),
++                                           /*within_selector_checking=*/false);
++      NthIndexCache nth_index_cache(GetDocument());
++      if (!it->value->ForgetIfChanged(*anchor)) {
++        continue;
++      }
++    }
++    InvalidationLists invalidation_lists;
++    GetRuleFeatureSet()
++        .GetRuleInvalidationData()
++        .CollectInvalidationSetsForPseudoClass(invalidation_lists, *anchor,
++                                               CSSSelector::kPseudoHas);
+     pending_invalidations_.ScheduleInvalidationSetsForNode(invalidation_lists,
+-                                                           element);
++                                                           *anchor);
+   }
+ }
+ 
+@@ -2514,6 +2615,7 @@ void StyleEngine::ScheduleInvalidationsForHasPseudoWhenAllChildrenRemoved(
+ }
+ 
+ void StyleEngine::InvalidateStyle() {
++  CheckHasAnswersAgain();
+   StyleInvalidator style_invalidator(
+       pending_invalidations_.GetPendingInvalidationMap());
+   style_invalidator.Invalidate(GetDocument(),
+@@ -4928,6 +5030,8 @@ void StyleEngine::Trace(Visitor* visitor) const {
+   visitor->Trace(media_query_evaluator_);
+   visitor->Trace(global_rule_set_);
+   visitor->Trace(pending_invalidations_);
++  visitor->Trace(remembered_has_answers_);
++  visitor->Trace(has_anchors_to_ask_again_);
+   visitor->Trace(style_invalidation_root_);
+   visitor->Trace(style_recalc_root_);
+   visitor->Trace(layout_tree_rebuild_root_);
+diff --git a/third_party/blink/renderer/core/css/style_engine.h b/third_party/blink/renderer/core/css/style_engine.h
+--- a/third_party/blink/renderer/core/css/style_engine.h
++++ b/third_party/blink/renderer/core/css/style_engine.h
+@@ -51,6 +51,7 @@
+ #include "third_party/blink/renderer/core/css/layout_tree_rebuild_root.h"
+ #include "third_party/blink/renderer/core/css/pending_sheet_type.h"
+ #include "third_party/blink/renderer/core/css/random_caching_key.h"
++#include "third_party/blink/renderer/core/css/remembered_has_answers.h"
+ #include "third_party/blink/renderer/core/css/resolver/match_request.h"
+ #include "third_party/blink/renderer/core/css/resolver/style_resolver_utils.h"
+ #include "third_party/blink/renderer/core/css/rule_feature_set.h"
+@@ -448,6 +449,15 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+   PendingInvalidations& GetPendingNodeInvalidations() {
+     return pending_invalidations_;
+   }
++  // Elvind: what the :has() of a page-wide rule answered on `anchor` while the
++  // style of another element was computed. `is_nested`: inside another :has().
++  void RememberHasAnswer(Element& anchor,
++                         const CSSSelector& has,
++                         const ContainerNode* scope,
++                         const TreeScope* tree_scope,
++                         bool in_rightmost_compound,
++                         bool is_nested,
++                         bool matches);
+   // Push all pending invalidations on the document.
+   void InvalidateStyle();
+   bool MayHaveViewportDependentMediaQueries();
+@@ -1005,6 +1015,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+   // legacy layout fallback, during layout.
+   void ReattachContainerSubtree(Element& container);
+ 
++  // Elvind: puts off the invalidation of the elements that depend on the :has()
++  // of `anchor` until the styles are needed, to see first if an answer has
++  // changed. False if it has to be done at once, as in Chromium.
++  bool PutOffHasInvalidation(Element& anchor, const InvalidationLists&);
++  // Asks again what was put off, and invalidates where an answer has changed.
++  void CheckHasAnswersAgain();
+   // Invalidate ancestors or siblings affected by :has() state change
+   inline void InvalidateElementAffectedByHas(
+       Element&,
+@@ -1163,6 +1179,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+ 
+   PendingInvalidations pending_invalidations_;
+ 
++  // Elvind: the answers of the :has() of page-wide rules, for <html> and
++  // <body>, and which of the two has to be asked again.
++  HeapHashMap<WeakMember<Element>, Member<RememberedHasAnswers>>
++      remembered_has_answers_;
++  HeapHashSet<WeakMember<Element>> has_anchors_to_ask_again_;
++
+   StyleInvalidationRoot style_invalidation_root_;
+   StyleRecalcRoot style_recalc_root_;
+   LayoutTreeRebuildRoot layout_tree_rebuild_root_;

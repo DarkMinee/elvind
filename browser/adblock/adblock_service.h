@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
@@ -66,6 +67,10 @@ class AdblockService {
       const std::vector<std::string>& ids,
       const std::vector<std::string>& exceptions) const;
 
+  // The classes and ids that plain generic rules hide on every page, as a
+  // blink::ElvindHiddenNames (ADR 20). Invalid until they are known.
+  base::ReadOnlySharedMemoryRegion GetHiddenNames() const;
+
   // Owns an engine. Public only for the helpers that build it in the
   // background.
   struct EngineBox;
@@ -81,6 +86,9 @@ class AdblockService {
     std::string url;
     // May use trusted scriptlets: the lists of uBlock Origin itself.
     bool trusted = false;
+    // Its scriptlets are left out: the lists against cookie notices, which
+    // would press "Accept" on some sites.
+    bool hide_only = false;
   };
 
   void Start();
@@ -97,7 +105,8 @@ class AdblockService {
   void BuildFrom(std::vector<std::string> downloaded);
   void OnEngineBuilt(std::unique_ptr<EngineBox> engine);
   void OnCustomListsChanged();
-  // The blocking level changed: builds the engine of the new level.
+  // The blocking level, or whether cookie notices are hidden, changed:
+  // builds the engine for it.
   void OnLevelChanged();
   // The file the engine of the current level is saved in.
   std::string GetEngineFile() const;

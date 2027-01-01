@@ -4,11 +4,13 @@ settings too, not only in the panel of the shield.
 diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -362,6 +362,8 @@
+@@ -362,6 +362,10 @@
        settings_api::PrefType::kList;
    (*s_allowlist)[elvind::adblock::kCustomListsPref] =
        settings_api::PrefType::kString;
 +  (*s_allowlist)[elvind::adblock::kAggressivePref] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[elvind::adblock::kHideCookieNoticesPref] =
 +      settings_api::PrefType::kBoolean;
    (*s_allowlist)[elvind::adblock::kCustomRulesPref] =
        settings_api::PrefType::kString;

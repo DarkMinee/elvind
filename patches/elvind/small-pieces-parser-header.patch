@@ -1,0 +1,40 @@
+Elvind: what the HTML parser remembers while it works in small pieces (see
+small-pieces-parser.patch).
+
+diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser.h b/third_party/blink/renderer/core/html/parser/html_document_parser.h
+--- a/third_party/blink/renderer/core/html/parser/html_document_parser.h
++++ b/third_party/blink/renderer/core/html/parser/html_document_parser.h
+@@ -136,6 +136,9 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
+ 
+   bool DidPumpTokenizerForTesting() const { return did_pump_tokenizer_; }
+ 
++  // Elvind: runs the parser once, until it stops by itself.
++  void PumpTokenizerIfPossibleForTesting() { PumpTokenizerIfPossible(); }
++
+   unsigned GetChunkCountForTesting() const;
+ 
+   TextPosition GetTextPosition() const final;
+@@ -241,6 +244,9 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
+     return (IsStopped() || IsPaused()) ? kNoTokens : kHaveTokensAfterScript;
+   }
+   bool PumpTokenizer();
++  // Elvind: how much of the input this pump may parse before it yields, 0
++  // for no limit. See kElvindSmallPiecesUntilPaint.
++  unsigned GetSmallPieceSize();
+   void PumpTokenizerIfPossible();
+   void DeferredPumpTokenizerIfPossible(bool from_finish_append,
+                                        base::TimeTicks schedule_time);
+@@ -336,6 +342,13 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
+   // Set to true if PumpTokenizer() was called at least once.
+   bool did_pump_tokenizer_ = false;
+ 
++  // Elvind: the pumps parse small pieces until the first contentful paint, see
++  // GetSmallPieceSize(). Never set again once it is false.
++  bool parses_small_pieces_ = true;
++  // When the first small piece was parsed, and how much was parsed since.
++  base::TimeTicks small_pieces_start_;
++  size_t small_pieces_parsed_ = 0;
++
+   // Counts CSP meta tags seen by the preload scanner but not necessarily
+   // processed by the main parser yet.
+   int seen_csp_meta_tags_ = 0;
