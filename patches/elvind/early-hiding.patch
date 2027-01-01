@@ -298,11 +298,11 @@ new file mode 100644
 +// The table has only such names. Checked again here because the rule is made
 +// from the name in the page.
 +bool IsPlainName(base::span<const LChar> name) {
-+  if (name.empty() || IsASCIIDigit(name[0]) || name[0] == '-') {
++  if (name.empty() || IsAsciiDigit(name[0]) || name[0] == '-') {
 +    return false;
 +  }
 +  for (const LChar c : name) {
-+    if (!IsASCIIAlphanumeric(c) && c != '-' && c != '_') {
++    if (!IsAsciiAlphanumeric(c) && c != '-' && c != '_') {
 +      return false;
 +    }
 +  }

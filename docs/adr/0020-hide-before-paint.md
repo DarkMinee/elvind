@@ -40,6 +40,8 @@ first visits and is one more record of the sites visited.
 
 ## What stays different
 
+- What a page writes with `document.write()` goes through the parser and is
+  hidden early too, a bait written that way included.
 - Boxes that no list knows still show, and so do those that a page or its
   scripts make later, until the next look.
 - The rules are added as the user's own style: they also win over an
