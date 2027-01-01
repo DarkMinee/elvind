@@ -18,6 +18,7 @@
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
@@ -28,6 +29,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "third_party/blink/public/common/elvind/hidden_names.h"
 #include "url/gurl.h"
 
 namespace elvind::adblock {
@@ -87,6 +89,8 @@ constexpr auto kAggressiveLists = std::to_array<BuiltInList>({
 constexpr char kEngineFile[] = "engine-2.dat";
 constexpr char kCookieNoticesEngineFile[] = "engine-4-cookie-notices.dat";
 constexpr char kAggressiveEngineFile[] = "engine-4-aggressive.dat";
+// Next to each engine: its plain generic rules, one selector per line.
+constexpr char kNamesExtension[] = ".names";
 constexpr char kResourcesFile[] = "elvind_adblock_resources.json";
 constexpr size_t kMaxCustomLists = 20;
 constexpr base::TimeDelta kUpdateInterval = base::Hours(24);
@@ -134,6 +138,7 @@ struct AdblockService::EngineBox {
   explicit EngineBox(rust::Box<ffi::Engine> engine)
       : engine(std::move(engine)) {}
   rust::Box<ffi::Engine> engine;
+  base::ReadOnlySharedMemoryRegion hidden_names;
 };
 
 namespace {
@@ -167,8 +172,15 @@ std::pair<std::unique_ptr<AdblockService::EngineBox>, bool> LoadCachedEngine(
   }
   UseResources(*engine, ReadResources(resources_file));
   bool fresh = base::Time::Now() - info.last_modified < kUpdateInterval;
-  return {std::make_unique<AdblockService::EngineBox>(std::move(engine)),
-          fresh};
+  auto box = std::make_unique<AdblockService::EngineBox>(std::move(engine));
+  std::string names;
+  if (base::ReadFileToString(dir.AppendASCII(engine_file + kNamesExtension),
+                             &names)) {
+    box->hidden_names = blink::ElvindHiddenNames::Create(
+        base::SplitString(names, "\n", base::TRIM_WHITESPACE,
+                          base::SPLIT_WANT_NONEMPTY));
+  }
+  return {std::move(box), fresh};
 }
 
 // A list to build the engine with: where it comes from, and its text if
@@ -227,8 +239,16 @@ std::unique_ptr<AdblockService::EngineBox> BuildEngine(
   base::WriteFile(dir.AppendASCII(engine_file),
                   UNSAFE_BUFFERS(base::span<const uint8_t>(data.data(),
                                                            data.size())));
+  std::vector<std::string> names;
+  for (const rust::String& name : engine->plain_generic_selectors(lists)) {
+    names.emplace_back(name.data(), name.size());
+  }
+  base::WriteFile(dir.AppendASCII(engine_file + kNamesExtension),
+                  base::JoinString(names, "\n"));
   UseResources(*engine, ReadResources(resources_file));
-  return std::make_unique<AdblockService::EngineBox>(std::move(engine));
+  auto box = std::make_unique<AdblockService::EngineBox>(std::move(engine));
+  box->hidden_names = blink::ElvindHiddenNames::Create(names);
+  return box;
 }
 
 }  // namespace
@@ -377,6 +397,9 @@ void AdblockService::OnCachedEngineLoaded(std::unique_ptr<EngineBox> engine,
   }
   if (!cache_is_fresh) {
     MaybeUpdateLists();
+  } else if (engine_ && !engine_->hidden_names.IsValid()) {
+    // Saved by a version without them.
+    RebuildFromDisk();
   }
 }
 
@@ -510,6 +533,13 @@ std::optional<ffi::CosmeticResources> AdblockService::GetCosmeticResources(
   const std::string& spec = url.spec();
   return engine_->engine->cosmetic_resources(
       rust::Str(spec.data(), spec.size()));
+}
+
+base::ReadOnlySharedMemoryRegion AdblockService::GetHiddenNames() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return engine_ && engine_->hidden_names.IsValid()
+             ? engine_->hidden_names.Duplicate()
+             : base::ReadOnlySharedMemoryRegion();
 }
 
 std::vector<std::string> AdblockService::GetHiddenClassIdSelectors(

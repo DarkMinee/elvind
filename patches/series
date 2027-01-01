@@ -334,6 +334,9 @@ elvind/has-answers-random-test.patch
 # Endless animations of a background rest while far from the screen (ADR 19).
 elvind/far-animations.patch
 elvind/far-animations-test.patch
+# Ad boxes are hidden before the page is drawn (ADR 20).
+elvind/early-hiding.patch
+elvind/early-hiding-test.patch
 # The settings, arranged again (ADR 17): last, over all the pages before.
 elvind/settings-page-build.patch
 elvind/settings-page-router.patch

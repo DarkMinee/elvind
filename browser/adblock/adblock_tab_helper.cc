@@ -8,9 +8,12 @@
 #include <string_view>
 #include <utility>
 
+#include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/string_escape.h"
+#include "base/memory/read_only_shared_memory_region.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -30,6 +33,10 @@
 namespace elvind::adblock {
 
 namespace {
+
+// Boxes in the HTML of a page are hidden before they are drawn (ADR 20).
+// Turn it off with --disable-features=ElvindHideBoxesBeforePaint
+BASE_FEATURE(kElvindHideBoxesBeforePaint, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Adds a style sheet to the page. Runs in an isolated world, so the page's
 // own scripts cannot see the function, only the <style> element.
@@ -106,6 +113,8 @@ class DocumentRules : public content::DocumentUserData<DocumentRules> {
 
   const bool generichide;
   std::vector<std::string> exceptions;
+  // The selectors that the looks at the page have added.
+  base::flat_set<std::string> hidden;
 
  private:
   friend class content::DocumentUserData<DocumentRules>;
@@ -230,10 +239,15 @@ void AdblockTabHelper::ReadyToCommitNavigation(
   }
   NavigationRules::CreateForNavigationHandle(*navigation_handle,
                                              *std::move(resources));
-  const rust::String& script =
-      NavigationRules::GetForNavigationHandle(*navigation_handle)
-          ->resources.injected_script;
-  if (script.empty()) {
+  const ffi::CosmeticResources& rules =
+      NavigationRules::GetForNavigationHandle(*navigation_handle)->resources;
+  const rust::String& script = rules.injected_script;
+  base::ReadOnlySharedMemoryRegion names;
+  if (!rules.generichide &&
+      base::FeatureList::IsEnabled(kElvindHideBoxesBeforePaint)) {
+    names = AdblockService::Get()->GetHiddenNames();
+  }
+  if (script.empty() && !names.IsValid()) {
     return;
   }
   // Sent on the frame's channel, ahead of the commit of the navigation.
@@ -241,7 +255,16 @@ void AdblockTabHelper::ReadyToCommitNavigation(
   navigation_handle->GetRenderFrameHost()
       ->GetRemoteAssociatedInterfaces()
       ->GetInterface(&agent);
-  agent->SetScriptlets(url, std::string(script.data(), script.size()));
+  if (names.IsValid()) {
+    std::vector<std::string> exceptions;
+    for (const rust::String& exception : rules.exceptions) {
+      exceptions.emplace_back(exception.data(), exception.size());
+    }
+    agent->SetHiddenNames(url, std::move(names), exceptions);
+  }
+  if (!script.empty()) {
+    agent->SetScriptlets(url, std::string(script.data(), script.size()));
+  }
 }
 
 bool AdblockTabHelper::ShouldFilter(content::RenderFrameHost* frame) const {
@@ -344,7 +367,7 @@ void AdblockTabHelper::OnClassesAndIds(
       result.GetList().size() != 2) {
     return;
   }
-  const DocumentRules* rules = DocumentRules::GetForCurrentDocument(frame);
+  DocumentRules* rules = DocumentRules::GetForCurrentDocument(frame);
   if (!rules) {
     // The lists were still loading at the commit.
     const std::optional<ffi::CosmeticResources> resources =
@@ -363,6 +386,11 @@ void AdblockTabHelper::OnClassesAndIds(
       AdblockService::Get()->GetHiddenClassIdSelectors(
           ToStrings(&result.GetList()[0]), ToStrings(&result.GetList()[1]),
           rules->exceptions);
+  // Not what an earlier look added: a style sheet makes the page compute its
+  // styles again.
+  std::erase_if(selectors, [rules](const std::string& selector) {
+    return !rules->hidden.insert(selector).second;
+  });
   if (!selectors.empty()) {
     InjectCss(frame, selectors);
   }

@@ -1,0 +1,128 @@
+Elvind: the tests of early-hiding.patch.
+
+diff --git a/third_party/blink/renderer/core/dom/elvind_early_hiding_test.cc b/third_party/blink/renderer/core/dom/elvind_early_hiding_test.cc
+new file mode 100644
+--- /dev/null
++++ b/third_party/blink/renderer/core/dom/elvind_early_hiding_test.cc
+@@ -0,0 +1,121 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#include "third_party/blink/renderer/core/dom/elvind_early_hiding.h"
++
++#include <memory>
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include "base/containers/span.h"
++#include "testing/gtest/include/gtest/gtest.h"
++#include "third_party/blink/public/common/elvind/hidden_names.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/layout/layout_object.h"
++#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
++#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
++#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
++
++namespace blink {
++
++class ElvindEarlyHidingTest : public SimTest {
++ protected:
++  // Starts a page and hides `selectors` in it, except `exceptions`.
++  void Start(SimRequest& request,
++             const std::vector<std::string>& selectors,
++             HashSet<AtomicString> exceptions = {}) {
++    LoadURL("https://example.com/");
++    request.Write("<!doctype html><html><head></head>");
++    test::RunPendingTasks();
++    GetDocument().SetElvindEarlyHiding(std::make_unique<ElvindEarlyHiding>(
++        ElvindHiddenNames::Open(ElvindHiddenNames::Create(selectors)),
++        std::move(exceptions)));
++  }
++
++  bool IsDrawn(const char* id) {
++    test::RunPendingTasks();
++    GetDocument().UpdateStyleAndLayoutTree();
++    return GetDocument().getElementById(AtomicString(id))->GetLayoutObject();
++  }
++};
++
++TEST_F(ElvindEarlyHidingTest, Table) {
++  std::vector<std::string> selectors;
++  for (int i = 0; i < 1000; ++i) {
++    selectors.push_back((i % 2 ? ".n" : "#n") + std::to_string(i));
++  }
++  const scoped_refptr<ElvindHiddenNames> names =
++      ElvindHiddenNames::Open(ElvindHiddenNames::Create(selectors));
++  ASSERT_TRUE(names);
++  using Kind = ElvindHiddenNames::Kind;
++  for (int i = 0; i < 1000; ++i) {
++    const std::string name = "n" + std::to_string(i);
++    EXPECT_EQ(names->Has(Kind::kClass, base::as_byte_span(name)), i % 2 == 1);
++    EXPECT_EQ(names->Has(Kind::kId, base::as_byte_span(name)), i % 2 == 0);
++  }
++  EXPECT_FALSE(names->Has(Kind::kClass,
++                          base::as_byte_span(std::string_view("other"))));
++  EXPECT_FALSE(ElvindHiddenNames::Open(ElvindHiddenNames::Create({})));
++}
++
++TEST_F(ElvindEarlyHidingTest, HidesWhatTheParserMakes) {
++  SimRequest request("https://example.com/", "text/html");
++  Start(request, {".ad-box", "#adv-top"});
++  request.Write(
++      "<body><div id=a class='wide ad-box'></div><div id=adv-top></div>"
++      "<div id=b class=ad></div>");
++  EXPECT_FALSE(IsDrawn("a"));
++  EXPECT_FALSE(IsDrawn("adv-top"));
++  EXPECT_TRUE(IsDrawn("b"));
++  // Later pieces of the page too.
++  request.Complete("<div id=c class=ad-box></div><div id=d></div>");
++  EXPECT_FALSE(IsDrawn("c"));
++  EXPECT_TRUE(IsDrawn("d"));
++}
++
++TEST_F(ElvindEarlyHidingTest, LaterPieceWithANewName) {
++  SimRequest request("https://example.com/", "text/html");
++  Start(request, {".ad-box", ".banner"});
++  request.Write("<body><div id=a class=ad-box></div>");
++  EXPECT_FALSE(IsDrawn("a"));
++  request.Complete("<div id=b class=banner></div>");
++  EXPECT_FALSE(IsDrawn("b"));
++  EXPECT_FALSE(IsDrawn("a"));
++}
++
++TEST_F(ElvindEarlyHidingTest, LeavesWhatScriptsMake) {
++  SimRequest request("https://example.com/", "text/html");
++  Start(request, {".bait", ".inner"});
++  request.Complete(
++      "<body><div id=host></div><script>"
++      "const bait = document.createElement('ins');"
++      "bait.id = 'bait'; bait.className = 'bait';"
++      "document.body.append(bait);"
++      "host.innerHTML = '<p id=inner class=inner></p>';"
++      "</script>");
++  EXPECT_TRUE(IsDrawn("bait"));
++  EXPECT_TRUE(IsDrawn("inner"));
++}
++
++TEST_F(ElvindEarlyHidingTest, Exceptions) {
++  SimRequest request("https://example.com/", "text/html");
++  Start(request, {".ad-box", "#ad-box"}, {AtomicString(".ad-box")});
++  request.Complete("<body><div id=a class=ad-box></div><div id=ad-box></div>");
++  EXPECT_TRUE(IsDrawn("a"));
++  EXPECT_FALSE(IsDrawn("ad-box"));
++}
++
++TEST_F(ElvindEarlyHidingTest, GoesBeforeTheRulesOfThePage) {
++  SimRequest request("https://example.com/", "text/html");
++  Start(request, {".ad-box"});
++  request.Complete(
++      "<body><style>#a.ad-box{display:block!important}</style>"
++      "<div id=a class=ad-box style='display:block!important'></div>");
++  EXPECT_FALSE(IsDrawn("a"));
++}
++
++}  // namespace blink

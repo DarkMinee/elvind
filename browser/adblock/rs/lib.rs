@@ -92,6 +92,11 @@ mod ffi {
             ids: &Vec<String>,
             exceptions: &Vec<String>,
         ) -> Vec<String>;
+
+        /// The generic rules of `lists` that hide one class or one id
+        /// (`##.name`, `###name`) on every page, as selectors. `lists`: what
+        /// the engine was built from.
+        fn plain_generic_selectors(self: &Engine, lists: &Vec<String>) -> Vec<String>;
     }
 }
 
@@ -147,6 +152,12 @@ fn style_rule(action: &str) -> Option<String> {
         return None;
     }
     Some(format!("{selector}{{{style}}}"))
+}
+
+/// Whether `name` needs no escaping in a selector. Others are rare.
+fn is_plain_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 fn engine_from_lists(
@@ -237,5 +248,29 @@ impl Engine {
     ) -> Vec<String> {
         let exceptions: HashSet<String> = exceptions.iter().cloned().collect();
         self.engine.hidden_class_id_selectors(classes, ids, &exceptions)
+    }
+
+    fn plain_generic_selectors(&self, lists: &Vec<String>) -> Vec<String> {
+        let mut classes = HashSet::new();
+        let mut ids = HashSet::new();
+        for line in lists.iter().flat_map(|list| list.lines()) {
+            let Some(selector) = line.trim().strip_prefix("##") else { continue };
+            if let Some(name) = selector.strip_prefix('.').filter(|name| is_plain_name(name)) {
+                classes.insert(name);
+            } else if let Some(name) = selector.strip_prefix('#').filter(|name| is_plain_name(name))
+            {
+                ids.insert(name);
+            }
+        }
+        // The engine has the last word, as in the look at the whole page. It
+        // also gives the longer rules that start with a name: left out.
+        self.engine
+            .hidden_class_id_selectors(&classes, &ids, &HashSet::new())
+            .into_iter()
+            .filter(|selector| {
+                selector.strip_prefix('.').is_some_and(|name| classes.contains(name))
+                    || selector.strip_prefix('#').is_some_and(|name| ids.contains(name))
+            })
+            .collect()
     }
 }
